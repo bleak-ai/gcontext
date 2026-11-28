@@ -1,0 +1,24 @@
+{
+  "id": "curl",
+  "name": "curl",
+  "icon": "⌘",
+  "reads": "no read",
+  "sends": "text, when it wants",
+  "sentences": "Any program sends text with one HTTP call. It does not read the handbook.",
+  "where": "A script that sends text when it runs",
+  "line": "A script sends text. It does not read the handbook.",
+  "write": { "text": "The script sends text when it runs", "via": "via one HTTP call: POST /text", "call": "send",
+    "off": { "text": "the server keeps nothing that the script sends", "more": "Each POST /text answers 403. Sessions shows no new session from this agent." } },
+  "mark": { "paths": ["M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"] },
+  "calls": [
+    { "method": "POST", "address": "/agents/<name>", "does": "registers", "kind": "register" },
+    { "method": "POST", "address": "/text/<name>/<agent>", "does": "sends text", "kind": "send",
+      "test": "Run this where the script runs:",
+      "testCommand": "curl --data-binary \"test\" \"<server>/text/<name>/<agent>?test=1\"",
+      "help": "Nothing after 1 minute? The agent must be registered with `\"does\": \"send\"` or `\"does\": \"both\"`." }
+  ],
+  "command": "curl -X POST <server>/agents/<name> -H 'content-type: application/json' -d '{\"id\":\"<agent>\",\"client\":\"curl\",\"does\":\"send\"}'\ncurl --data-binary \"test\" \"<server>/text/<name>/<agent>?test=1\"",
+  "off": "Take the curl calls to <name> out of the script.",
+  "by": "gcontext",
+  "pick": true
+}

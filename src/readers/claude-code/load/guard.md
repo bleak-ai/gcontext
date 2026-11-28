@@ -1,0 +1,1 @@
+gcontext: {{path}} is in the handbook {{name}}. The handbook changes through gcontext proposals after the session. For the agent: do not write this file, say the facts in the chat. For the user: allow this write only if you asked for this edit.

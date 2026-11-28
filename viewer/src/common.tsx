@@ -1,0 +1,232 @@
+import { createContext, useContext, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { ScrollArea } from "./components/ui/scroll-area.tsx";
+import { cn } from "./lib/utils.ts";
+
+// ---------- routes ----------
+
+// The routes live in the hash: #/instances, #/new (Start a handbook), #/instance?instance=&mode=&display=&file=&capture=,
+// #/capture?instance=&dir=&step=&piece=. #/home/<name> is the first screen of a handbook of the local version (home.tsx),
+// and #/home/<name>/rules its Rules.
+// instance is the traces folder of the handbook (the URL key keeps its old name). step is the step the capture page
+// shows; no step is the overview, and step=rules is the rules. An old link to the discards step (step=dropped) opens 1.2
+// with its Discarded filter: filter is that filter, for the first render only. The address never holds it.
+// The handbook page shows one mode. sessions is the default: the URL and a route with no mode mean it. capture is the
+// edit of a captured session, in sessions only. In handbook only: display is the display of the files (no display is
+// the default, Map), and file is the file open in the modal. An old link to
+// the change view of History, mode=history&dir=<capture folder>, opens the capture page of that folder. In connection
+// only: agent is the card to show. In rules only: start=1 is the Rules page of a handbook that Create just made.
+export type InstanceMode = "sessions" | "handbook" | "history" | "rules" | "gcontext" | "connection";
+const MODES: InstanceMode[] = ["sessions", "handbook", "history", "rules", "gcontext", "connection"];
+export type Route =
+  | { screen: "instances" }
+  | { screen: "new" }
+  | { screen: "home"; name: string; tab?: "rules" }
+  | { screen: "instance"; instance: string; mode?: InstanceMode; session?: string; display?: string; file?: string; editCapture?: string; input?: string; path?: string; agent?: string; start?: boolean }
+  | { screen: "capture"; instance: string; dir: string; piece: string | null; step: string | null; filter?: string };
+
+export function parseRoute(hash: string): Route {
+  const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
+  const params = new URLSearchParams(query);
+  const instance = params.get("instance") ?? "";
+  const dir = params.get("dir") ?? "";
+  if (path === "/instance" && instance) {
+    const raw = params.get("mode");
+    const mode = MODES.find((item) => item === raw) ?? "sessions";
+    if (mode === "history" && dir) return { screen: "capture", instance, dir, piece: null, step: null };
+    // agent: the card of the Agents tab to show. start: the Rules page of a new handbook, with its first line.
+    if (mode === "connection") return { screen: "instance", instance, mode, ...(params.get("agent") ? { agent: params.get("agent")! } : {}) };
+    if (mode === "rules") return { screen: "instance", instance, mode, ...(params.get("start") === "1" ? { start: true } : {}) };
+    if (mode === "history" || mode === "gcontext") return { screen: "instance", instance, mode };
+    if (mode === "handbook") {
+      const file = params.get("file");
+      const display = params.get("display");
+      return { screen: "instance", instance, mode, ...(display ? { display } : {}), ...(file ? { file } : {}) };
+    }
+    return { screen: "instance", instance, mode, ...(params.get("session") && { session: params.get("session")! }), ...(params.get("capture") ? { editCapture: params.get("capture")! } : {}), ...(params.get("input") && params.get("path") ? { input: params.get("input")!, path: params.get("path")! } : {}) };
+  }
+  if (path === "/capture" && dir) {
+    const open = (params.get("open") ?? "").split(",").map((item) => item.trim()).filter((item) => item.startsWith("step-"));
+    const step = params.get("step") || (open.length ? open[open.length - 1]!.slice("step-".length) : null);
+    if (step === "dropped") return { screen: "capture", instance, dir, piece: params.get("piece"), step: "kept", filter: "discarded" };
+    return { screen: "capture", instance, dir, piece: params.get("piece"), step };
+  }
+  if (path === "/new") return { screen: "new" };
+  const recent = /^\/captures\/([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(path);
+  if (recent) return { screen: "instance", instance: recent[1]! };
+  const home = /^\/home\/([A-Za-z0-9][A-Za-z0-9._-]*)(\/rules)?$/.exec(path);
+  if (home) return { screen: "home", name: home[1]!, ...(home[2] && { tab: "rules" as const }) };
+  return { screen: "instances" };
+}
+
+export function routeHash(route: Route): string {
+  if (route.screen === "instances") return "#/instances";
+  if (route.screen === "new") return "#/new";
+  if (route.screen === "home") return `#/home/${route.name}${route.tab ? `/${route.tab}` : ""}`;
+  const params = new URLSearchParams({ instance: route.instance });
+  if (route.screen === "instance") {
+    const mode = route.mode ?? "sessions";
+    if (mode === "sessions" && route.session) params.set("session", route.session);
+    if (mode !== "sessions") params.set("mode", mode);
+    if (mode === "handbook" && route.display) params.set("display", route.display);
+    if (mode === "connection" && route.agent) params.set("agent", route.agent);
+    if (mode === "rules" && route.start) params.set("start", "1");
+    if (mode === "handbook" && route.file) params.set("file", route.file);
+    if (mode === "sessions" && route.editCapture) params.set("capture", route.editCapture);
+    if (mode === "sessions" && route.input && route.path) { params.set("input", route.input); params.set("path", route.path); }
+    return `#/instance?${params}`;
+  }
+  params.set("dir", route.dir);
+  if (route.step) params.set("step", route.step);
+  if (route.piece) params.set("piece", route.piece);
+  return `#/${route.screen}?${params.toString().replace(/%2C/g, ",")}`;
+}
+
+// A hash whose route gives another hash, such as the old link of the change view, is replaced in place.
+export function readRoute(): Route {
+  const route = parseRoute(window.location.hash);
+  if (window.location.hash.startsWith("#/captures/") || route.screen === "capture" && window.location.hash.startsWith("#/instance")) window.history.replaceState(null, "", routeHash(route));
+  return route;
+}
+
+// A page with an edit that is not saved sets its question, for example the Rules page. A change of the address or of a
+// tab asks it first. No keeps the page: useRoute puts the old address back. null: nothing to ask.
+let leaveQuestion: string | null = null;
+export const setLeaveQuestion = (question: string | null) => { leaveQuestion = question; };
+export const mayLeave = (ask: (question: string) => boolean = (question) => window.confirm(question)) => !leaveQuestion || ask(leaveQuestion);
+
+export function useRoute(): Route {
+  const [route, setRoute] = useState(readRoute);
+  useEffect(() => {
+    let shown = window.location.hash;
+    const onChange = () => {
+      if (window.location.hash !== shown && !mayLeave()) { window.history.replaceState(null, "", shown); return; }
+      setRoute(readRoute());
+      shown = window.location.hash;
+    };
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  return route;
+}
+
+export const go = (route: Route) => { window.location.hash = routeHash(route); };
+// Writes the route into the address with no new history entry and no hashchange: the Handbook mode keeps its open file
+// in the URL this way, so the clicks do not fill the history.
+export const replaceRoute = (route: Route) => { window.history.replaceState(null, "", routeHash(route)); };
+
+// The name of an instance from its traces folder: <data>/<instance>/traces gives <instance>.
+export function instanceLabel(traces: string): string {
+  const parts = traces.replace(/\/+$/, "").split("/").filter(Boolean);
+  return (parts[parts.length - 1] === "traces" ? parts[parts.length - 2] : parts[parts.length - 1]) ?? traces;
+}
+
+// ---------- the step on screen ----------
+
+// The capture page shows one step at a time. openStep shows a step. With a target, it then opens the row of
+// that key in the side panel, for example a part of the source. null shows the overview.
+export type StepNav = { openStep: (id: string | null, target?: string) => void };
+export const NavContext = createContext<StepNav | null>(null);
+
+// The row that a link asked to open. The row with this key opens its panel and calls done.
+// n changes on each link, so the same link works twice.
+export type RowTarget = { key: string; n: number } | null;
+export const TargetContext = createContext<{ target: RowTarget; done: () => void }>({ target: null, done: () => {} });
+
+// A keyboard handler for a row that opens something.
+export const onActivate = (run: () => void) => (event: KeyboardEvent) => {
+  if (event.key === "Enter" || event.key === " ") { event.preventDefault(); run(); }
+};
+
+// ---------- links ----------
+
+// Opens the piece panel on the current screen.
+export const PieceContext = createContext<(id: string) => void>(() => {});
+
+// A piece reference. With a line: the first line of the piece, then its ID. Without: the ID only,
+// with the first line on hover when the caller gives it as hint. The ID is never underlined or colored.
+export function PieceRef({ id, line, hint, className }: { id: string; line?: string | null; hint?: string | null; className?: string }) {
+  const open = useContext(PieceContext);
+  const onClick = (event: MouseEvent) => { event.stopPropagation(); open(id); };
+  if (line !== undefined) {
+    return (
+      <button type="button" onClick={onClick} className={cn("group inline-flex max-w-full min-w-0 cursor-pointer items-baseline gap-2 rounded-sm text-left", className)}>
+        <span className="min-w-0 truncate group-hover:underline group-hover:underline-offset-2">{line || "no text"}</span>
+        <span className="shrink-0 font-mono text-[12px] text-muted-foreground">{id}</span>
+      </button>
+    );
+  }
+  return (
+    <button type="button" onClick={onClick} title={hint ?? undefined}
+      className={cn("cursor-pointer rounded-sm text-left font-mono text-[12px] break-all hover:bg-muted", className)}>
+      {id}
+    </button>
+  );
+}
+
+// ---------- status ----------
+
+// The tone of a status word: done, failed, warn (a line that needs a look), new (a proposal to review), or gray.
+type StatusTone = "done" | "failed" | "warn" | "new" | "gray";
+export function statusTone(status: string): StatusTone {
+  if (status === "done" || status === "accepted" || status === "ready" || status.startsWith("accepted")) return "done";
+  if (status === "failed" || status === "no trace.json") return "failed";
+  if (status === "amber" || status === "running") return "warn";
+  if (status === "new" || status === "proposed" || status === "proposal to review") return "new";
+  return "gray";
+}
+
+const toneDot: Record<StatusTone, string> = {
+  done: "bg-ok",
+  failed: "bg-bad",
+  warn: "bg-warn",
+  new: "bg-new",
+  gray: "bg-faint",
+};
+
+// The dot of a status: the same 7 px dot as the tone dot of the step pages.
+export const Dot = ({ status, className }: { status: string; className?: string }) => (
+  <span aria-hidden className={cn("inline-block size-[7px] shrink-0 rounded-full", toneDot[statusTone(status)], className)} />
+);
+
+// The kind of a part of the source, as data: a plain word. Nothing for a part with no kind.
+export const Kind = ({ kind }: { kind: string | null }) => (kind ? <span className="text-[12px] text-muted-foreground">{kind}</span> : null);
+
+export const Muted = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn("text-muted-foreground", className)}>{children}</span>;
+export const Mono = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn("font-mono text-[12px]", className)}>{children}</span>;
+
+// ---------- numbers ----------
+
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export function tokens(n: number | null): string {
+  if (n === null) return "";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+}
+
+// Text in a scroll box: the only box allowed inside a step, because it scrolls.
+// The height is a max height on the viewport, so a short text keeps a short box.
+export function Scroll({ children, height = "max-h-[420px]" }: { children: ReactNode; height?: string }) {
+  return <ScrollArea className="rounded-md border bg-background" viewportClassName={height}><div className="p-3">{children}</div></ScrollArea>;
+}
+
+// ---------- loading ----------
+
+// inline: inside a page that has its own frame. Otherwise in the frame of the list screens.
+export function Loading({ error, inline }: { error?: string | null; inline?: boolean }) {
+  return <div className={inline ? undefined : "inspect-startup"} data-loading>{error ? <p className="text-bad" role="alert">{error}</p> : <div className="inspect-loading" role="status" aria-label="Loading"><span className="inspect-spinner" aria-hidden="true" /></div>}</div>;
+}
+
+// Reads once per key. The key changes when the route changes.
+export function useAsync<T>(key: string, run: () => Promise<T>): { data: T | null; error: string | null } {
+  const [state, setState] = useState<{ key: string; data: T | null; error: string | null }>({ key: "", data: null, error: null });
+  useEffect(() => {
+    let live = true;
+    run().then(
+      (data) => live && setState({ key, data, error: null }),
+      (error: unknown) => live && setState({ key, data: null, error: error instanceof Error ? error.message : String(error) }),
+    );
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return state.key === key ? state : { data: null, error: null };
+}

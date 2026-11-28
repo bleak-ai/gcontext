@@ -1,0 +1,92 @@
+{
+  "name": "@bleak-ai/gcontext",
+  "version": "0.1.0",
+  "description": "A handbook for your coding agent: gcontext adds what each finished session gives, and gcontext undo takes it back.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "gcontext": "bin/gcontext.js"
+  },
+  "files": [
+    "bin/gcontext.js",
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "workspaces": [
+    "viewer"
+  ],
+  "scripts": {
+    "gcontext": "tsx src/cli/gcontext.ts",
+    "check": "tsc --noEmit && npm run check -w viewer",
+    "viewer": "npm run dev -w viewer",
+    "build:package": "node scripts/build-package.mjs",
+    "prepack": "npm run build:package",
+    "e2e": "tsx tests/e2e/quickstart.ts",
+    "e2e:index": "tsx tests/e2e/index-refresh.ts",
+    "e2e:first-index": "tsx tests/e2e/first-index.ts",
+    "e2e:code-index": "tsx tests/e2e/code-index.ts",
+    "e2e:sessions": "tsx tests/e2e/session-continuation.ts",
+    "e2e:init": "tsx tests/e2e/init-defaults.ts",
+    "e2e:load": "tsx tests/e2e/load-lifecycle.ts && tsx tests/e2e/load-tree.ts && tsx tests/e2e/load-status.ts && tsx tests/e2e/load-focus.ts && tsx tests/e2e/load-turns.ts && tsx tests/e2e/load-display.ts && tsx tests/e2e/load-history.ts && tsx tests/e2e/read-status-setup.ts && tsx tests/e2e/load-guard.ts",
+    "e2e:server": "tsx tests/e2e/server-slice.ts",
+    "e2e:speed": "tsx tests/e2e/viewer-speed.ts",
+    "e2e:displays": "tsx tests/e2e/handbook-displays.ts",
+    "e2e:repair": "tsx tests/e2e/proposal-repair.ts",
+    "e2e:review-marks": "tsx tests/e2e/review-marks.ts",
+    "e2e:text": "tsx tests/e2e/text-send.ts",
+    "e2e:ask": "tsx tests/e2e/ask-request.ts",
+    "e2e:connection": "tsx tests/e2e/connection.ts",
+    "e2e:chat": "tsx tests/e2e/chat-copy.ts",
+    "e2e:connector": "tsx tests/e2e/connector.ts",
+    "e2e:plugin": "tsx tests/e2e/plugin.ts",
+    "e2e:automatic": "tsx tests/e2e/automatic-capture.ts",
+    "e2e:remove-file": "tsx tests/e2e/remove-file.ts",
+    "e2e:edit": "tsx tests/e2e/edit-mode.ts",
+    "e2e:copy": "tsx tests/e2e/copy.ts",
+    "e2e:providers": "tsx tests/e2e/providers.ts",
+    "plugin:hooks": "tsx clients/claude-code/write-hooks.ts",
+    "e2e:otlp": "tsx tests/e2e/otlp.ts",
+    "e2e:gate": "tsx tests/e2e/handbook-gate.ts",
+    "e2e:start": "tsx tests/e2e/start.ts",
+    "e2e:steps-capture": "tsx tests/e2e/steps-capture.ts",
+    "e2e:filter-capture": "tsx tests/e2e/filter-capture.ts",
+    "e2e:shortlist-capture": "tsx tests/e2e/shortlist-capture.ts",
+    "e2e:visuals": "tsx tests/e2e/folder-visuals.ts",
+    "e2e:reader-meta": "tsx tests/e2e/reader-meta.ts",
+    "e2e:public": "tsx tests/e2e/public.ts",
+    "e2e:setup-events": "node --import tsx tests/e2e/setup-events.ts",
+    "e2e:setup-memory": "node --import tsx tests/e2e/setup-memory.ts",
+    "check:setup-real-host": "node --import tsx tests/e2e/setup-real-host.ts",
+    "setup:pack": "node scripts/release-setup.mjs",
+    "e2e:view": "node --import tsx tests/e2e/setup-recent.ts",
+    "e2e:view-idle": "node --import tsx tests/e2e/view-idle.ts",
+    "e2e:setup-capture": "node --import tsx tests/e2e/setup-capture.ts",
+    "e2e:setup": "node --import tsx tests/e2e/setup.ts",
+    "e2e:setup-connect": "node --import tsx tests/e2e/setup-connect.ts"
+  },
+  "dependencies": {
+    "vite": "7.1.12"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.8.0",
+    "@arizeai/openinference-semantic-conventions": "2.15.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/otlp-transformer": "0.300.0",
+    "@types/node": "26.6.4",
+    "esbuild": "0.28.2",
+    "otlp-transformer-protobufjs": "npm:@opentelemetry/otlp-transformer@0.57.2",
+    "rollup": "4.64.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "zod": "4.6.5"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "rollup": "$rollup"
+  }
+}

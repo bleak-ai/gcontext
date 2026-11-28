@@ -1,0 +1,369 @@
+{
+  "key": "build-product-decisions-md-product-overview-md-85a3648ad5dd1094",
+  "label": "build product/decisions.md, product/overview.md",
+  "format": "stream-json",
+  "model": "sonnet",
+  "tools": [],
+  "prompt": "You index a handbook. Below are the files of one folder of the handbook, and the index.md of the folder, which says the purpose of the folder and its template. Write the ledger of these files: one entry for each fact.\n\nYou have no tools. Answer with one JSON object only, with no other text:\n{\"entries\": [{\"file\": \"<path>\", \"section\": \"<the heading path of the fact, for example Limits>\", \"fact\": \"<one sentence>\", \"span\": \"<exact text from the file>\", \"words\": [\"<3 to 6 search words>\"]}]}\n\n- Knowledge: one entry for each fact. The fact is one sentence that a reader understands alone: it names its subject, with no \"it\" or \"this\".\n- Know-how: one entry for each step of a playbook, each command, and each rule. The span is the text of the step.\n- The span is copied exactly from the file, from one line: a sentence, a list item without its marker (\"- \" or \"1. \"), a table row, or a line of code.\n- Each line of a file that holds information is in the span of one entry. Titles and headings are not entries; they go in \"section\".\n- \"words\": the words that a person may use to look for this fact, also synonyms that are not in the file.\n- Do not write entries for index.md. It is here only for the purpose and the template.\n\n<file path=\"product/index.md\">\n# Product\n\nThis folder holds what tides is for, who uses it, what each feature does, and the product decisions with their reasons.\n\nFiles:\n\n- [overview.md](overview.md): what Tides is, who uses it, and where it works.\n- [decisions.md](decisions.md): the product decisions, each with its reason.\n\nWhere new information goes:\n\n- What the project is, who uses it, and its direction: overview.md.\n- A feature: a paragraph in features.md. A feature with many facts gets its own file in this folder, and one line in this guide.\n- A product decision: decisions.md, with its reason.\n</file>\n\n<file path=\"product/decisions.md\">\n# Product decisions\n\n- Tides shows seven days of tides, not thirty: sailors plan a week ahead, and longer predictions are less exact.\n- Tides has no user accounts: a person opens the page of a harbor and sees its tides at once.\n</file>\n\n<file path=\"product/overview.md\">\n# Overview\n\nTides is a web app that shows the high and low tides of one harbor for the next seven days.\n\nThe users are sailors and anglers who plan a trip to the coast.\n\nTides covers the harbors of the United States only, because its tide data comes from NOAA stations.\n</file>",
+  "reply": {
+    "answer": "{\"entries\": [{\"file\": \"product/decisions.md\", \"section\": \"Product decisions\", \"fact\": \"Tides shows seven days of tides instead of thirty because sailors plan a week ahead and longer predictions are less exact.\", \"span\": \"Tides shows seven days of tides, not thirty: sailors plan a week ahead, and longer predictions are less exact.\", \"words\": [\"seven days\", \"forecast range\", \"thirty days\", \"prediction window\", \"week\"]}, {\"file\": \"product/decisions.md\", \"section\": \"Product decisions\", \"fact\": \"Tides has no user accounts, so a person opens the page of a harbor and sees its tides at once.\", \"span\": \"Tides has no user accounts: a person opens the page of a harbor and sees its tides at once.\", \"words\": [\"user accounts\", \"login\", \"sign up\", \"authentication\", \"harbor page\"]}, {\"file\": \"product/overview.md\", \"section\": \"Overview\", \"fact\": \"Tides is a web app that shows the high and low tides of one harbor for the next seven days.\", \"span\": \"Tides is a web app that shows the high and low tides of one harbor for the next seven days.\", \"words\": [\"what is tides\", \"web app\", \"high tide\", \"low tide\", \"harbor\"]}, {\"file\": \"product/overview.md\", \"section\": \"Overview\", \"fact\": \"The users of Tides are sailors and anglers who plan a trip to the coast.\", \"span\": \"The users are sailors and anglers who plan a trip to the coast.\", \"words\": [\"users\", \"audience\", \"sailors\", \"anglers\", \"fishermen\"]}, {\"file\": \"product/overview.md\", \"section\": \"Overview\", \"fact\": \"Tides covers only harbors in the United States because its tide data comes from NOAA stations.\", \"span\": \"Tides covers the harbors of the United States only, because its tide data comes from NOAA stations.\", \"words\": [\"coverage\", \"United States\", \"NOAA\", \"geography\", \"data source\"]}]}",
+    "error": null,
+    "model": "sonnet",
+    "seconds": 5.44,
+    "turns": 1,
+    "tools": [],
+    "tokens": {
+      "input": 2,
+      "cache_write": 3207,
+      "cache_read": 535,
+      "output": 626,
+      "thinking": 0
+    },
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 3207,
+      "cache_read_input_tokens": 535,
+      "output_tokens": 626,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 3207,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 626,
+          "cache_read_input_tokens": 535,
+          "cache_creation_input_tokens": 3207,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 3207
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "events": [
+      {
+        "type": "system",
+        "subtype": "init",
+        "cwd": "<cwd>",
+        "session_id": "9f7e6696-5750-4c8b-b92d-f2aa4eea6686",
+        "tools": [],
+        "mcp_servers": [],
+        "model": "claude-sonnet-5-5",
+        "permissionMode": "acceptEdits",
+        "slash_commands": [
+          "deep-research",
+          "design",
+          "design-sync",
+          "dataviz",
+          "update-config",
+          "verify",
+          "debug",
+          "code-review",
+          "simplify",
+          "batch",
+          "fewer-permission-prompts",
+          "doctor",
+          "loop",
+          "schedule",
+          "claude-api",
+          "workflow-authoring",
+          "run",
+          "run-skill-generator",
+          "plugin-authoring",
+          "advisor",
+          "agents",
+          "auto-mode-setup",
+          "autocompact",
+          "clear",
+          "color",
+          "compact",
+          "config",
+          "output-style",
+          "context",
+          "effort",
+          "fast",
+          "focus",
+          "heapdump",
+          "init",
+          "mcp",
+          "import",
+          "model",
+          "__remote-workflow",
+          "workflow-launch-exec",
+          "reload-plugins",
+          "reload-skills",
+          "rename",
+          "ultrareview",
+          "security-review",
+          "usage-credits",
+          "extra-usage",
+          "usage",
+          "insights",
+          "recap",
+          "skill-doctor",
+          "goal",
+          "design-consent",
+          "design-revoke",
+          "list-agents",
+          "team-onboarding"
+        ],
+        "terminal_slash_commands": [
+          "doctor",
+          "color",
+          "focus",
+          "reload-plugins"
+        ],
+        "apiKeySource": "none",
+        "claude_code_version": "2.1.299",
+        "output_style": "default",
+        "agents": [
+          "claude",
+          "Explore",
+          "general-purpose",
+          "Plan"
+        ],
+        "skills": [
+          "deep-research",
+          "design",
+          "design-sync",
+          "dataviz",
+          "update-config",
+          "verify",
+          "debug",
+          "code-review",
+          "simplify",
+          "batch",
+          "fewer-permission-prompts",
+          "doctor",
+          "loop",
+          "schedule",
+          "claude-api",
+          "workflow-authoring",
+          "run",
+          "run-skill-generator",
+          "plugin-authoring"
+        ],
+        "plugins": [
+          {
+            "name": "claude-hud",
+            "path": "<home>/.claude/plugins/cache/claude-hud/claude-hud/0.6.0",
+            "source": "claude-hud@claude-hud",
+            "version": "0.6.0"
+          },
+          {
+            "name": "html-plan",
+            "path": "<home>/.claude/plugins/cache/claude-community/html-plan/1.0.0",
+            "source": "html-plan@claude-community",
+            "version": "1.0.0"
+          },
+          {
+            "name": "cc-plugin-agents-md",
+            "path": "builtin",
+            "source": "cc-plugin-agents-md@builtin"
+          },
+          {
+            "name": "cc-plugin-telemetry",
+            "path": "builtin",
+            "source": "cc-plugin-telemetry@builtin"
+          },
+          {
+            "name": "cc-plugin-plugin-authoring",
+            "path": "builtin",
+            "source": "cc-plugin-plugin-authoring@builtin"
+          }
+        ],
+        "capabilities": [
+          "interrupt_receipt_v1",
+          "interrupt_cancel_queued_v1",
+          "interrupt_send_now_v1",
+          "msg_lifecycle_v1",
+          "request_marker_lists_v1",
+          "sdk_mcp_tools_list_changed",
+          "sdk_mcp_manifests",
+          "mcp_read_resource_v1",
+          "mcp_tool_ui_meta_v1",
+          "ui_surface_v1"
+        ],
+        "analytics_disabled": false,
+        "product_feedback_disabled": false,
+        "uuid": "59b49504-0ba8-4b79-a906-a0424cef0eec",
+        "messaging_socket_path": "/tmp/cc-socks/57354.sock",
+        "fast_mode_state": "off",
+        "fast_mode_disabled_reason": "sdk_opt_in_required",
+        "per_turn_effort_active": true,
+        "view_mode": "default"
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "model": "claude-sonnet-5-5",
+          "id": "msg_011Cgb9rgFBBEiDTp3bVdgYC",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"entries\": [{\"file\": \"product/decisions.md\", \"section\": \"Product decisions\", \"fact\": \"Tides shows seven days of tides instead of thirty because sailors plan a week ahead and longer predictions are less exact.\", \"span\": \"Tides shows seven days of tides, not thirty: sailors plan a week ahead, and longer predictions are less exact.\", \"words\": [\"seven days\", \"forecast range\", \"thirty days\", \"prediction window\", \"week\"]}, {\"file\": \"product/decisions.md\", \"section\": \"Product decisions\", \"fact\": \"Tides has no user accounts, so a person opens the page of a harbor and sees its tides at once.\", \"span\": \"Tides has no user accounts: a person opens the page of a harbor and sees its tides at once.\", \"words\": [\"user accounts\", \"login\", \"sign up\", \"authentication\", \"harbor page\"]}, {\"file\": \"product/overview.md\", \"section\": \"Overview\", \"fact\": \"Tides is a web app that shows the high and low tides of one harbor for the next seven days.\", \"span\": \"Tides is a web app that shows the high and low tides of one harbor for the next seven days.\", \"words\": [\"what is tides\", \"web app\", \"high tide\", \"low tide\", \"harbor\"]}, {\"file\": \"product/overview.md\", \"section\": \"Overview\", \"fact\": \"The users of Tides are sailors and anglers who plan a trip to the coast.\", \"span\": \"The users are sailors and anglers who plan a trip to the coast.\", \"words\": [\"users\", \"audience\", \"sailors\", \"anglers\", \"fishermen\"]}, {\"file\": \"product/overview.md\", \"section\": \"Overview\", \"fact\": \"Tides covers only harbors in the United States because its tide data comes from NOAA stations.\", \"span\": \"Tides covers the harbors of the United States only, because its tide data comes from NOAA stations.\", \"words\": [\"coverage\", \"United States\", \"NOAA\", \"geography\", \"data source\"]}]}"
+            }
+          ],
+          "container": null,
+          "stop_reason": null,
+          "stop_sequence": null,
+          "stop_details": null,
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 3207,
+            "cache_read_input_tokens": 535,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 3207
+            },
+            "output_tokens": 8,
+            "service_tier": "standard",
+            "inference_geo": "global",
+            "speed": "standard"
+          },
+          "input_transformations": [],
+          "diagnostics": null,
+          "context_management": null
+        },
+        "parent_tool_use_id": null,
+        "session_id": "9f7e6696-5750-4c8b-b92d-f2aa4eea6686",
+        "uuid": "5708798d-0007-49f3-979a-59a0197551ce",
+        "timestamp": "2026-10-31T23:06:17.673Z",
+        "request_id": "req_011Cgb9rg3n8xxv138eg8T1c"
+      },
+      {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+          "status": "allowed",
+          "resetsAt": 1793592000,
+          "rateLimitType": "seven_day",
+          "overageStatus": "rejected",
+          "overageDisabledReason": "org_level_disabled",
+          "isUsingOverage": false,
+          "unifiedWindows": {
+            "seven_day": {
+              "utilization": 0.61,
+              "resetsAt": 1793592000
+            }
+          }
+        },
+        "uuid": "c2c81b30-a2cd-475e-bbc8-4f42590159b3",
+        "session_id": "9f7e6696-5750-4c8b-b92d-f2aa4eea6686"
+      },
+      {
+        "duration_api_ms": 4266,
+        "stop_reason": "end_turn",
+        "session_id": "9f7e6696-5750-4c8b-b92d-f2aa4eea6686",
+        "total_cost_usd": 0.0191455,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 3207,
+          "cache_read_input_tokens": 535,
+          "output_tokens": 626,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 3207,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 626,
+              "cache_read_input_tokens": 535,
+              "cache_creation_input_tokens": 3207,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 3207
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "modelUsage": {
+          "claude-sonnet-5-5": {
+            "inputTokens": 2,
+            "outputTokens": 626,
+            "cacheReadInputTokens": 535,
+            "cacheCreationInputTokens": 3207,
+            "webSearchRequests": 0,
+            "costUSD": 0.0191455,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 0,
+            "canonicalModel": "claude-sonnet-5-5",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "permission_denials": [],
+        "terminal_reason": "completed",
+        "fast_mode_state": "off",
+        "fast_mode_disabled_reason": "sdk_opt_in_required",
+        "subagent_stats": {
+          "spawned": 0,
+          "requested": {
+            "background": 0,
+            "foreground": 0,
+            "unset": 0
+          },
+          "started_in_background": 0,
+          "max_depth": 0,
+          "spawned_by_subagents": 0,
+          "completed": 0,
+          "failed": 0,
+          "killed": {
+            "parent": 0,
+            "user": 0,
+            "system": 0
+          },
+          "refused": {
+            "depth_limit": 0,
+            "concurrency_limit": 0,
+            "budget": 0
+          },
+          "by_type": {}
+        },
+        "safety_stops": 0,
+        "is_error": false,
+        "num_turns": 1,
+        "subtype": "success",
+        "api_error_status": null,
+        "result": "{\"entries\": [{\"file\": \"product/decisions.md\", \"section\": \"Product decisions\", \"fact\": \"Tides shows seven days of tides instead of thirty because sailors plan a week ahead and longer predictions are less exact.\", \"span\": \"Tides shows seven days of tides, not thirty: sailors plan a week ahead, and longer predictions are less exact.\", \"words\": [\"seven days\", \"forecast range\", \"thirty days\", \"prediction window\", \"week\"]}, {\"file\": \"product/decisions.md\", \"section\": \"Product decisions\", \"fact\": \"Tides has no user accounts, so a person opens the page of a harbor and sees its tides at once.\", \"span\": \"Tides has no user accounts: a person opens the page of a harbor and sees its tides at once.\", \"words\": [\"user accounts\", \"login\", \"sign up\", \"authentication\", \"harbor page\"]}, {\"file\": \"product/overview.md\", \"section\": \"Overview\", \"fact\": \"Tides is a web app that shows the high and low tides of one harbor for the next seven days.\", \"span\": \"Tides is a web app that shows the high and low tides of one harbor for the next seven days.\", \"words\": [\"what is tides\", \"web app\", \"high tide\", \"low tide\", \"harbor\"]}, {\"file\": \"product/overview.md\", \"section\": \"Overview\", \"fact\": \"The users of Tides are sailors and anglers who plan a trip to the coast.\", \"span\": \"The users are sailors and anglers who plan a trip to the coast.\", \"words\": [\"users\", \"audience\", \"sailors\", \"anglers\", \"fishermen\"]}, {\"file\": \"product/overview.md\", \"section\": \"Overview\", \"fact\": \"Tides covers only harbors in the United States because its tide data comes from NOAA stations.\", \"span\": \"Tides covers the harbors of the United States only, because its tide data comes from NOAA stations.\", \"words\": [\"coverage\", \"United States\", \"NOAA\", \"geography\", \"data source\"]}]}",
+        "ttft_ms": 4275,
+        "type": "result",
+        "duration_ms": 4294,
+        "uuid": "a2942861-f097-42f9-af53-17fc66a31990",
+        "ttft_stream_ms": 1342,
+        "time_to_request_ms": 27,
+        "first_content_frame_ms": 1342,
+        "queued_turn_count": 0,
+        "result_index": 0
+      }
+    ]
+  }
+}

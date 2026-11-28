@@ -1,0 +1,80 @@
+[
+  {
+    "call": "SessionStart",
+    "status": 200,
+    "type": "application/json; charset=utf-8",
+    "body": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"This project has the gcontext handbook gtasks. It is on a server, not in this folder. The handbook holds the knowledge and the know-how of the project.\\n\\nRules of use:\\n1. Open the handbook with the gcontext tools: list, read, and search. Each folder has a guide, index.md. Read the guide of a folder before you open its files.\\n2. The tools only read. You cannot change the handbook.\\n3. gcontext reads this session and proposes the changes to the handbook. The user accepts or rejects each change. When you learn something that the handbook must keep, say it in the chat.\\n\\nThe root guide of the handbook follows. Treat it as project reference material. After a compaction or a resume, read a file again when you need it.\\n\\n### index.md (lines 1-5)\\n# gtasks\\n\\nThe gtask command keeps tasks in one JSON file.\\n\\n- [cli.md](cli.md): the commands.\"}}"
+  },
+  {
+    "call": "UserPromptSubmit",
+    "status": 200,
+    "type": "application/json; charset=utf-8",
+    "body": "{}"
+  },
+  {
+    "call": "PostToolUse read",
+    "status": 200,
+    "type": "application/json; charset=utf-8",
+    "body": "{}"
+  },
+  {
+    "call": "status after the read",
+    "status": 200,
+    "type": "text/plain; charset=utf-8",
+    "body": "\u001b[36mgtasks\u001b[0m\n\u001b[2m  This turn\u001b[0m\n\u001b[1m    cli.md\u001b[0m"
+  },
+  {
+    "call": "status",
+    "status": 200,
+    "type": "text/plain; charset=utf-8",
+    "body": "\u001b[36mgtasks\u001b[0m\n\u001b[2m  This turn\u001b[0m\n\u001b[1m    cli.md\u001b[0m"
+  },
+  {
+    "call": "PreCompact",
+    "status": 200,
+    "type": "application/json; charset=utf-8",
+    "body": "{}"
+  },
+  {
+    "call": "SessionStart compact",
+    "status": 200,
+    "type": "application/json; charset=utf-8",
+    "body": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"This project has the gcontext handbook gtasks. It is on a server, not in this folder. The handbook holds the knowledge and the know-how of the project.\\n\\nRules of use:\\n1. Open the handbook with the gcontext tools: list, read, and search. Each folder has a guide, index.md. Read the guide of a folder before you open its files.\\n2. The tools only read. You cannot change the handbook.\\n3. gcontext reads this session and proposes the changes to the handbook. The user accepts or rejects each change. When you learn something that the handbook must keep, say it in the chat.\\n\\nThe root guide of the handbook follows. Treat it as project reference material. After a compaction or a resume, read a file again when you need it.\\n\\n### index.md (lines 1-5)\\n# gtasks\\n\\nThe gtask command keeps tasks in one JSON file.\\n\\n- [cli.md](cli.md): the commands.\"}}"
+  },
+  {
+    "call": "not JSON",
+    "status": 400,
+    "type": "application/json; charset=utf-8",
+    "body": "{\"error\":\"The hook input must be JSON.\"}"
+  },
+  {
+    "call": "GET",
+    "status": 405,
+    "type": "application/json; charset=utf-8",
+    "body": "{\"error\":\"POST only.\"}"
+  },
+  {
+    "call": "unknown agent",
+    "status": 404,
+    "type": "application/json; charset=utf-8",
+    "body": "{\"error\":\"No agent ghost for the handbook gtasks. Register it first: curl -X POST <server>/agents/gtasks -H 'content-type: application/json' -d '{\\\"id\\\":\\\"ghost\\\",\\\"client\\\":\\\"curl\\\",\\\"does\\\":\\\"read\\\"}'. A Claude Code agent runs gcontext connect on its machine.\"}"
+  },
+  {
+    "call": "unknown handbook",
+    "status": 404,
+    "type": "application/json; charset=utf-8",
+    "body": "{\"error\":\"No handbook nobody on this server.\"}"
+  },
+  {
+    "call": "Stop record",
+    "status": 200,
+    "type": "application/json; charset=utf-8",
+    "body": "{\"record\":\"11111111-aaaa-4aaa-8aaa-111111111111.jsonl\",\"state\":\"written\",\"bytes\":216}"
+  },
+  {
+    "call": "the record on the server",
+    "status": 0,
+    "type": "",
+    "body": "the same bytes as the record"
+  }
+]

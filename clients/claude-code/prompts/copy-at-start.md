@@ -1,0 +1,1 @@
+The folder gcontext-handbook/ in this project is a read-only copy of the handbook {{name}}, for the person to look at in the editor. It can be a few minutes old. Do not read it and do not change it: use the gcontext tools.

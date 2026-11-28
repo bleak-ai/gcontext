@@ -1,0 +1,20 @@
+{
+  "note": "The errors of the real capture of 2026-11-11 (gtasks), as the code before the fix wrote them.",
+  "errors": [
+    "linux-e2e-chrome-setup, improvement-ideas-ranked-not-built, hooks-for-status-and-delivery-only, one-user-one-machine-under-question, gtasks-do-not-do-list, known-bugs-from-idea-review, handbook-drift-features-data: {\"op\":\"add\",\"id\":\"e32\",\"after\":\"e32\",\"text\":\"Open: hooks may be allowed for status and for delivering page answers only. Waking an idle agent with an asyncRewake Stop hook is untested.\",\"pieces\":[\"lin: The \"path\" argument must be of type string. Received undefined",
+    "linux-e2e-chrome-setup, improvement-ideas-ranked-not-built, hooks-for-status-and-delivery-only, one-user-one-machine-under-question, gtasks-do-not-do-list, known-bugs-from-idea-review, handbook-drift-features-data: {\"op\":\"add\",\"id\":\"e7\",\"after\":\"e7\",\"text\":\"Under question: the user works on the Mac, on a home server, and from the phone. The page binds to 127.0.0.1 and the store is per machine. Any tailnet page need: The \"path\" argument must be of type string. Received undefined"
+  ],
+  "pieceErrors": [
+    "{\"op\":\"add\",\"id\":\"e32\",\"after\":\"e32\",\"text\":\"Open: hooks may be allowed for status and for delivering page answers only. Waking an idle agent with an asyncRewake Stop hook is untested.\",\"pieces\":[\"lin: The \"path\" argument must be of type string. Received undefined",
+    "{\"op\":\"add\",\"id\":\"e7\",\"after\":\"e7\",\"text\":\"Under question: the user works on the Mac, on a home server, and from the phone. The page binds to 127.0.0.1 and the store is per machine. Any tailnet page need: The \"path\" argument must be of type string. Received undefined"
+  ],
+  "pieces": [
+    "linux-e2e-chrome-setup",
+    "improvement-ideas-ranked-not-built",
+    "hooks-for-status-and-delivery-only",
+    "one-user-one-machine-under-question",
+    "gtasks-do-not-do-list",
+    "known-bugs-from-idea-review",
+    "handbook-drift-features-data"
+  ]
+}

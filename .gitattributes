@@ -1,0 +1,2 @@
+# The quickstart proof: the artifact keeps exact command output and diff context spaces.
+tests/e2e/artifacts/** -whitespace

@@ -1,0 +1,11 @@
+The operations:
+- {"op": "update", "id": "<fact id>", "new_text": "<the new line>"{{fact}}}: new_text replaces the line of the file that states the fact, without its list marker. Keep in it what stays true of that line.
+- {"op": "update", "file": "<path>", "span": "<exact text of the file>", "new_text": "<new text>"}: the same for text that has no fact id, for example a heading or a line of an index.md. An empty new_text removes that text.
+- {"op": "supersede", "id": "<fact id>"}: the fact is false or old, and nothing takes its place. Code removes its span.
+- {"op": "add", "file": "<path>", "after": "<fact id>", "text": "<new text>"{{fact}}}: the text goes on a new line after the line of that fact. With "section": "<heading>" in place of "after", the text goes at the end of that section. With "after_span": "<exact text of the file>", after the line that holds it (for an index.md). With none, at the end of the file. Start the text with "- " when it is a list item.
+- {"op": "new_file", "file": "<path>", "text": "<the whole file>"{{file-facts}}}
+- {"op": "remove_file", "file": "<path>"}: code removes the whole file, also an index.md, and its facts.
+- Each add, each new_file, and each remove_file names its "file", also an add after a fact id. Only an update or a supersede by a fact id has no file.
+- A fact that the contribution makes false does not stay beside the new fact: update it or supersede it.
+- When a subject goes from the handbook, remove its files with remove_file, and the lines that link to them in the index.md files with an update with empty new_text.
+- If nothing must change, "operations" is [].

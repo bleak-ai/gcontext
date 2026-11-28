@@ -1,0 +1,1 @@
+Read a file of the gcontext handbook {{name}}. path: a file of the handbook, such as product/index.md. offset: the first line, from 1. limit: the count of lines, up to 2000. Read the guide index.md of a folder before you open its other files. The first line of the answer names the file and the lines.

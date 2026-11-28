@@ -1,0 +1,7 @@
+# What a client must and must not do
+
+- A prefix is `/` and one name. A prefix of the core (`/agents`, `/text`, `/records`, `/mcp`, `/packages`, `/rules`, `/workspace`, `/assets`, `/fs`, `/src`, `/node_modules`), or a prefix that a client before it owns (by folder name), leaves the client out.
+- A command of `gcontext` itself, or a command that another client adds, leaves the client out. So does a second `registerDefault`.
+- A broken client is left out with its reason, and the others go on: a `client.json` that does not read (the Agents tab says why), a prefix with no `server.ts` in `clients/index.ts`, a `server.ts` with no `route`, or a `server.ts` or `cli.ts` that throws when it loads (the server or the command says why on its error output).
+- A client writes nothing outside the tools: no file of the handbook, of the state folder, or of the data folder. Its sends go through the addresses of the core. Its own state for the whole server goes through the tool `file`.
+- The proof of a client is an E2E proof in `tests/e2e/`, with its script in `package.json`, for example `"e2e:chat": "tsx tests/e2e/chat-copy.ts"`. It runs the real `gcontext serve` with temporary folders, writes the ways it can fail at its top before the code, makes no model call, and writes its artifact in `tests/e2e/artifacts/`. `GCONTEXT_CLIENTS_DIR` gives the server a copy of the catalogue, for example one with your client and no other.

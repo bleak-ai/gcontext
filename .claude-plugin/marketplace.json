@@ -1,0 +1,12 @@
+{
+  "name": "gcontext",
+  "owner": { "name": "gcontext" },
+  "metadata": { "description": "The Claude Code plugins of gcontext." },
+  "plugins": [
+    {
+      "name": "gcontext",
+      "source": "./clients/claude-code/plugin",
+      "description": "Connects Claude Code to a gcontext handbook on a server."
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+# Claude Code load
+
+- [index.ts](index.ts): the reader's load modes, native event list, and the guard event and file tools.
+- [native.ts](native.ts): native event conversion, Read evidence, context output, and reports. With a remote load (gcontext serve), the project check compares the path text, the read evidence comes from the read tool of the MCP door, and the start text comes from the load preset of the agent.
+- [base-status.ts](base-status.ts): the prior status command, run above the reads. gcontext connect uses the same order to find it.
+- [run.ts](run.ts): the two entries, `gcontext hook <event> <name>` and the earlier `gcontext-load.js --config <file>`: bounded JSON input, configuration checks, and non-blocking errors. `gcontext hook` and the guard print nothing on a failure. The worker is the background process of the local automatic capture ([../../../gateway/auto/worker.ts](../../../gateway/auto/worker.ts)).
+- [hooks.ts](hooks.ts): the local automatic capture: the marks of SessionEnd and PreCompact, the start, and the start line.
+- [context.md](context.md): the start text of every mode: the rules of use, the setup line while the handbook is new, and the root guide. [context-local.md](context-local.md), with [context-local-auto.md](context-local-auto.md) or [context-local-review.md](context-local-review.md): the same for a handbook of the local version.
+- [setup.md](setup.md): the setup line of the start text, with the exception to the rule of no writes.
+- [guard.ts](guard.ts): the PreToolUse guard: ask before a file tool writes into the handbook, by real paths. A new handbook passes.
+- [guard.md](guard.md): the reason of the guard, shown to the user in the permission prompt.
+- [tree.ts](tree.ts): root-guide selection and tree messages after observed reads.
+- [status.ts](status.ts): root-guide selection and the bounded native status tree.
+- [focus.ts](focus.ts): observed native reads with no automatic file selection or supplied text.
+- [focus-status.ts](focus-status.ts): compact read history, the full folder tree, partial labels, and exact ranges.
+- [focus.md](focus.md): the handbook heading for focus status and history reports.
+- [../../../cli/load.ts](../../../cli/load.ts): product enable, check, disable, preview, and saved report commands. --off also undoes gcontext connect.
+- [../../../../clients/claude-code/cli.ts](../../../../clients/claude-code/cli.ts): gcontext connect, a command of the client claude-code: the hooks as curl calls to a server, the status line, and the MCP server gcontext.
+- [../../../gateway/server/](../../../gateway/server/): gcontext serve runs this load code for the hooks of a connected agent.
+- [../../../../docs/server/setup/](../../../../docs/server/setup/index.md): a handbook on a server.
+- [../../../../docs/agents/claude-code/local/](../../../../docs/agents/claude-code/local/index.md): user setup, installation checks, and native Read scope.
+- [../../../../bin/gcontext.js](../../../../bin/gcontext.js): `gcontext hook`, the Node entry for native hooks and status output. [../../../../bin/gcontext-load.js](../../../../bin/gcontext-load.js): the entry of earlier installations.

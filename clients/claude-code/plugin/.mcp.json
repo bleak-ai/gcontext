@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "gcontext": {
+      "type": "http",
+      "url": "${user_config.server}/mcp/project",
+      "headers": {
+        "x-gcontext-project": "${PWD}"
+      }
+    }
+  }
+}

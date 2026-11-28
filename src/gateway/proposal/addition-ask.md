@@ -1,0 +1,1 @@
+- If you must see the full text of a file, answer only {"need": ["<path>", ...]}. You get those files, and then you answer with the operations. Ask only one time. Before you write a new file under a folder of `<folders>`, ask for its index.md.

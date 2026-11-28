@@ -1,0 +1,1 @@
+Below is the handbook in a coded form: the index.md of each folder in full, and then every other file as its heading lines, exactly as in the file, with its facts under them. Each fact has an id and is one sentence. The id points to the line of the file that states the fact. Use it to find the place and to see what the handbook already says.

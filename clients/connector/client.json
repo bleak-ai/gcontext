@@ -1,0 +1,38 @@
+{
+  "id": "connector",
+  "name": "Chat app, connector",
+  "icon": "🔌",
+  "reads": "with the tools list, read, search",
+  "sends": "a report, when the chat calls it",
+  "sentences": "For claude.ai on the web and the Claude app on the phone. You add the handbook one time as a connector. Each chat reads the handbook by itself, and sends a report when you ask for it.",
+  "where": "Chats in claude.ai and the Claude app with this connector on",
+  "line": "The chat reads the handbook by itself. It sends a report when you ask.",
+  "read": { "text": "The chat opens the files it needs", "via": "via the MCP tools list, read, search of the connector", "call": "read",
+    "off": { "text": "the chat gets nothing from the handbook", "more": "The connector stays connected with no read tools." } },
+  "write": { "text": "You ask, and the chat sends a report", "via": "via the MCP tool report of the connector, after your OK", "call": "send",
+    "off": { "text": "the chat sends no report", "more": "The connector has no tool report after it reconnects. Sessions shows no new report from this agent." } },
+  "mark": { "paths": ["M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0z", "M12 16v5"], "hue": 240 },
+  "calls": [
+    { "method": "POST", "address": "/agents/<name>", "does": "registers", "kind": "register" },
+    { "method": "POST", "address": "/mcp/<name>/<agent>", "does": "reads a file", "kind": "read",
+      "test": "In a chat with the connector on, ask: `Read index.md of the handbook.`",
+      "help": "Nothing after 1 minute? In claude.ai, Settings, Connectors must list the connector as connected, and the chat must have it on. If it asks you to connect, click Connect and sign in with an allowed account. The server must have a public address: see manual/advanced/server.md, The public listener." },
+    { "method": "POST", "address": "/mcp/<name>/<agent>", "does": "sends a report", "kind": "send",
+      "test": "In the same chat, ask: `Call report with test true and any short text.` A test writes nothing.",
+      "help": "Nothing after 1 minute? The handbook must have no evidence in its settings.json, and Claude must show the tool report of the connector. Allow the call when Claude asks." }
+  ],
+  "steps": [
+    { "title": "Copy the connector address", "command": "<public>/mcp/<name>/<agent>",
+      "note": "With the login on, the address alone opens nothing: each connector signs in. With no login (GCONTEXT_PUBLIC_NO_LOGIN=1), the address is the secret: anyone with it can read the handbook and send a report. Do not share it." },
+    { "title": "Add the connector in claude.ai on the web",
+      "note": "Settings, Connectors, Add custom connector. Paste the address, click Add, then Connect. A Google sign-in opens, one time for each connector. Only the allowed emails of the server pass. The Claude app on the phone gets the connector too." },
+    { "title": "Turn on the connector in a chat",
+      "note": "The chat reads the handbook with list, read, and search. At the end, ask it to send a report. Claude asks before it sends. The report shows in Sessions." }
+  ],
+  "command": "",
+  "off": "In claude.ai: Settings, Connectors, remove the connector of <name>.",
+  "by": "gcontext",
+  "pick": true,
+  "public": true,
+  "doorSend": true
+}

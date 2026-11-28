@@ -1,0 +1,11 @@
+{
+  "name": "tides",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "test": "node --test",
+    "test:fetch": "node scripts/fetch-harbors.js"
+  }
+}

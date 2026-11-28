@@ -1,0 +1,1 @@
+Replace one exact text in a file of the gcontext handbook {{name}}. path: a file of the handbook, such as product/index.md. old: the exact text that is in the file now, one time only. new: the text that replaces it. Read the file first. It works only for an agent with Change files on.

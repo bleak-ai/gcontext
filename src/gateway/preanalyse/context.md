@@ -1,0 +1,1 @@
+The request can contain earlierContext. These messages are background from the same conversation. Use them to understand short replies in entries. Describe only the work in entries. Cite only entry numbers from entries. Do not describe earlierContext as new work.

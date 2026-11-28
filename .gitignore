@@ -1,0 +1,28 @@
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.env
+.DS_Store
+tmp/
+.worktrees/
+
+# Local agent settings and links.
+CLAUDE.local.md
+AGENTS.local.md
+.claude/settings.local.json
+.claude/skills/
+.codex/
+.agents/
+
+# Viewer build output.
+viewer/dist/
+
+# The build of the package (npm run build:package).
+/dist/
+
+# The cache of the fact index embeddings.
+**/cache/
+
+# E2E run output. The kept artifact is in tests/e2e/artifacts/.
+tests/e2e/runs/

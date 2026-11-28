@@ -1,0 +1,1 @@
+List a folder of the gcontext handbook {{name}}: its guide index.md first, then its folders and its files. folder: a folder of the handbook, such as product. Leave it out for the root of the handbook.

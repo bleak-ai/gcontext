@@ -1,0 +1,1 @@
+Move a file or a folder of the gcontext handbook {{name}} to a new path. from: the file or the folder now, such as product/old.md. to: the new path, which must not exist yet. A folder with no file after the move goes. It works only for an agent with Change files on.

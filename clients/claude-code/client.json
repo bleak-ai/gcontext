@@ -1,0 +1,52 @@
+{
+  "id": "claude-code",
+  "name": "Claude Code",
+  "icon": "💻",
+  "reads": "index + tools",
+  "sends": "session, each answer",
+  "sentences": "At the start of a session, Claude Code gets the index of the handbook, and it opens files with the gcontext tools. After each answer, it sends the session.",
+  "where": "Claude Code sessions in the folder <project>",
+  "line": "Reads the handbook and sends each session by itself.",
+  "read": { "text": "Claude Code gets the index at the start, then opens the files it needs", "via": "via a start hook of the plugin (the index) and the MCP tools list, read, search (the files)",
+    "commandVia": "via a start hook in .claude/settings.local.json of the project (the index) and the MCP tools list, read, search of the MCP server gcontext (the files)", "call": "read",
+    "off": { "text": "Claude Code gets nothing from the handbook", "more": "No index and no rules of use at the start. The gcontext MCP server stays connected with no tools. No error shows in the session." } },
+  "write": { "text": "Claude Code sends the session after each answer", "via": "via a hook of the plugin: it posts the whole session file to the server",
+    "commandVia": "via a hook in .claude/settings.local.json of the project: it posts the whole session file to the server", "call": "send",
+    "off": { "text": "no session goes to the server", "more": "The server keeps nothing that the hooks of the plugin post. Sessions shows no new session from this agent." } },
+  "mark": { "paths": ["M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4z", "M7 9l3 3-3 3M12.5 15H17"], "hue": 50 },
+  "calls": [
+    { "method": "POST", "address": "/hooks/<name>/<agent>", "does": "gets the index", "kind": "start",
+      "test": "Open a new Claude Code conversation in the project folder, `<project>`.",
+      "help": "Nothing after 1 minute? In Claude Code, `/plugin` must list gcontext as on, and Claude Code must start in `<project>` or a folder in it. The server must answer: `curl -s -o /dev/null -w \"%{http_code}\" <server>/` must give 200. With gcontext connect: connect the project again, `gcontext connect <server> <name>`." },
+    { "method": "POST", "address": "/mcp/<name>/<agent>", "does": "reads a file", "kind": "read",
+      "test": "Open a new Claude Code conversation in `<project>`, and ask: `Read index.md of the handbook with the gcontext tools.`",
+      "help": "Nothing after 1 minute? In Claude Code, `/mcp` must list the server gcontext of the plugin as connected. With gcontext connect: `claude mcp get gcontext` in the project must say Connected." },
+    { "method": "POST", "address": "/records/<name>/<agent>", "does": "sends the session", "kind": "send",
+      "test": "Wait for the answer of Claude. The session arrives 2 seconds later.",
+      "help": "Nothing after 1 minute? `jq` must be installed on the machine of the agent. Then start a new conversation." }
+  ],
+  "steps": [
+    { "title": "Run this in a terminal, in the project folder",
+      "command": "claude plugin install gcontext --marketplace bleak-ai/framework --scope local --config server=<server>",
+      "note": "The plugin is on for this project only. Claude Code keeps the marketplace and the server address in your user settings." },
+    { "title": "Open Claude Code in your project", "note": "The project shows here. Then click Connect.",
+      "list": "/hooks/waiting", "ignore": "/hooks/ignore" }
+  ],
+  "command": "gcontext connect <server> <name>",
+  "commandNote": "No plugin? Use gcontext connect, with gcontext installed on this machine:",
+  "off": "In Claude Code, in the project: /plugin disable gcontext@gcontext. After gcontext connect: gcontext load <name> --off.",
+  "by": "gcontext",
+  "pick": true,
+  "prefix": "/hooks",
+  "registerDefault": true,
+  "sessionType": "claude-code-record",
+  "copy": true,
+  "start": true,
+  "ready": { "ended": "the conversation ended", "compacted": "after compaction", "count": "after 100 new messages" },
+  "commands": [
+    { "name": "connect", "words": 2, "options": ["agent", "label", "project"], "usage": "connect <server> <name>",
+      "about": ["On the machine of the agent, in the project folder: connect the project to the handbook",
+        "on a server. Hooks as curl calls, and the MCP server gcontext. No model call."],
+      "optionsHelp": "connect options: [--agent <id>] [--label <text>] [--project <dir>]. gcontext load <name> --off gives the prior settings back.\nSee manual/advanced/server.md." }
+  ]
+}

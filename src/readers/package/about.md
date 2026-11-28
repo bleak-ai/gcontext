@@ -1,0 +1,1 @@
+This source is one session of an agent, sent by its integration. Its parts are in session order. Each part keeps the origin that the integration gave it. The source can be a conversation, a task, a workflow run, or tool activity.

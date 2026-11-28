@@ -1,0 +1,68 @@
+{
+  "projectId": "2baa1ebb-58b0-44cb-afd1-fdd9966296f7",
+  "pkg": "gcontext-trace-viewer",
+  "globalName": "GcontextUI",
+  "shape": "package",
+  "buildCmd": "./.ds-sync/node_modules/.bin/tailwindcss -i src/style.css -o .design-sync/.cache/tailwind.css && node .design-sync/mark-kind.mjs .design-sync/.cache/tailwind.css",
+  "srcDir": "src/components/ui",
+  "tsconfig": "tsconfig.json",
+  "cssEntry": ".design-sync/.cache/tailwind.css",
+  "extraFonts": [
+    "node_modules/@fontsource-variable/geist/index.css",
+    "node_modules/@fontsource-variable/geist-mono/index.css"
+  ],
+  "entry": ".design-sync/entry.ts",
+  "componentSrcMap": {
+    "Badge": "src/components/ui/badge.tsx",
+    "Button": "src/components/ui/button.tsx",
+    "DropdownMenu": "src/components/ui/dropdown-menu.tsx",
+    "DropdownMenuTrigger": "src/components/ui/dropdown-menu.tsx",
+    "DropdownMenuContent": "src/components/ui/dropdown-menu.tsx",
+    "DropdownMenuItem": "src/components/ui/dropdown-menu.tsx",
+    "DropdownMenuLabel": "src/components/ui/dropdown-menu.tsx",
+    "Input": "src/components/ui/input.tsx",
+    "Popover": "src/components/ui/popover.tsx",
+    "PopoverTrigger": "src/components/ui/popover.tsx",
+    "PopoverAnchor": "src/components/ui/popover.tsx",
+    "PopoverContent": "src/components/ui/popover.tsx",
+    "ScrollArea": "src/components/ui/scroll-area.tsx",
+    "ScrollBar": "src/components/ui/scroll-area.tsx",
+    "Tooltip": "src/components/ui/tooltip.tsx",
+    "TooltipTrigger": "src/components/ui/tooltip.tsx",
+    "TooltipContent": "src/components/ui/tooltip.tsx",
+    "TooltipProvider": "src/components/ui/tooltip.tsx"
+  },
+  "dtsPropsFor": {
+    "Badge": "className?: string; children?: React.ReactNode; /** A status: a 7px dot (size-[7px] rounded-full bg-ok | bg-warn | bg-bad | bg-new) plus a lowercase word. Never a value. */ title?: string;",
+    "Button": "className?: string; children?: React.ReactNode; variant?: \"default\" | \"outline\" | \"ghost\" | \"link\"; size?: \"default\" | \"sm\" | \"xs\" | \"icon\"; asChild?: boolean; disabled?: boolean; type?: \"button\" | \"submit\" | \"reset\"; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; title?: string;",
+    "Input": "className?: string; type?: string; value?: string; defaultValue?: string; placeholder?: string; disabled?: boolean; autoFocus?: boolean; onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;",
+    "DropdownMenu": "children?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; modal?: boolean;",
+    "DropdownMenuTrigger": "children?: React.ReactNode; asChild?: boolean;",
+    "DropdownMenuContent": "className?: string; children?: React.ReactNode; align?: \"start\" | \"center\" | \"end\"; sideOffset?: number; side?: \"top\" | \"right\" | \"bottom\" | \"left\"; ",
+    "DropdownMenuItem": "className?: string; children?: React.ReactNode; disabled?: boolean; onSelect?: (event: Event) => void;",
+    "DropdownMenuLabel": "className?: string; children?: React.ReactNode; ",
+    "Popover": "children?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; modal?: boolean;",
+    "PopoverTrigger": "children?: React.ReactNode; asChild?: boolean;",
+    "PopoverAnchor": "children?: React.ReactNode; asChild?: boolean;",
+    "PopoverContent": "className?: string; children?: React.ReactNode; align?: \"start\" | \"center\" | \"end\"; sideOffset?: number; side?: \"top\" | \"right\" | \"bottom\" | \"left\"; ",
+    "ScrollArea": "className?: string; children?: React.ReactNode; /** Class for the inner viewport. */ viewportClassName?: string;",
+    "ScrollBar": "className?: string; orientation?: \"vertical\" | \"horizontal\";",
+    "Tooltip": "children?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; delayDuration?: number;",
+    "TooltipTrigger": "children?: React.ReactNode; asChild?: boolean;",
+    "TooltipContent": "className?: string; children?: React.ReactNode; sideOffset?: number; side?: \"top\" | \"right\" | \"bottom\" | \"left\"; ",
+    "TooltipProvider": "children?: React.ReactNode; delayDuration?: number;"
+  },
+  "overrides": {
+    "DropdownMenuLabel": {
+      "cardMode": "single",
+      "viewport": "360x220"
+    },
+    "Button": {
+      "cardMode": "column"
+    }
+  },
+  "readmeHeader": ".design-sync/conventions.md",
+  "guidelinesGlob": [
+    "briefs/*.md"
+  ]
+}

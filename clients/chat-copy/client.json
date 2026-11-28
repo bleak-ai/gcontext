@@ -1,0 +1,39 @@
+{
+  "id": "chat-copy",
+  "name": "Chat app, copy and paste",
+  "icon": "💬",
+  "reads": "the handbook, as text",
+  "sends": "a report, by hand",
+  "sentences": "For ChatGPT, Claude, or any chat app. You copy the handbook into a chat. At the end of the chat, you ask for a report, and you paste the report here.",
+  "where": "<label> chats where you paste the handbook",
+  "line": "You bring the handbook in and the report out, by hand.",
+  "read": { "text": "You paste the handbook into the chat", "via": "via copy and paste: the button Copy the handbook", "call": "start",
+    "off": { "text": "the button Copy the handbook gives nothing", "more": "The chat keeps what you pasted before." } },
+  "write": { "text": "You paste the report of the chat here", "via": "via copy and paste: the box Paste the report on this card", "call": "send",
+    "off": { "text": "the server keeps no pasted report", "more": "Sessions shows no new report from this agent." } },
+  "mark": { "paths": ["M4 5h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", "M20 9h0a2 2 0 0 1 2 2v9l-3-2h-6"], "hue": 310 },
+  "calls": [
+    { "method": "GET", "address": "/chat/<name>/<agent>/start", "does": "copies the handbook", "kind": "start",
+      "test": "Click Copy the handbook.",
+      "help": "Nothing after 1 minute? Reload the page, and click Copy the handbook again." },
+    { "method": "POST", "address": "/text/<name>/<agent>", "does": "sends a report", "kind": "send",
+      "test": "Paste any short text in the box Paste the report of the chat on this card, and click Send the report.",
+      "help": "Nothing after 1 minute? The handbook must have no evidence in its settings.json, and the line under Send the report must say Sent." }
+  ],
+  "actions": [
+    { "title": "Copy the handbook", "button": "Copy the handbook", "copy": "/chat/<name>/<agent>/start", "info": "/chat/<name>/<agent>/fit",
+      "note": "Paste it as the first message of a new chat.", "after": "Then talk with the chat as long as you want." },
+    { "title": "At the end, copy the report prompt", "button": "Copy the report prompt", "copy": "/chat/<name>/<agent>/report",
+      "note": "Paste it into the chat. The chat writes a report by the rules of this handbook." },
+    { "title": "Paste the report of the chat", "button": "Send the report", "paste": "/text/<name>/<agent>",
+      "note": "Copy the full answer of the chat, and paste it here.",
+      "warn": { "start": "# The handbook", "text": "This looks like the handbook, not the report. Paste the answer of the chat." } }
+  ],
+  "command": "",
+  "off": "Nothing to turn off. The chat has only the text that you pasted.",
+  "by": "gcontext",
+  "pick": true,
+  "pickFirst": true,
+  "prefix": "/chat",
+  "local": true
+}

@@ -1,0 +1,15 @@
+{
+  "name": "gcontext",
+  "version": "0.4.0",
+  "description": "Connects Claude Code to a gcontext handbook on a server: the index at the start, the gcontext tools to read, and the session after each answer. Install it in each project folder with --scope local, not for the whole machine. The server finds the handbook of each project: connect a project one time on the Agents tab of the handbook.",
+  "author": { "name": "gcontext" },
+  "homepage": "https://github.com/bleak-ai/framework/tree/main/clients/claude-code",
+  "userConfig": {
+    "server": {
+      "type": "string",
+      "title": "gcontext server",
+      "description": "The address of gcontext serve, for example http://localhost:4330.",
+      "required": true
+    }
+  }
+}

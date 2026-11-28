@@ -1,0 +1,1 @@
+Remove a file or a folder of the gcontext handbook {{name}}. path: a file, or a folder with all its files, such as product/old. A folder with no file after the remove goes. It works only for an agent with Change files on.

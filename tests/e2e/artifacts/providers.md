@@ -1,0 +1,65 @@
+# Provider layer proof
+
+Run: `npm run e2e:providers`. A local fake server stands for the Anthropic Messages API and for the OpenRouter chat completions API. No model call, no real network call.
+
+- PASS: With no GCONTEXT_MODEL_PROVIDER the runner is claude.
+- PASS: An unknown provider gives a message that names every runner.
+- PASS: GCONTEXT_MODEL_PROVIDER=anthropic picks the anthropic runner.
+- PASS: anthropic run: POST /v1/messages as a stream.
+- PASS: anthropic run: the system text is the system of the request.
+- PASS: anthropic run: the prompt is the one user message.
+- PASS: anthropic run: sonnet maps to claude-sonnet-5-5.
+- PASS: anthropic run: max_tokens is 64000.
+- PASS: anthropic run: the schema is forced as output_config.format json_schema, strict (additionalProperties false, no $schema, no minLength).
+- PASS: anthropic run: the key goes as Authorization: Bearer, as the SDK sends it, and the request names the API version.
+- PASS: anthropic run: the request has no tools.
+- PASS: anthropic run: the reply gives the answer, the model, and the tokens.
+- PASS: anthropic run: the reply has every field, turns 1, the raw usage.
+- PASS: anthropic runSync: POST /v1/messages as a stream.
+- PASS: anthropic runSync: the system text is the system of the request.
+- PASS: anthropic runSync: the prompt is the one user message.
+- PASS: anthropic runSync: sonnet maps to claude-sonnet-5-5.
+- PASS: anthropic runSync: max_tokens is 64000.
+- PASS: anthropic runSync: the schema is forced as output_config.format json_schema, strict (additionalProperties false, no $schema, no minLength).
+- PASS: anthropic runSync: the key goes as Authorization: Bearer, as the SDK sends it, and the request names the API version.
+- PASS: anthropic runSync: the request has no tools.
+- PASS: anthropic runSync: the reply gives the answer, the model, and the tokens.
+- PASS: anthropic runSync: the reply has every field, turns 1, the raw usage.
+- PASS: anthropic: run and runSync give the same reply.
+- PASS: anthropic: opus maps to claude-opus-5-5, effort goes as output_config.effort, no schema gives no format.
+- PASS: anthropic: a full model ID passes through.
+- PASS: anthropic: GCONTEXT_MODEL_ID replaces the ID and GCONTEXT_MAX_TOKENS sets max_tokens, also in runSync.
+- PASS: anthropic: a request with tools is refused in run and runSync, no request reaches the server.
+- PASS: anthropic: no key is refused with a message that names ANTHROPIC_API_KEY, no request reaches the server.
+- PASS: anthropic: an HTTP 500 gives answer null and the error text, in run and runSync.
+- PASS: anthropic: a max_tokens stop and a refusal give answer null with the reason.
+- PASS: GCONTEXT_MODEL_PROVIDER=openrouter picks the openrouter runner.
+- PASS: openrouter run: POST /chat/completions as a stream.
+- PASS: openrouter run: the system text is the system message, the prompt the user message.
+- PASS: openrouter run: sonnet maps to anthropic/claude-sonnet-5.5.
+- PASS: openrouter run: the schema is forced as response_format json_schema, strict.
+- PASS: openrouter run: the key goes as Authorization: Bearer.
+- PASS: openrouter run: the request has no tools.
+- PASS: openrouter run: the reply gives the answer, the model, and the tokens.
+- PASS: openrouter run: the reply has every field, turns 1, the raw usage.
+- PASS: openrouter runSync: POST /chat/completions as a stream.
+- PASS: openrouter runSync: the system text is the system message, the prompt the user message.
+- PASS: openrouter runSync: sonnet maps to anthropic/claude-sonnet-5.5.
+- PASS: openrouter runSync: the schema is forced as response_format json_schema, strict.
+- PASS: openrouter runSync: the key goes as Authorization: Bearer.
+- PASS: openrouter runSync: the request has no tools.
+- PASS: openrouter runSync: the reply gives the answer, the model, and the tokens.
+- PASS: openrouter runSync: the reply has every field, turns 1, the raw usage.
+- PASS: openrouter: run and runSync give the same reply.
+- PASS: openrouter: a full model ID passes through, no schema gives no response_format, no system gives no system message.
+- PASS: openrouter: GCONTEXT_MODEL_ID replaces the ID.
+- PASS: openrouter: tools and no key are refused, the message names OPENROUTER_API_KEY, no request reaches the server.
+- PASS: openrouter: an HTTP 500 gives answer null and the error text, in run and runSync.
+- PASS: openrouter: a length stop gives answer null with the reason.
+- PASS: The timings of a capture get one call span with the provider, the model, and the tokens.
+- PASS: selectProvider with anthropic: the extraction gets the parsed data, the provider, and the model.
+- PASS: selectProvider with anthropic: the system text goes once, as the system, not in the user prompt.
+- PASS: selectProvider with anthropic: the schema is forced and the prompt still holds it.
+- PASS: The record of the call is done with the reply, and no record holds a key.
+
+59 of 59 checks pass.

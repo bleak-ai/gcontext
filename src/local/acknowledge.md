@@ -1,0 +1,1 @@
+Copy the text between the receipt's marker lines word for word in your first reply. Omit the markers. Add no introduction or summary. Then run `gcontext news-ack {{receipt}}` to record that you showed it.

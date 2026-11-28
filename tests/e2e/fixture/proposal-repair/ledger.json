@@ -1,0 +1,325 @@
+{
+  "next": 200,
+  "files": {},
+  "entries": [
+    {
+      "id": "e1",
+      "file": "product/decisions.md",
+      "section": "The agent starts or continues a task with /gtask, not a manual attach",
+      "fact": "The user does not copy session IDs by hand when starting or continuing a gtasks task.",
+      "span": "The user does not copy session IDs by hand. One command in the session is enough to say what the task is.",
+      "words": [
+        "session ID",
+        "manual attach",
+        "copy",
+        "/gtask",
+        "start task"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e2",
+      "file": "product/decisions.md",
+      "section": "The agent writes the updates, at important points",
+      "fact": "The agent writes the gtasks updates because it has the full context of the work, so its update is the most accurate.",
+      "span": "The agent has the full context of the work, so its update is the most accurate.",
+      "words": [
+        "agent writes updates",
+        "context",
+        "accuracy",
+        "author of updates"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e3",
+      "file": "product/decisions.md",
+      "section": "The agent writes the updates, at important points",
+      "fact": "The agent writes an update when it does an action or when the user asks, not on each step, because too many updates hide the important ones.",
+      "span": "It writes when it does an action or when the user asks, not on each step. Too many updates hide the important ones.",
+      "words": [
+        "update frequency",
+        "when to write",
+        "noise",
+        "important points",
+        "each step"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e4",
+      "file": "product/decisions.md",
+      "section": "gtasks does not own the steps of a task",
+      "fact": "The plan and steps of a task already live in the agent session, the repository, or a tool such as Linear, so a copy in gtasks would become out of date.",
+      "span": "The plan and its steps already live in the agent session, the repository, or a tool such as Linear. A second copy in gtasks becomes out of date.",
+      "words": [
+        "plan",
+        "steps",
+        "Linear",
+        "duplicate",
+        "out of date",
+        "source of truth"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e5",
+      "file": "product/decisions.md",
+      "section": "gtasks does not own the steps of a task",
+      "fact": "gtasks only records what is being done on a task.",
+      "span": "gtasks only records what is being done.",
+      "words": [
+        "records",
+        "scope",
+        "activity log",
+        "what is being done"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e6",
+      "file": "product/decisions.md",
+      "section": "Updates are HTML",
+      "fact": "Plain text from agents is long and hard to scan. A page drawn by the UI from fixed fields, phases, and checklists is clear, and every task looks the same.",
+      "span": "Plain text from agents is long and hard to scan. A page drawn by the UI from fixed fields, phases, and checklists is clear, and every task looks the same.",
+      "words": [
+        "HTML",
+        "plain text",
+        "format",
+        "readability",
+        "visual"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e7",
+      "file": "product/decisions.md",
+      "section": "One user, one machine",
+      "fact": "gtasks is for the author only, which keeps it simple with no accounts and no server to host.",
+      "span": "The tool is for the author only. This keeps it simple: no accounts and no server to host.",
+      "words": [
+        "single user",
+        "local",
+        "no accounts",
+        "no server",
+        "simplicity"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e8",
+      "file": "product/features.md",
+      "section": "/gtask command",
+      "fact": "The user types /gtask with a text in a Claude Code or Codex session, and the text says whether the task is new or a continuation.",
+      "span": "The user types `/gtask \"<text>\"` in a Claude Code or Codex session. The text says if this is a new task (\"I want to start a task to do X and Y\") or a continuation (\"continue the task about X\").",
+      "words": [
+        "/gtask",
+        "command",
+        "Claude Code",
+        "Codex",
+        "new task",
+        "continue"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e9",
+      "file": "product/features.md",
+      "section": "/gtask command",
+      "fact": "For a new task, gtasks creates the task and attaches the session to it.",
+      "span": "For a new task, gtasks creates the task and attaches the session to it.",
+      "words": [
+        "create task",
+        "attach session",
+        "new task"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e10",
+      "file": "product/features.md",
+      "section": "/gtask command",
+      "fact": "For a continuation, the agent finds the existing task and attaches the session to it.",
+      "span": "For a continuation, the agent finds the existing task and attaches the session to it.",
+      "words": [
+        "continue task",
+        "find existing task",
+        "attach session",
+        "resume"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e11",
+      "file": "product/features.md",
+      "section": "Task updates",
+      "fact": "The agent writes an update to the task when it does an action that changes the task, or when the user tells it to.",
+      "span": "The agent writes an update to the task when it does an action that changes the task, or when the user tells it to. Examples of such points:",
+      "words": [
+        "task update",
+        "when to update",
+        "trigger",
+        "user request"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e12",
+      "file": "product/features.md",
+      "section": "Task updates",
+      "fact": "An update point occurs when the agent understands the task, after the first discussion with the user and before the plan.",
+      "span": "The agent understands the task, after the first discussion with the user and before the plan.",
+      "words": [
+        "understanding",
+        "update point",
+        "first discussion",
+        "before plan"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e13",
+      "file": "product/features.md",
+      "section": "Task updates",
+      "fact": "An update point occurs when the plan is done.",
+      "span": "The plan is done.",
+      "words": [
+        "plan done",
+        "update point",
+        "planning complete"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e14",
+      "file": "product/features.md",
+      "section": "Task updates",
+      "fact": "An update point occurs when the implementation is done.",
+      "span": "The implementation is done.",
+      "words": [
+        "implementation done",
+        "update point",
+        "coding complete"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e15",
+      "file": "product/features.md",
+      "section": "Task updates",
+      "fact": "Research and small reads do not need a task update, and subagents write updates for their own work.",
+      "span": "Research and small reads do not need an update. Subagents write updates for their own work.",
+      "words": [
+        "research",
+        "small reads",
+        "subagents",
+        "no update needed"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e16",
+      "file": "product/features.md",
+      "section": "Task updates",
+      "fact": "An update is structured data that the UI draws as a visual page. It explains what happened in a form that is fast to understand.",
+      "span": "An update is structured data that the UI draws as a visual page. It explains what happened in a form that is fast to understand.",
+      "words": [
+        "HTML",
+        "visual",
+        "update format",
+        "quick to understand"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e17",
+      "file": "product/features.md",
+      "section": "Task view",
+      "fact": "The UI shows each task with its updates in order, and highlights new or recent changes with a highlight or different color so the user sees the sequence of events.",
+      "span": "The UI shows each task with its updates in order. New or recent changes have a highlight or a different color, so the user sees the sequence of events.",
+      "words": [
+        "task view",
+        "timeline",
+        "highlight",
+        "color",
+        "recent changes",
+        "order"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e18",
+      "file": "product/features.md",
+      "section": "Task view",
+      "fact": "The exact design of the task view is open because the user will try different views.",
+      "span": "The exact design is open: the user will try different views.",
+      "words": [
+        "design open",
+        "experiment",
+        "views",
+        "UI design"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e19",
+      "file": "product/features.md",
+      "section": "Prompt on selected text",
+      "fact": "In the UI, the user selects a part of the text and writes a prompt about it to the AI.",
+      "span": "In the UI, the user selects a part of the text and writes a prompt about it to the AI.",
+      "words": [
+        "select text",
+        "prompt",
+        "ask AI",
+        "selection",
+        "UI"
+      ],
+      "status": "current"
+    },
+    {
+      "id": "e30",
+      "file": "product/features.md",
+      "section": "/gtask command",
+      "fact": "To find the task, the agent matches by name and description. When more than one task matches, it asks the user.",
+      "span": "To find the task, the agent matches by name and description. When more than one task matches, it asks the user.",
+      "words": [],
+      "status": "current"
+    },
+    {
+      "id": "e31",
+      "file": "product/features.md",
+      "section": "Prompt on selected text",
+      "fact": "The UI copies the prompt together with the selected text, and the user pastes it into the agent session. The UI makes no AI call of its own. The clipboard action is untested in headless Chrome.",
+      "span": "The UI copies the prompt together with the selected text, and the user pastes it into the agent session. The UI makes no AI call of its own. The clipboard action is untested in headless Chrome.",
+      "words": [],
+      "status": "current"
+    },
+    {
+      "id": "e32",
+      "file": "product/decisions.md",
+      "section": "The agent writes the updates, at important points",
+      "fact": "There is no hook-based live activity feed for now. The agent decides when to update.",
+      "span": "There is no hook-based live activity feed for now. The agent decides when to update.",
+      "words": [],
+      "status": "current"
+    },
+    {
+      "id": "e58",
+      "file": "product/decisions.md",
+      "section": "One user, one machine",
+      "fact": "## Minimal text and UI\nThe user wants minimal text and a minimal UI, so summaries stay short.\n## Subagents for gtasks work use Opus 5.5, not Codex\nThe user's global codex-first rule overrides a prompt that does not say otherwise. So a subagent prompt must state explicitly that Codex must not be used.",
+      "span": "## Minimal text and UI\nThe user wants minimal text and a minimal UI, so summaries stay short.\n## Subagents for gtasks work use Opus 5.5, not Codex\nThe user's global codex-first rule overrides a prompt that does not say otherwise. So a subagent prompt must state explicitly that Codex must not be used.",
+      "words": [],
+      "status": "current"
+    },
+    {
+      "id": "e59",
+      "file": "product/features.md",
+      "section": "Prompt on selected text",
+      "fact": "## File path click\nA click on a file path in the UI copies it. There is no open-in-app feature: the terminal app ID is not the editor, so an open command cannot work reliably. This also avoids an open-file endpoint in the UI.",
+      "span": "## File path click\nA click on a file path in the UI copies it. There is no open-in-app feature: the terminal app ID is not the editor, so an open command cannot work reliably. This also avoids an open-file endpoint in the UI.",
+      "words": [],
+      "status": "current"
+    }
+  ]
+}

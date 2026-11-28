@@ -1,0 +1,115 @@
+{
+  "need": [],
+  "operations": [
+    {
+      "op": "new_file",
+      "file": "plans/known-bugs.md",
+      "text": "# Known bugs\n\nFound in the review of the improvement ideas. All open.\n\n- A subagent shares the parent's session ID, so it can use up the one-time dismissal notice.\n- Item numbers are reused after a removal, so a stale check hits the wrong item.\n- A gtask call outside git records the folder name as a repo.\n- `check` cannot reach items of earlier phases.\n- The real-agent E2E step has not run since dismiss was added.\n",
+      "pieces": [
+        "linux-e2e-chrome-setup",
+        "improvement-ideas-ranked-not-built",
+        "hooks-for-status-and-delivery-only",
+        "one-user-one-machine-under-question",
+        "gtasks-do-not-do-list",
+        "known-bugs-from-idea-review",
+        "handbook-drift-features-data"
+      ]
+    },
+    {
+      "op": "add",
+      "id": "e32",
+      "after": "e32",
+      "text": "Open: hooks may be allowed for status and for delivering page answers only. Waking an idle agent with an asyncRewake Stop hook is untested.",
+      "pieces": [
+        "linux-e2e-chrome-setup",
+        "improvement-ideas-ranked-not-built",
+        "hooks-for-status-and-delivery-only",
+        "one-user-one-machine-under-question",
+        "gtasks-do-not-do-list",
+        "known-bugs-from-idea-review",
+        "handbook-drift-features-data"
+      ]
+    },
+    {
+      "op": "add",
+      "id": "e7",
+      "after": "e7",
+      "text": "Under question: the user works on the Mac, on a home server, and from the phone. The page binds to 127.0.0.1 and the store is per machine. Any tailnet page needs a write token and is never public.",
+      "pieces": [
+        "linux-e2e-chrome-setup",
+        "improvement-ideas-ranked-not-built",
+        "hooks-for-status-and-delivery-only",
+        "one-user-one-machine-under-question",
+        "gtasks-do-not-do-list",
+        "known-bugs-from-idea-review",
+        "handbook-drift-features-data"
+      ]
+    },
+    {
+      "op": "add",
+      "file": "product/decisions.md",
+      "text": "## What gtasks must not do\n- No feed of tool calls: the user said \"Very important that we don't create noise\".\n- Hooks never write phases, summaries, or checks: one false check breaks trust in every checkbox.\n- The page writes only the user's own actions.\n- No model call inside gtasks.\n- No public port.\n- No second session board: Orca and the Claude Code agent view already show sessions.",
+      "pieces": [
+        "linux-e2e-chrome-setup",
+        "improvement-ideas-ranked-not-built",
+        "hooks-for-status-and-delivery-only",
+        "one-user-one-machine-under-question",
+        "gtasks-do-not-do-list",
+        "known-bugs-from-idea-review",
+        "handbook-drift-features-data"
+      ]
+    },
+    {
+      "op": "update",
+      "id": "e19",
+      "new_text": "Not in the page now: the user would select a part of the text and write a prompt about it to the AI.",
+      "pieces": [
+        "linux-e2e-chrome-setup",
+        "improvement-ideas-ranked-not-built",
+        "hooks-for-status-and-delivery-only",
+        "one-user-one-machine-under-question",
+        "gtasks-do-not-do-list",
+        "known-bugs-from-idea-review",
+        "handbook-drift-features-data"
+      ]
+    },
+    {
+      "op": "update",
+      "id": "e31",
+      "new_text": "Planned: the UI would copy the prompt together with the selected text, and the user would paste it into the agent session. The UI makes no AI call of its own. The clipboard action is untested in headless Chrome.",
+      "pieces": [
+        "linux-e2e-chrome-setup",
+        "improvement-ideas-ranked-not-built",
+        "hooks-for-status-and-delivery-only",
+        "one-user-one-machine-under-question",
+        "gtasks-do-not-do-list",
+        "known-bugs-from-idea-review",
+        "handbook-drift-features-data"
+      ]
+    },
+    {
+      "op": "update",
+      "file": "product/features.md",
+      "span": "A click on a file path in the UI copies it.",
+      "new_text": "Not in the page now: a click on a file path would copy it.",
+      "pieces": [
+        "linux-e2e-chrome-setup",
+        "improvement-ideas-ranked-not-built",
+        "hooks-for-status-and-delivery-only",
+        "one-user-one-machine-under-question",
+        "gtasks-do-not-do-list",
+        "known-bugs-from-idea-review",
+        "handbook-drift-features-data"
+      ]
+    }
+  ],
+  "pieces": {
+    "linux-e2e-chrome-setup": "New architecture/e2e.md holds the browser choice of run.sh, and new connections/home-server.md holds the Node 24 rule; both are in their indexes.",
+    "improvement-ideas-ranked-not-built": "New plans/ideas.md holds the ranked ideas and the prototype-first step, listed in plans/index.md.",
+    "hooks-for-status-and-delivery-only": "Added an open note after the no-hook-feed fact (e32) that hooks may carry status and page answers only, with the asyncRewake test pending; the never-write rule is in the new do-not-do section.",
+    "one-user-one-machine-under-question": "Added an under-question note after the One user, one machine fact (e7) with the multi-machine use, the 127.0.0.1 binding, and the token rule.",
+    "gtasks-do-not-do-list": "Added a section 'What gtasks must not do' at the end of product/decisions.md with the six rules.",
+    "known-bugs-from-idea-review": "New plans/known-bugs.md lists the five open bugs, listed in plans/index.md.",
+    "handbook-drift-features-data": "Updated e19, e31 and the file path click text to say they are not in the page now, and corrected the checklist line in data.md to say the skill forbids adding items when planning a phase."
+  }
+}

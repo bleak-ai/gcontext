@@ -1,0 +1,97 @@
+{
+  "baseline": [
+    {
+      "files": 10,
+      "bytes": 39000,
+      "scan": {
+        "medianMs": 0.29316699999998264,
+        "p95Ms": 0.3786670000000072
+      },
+      "proposal": {
+        "medianMs": 12.383583000000016,
+        "p95Ms": 13.957166999999998
+      },
+      "indexUnchanged": true,
+      "indexingCalls": 0,
+      "newVectors": 0
+    },
+    {
+      "files": 100,
+      "bytes": 129000,
+      "scan": {
+        "medianMs": 1.6097090000000094,
+        "p95Ms": 2.317208999999991
+      },
+      "proposal": {
+        "medianMs": 48.37087500000001,
+        "p95Ms": 51.81883299999993
+      },
+      "indexUnchanged": true,
+      "indexingCalls": 0,
+      "newVectors": 0
+    },
+    {
+      "files": 1000,
+      "bytes": 1029000,
+      "scan": {
+        "medianMs": 20.072291000000405,
+        "p95Ms": 25.375166000000263
+      },
+      "proposal": {
+        "medianMs": 448.4535000000001,
+        "p95Ms": 487.2679170000001
+      },
+      "indexUnchanged": true,
+      "indexingCalls": 0,
+      "newVectors": 0
+    }
+  ],
+  "current": [
+    {
+      "files": 10,
+      "bytes": 39000,
+      "scan": {
+        "medianMs": 0.34458399999999756,
+        "p95Ms": 0.4797499999999957
+      },
+      "proposal": {
+        "medianMs": 16.24837500000001,
+        "p95Ms": 18.044749999999993
+      },
+      "indexUnchanged": true,
+      "indexingCalls": 0,
+      "newVectors": 0
+    },
+    {
+      "files": 100,
+      "bytes": 129000,
+      "scan": {
+        "medianMs": 1.8219159999999874,
+        "p95Ms": 2.783792000000062
+      },
+      "proposal": {
+        "medianMs": 58.22904200000005,
+        "p95Ms": 60.47250000000008
+      },
+      "indexUnchanged": true,
+      "indexingCalls": 0,
+      "newVectors": 0
+    },
+    {
+      "files": 1000,
+      "bytes": 1029000,
+      "scan": {
+        "medianMs": 20.72320899999977,
+        "p95Ms": 23.260083000000122
+      },
+      "proposal": {
+        "medianMs": 518.8377499999997,
+        "p95Ms": 534.7976249999997
+      },
+      "indexUnchanged": true,
+      "indexingCalls": 0,
+      "newVectors": 0
+    }
+  ],
+  "passed": true
+}

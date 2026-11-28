@@ -1,0 +1,1 @@
+Write a whole file of the gcontext handbook {{name}}: a new file, or the new text of a file. path: a file of the handbook, such as product/index.md. text: the whole text of the file. The folders of a new path are made. It works only for an agent with Change files on.
