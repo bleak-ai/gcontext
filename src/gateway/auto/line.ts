@@ -69,6 +69,6 @@ export function startLine(root: string, name: string): string | undefined {
   if (waits) parts.push(`${plural(waits, "older session")} still to catch up`);
   if (busy) parts.push("a capture runs now");
   if (!parts.length) return undefined;
-  // gcontext with no word opens the first screen of the viewer, which shows the change.
-  return `gcontext: ${parts.map((part, index) => index ? `${part[0]!.toUpperCase()}${part.slice(1)}` : part).join(". ")}.${changed.length ? " See it: gcontext" : ""}`;
+  // The viewer command opens the first screen of the viewer, which shows the change.
+  return `gcontext: ${parts.map((part, index) => index ? `${part[0]!.toUpperCase()}${part.slice(1)}` : part).join(". ")}.${changed.length ? " See it: gcontext viewer" : ""}`;
 }

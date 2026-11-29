@@ -16,6 +16,7 @@ import { BUILD } from "../built.js";
 import { gcontextOnPath } from "./on-path.js";
 import { lockHolder } from "../gateway/state/lock.js";
 import { autoLock } from "../gateway/auto/marks.js";
+import { loginStatus } from "../local/install.js";
 
 type Check = { ok: boolean; label: string; fix?: string };
 const pass = (label: string): Check => ({ ok: true, label });
@@ -52,9 +53,17 @@ function machine(): Check[] {
     checks.push(/"loggedIn"\s*:\s*true/.test(auth.stdout ?? "") ? pass("claude login")
       : fail("claude has no login: the model calls of gcontext use your Claude Code login", "Run claude once and log in."));
   }
+  const codex = version("codex");
+  checks.push(codex ? pass(`codex ${codex}`) : fail("codex is not on the PATH: gcontext captures Codex sessions with it", "Install Codex (npm install -g @openai/codex), then run codex login."));
+  if (codex) {
+    const auth = loginStatus("codex", "codex", process.env, process.cwd());
+    checks.push(auth === true ? pass("codex login")
+      : auth === false ? fail("codex has no login: gcontext uses your Codex login", "Run codex login.")
+      : fail("codex login could not be checked", "Run codex login status, then sign in if needed."));
+  }
   checks.push(command());
   const root = dataDirectory();
-  if (!existsSync(root)) checks.push(pass(`data folder ${root} (missing: gcontext init makes it)`));
+  if (!existsSync(root)) checks.push(pass(`data folder ${root} (missing: setup creates it)`));
   else if (!statSync(root).isDirectory()) checks.push(fail(`data folder ${root} is a file`, "Set GCONTEXT_DATA_DIR to a folder, or move the file aside."));
   else {
     try { accessSync(root, constants.W_OK); checks.push(pass(`data folder ${root}`)); }
@@ -68,7 +77,7 @@ async function handbook(name: string): Promise<Check[]> {
   const checks: Check[] = [];
   let settings: ReturnType<typeof readSettings>;
   try { settings = readSettings(name); checks.push(pass(`settings ${state.settings}`)); }
-  catch (error) { return [fail(`settings: ${(error as Error).message}`, `Edit ${state.settings}, or run gcontext init ${name} again in the folder of the project.`)]; }
+  catch (error) { return [fail(`settings: ${(error as Error).message}`, `Edit ${state.settings}.`)]; }
   for (const [label, file] of [["handbook", state.lock], ["automatic capture", autoLock(state.root)]] as const) {
     const holder = lockHolder(file);
     if (holder) {
@@ -79,9 +88,9 @@ async function handbook(name: string): Promise<Check[]> {
   try {
     const rules = parseRules(readFileSync(state.rules, "utf8"));
     checks.push(pass(`rules ${state.rules}: ${rules.keep.length} keep lines, ${rules.ban.length} drop lines${rules.keep.length ? "" : " (the purpose guides the capture)"}`));
-  } catch (error) { checks.push(fail(`rules: ${(error as Error).message}`, `Fix ${state.rules}, or run gcontext init ${name} again in the folder of the project.`)); }
+  } catch (error) { checks.push(fail(`rules: ${(error as Error).message}`, `Fix ${state.rules}.`)); }
   const folder = settings.handbook;
-  if (!existsSync(folder) || !statSync(folder).isDirectory()) checks.push(fail(`handbook folder ${folder} does not exist`, `Run gcontext init ${name} again in the folder of the project: it writes the starter handbook into a missing folder.`));
+  if (!existsSync(folder) || !statSync(folder).isDirectory()) checks.push(fail(`handbook folder ${folder} does not exist`, `Restore the handbook folder or correct its path in settings.json.`));
   else if (!existsSync(join(folder, "index.md"))) checks.push(fail(`handbook folder ${folder} has no index.md`, `Write ${join(folder, "index.md")}: the root guide of the handbook.`));
   else checks.push(pass(`handbook folder ${folder} with its index.md`));
   const reader = settings.reader;
@@ -121,11 +130,11 @@ async function handbook(name: string): Promise<Check[]> {
   try {
     const ledger = load(paths(name).ledger);
     // The first build is a step that the person starts. Until it ends, a capture of a handbook with content waits.
-    // gcontext init makes it for a handbook of the local version, so there it must exist.
+    // setup creates it for a handbook of the local version, so there it must exist.
     const state = ledger ? "the first build did not finish" : "not built yet";
     checks.push(ledger && ledger.firstBuild !== "open" ? pass(`fact index: ${ledger.entries.length} facts in ${Object.keys(ledger.files).length} files`)
-      : settings.rules !== undefined && settings.factIndex === "code" ? fail(`fact index: ${state}`, `Run gcontext build ${name}. No model call.`)
-      : pass(`fact index: ${state}. Run gcontext build ${name} before the first capture.`));
+      : settings.rules !== undefined && settings.factIndex === "code" ? fail(`fact index: ${state}`, `Build the fact index for ${name} in the viewer. No model call.`)
+      : pass(`fact index: ${state}. Build the fact index for ${name} in the viewer before the first capture.`));
   } catch (error) { checks.push(fail("fact index: corrupt", (error as Error).message)); }
   return checks;
 }
@@ -143,7 +152,7 @@ export async function doctor(): Promise<{ text: string; ok: boolean }> {
     if (!existsSync(state.settings) && !existsSync(state.rules)) {
       // A state folder of an earlier version: config.md and handbook.json.
       if (existsSync(join(state.root, "config.md"))) {
-        const checks = [fail(`${state.root} is a state folder of an earlier version (config.md, handbook.json)`, `In the folder of the project, run: gcontext init ${name} --rules ${join(state.root, "config.md")}`)];
+        const checks = [fail(`${state.root} is a state folder of an earlier version (config.md, handbook.json)`, `Keep a copy of the old rules. Run gcontext setup in the project folder.`)];
         lines.push("", `handbook ${name}`); show(checks); all.push(...checks); count += 1;
       }
       continue;
@@ -154,7 +163,7 @@ export async function doctor(): Promise<{ text: string; ok: boolean }> {
     show(checks);
     all.push(...checks);
   }
-  if (!count) lines.push("", `No handbook in ${root} yet. Run gcontext init in the folder of the project.`);
+  if (!count) lines.push("", `No handbook in ${root} yet. Run gcontext setup in the project folder.`);
   const failed = all.filter((check) => !check.ok).length;
   lines.push("", failed ? `${failed} ${failed === 1 ? "check fails" : "checks fail"}.` : "Every check passes.");
   return { text: `${lines.join("\n")}\n`, ok: !failed };

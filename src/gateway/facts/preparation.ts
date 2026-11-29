@@ -84,8 +84,8 @@ export function needsIndexUpdate(instance: string): boolean {
 export const hasInformation = (handbook: string, files: string[]) =>
   files.some(file => !isIndex(file) && lineRows(readFileSync(join(handbook, file), 'utf8')).some(row => row.information));
 export const firstIndexMessage = (instance: string, ledger?: Ledger) => ledger
-  ? `The first build of the fact index of this handbook did not finish. Build the fact index first: gcontext build ${instance}. The build sends only the calls of the files that are missing. Then capture again.`
-  : `This handbook has no fact index yet. Build the fact index first: gcontext build ${instance}. Then capture again.`;
+  ? `The first build of the fact index of this handbook did not finish. Open the fact index for ${instance} in the viewer and click Build. The build sends only the calls of the files that are missing. Then capture again.`
+  : `This handbook has no fact index yet. Open the fact index for ${instance} in the viewer and click Build. Then capture again.`;
 // The refusal of a capture before any model call, or undefined when a capture can go on. It reads files only.
 export function firstIndexBlock(instance: string): string | undefined {
   const setup = readSetup(instance), ledger = load(paths(instance).ledger);

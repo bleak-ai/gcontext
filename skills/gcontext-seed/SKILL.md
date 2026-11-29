@@ -1,6 +1,6 @@
 ---
 name: gcontext-seed
-description: Set up a new gcontext handbook, from the repository and the Claude memory of a project with code or from the answers of the user for a new project. Use after `gcontext init`, when the handbook has only its starter guides.
+description: Set up a new gcontext handbook, from the repository and the Claude memory of a project with code or from the answers of the user for a new project. Use with older local handbooks, when the handbook has only its starter guides.
 ---
 
 # Set up a new handbook
@@ -36,14 +36,14 @@ Do the task of the user. Do not write in the handbook. Do not change the gcontex
    - A plan is in `plans/`, not in the files of built behavior.
 8. Fill the `{{...}}` blank of the root `index.md` with one sentence about the project. Make this your last write in the handbook. While the root `index.md` holds the blank, gcontext lets your writes through. After this write, gcontext asks the user before each write into the handbook.
 9. Remove the setup line from the gcontext block of `AGENTS.md` if the project has one, and of `CLAUDE.md` if it still has an old block. The line starts with `This handbook is new. Before the first task, offer the user to set it up`. Remove only that line. Keep the `<!-- gcontext:begin -->` and `<!-- gcontext:end -->` markers and every other line of the block.
-10. Offer the last sessions, if `gcontext seed-input` names commands for them. Say how many sessions it offers, and the count of model calls that it prints. Show the commands. Do not run them, and do not start a capture in another way: the person runs them, or asks you to run them. gcontext starts none of them by itself. An older handbook, with its rules in `~/.gcontext/<name>/`, needs `gcontext build <name>` before them. If it names no command, leave this step out.
+10. Offer the last sessions, if `gcontext seed-input` names commands for them. Say how many sessions it offers, and the count of model calls that it prints. Describe the sessions. If the person agrees, run the listed commands for the sessions they chose. gcontext starts none of them by itself. An older handbook, with its rules in `~/.gcontext/<name>/`, needs `gcontext build <name>` before them. If it names no command, leave this step out.
 11. Print the result:
    - The tree of the handbook: each folder and each file, with a few words on what it holds.
    - The memory lines that you dropped, each with its ID, its text, and the reason in a few words. Group lines with the same reason. If you dropped none, say so.
 
-   Run `gcontext` one time: it shows the handbook in the browser, or prints its address. Ask the person to read the files and change what is wrong. Tell them the next step:
-   - The rules are in the handbook folder: no step. Each session is captured when it ends, and `gcontext` shows what it changed.
-   - An older handbook, with its rules in `~/.gcontext/<name>/`: build the fact index once with `gcontext build <name>`, then `gcontext viewer`. A capture waits for the first build of the fact index.
+   Give the person the viewer command, `gcontext viewer`. Ask the person to read the files and change what is wrong. Tell them the next step:
+   - The rules are in the handbook folder: no step. Each session is captured when it ends, and `gcontext log` shows what it changed.
+   - An older handbook, with its rules in `~/.gcontext/<name>/`: offer to build the fact index once. If the person agrees, run `gcontext build <name>` yourself. A capture waits for the first build of the fact index.
 12. If the user gave you a task before the setup, do it now.
 
 ## The way for a project with code

@@ -1,1 +1,1 @@
-gcontext reads this session when it ends and adds to the handbook what its rules ask for. The change is accepted by itself: the user sees it with `gcontext`, and `gcontext undo` takes the last change back.
+gcontext reads this session when it ends and adds to the handbook what its rules ask for. The change is accepted by itself: the user sees it with `gcontext viewer`, and `gcontext undo` takes the last change back.

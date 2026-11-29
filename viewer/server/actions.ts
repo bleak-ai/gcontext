@@ -58,7 +58,7 @@ import { rowAgent, sendersOf, type Senders } from "./senders.js";
 
 // The viewer works on handbooks only: a state folder of the data directory with a settings.json and a rules.md. Any
 // other folder of the data directory is not listed, and its data stays as it is.
-const NO_HANDBOOK = "This handbook has no settings.json. Run gcontext init in the folder of the project.";
+const NO_HANDBOOK = "This handbook has no settings.json. Run gcontext setup in the project folder.";
 const handbookOf = (instance: string): Setup | null => (existsSync(handbookPaths(instance).setup) ? readSetup(instance) : null);
 const handbookOrThrow = (instance: string): Setup => { const setup = handbookOf(instance); if (!setup) throw new Error(NO_HANDBOOK); return setup; };
 

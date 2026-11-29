@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { embed } from "../gateway/facts/embeddings.js";
 import { diagnostics } from "./events.js";
-import { binary, gui, hosts, type Install, label, launch, receipt, verify } from "./install.js";
+import { agentName, authStatus, binary, gui, hosts, type Install, label, launch, receipt, verify } from "./install.js";
 import { json, local, type Project, registration } from "./registry.js";
 import { messages } from "./messages.js";
 const say = messages(new URL("./messages.md", import.meta.url));
@@ -27,7 +27,9 @@ export async function localDoctor(p: Project) {
       continue;
     }
     if (binary(host) !== file) throw Error(say("setup-program-moved", { file }));
-    rows.push(host + ": " + file);
+    rows.push(agentName(host) + ": " + file);
+    const signedIn = authStatus(host, inst);
+    rows.push(agentName(host) + (signedIn === true ? " is signed in." : signedIn === false ? " is not signed in." : " sign-in status is unknown."));
   }
   const test = embed(
     [{

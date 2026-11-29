@@ -131,7 +131,7 @@ export function stepsFor(reader: string): Step[] {
   return [
     {
       id: "setup", name: "Setup", once: true,
-      does: "Once, at gcontext init. A new handbook starts from these texts.",
+      does: "When you create a handbook in the viewer. A new handbook starts from these texts.",
       reads: [["The project"]], result: ["rules.md", "The starter handbook"],
       calls: ["No model call.", "A change here reaches new handbooks only."],
       doc: { text: TEXTS.rulesTemplate, slots: { name: { label: "the handbook name", kind: "data" } } },

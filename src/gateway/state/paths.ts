@@ -100,7 +100,7 @@ export const savedCaptureId = (saved: string): string => saved.startsWith("..") 
 // until its agent saves the rules.
 export function existingInstance(instance: string): InstancePaths {
   const paths = instancePaths(instance);
-  if (!existsSync(paths.rules) && !existsSync(paths.settings)) throw new Error(`No handbook ${instance} in ${dataDirectory()}. Run gcontext init ${instance} in the folder of the project.`);
+  if (!existsSync(paths.rules) && !existsSync(paths.settings)) throw new Error(`No handbook ${instance} in ${dataDirectory()}. Run gcontext setup in the project folder.`);
   return paths;
 }
 

@@ -84,7 +84,7 @@ export const ignoreSince = (): void => { sinceIgnored = true; };
 // error names the file and the field.
 export function readSettings(name: string): Settings {
   const file = settingsFile(name);
-  if (!existsSync(file)) throw new Error(`The handbook ${name} has no settings.json (${file}). Run gcontext init ${name} in the folder of the project.`);
+  if (!existsSync(file)) throw new Error(`The handbook ${name} has no settings.json (${file}). Run gcontext setup in the project folder.`);
   let raw: unknown;
   try { raw = JSON.parse(readFileSync(file, "utf8")); }
   catch (error) { throw new Error(`${file} is not JSON: ${(error as Error).message}`); }

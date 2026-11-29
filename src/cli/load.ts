@@ -218,7 +218,7 @@ With no name: the handbook of this folder.
 
 --on installs the Claude Code project hooks of the handbook. The start hook gives the agent the root guide and the
 rules of use. The guard asks you before a file tool writes into the handbook. Start a new conversation after setup.
-gcontext init runs --on for a Claude Code handbook.
+Use gcontext on to resume capture and loading.
 --status-line also shows the handbook reads in the status line of Claude Code. Without it, the status line does not change.
 --preview describes the setup without writing. --check checks the project installation.
 --show prints the full saved read tree. --details adds exact line ranges.

@@ -107,3 +107,14 @@ function browser(page: string): void {
   child.on("error", () => { /* No program opens a page: the address is printed. */ });
   child.unref();
 }
+
+// The address of a viewer that already runs for this data folder. This never starts one.
+export async function runningViewerAddress(): Promise<string | undefined> {
+  const { address } = await import("../local/door-address.js");
+  const root = dataDirectory();
+  if (!existsSync(root)) return undefined;
+  let data: string;
+  try { data = realpathSync(root); } catch { return undefined; }
+  const known = readViewerFile(data);
+  return known && await answers(known.port, data) ? address(known.port) : undefined;
+}

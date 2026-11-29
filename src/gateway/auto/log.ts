@@ -50,7 +50,7 @@ function captureEntry(instance: string, dir: string, records: Map<string, Change
     : record?.undone ? "undone"
     // The words of the start line (line.ts). A review can mark every part Bad: then the proposal changed files, and Accept none.
     : link?.status === "accepted" ? (named.length ? "accepted" : link.changed ? "accepted, nothing written" : "nothing new for the handbook")
-    : link?.status === "proposed" ? `waits for Accept: gcontext accept ${instance} ${id}`
+    : link?.status === "proposed" ? "waits for review in the viewer"
     : link?.status === "rejected" ? "rejected"
     : link?.status === "no-change" ? `no change${link.stopReason && !technical.test(link.stopReason) ? ": " + line(link.stopReason) : ""}`
     : link?.status === "failed" ? `failed: ${reason(link.error ?? "no reason")}`

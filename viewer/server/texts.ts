@@ -49,7 +49,7 @@ function filesOf(folder: string, base = folder): string[] {
 // ---------- gcontext ----------
 
 const CAPTURE = "A change reaches every handbook at its next capture.";
-const TEMPLATE = { readBy: "Copied once into each new handbook by gcontext init.", reaches: "A change reaches new handbooks only. A handbook that exists does not change." };
+const TEMPLATE = { readBy: "Copied once into each new handbook for older local handbooks.", reaches: "A change reaches new handbooks only. A handbook that exists does not change." };
 const UNUSED = { readBy: "Read by no call today.", reaches: "A change reaches no handbook today." };
 const GROUPED = { readBy: "Read by the model in every capture of a handbook with grouped true, the default.", reaches: "A change reaches every such handbook at its next capture." };
 const BUILD = { readBy: "Read by the model in every build of the fact index of every handbook.", reaches: "A change reaches every handbook at its next build." };
@@ -137,7 +137,7 @@ const PROMPTS: [string, string, string, { readBy: string; reaches: string }, str
   // The two load texts as files, with their blanks, for How it works of the Rules page. The entry load-block below is the
   // filled block.
   ["load-block-file", "Load block: the file", "src/cli/load-block.md",
-    { readBy: "Written into AGENTS.md of the project by gcontext init, for Codex. For a package handbook, also into CLAUDE.md.", reaches: "A change reaches the next init only." }],
+    { readBy: "Written into AGENTS.md of the project for older local handbooks, for Codex. For a package handbook, also into CLAUDE.md.", reaches: "A change reaches new handbooks only." }],
   ["load-setup-line", "Setup line", "src/cli/load-setup.md",
     { readBy: "Read by the agent of the project while the handbook is new: in the load block, and in the start text through setup.md.",
       reaches: "The AGENTS.md block at the next init; the start text at the next session." }],
@@ -173,7 +173,7 @@ export async function gcontextTexts(): Promise<TextEntry[]> {
       at("src/readers/claude-code/load/guard.md")),
     Promise.resolve<TextEntry>({ id: "load-block", title: "Load block", path: at("src/cli/load-block.md"), kind: "markdown",
       text: loadBlock("<handbook folder>", false, at("skills/gcontext-seed/SKILL.md")),
-      readBy: "Written into AGENTS.md of the project by gcontext init, for Codex. For a package handbook, also into CLAUDE.md.", reaches: "A change reaches the next init only.",
+      readBy: "Written into AGENTS.md of the project for older local handbooks, for Codex. For a package handbook, also into CLAUDE.md.", reaches: "A change reaches new handbooks only.",
       group: GCONTEXT_GROUPS.setup,
       note: "loadBlock() of src/cli/init.ts fills this file. A Claude Code handbook gets no CLAUDE.md block: the start hook loads it. When the handbook is inside the project, the path is relative to the project, for example handbook/index.md. The last line is the setup line of src/cli/load-setup.md: init writes it only while the root index.md of the handbook holds a {{...}} blank, and the seed skill removes it." }),
   ]);

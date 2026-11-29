@@ -24,7 +24,7 @@ export function handbooksHere(folder = process.cwd()): string[] {
 
 export function handbookHere(folder = process.cwd()): string {
   const near = handbooksHere(folder);
-  if (!near.length) throw new Error(`No handbook for this folder (${realpathSync(folder)}). Run gcontext init in the folder of the project. gcontext list shows the handbooks: their commands take the name.`);
+  if (!near.length) throw new Error(`No handbook for this folder (${realpathSync(folder)}). Run gcontext setup in the project folder.`);
   if (near.length > 1) throw new Error(`This folder has ${near.length} handbooks: ${near.join(" and ")}. Give the name, for example: gcontext log ${near[0]}`);
   return near[0]!;
 }

@@ -3,7 +3,7 @@
 You are setting up gcontext for the person in this chat, in the repository where they asked. gcontext tells you each step. You need this page only once.
 
 1. Check that the command exists: `gcontext --version`. If it does not, run `npm install -g @bleak-ai/gcontext` and check again.
-2. Run `gcontext setup` in the repository and do what its output says.
+2. Run `gcontext setup` in the repository and follow its output. If you just installed the package in step 1, use `GCONTEXT_JUST_INSTALLED=1 gcontext setup` for this first run.
 
 Every gcontext command prints up to two parts:
 

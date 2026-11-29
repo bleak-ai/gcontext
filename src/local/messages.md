@@ -341,3 +341,139 @@ Added to your handbook since your last session:
 ## recent-left
 
 {{n}} left out
+
+## help-main
+Usage: gcontext <command> [options]
+
+  setup                                      Set up gcontext in this project.
+  log [<name>]                               Show what captures changed.
+  undo [<name>]                              Take a handbook change back.
+  on [<name>]                                Resume capture and loading for Claude Code and Codex.
+  off [<name>]                               Stop capture and loading for Claude Code and Codex.
+  doctor                                     Check the setup on this machine.
+  uninstall [--dry-run]                      Take gcontext off this Mac.
+  viewer [--port <n>]                        Open the viewer.
+  remember [<name>] --file <path> <line>     Add one line to the handbook.
+  version                                    Show the installed version.
+
+Server:
+  serve [--port <n>]                         Serve handbooks and the viewer.
+  connect <server> <name>                    Connect this project to a handbook on a server.
+
+gcontext <command> --help shows one command.
+
+## help-setup
+Usage: gcontext setup [yes|check|stop]
+
+Set up or continue gcontext in this project. The command prints the next action.
+
+No model call until setup tests the signed-in agents after yes.
+
+## help-log
+Usage: gcontext log [<name>]
+
+Show the last 10 captures, or one capture by ID.
+
+  --all            Show every capture.
+  --capture <id>   Show one capture.
+
+No model call.
+
+## help-undo
+Usage: gcontext undo [<name>]
+
+Take the newest handbook change back. The session stays captured.
+
+  --change <id>   Take one named change back.
+
+No model call.
+
+## help-on
+Usage: gcontext on [<name>] [--status-line]
+
+Resume session capture and handbook loading for this project in Claude Code and Codex.
+Sessions from the time gcontext was off are not captured.
+
+  --status-line   Install the status line for an older local Claude Code handbook.
+
+No model call.
+
+## help-off
+Usage: gcontext off [<name>]
+
+Stop session capture and handbook loading for this project in Claude Code and Codex.
+The handbook and saved state stay in place.
+
+No model call.
+
+## help-doctor
+Usage: gcontext doctor
+
+Check the helper, data folder, handbook, local text comparison, and the installed and signed-in state of Claude Code and Codex.
+The checks do not make a model call.
+
+## help-uninstall
+Usage: gcontext uninstall [--dry-run]
+
+Move gcontext's helper, user rules, hooks, and local state to a recoverable folder.
+Registered project handbooks stay unless you reset them with --with-handbook first.
+
+  --dry-run   Show what would move.
+
+No model call.
+
+## help-viewer
+Usage: gcontext viewer [--port <n>]
+
+Start the viewer on 127.0.0.1 and open it in the browser. Ctrl-C stops it.
+
+  --port <n>   Use this port. The default is 4320.
+
+No model call.
+
+## help-remember
+Usage: gcontext remember [<name>] --file <path> <line>
+
+Add one line to a Markdown file in the handbook. gcontext undo takes it back.
+
+  --file <path>   The path inside the handbook.
+
+No model call.
+
+## help-version
+Usage: gcontext version
+
+Show the installed gcontext version.
+
+No model call.
+
+## help-reset
+Usage: gcontext reset --project <root> [options]
+
+Move the selected project's gcontext state to a recoverable folder.
+
+  --project <root>       The project root.
+  --with-handbook        Also move the handbook made by setup.
+  --machine-if-unused    Also remove the helper and user rules when no other project uses them.
+  --dry-run              Show what would move.
+
+No model call.
+
+## help-restore
+Usage: gcontext restore <manifest>
+
+Restore the files named by a restore.json manifest that reset or uninstall printed.
+
+No model call.
+
+## help-serve
+Usage: gcontext serve [--port <n>]
+
+Run the viewer and agent routes on 127.0.0.1.
+
+  --port <n>   Use this port. The default is 4320.
+
+No model call unless a capture asks for one.
+
+## project-switch
+Capture and handbook loading are {{state}} for Claude Code and Codex in {{project}}.

@@ -99,7 +99,7 @@ export async function seedInput(name: string): Promise<string> {
     : session.before ? "from before the handbook: not captured by itself"
     : byItself ? "gcontext captures it by itself at the next start of Claude Code" : "not captured";
   const rows = sessions.map((session) => `- ${when(session.startedAt)}  ${safeLabel(session.title ?? "(no title)")}\n  ${safeLabel(session.session)}, ${says(session)}`);
-  if (unread) rows.push(`- ${plural(unread, "newer record")} ${unread === 1 ? "does" : "do"} not read. See: gcontext inbox ${name} --before-since`);
+  if (unread) rows.push(`- ${plural(unread, "newer record")} ${unread === 1 ? "does" : "do"} not read. Open Sessions in the viewer.`);
   const mode = captureMode(settings, false).mode, calls = callsOf(mode);
   const block = offered.length ? firstIndexBlock(name) : undefined;
   return TEXT({
@@ -107,7 +107,7 @@ export async function seedInput(name: string): Promise<string> {
     rules: `${safeLabel(state.rules)}${existsSync(state.rules) ? "" : " (not there yet)"}`,
     documents: documents(project, handbook),
     memory: memory(memoryFolder),
-    sessions: rows.length ? rows.join("\n") : settings.reader.name === "claude-code" ? "None." : `None: this handbook reads session packages. See: gcontext inbox ${name}`,
+    sessions: rows.length ? rows.join("\n") : settings.reader.name === "claude-code" ? "None." : `None: this handbook reads session packages. Open Sessions in the viewer.`,
     offer: offered.length ? OFFER({
       each: `about ${plural(calls.claude, "model call")}${calls.jev ? " and some Jev calls" : ""}`,
       total: `about ${plural(calls.claude * offered.length, "model call")} for ${plural(offered.length, "session")}`,

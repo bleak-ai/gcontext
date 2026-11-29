@@ -109,7 +109,7 @@ function Instances() {
           sub={<p className="text-muted-foreground">Select a handbook to capture a session or to review a proposal.</p>} />
         {!data ? <Loading error={error} inline /> : (
           <Rows data={{ "data-instances": "" }}>
-            {!data.listed.length && <Empty>No handbook yet. Run gcontext init in the folder of the project.</Empty>}
+            {!data.listed.length && <Empty>No handbook yet. Run gcontext setup in the project folder.</Empty>}
             {data.listed.map((item) => <InstanceRow key={item.instance.name} item={item} home={data.home} />)}
           </Rows>
         )}

@@ -78,9 +78,12 @@ export function neutralCwd() {
 }
 export function authStatus(host: Host, inst: Install, ordinary = false) {
   const entry = inst.agents[host]!;
+  return loginStatus(host, entry, ordinary ? process.env : loginEnvironment([entry], inst.environment), ordinary ? process.cwd() : neutralCwd());
+}
+export function loginStatus(host: Host, entry: string, env: NodeJS.ProcessEnv, cwd: string) {
   const r = spawnSync(entry, host === "claude" ? ["auth", "status"] : ["login", "status"], {
-    env: ordinary ? process.env : loginEnvironment([entry], inst.environment),
-    cwd: ordinary ? process.cwd() : neutralCwd(),
+    env,
+    cwd,
     timeout: 8000,
     maxBuffer: 32768,
     encoding: "utf8",

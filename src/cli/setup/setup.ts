@@ -67,13 +67,14 @@ function folder(root: string) {
 function start(root: string, files: Files, mode: Project["mode"]) {
   const { docCount } = counts(files);
   const size = files.docs.reduce((n, d) => n + (d.note ? 0 : d.words), 0);
-  const duration = say("duration").split("\n")[size < 10000 ? 0 : size <= 60000 ? 1 : 2];
+  const duration = say("duration");
+  const installation = say(process.env.GCONTEXT_JUST_INSTALLED === "1" ? "just-installed" : "already-installed");
   const agent = agentName(host());
   const hint = ["Documents", "Desktop", "Downloads"].includes(folder(root))
     ? " " + say("folderHint", { folder: folder(root) })
     : "";
   return output(
-    mode === "connect" ? say("start-connect", { agent }) : say("start", { agent, docCount, words: number(size), duration }),
+    mode === "connect" ? say("start-connect", { agent, installation }) : say("start", { agent, installation, docCount, words: number(size), duration }),
     say("start-next", { folderHint: hint }),
   );
 }
@@ -236,18 +237,9 @@ export async function setup(args: string[]) {
 export async function setupCLI(words: string[]) {
   const [command, sub] = words;
   const say = messages(new URL("../../local/messages.md", import.meta.url));
-  if (words.includes("--help") || words.includes("-h")) {
-    const usage: Record<string, string> = {
-      reset: "reset --project <root> [--with-handbook] [--machine-if-unused] [--dry-run]",
-      restore: "restore <manifest>",
-      uninstall: "uninstall [--dry-run]",
-    };
-    return "Usage: gcontext " + (usage[command!] ?? command);
-  }
-  if (command === "guide" && words.length !== 1 || command === "restore" && words.length !== 2) {
+  if (command === "restore" && words.length !== 2) {
     throw new DisplayError(say("check-the-command-with-help"));
   }
-  if (command === "guide") return readFileSync(new URL("./guide.md", import.meta.url), "utf8");
   if (command === "restore" && sub) {
     plain(local());
     mkdirSync(local(), { recursive: true, mode: 0o700 });

@@ -1,7 +1,7 @@
 ## start
 **gcontext setup · step 1 of 5 · Start**
 
-I installed gcontext with `npm install -g @bleak-ai/gcontext`.
+{{installation}}
 
 gcontext keeps this project's knowledge in one place: a `handbook/` folder in this repo. I'll build it now from your existing docs. After that, gcontext adds what matters from each finished session, so you don't have to keep docs up to date by hand.
 
@@ -18,7 +18,7 @@ Reply **yes** to start.
 ## start-connect
 **gcontext setup · Start**
 
-I installed gcontext with `npm install -g @bleak-ai/gcontext`.
+{{installation}}
 
 This repo already has a gcontext handbook in `handbook/`. I'll connect this Mac to it. I will not change the handbook.
 
@@ -185,8 +185,6 @@ Setup did not start. Nothing was installed and nothing changed.
 macOS may ask to let "node" open your {{folder}} folder: click Allow.
 ## duration
 This takes 5 to 20 minutes, depending on the size of the repo.
-This takes 5 to 20 minutes, depending on the size of the repo.
-This takes 5 to 20 minutes, depending on the size of the repo.
 ## test
 Test with {{name}}: {{result}}.
 ## absent
@@ -304,3 +302,8 @@ macOS did not let the helper open this project folder.
 Check that you can create a file in `{{path}}`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on "node". Then reply **retry**.
 ## resume
 You are continuing a setup that was interrupted. Do not start again. First read handbook/references/setup-report.md: a row with a kind is done. Read only the files whose rows are empty, write their pages, fill their rows. If every row is filled, go to step 5.
+
+## just-installed
+I installed gcontext with `npm install -g @bleak-ai/gcontext`.
+## already-installed
+gcontext is already installed. Its install command is `npm install -g @bleak-ai/gcontext`.
