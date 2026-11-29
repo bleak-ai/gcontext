@@ -33,6 +33,64 @@ if (stdin.startsWith('{')) {
     process.stdout.write(JSON.stringify({ result: JSON.stringify({ questions }) }));
     process.exit(0);
   }
+  // The AI question generator: a read-only agent run in a folder of saved files. The first run misses the
+  // system question and invents one quote, so the set checks must start exactly one repair run.
+  if (task.task === 'context-health-map-questions-v2') {
+    const base = { part: 'Releases', work: 'Ship a release', otherSources: [], outdated: '', inContext: true, need: 'A wrong branch ships broken code.', searched: [], conflict: '' };
+    const corrections = task.sessions.corrections.map((c, n) => ({ n, outcome: 'question', question: 2 }));
+    const reply = task.problems ? {
+      drop: [],
+      add: [{ ...base, kind: 'system', question: 'What does the release pipeline hold?', answer: 'A stable branch.', points: ['stable branch'],
+        quote: 'Publish from the stable branch.', source: 'docs/publishing.md' },
+        { ...base, kind: 'system', question: 'Which branches exist for releases?', answer: 'A stable branch.', points: ['stable branch'],
+          quote: 'Publish from the stable branch.', source: 'docs/publishing.md' }],
+      corrections
+    } : {
+      parts: ['Releases'],
+      questions: [
+        { ...base, kind: 'overview', question: 'What are the main parts of the docs?', answer: 'Publishing and old notes.', points: ['publishing'],
+          quote: 'The handbook has a publishing guide', source: 'docs/index.md' },
+        { ...base, kind: 'how', question: 'How do we ship a release?', answer: 'From the stable branch.', points: ['stable branch'],
+          quote: 'Publish from the stable branch.', source: 'docs/publishing.md' },
+        { ...base, kind: 'rule', question: 'How should prototypes be shared?', answer: 'As a file path.', points: ['file path'],
+          quote: 'give me the full path', source: '', inContext: false },
+        { ...base, kind: 'why', question: 'Why do we publish on Fridays?', answer: 'Invented.', points: ['Friday'],
+          quote: 'We publish on Fridays.', source: 'docs/publishing.md' }
+      ],
+      corrections: []
+    };
+    process.stdout.write(JSON.stringify({ result: `Here is the set.\n${JSON.stringify(reply)}`, total_cost_usd: 0.5, num_turns: 3, modelUsage: { 'fixture-opus': {} } }));
+    process.exit(0);
+  }
+  // The judged benchmark. The question text picks the behaviour of the agent.
+  if (task.task === 'context-health-map-benchmark-v2') {
+    const seen = [...task.startFiles, ...task.history.map(step => step.observation)];
+    const read = file => seen.find(part => part.path === file && part.text);
+    const plan = {
+      'Fixture judged: complete': ['docs/publishing.md', 'From the stable branch.', 'Publish from the stable branch.'],
+      'Fixture judged: other file': ['docs/history/old.md', 'From the stable branch.', 'We also published from the stable branch.'],
+      'Fixture judged: outdated': ['docs/history/old.md', 'OUTDATED: from the main branch.', 'Long ago we published from main.'],
+      'Fixture judged: bad judge': ['docs/publishing.md', 'BADJUDGE', 'Publish from the stable branch.'],
+      'Fixture judged: unread quote': [null, 'From the stable branch.', 'Publish from the stable branch.'],
+      'Fixture judged: gap': [null, '', '']
+    }[task.question];
+    const [file, answer, quote] = plan;
+    let action;
+    if (!file) action = { action: 'answer', answer, quote, source: answer ? 'docs/publishing.md' : '' };
+    else if (read(file)) action = { action: 'answer', answer, quote, source: file };
+    else if (file === 'docs/publishing.md' && !read('docs/index.md')) action = { action: 'read', path: 'docs/index.md' };
+    else action = { action: 'read', path: file };
+    process.stdout.write(JSON.stringify({ result: JSON.stringify(action), modelUsage: { 'fixture-sonnet': {} } }));
+    process.exit(0);
+  }
+  if (task.task === 'context-health-map-judge-v1') {
+    const n = task.reference.points.length;
+    const verdict = task.given.answer.includes('BADJUDGE') ? { points: [] }
+      : { points: Array(n).fill(!task.given.answer.includes('OUTDATED')), contradicts: false,
+        outdated: task.given.answer.includes('OUTDATED'), supported: true, reason: 'fixture' };
+    process.stdout.write(JSON.stringify({ result: JSON.stringify(verdict), modelUsage: { 'fixture-sonnet': {} } }));
+    process.exit(0);
+  }
   if (task.task === 'context-health-map-benchmark-v1') {
     if (control.failBenchmark) process.exit(1);
     const file = 'docs/publishing.md';

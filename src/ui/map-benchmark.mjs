@@ -4,8 +4,11 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PARENT_ENV } from '../intents.mjs';
+import { judgeAnswer } from './map-judge.mjs';
 
 export const BENCHMARK_METHOD = 'context-health-map-benchmark-v1';
+// Questions with grading "judge" (AI-made why, how and process questions) take an open answer and a judge.
+export const JUDGED_METHOD = 'context-health-map-benchmark-v2';
 const MAX_LOOKUPS = 6;
 const CHUNK_SIZE = 6000;
 const START_BUDGET = 16000;
@@ -20,6 +23,20 @@ Respond with a single JSON object. Choose exactly one action:
 {"action":"answer","answer":"the shortest exact quote that answers the question","source":"relative/path"}
 Choose a quote that answers the whole question. Copy it from the visible text of one document. Give an empty source and answer if the documents do not answer the question. When remainingLookups reaches zero, answer with the evidence you already have.`;
 
+const JUDGED_INSTRUCTIONS = INSTRUCTIONS.replace(
+  '{"action":"answer","answer":"the shortest exact quote that answers the question","source":"relative/path"}\nChoose a quote that answers the whole question. Copy it from the visible text of one document.',
+  '{"action":"answer","answer":"the answer in 1 to 4 sentences, in your own words","quote":"1 to 3 sentences copied exactly from one document that support the answer","source":"relative/path"}\nAnswer the whole question. Copy the quote from the visible text of one document, character for character.');
+
+// Where the path of a read came from: text the agent read before (a link or mention), a search result, or neither.
+function routeOf(target, startFiles, history) {
+  const name = path.posix.basename(target);
+  const texts = [...startFiles, ...history.map(h => h.observation)].filter(o => o?.text);
+  if (texts.some(o => o.text.includes(target) || o.text.includes(name))) return 'link';
+  if (history.some(h => h.observation?.matches?.some(m => m.path === target))) return 'search';
+  return 'guess';
+}
+const plainText = text => normalized(text.replace(/[*_`]/g, ''));
+
 function parseReply(output) {
   const envelope = JSON.parse(output);
   if (envelope.is_error || typeof envelope.result !== 'string') throw new Error('Claude could not complete this question.');
@@ -30,16 +47,17 @@ function parseReply(output) {
   return { action, resolvedModel: models.length === 1 ? models[0] : null };
 }
 
-export function requestMapModel({ model, input, signal, instructions, onModel }) {
+// tools, cwd, extraArgs and parse are for the question generator, a read-only agent run over a folder of saved files.
+export function requestMapModel({ model, input, signal, instructions, onModel, tools = [''], cwd = tmpdir(), extraArgs = [], parse = parseReply }) {
   signal.throwIfAborted();
   const bin = process.env.CONTEXT_HEALTH_CLAUDE_BIN || 'claude';
   const env = { ...process.env };
   for (const name of PARENT_ENV) delete env[name];
-  const args = ['-p', '--model', model, '--output-format', 'json', '--safe-mode', '--tools', '',
+  const args = ['-p', '--model', model, '--output-format', 'json', '--safe-mode', '--tools', ...tools, ...extraArgs,
     '--no-session-persistence', '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config', '--system-prompt', instructions];
   return new Promise((resolve, reject) => {
     const child = spawn(bin.includes('/') ? path.resolve(bin) : bin, args,
-      { cwd: tmpdir(), env, signal, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'pipe'] });
+      { cwd, env, signal, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'pipe'] });
     if (onModel) child.once('spawn', () => {
       onModel(true);
       child.once('close', () => onModel(false));
@@ -62,7 +80,7 @@ export function requestMapModel({ model, input, signal, instructions, onModel })
         if (/authenticat|log in|not logged in|invalid api key/i.test(stderr)) return reject(new Error('Sign in to Claude Code, then run the benchmark again.'));
         return reject(new Error(`Claude stopped before answering (exit ${code ?? 'signal'}).`));
       }
-      try { resolve(parseReply(Buffer.concat(parts).toString('utf8'))); }
+      try { resolve(parse(Buffer.concat(parts).toString('utf8'))); }
       catch (error) { reject(error instanceof SyntaxError ? new Error('Claude returned a response this benchmark could not read.') : error); }
     });
     child.stdin.on('error', () => {});
@@ -125,8 +143,10 @@ export async function runBenchmark({ snapshot, question, model, signal, onModel 
   const viewed = new Map();
   const history = [];
   let resolvedModel = null;
+  const judged = question.grading === 'judge';
+  const accepted = [question.source, ...(question.otherSources ?? [])].filter(Boolean);
   const finish = (status, details = {}) => ({
-    status, answer: '', source: '', model, resolvedModel, method: BENCHMARK_METHOD,
+    status, answer: '', source: '', model, resolvedModel, method: judged ? JUDGED_METHOD : BENCHMARK_METHOD,
     elapsedMs: Math.round(performance.now() - started), lookups: steps.length, steps, ...details
   });
   function remember(part) {
@@ -150,11 +170,30 @@ export async function runBenchmark({ snapshot, question, model, signal, onModel 
       startFiles.push(part);
     }
     while (steps.length <= MAX_LOOKUPS) {
-      const reply = await requestMapModel({ model, signal: stop, instructions: INSTRUCTIONS, onModel,
-        input: { task: BENCHMARK_METHOD, question: question.question, startFiles, history, remainingLookups: MAX_LOOKUPS - steps.length } });
+      const reply = await requestMapModel({ model, signal: stop, instructions: judged ? JUDGED_INSTRUCTIONS : INSTRUCTIONS, onModel,
+        input: { task: judged ? JUDGED_METHOD : BENCHMARK_METHOD, question: question.question, startFiles, history, remainingLookups: MAX_LOOKUPS - steps.length } });
       if (reply.resolvedModel && resolvedModel && reply.resolvedModel !== resolvedModel) throw new Error('Claude changed models during this question. Run it again.');
       resolvedModel = reply.resolvedModel ?? resolvedModel;
       const { action } = reply;
+      if (action.action === 'answer' && judged) {
+        if (typeof action.answer !== 'string' || typeof action.source !== 'string' || typeof (action.quote ?? '') !== 'string'
+          || action.answer.length > CHUNK_SIZE) throw new Error('Claude returned an invalid answer or source.');
+        const quote = (action.quote ?? '').trim();
+        const pieces = viewed.get(action.source) ?? [];
+        const part = quote && pieces.find(piece => plainText(piece.text).includes(plainText(quote)));
+        const citedOther = Boolean(accepted.length && action.source && !accepted.includes(action.source));
+        const evidence = { sourceRead: pieces.length > 0, quoteMatched: Boolean(part), citedOther,
+          excerpt: part ? citationExcerpt(part, quote) : null, judge: null };
+        const details = { answer: action.answer, quote, source: action.source, evidence,
+          expectedMiss: question.inContext === false };
+        // No judge call when there is nothing to judge: an empty answer or a quote that the agent never read.
+        if (!action.answer.trim() || !part) return finish('incorrect', details);
+        const judge = await judgeAnswer({ question, signal: stop, onModel,
+          given: { answer: action.answer, quote, source: action.source, excerpt: evidence.excerpt.text } });
+        evidence.judge = { verdict: judge.verdict, valid: judge.valid, model: judge.resolvedModel };
+        if (!judge.valid) return finish('error', { ...details, error: 'The judge returned a verdict this benchmark could not use.' });
+        return finish(judge.pass ? 'correct' : 'incorrect', { ...details, expectedMiss: question.inContext === false && !judge.pass });
+      }
       if (action.action === 'answer') {
         if (typeof action.answer !== 'string' || typeof action.source !== 'string' || action.answer.length > CHUNK_SIZE) {
           throw new Error('Claude returned an invalid answer or source.');
@@ -163,7 +202,8 @@ export async function runBenchmark({ snapshot, question, model, signal, onModel 
         const pieces = viewed.get(action.source) ?? [];
         const phraseMatched = Boolean(answer && hasPhrase(answer, normalized(question.expected)));
         const part = answer && pieces.find(piece => hasPhrase(normalized(piece.text), answer));
-        const evidence = { phraseMatched, sourceRead: pieces.length > 0, quoteMatched: Boolean(part),
+        const citedOther = Boolean(accepted.length && action.source && !accepted.includes(action.source));
+        const evidence = { phraseMatched, sourceRead: pieces.length > 0, quoteMatched: Boolean(part), citedOther,
           excerpt: part ? citationExcerpt(part, action.answer) : null };
         return finish(phraseMatched && part ? 'correct' : 'incorrect', { answer: action.answer, source: action.source, evidence });
       }
@@ -173,7 +213,8 @@ export async function runBenchmark({ snapshot, question, model, signal, onModel 
         const file = files.get(action.path);
         const offset = action.offset ?? 0;
         const valid = file && Number.isSafeInteger(offset) && offset >= 0 && offset <= file.text.length;
-        const request = { action: 'read', path: action.path, offset: Number.isSafeInteger(offset) ? offset : 0 };
+        const request = { action: 'read', path: action.path, offset: Number.isSafeInteger(offset) ? offset : 0,
+          route: routeOf(action.path, startFiles, history) };
         steps.push(request);
         history.push({ action: request, observation: valid ? remember(excerpt(file, offset, CHUNK_SIZE)) : { error: 'No saved text at that path and offset.' } });
       } else if (action.action === 'search' && typeof action.query === 'string' && action.query.trim() && action.query.length <= 200) {
