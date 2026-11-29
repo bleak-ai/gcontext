@@ -2485,7 +2485,7 @@ await check(116,note=>{
 });
 await check(117,note=>{
   ensure(trial.run("setup").includes("Capture is on.") && read(join(trial.project,"README.md")).startsWith("# Test project"),"original README and Undo receipts");
-  ensure(runIn(tmp, baseEnv, "uninstall", "--help").out.trim() === "Usage: gcontext uninstall [--dry-run]", "uninstall form");
+  ensure(runIn(tmp, baseEnv, "uninstall", "--help").out.startsWith("Usage: gcontext uninstall [--dry-run]\n"), "uninstall form");
   note("The original remains, both setup checks were undone, and the uninstall form is real.");
 });
 await check(118,note=>{

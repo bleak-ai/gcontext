@@ -1,6 +1,6 @@
 {
   "name": "@bleak-ai/gcontext",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Keeps what each Claude Code or Codex session learns in a handbook/ folder of your repo.",
   "keywords": [
     "claude-code",
