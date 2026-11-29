@@ -19,6 +19,22 @@
 // 12. The comparison mixes results of another benchmark method with find results.
 // 13. The import of a generator trial adds a gap question, a question that failed its checks, or a question that is already there,
 //     or reads a file outside the trials folder of the project.
+// When a refactor rewrites the reference text, so no file of the version holds the quote any more:
+// 14. The question stays "no reference" (not compared) although the agent cited real text that answers it.
+// 15. The judge is called when a file still holds the reference quote, so every run costs a judge call.
+// 16. The judge is called for a quote that is not in the cited file, or for an empty finding.
+// 17. A judge verdict that misses a point, or says the text is outdated, counts as found.
+// 18. A judge verdict that cannot be used counts as found or missed, instead of not compared.
+// 19. A question whose fact the refactor deleted (the agent finds nothing) is not compared, so the loss is hidden.
+// 20. A judged question is left out of the verdict, or counts in it when the judge was not usable.
+// 21. The judge sees no text around the agent's quote, so it cannot check points next to the quote.
+// 22. A point is in another file the agent read (for example the entry file), and the judge does not see it.
+// 23. The judge gets files the agent never read, or the whole project, so a find with no path still passes.
+// 24. The cited text contradicts the reference but is not the known old value (the reference may be stale, as
+//     after a refactor that corrects it), and it counts as missed instead of needing a review.
+// 25. A cited old value (the judge says outdated) needs a review instead of counting as missed.
+// 26. A question that needs a review is counted in the verdict, or is not shown.
+// 27. Grading a saved result again runs a new agent session, changes its path, or changes a result that code grades.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
@@ -97,7 +113,8 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
     server = spawn(process.execPath, ['bin/context-health.mjs', 'ui', '--no-open', '--port', '0'], {
       cwd: repo, stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, CONTEXT_HEALTH_HOME: data, CONTEXT_HEALTH_CLAUDE_BIN: path.join(repo, 'test/fake-claude.mjs'),
-        CONTEXT_HEALTH_FAKE_LOG: calls, CONTEXT_HEALTH_FAKE_AGENT: scripts, CONTEXT_HEALTH_FAKE_AGENT_LOG: agentLog }
+        CONTEXT_HEALTH_FAKE_LOG: calls, CONTEXT_HEALTH_FAKE_AGENT: scripts, CONTEXT_HEALTH_FAKE_AGENT_LOG: agentLog,
+        CONTEXT_HEALTH_FAKE_JUDGE_STRICT: '1' }
     });
     const lines = createInterface({ input: server.stdout });
     let address;
@@ -257,6 +274,117 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   assert.deepEqual(badVerdict.regressions, [id(0)], 'A question that was found before and is missed now is shown (failure 10)');
   for (const verdict of [goodVerdict, badVerdict]) assert.equal(verdict.method, METHOD, 'Only find results are compared (failure 12)');
 
+  // A refactor that rewrites the reference text in its own words. No file holds the quote of these questions any more:
+  // - the helper port: rewritten, and the cited text answers it (the fake judge passes it)
+  // - the sessions: rewritten into an outdated rule (the fake judge says outdated)
+  // - the timeout: rewritten, but the fake judge gives a verdict that cannot be used
+  // - the deploy: the fact is deleted, so the agent finds nothing
+  const judgeCalls = () => readFileSync(calls, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    .filter(call => call.stdin.includes('context-health-map-judge-v1')).map(call => JSON.parse(call.stdin));
+  assert.equal(judgeCalls().length, 0, 'No judge call while a file holds the reference quote (failure 15)');
+  const rewriteStart = await refactor('start', start);
+  const rewriteOpen = rewriteStart.refactor ? rewriteStart : await refactor('start', { ...start, acceptRevision: rewriteStart.workingRevision });
+  move('docs/r1.md', 'docs/release.md');
+  edit('CLAUDE.md', [...startEntry, '- [Helper port](docs/helper.md)'].join('\n') + '\n');
+  for (const [file, text] of Object.entries(startFiles)) edit(file, text);
+  edit('docs/helper.md', 'The helper port is 47800 and the ports after it.\n');
+  edit('docs/misc/notes-nov.md', 'Sessions stay for 30 days. OUTDATED\n');
+  edit('docs/limits.md', 'BADJUDGE: a capture stops after 90 seconds.\n' + filler + '\n');
+  edit('docs/deploy/upload.md', 'Ask the owner.\n');
+  const rewriteReview = await refactor('review', { refactorId: rewriteOpen.refactor.id });
+  const rewritten = (await refactor('save', { refactorId: rewriteOpen.refactor.id, workingRevision: rewriteReview.workingRevision, name: 'Own words' }))
+    .versions.find(v => v.name === 'Own words');
+  const reworded = await runAll(rewritten.id);
+  const status = Object.fromEntries(Object.entries(reworded).map(([question, result]) => [question, result.status]));
+  assert.deepEqual(status, {
+    'Which branch do we publish from?': 'found',
+    'Where is the data folder?': 'found-elsewhere',
+    'How do we deploy a build?': 'missed',
+    'How long are sessions kept?': 'missed',
+    'What is the capture timeout?': 'no-reference',
+    'Which port does the helper use?': 'found-judged'
+  }, 'Rewritten references are judged (failures 14, 17, 18, 19)');
+  const judged = judgeCalls();
+  assert.deepEqual(judged.map(call => call.question).sort(),
+    ['How long are sessions kept?', 'Which port does the helper use?', 'What is the capture timeout?'].sort(),
+    'A judge call only for a real quote with no reference left: not for a found quote or an empty finding (failures 15, 16)');
+  const helperCall = judged.find(call => call.question === 'Which port does the helper use?');
+  assert.equal(helperCall.given.source, 'docs/helper.md');
+  assert.ok(helperCall.given.excerpt.includes('The helper port is 47800'), 'The judge sees the text around the quote (failure 21)');
+  assert.deepEqual(helperCall.reference.points, ['47800'], 'The judge checks the reference points');
+  assert.equal(reworded['Which port does the helper use?'].judge.valid, true);
+  assert.equal(reworded['What is the capture timeout?'].judge.valid, false, 'A verdict that cannot be used is kept as not usable (failure 18)');
+  assert.equal(reworded['How long are sessions kept?'].judge.verdict.outdated, true);
+  assert.equal(reworded['How do we deploy a build?'].judge, undefined);
+
+  const rewordVerdict = (await state()).comparisons.find(c => c.fromId === parent.id && c.toId === rewritten.id);
+  assert.deepEqual(rewordVerdict.passed, { from: 3, to: 2, total: 3 }, 'The judged sessions question counts as missed (failure 20)');
+  assert.deepEqual(rewordVerdict.heldOut, { from: 0, to: 1, total: 2 }, 'The judged helper question counts as found (failure 20)');
+  assert.deepEqual(rewordVerdict.regressions, [id(3)], 'A question that the judge failed shows as worse (failure 17)');
+  assert.deepEqual(rewordVerdict.ungraded, [id(4)], 'Only the question with no usable verdict is not compared (failures 18, 20)');
+  assert.equal(rewordVerdict.verdict, 'not-better');
+  assert.equal(reworded['How long are sessions kept?'].judge.verdict.contradicts, true,
+    'A cited old value contradicts the reference and still counts as missed (failure 25)');
+  assert.deepEqual(rewordVerdict.review, []);
+
+  // A refactor that splits the deploy fact over the entry file and a new guide, and corrects the timeout rule.
+  // - the deploy: "Build with npm run build" is in CLAUDE.md, "Upload with rsync" in docs/deploy.md
+  // - the timeout: the new text contradicts the reference (CONTRADICTS), but it is not the old value
+  const splitStart = await refactor('start', start);
+  const splitOpen = splitStart.refactor ? splitStart : await refactor('start', { ...start, acceptRevision: splitStart.workingRevision });
+  for (const [file, text] of Object.entries(startFiles)) edit(file, text);
+  edit('CLAUDE.md', [...startEntry.map(line => line.replace('docs/deploy/build.md', 'docs/deploy.md')), 'Build with npm run build.'].join('\n') + '\n');
+  edit('docs/deploy.md', 'Upload with rsync, after the build.\n');
+  edit('docs/deploy/upload.md', 'See the deploy guide.\n');
+  edit('docs/limits.md', 'CONTRADICTS: a capture stops after 90 seconds.\n' + filler + '\n');
+  const splitReview = await refactor('review', { refactorId: splitOpen.refactor.id });
+  const split = (await refactor('save', { refactorId: splitOpen.refactor.id, workingRevision: splitReview.workingRevision, name: 'Split facts' }))
+    .versions.find(v => v.name === 'Split facts');
+  const judgedBefore = judgeCalls().length;
+  const splitResults = await runAll(split.id);
+  assert.deepEqual(Object.fromEntries(Object.entries(splitResults).map(([question, result]) => [question, result.status])), {
+    'Which branch do we publish from?': 'found',
+    'Where is the data folder?': 'found-elsewhere',
+    'How do we deploy a build?': 'found-judged',
+    'How long are sessions kept?': 'found',
+    'What is the capture timeout?': 'needs-review',
+    'Which port does the helper use?': 'missed'
+  }, 'A point in the entry file counts, and a contradiction that is not the old value needs a review (failures 22, 24)');
+  const splitJudge = judgeCalls().slice(judgedBefore);
+  assert.equal(splitJudge.length, 2);
+  const deployCall = splitJudge.find(call => call.question === 'How do we deploy a build?');
+  const deploy = splitResults['How do we deploy a build?'];
+  const deployRead = deploy.steps.filter(s => s.tool === 'Read').map(s => s.path);
+  assert.ok(deployCall.given.answer.includes('Build with npm run build.') && deployCall.given.answer.includes('Upload with rsync'),
+    'The judge sees the cited file and the entry file the agent read (failure 22)');
+  assert.deepEqual([...deploy.judge.read].sort(), [...new Set(deployRead)].sort(), 'The judge reads what the agent read');
+  for (const file of ['docs/release.md', 'docs/limits.md', 'docs/data.md']) {
+    assert.ok(!deployRead.includes(file) && !deployCall.given.answer.includes('--- ' + file), 'No file the agent did not read: ' + file + ' (failure 23)');
+  }
+  const splitVerdict = (await state()).comparisons.find(c => c.fromId === parent.id && c.toId === split.id);
+  assert.deepEqual(splitVerdict.passed, { from: 3, to: 3, total: 3 }, 'A question that needs a review is not counted (failure 26)');
+  assert.deepEqual(splitVerdict.heldOut, { from: 0, to: 1, total: 2 });
+  assert.deepEqual(splitVerdict.review, [id(4)], 'A question that needs a review is shown (failure 26)');
+  assert.deepEqual(splitVerdict.ungraded, [id(4)]);
+  assert.deepEqual(splitVerdict.regressions, []);
+
+  // Grade saved results again, with no agent session.
+  const sessionsBefore = agentRuns().length;
+  const judgesBefore = judgeCalls().length;
+  const regraded = await request('POST', 'map-regrade', { versionId: split.id, questionId: id(2) });
+  assert.equal(regraded.status, 'found-judged');
+  assert.deepEqual(regraded.steps, deploy.steps, 'The path of the agent stays (failure 27)');
+  assert.deepEqual(regraded.run, deploy.run, 'The session of the agent stays (failure 27)');
+  assert.ok(regraded.regradedAt);
+  assert.equal(judgeCalls().length, judgesBefore + 1, 'The judge runs again for a rewritten reference');
+  const plain = await request('POST', 'map-regrade', { versionId: split.id, questionId: id(0) });
+  assert.equal(plain.status, 'found', 'A result that code grades stays the same (failure 27)');
+  assert.equal(judgeCalls().length, judgesBefore + 1, 'No judge call for a result that code grades (failure 27)');
+  assert.equal(agentRuns().length, sessionsBefore, 'Grading again runs no agent session (failure 27)');
+  await request('POST', 'map-regrade', { versionId: split.id, questionId: 'nope' }, false);
+  const stored = (await state()).results.find(r => r.versionId === split.id && r.questionId === id(2));
+  assert.equal(stored.regradedAt, regraded.regradedAt, 'The new grade is saved');
+
   // Import the questions of a question generator trial.
   const trialDir = path.join(project, 'map-versions', 'question-trials', '2026-11-29T10-00-00-000Z');
   mkdirSync(trialDir, { recursive: true });
@@ -283,7 +411,7 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   mkdirSync(artifact, { recursive: true });
   writeFileSync(path.join(artifact, 'verdict.json'), JSON.stringify({
     source: 'Temporary project with known structure problems and the fake structure agent in find mode',
-    versions: { parent, good, bad }, questions, results: { parent: before, good: after, bad: worse },
-    evidence, comparisons: { good: goodVerdict, bad: badVerdict }
+    versions: { parent, good, bad, rewritten }, questions, results: { parent: before, good: after, bad: worse, rewritten: reworded },
+    evidence, judgeCalls: judgeCalls(), comparisons: { good: goodVerdict, bad: badVerdict, rewritten: rewordVerdict, split: splitVerdict }
   }, null, 2));
 });

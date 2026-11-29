@@ -3,8 +3,9 @@
 // The agent is not deterministic, so no code gives a question a cause. The refactor AI reads the evidence.
 import { FIND_METHOD } from './map-find.mjs';
 
-const PASSED = new Set(['found', 'found-elsewhere']);
-const GRADED = new Set(['found', 'found-elsewhere', 'missed']);
+// found-judged: no file held the reference quote any more (a refactor rewrote it), and the judge passed the cited text.
+const PASSED = new Set(['found', 'found-elsewhere', 'found-judged']);
+const GRADED = new Set(['found', 'found-elsewhere', 'found-judged', 'missed']);
 // A question that passed with more tool calls than this is slow, and its path is evidence too.
 const SLOW_CALLS = 4;
 // The same number of passed questions is better only with at most this share of the tokens.
@@ -52,7 +53,7 @@ export function refactorEvidence(state, versionId) {
     if (result.status === 'found' && !slow(result)) continue;
     rows.push([
       '- Question: ' + q.question,
-      '  Result: ' + { found: 'found, but slow', 'found-elsewhere': 'found in another file', missed: 'missed' }[result.status]
+      '  Result: ' + { found: 'found, but slow', 'found-elsewhere': 'found in another file', 'found-judged': 'found (the reference text was rewritten, a judge checked the cited text), but slow', missed: 'missed' }[result.status]
         + ', ' + (result.steps?.length ?? 0) + ' tool calls, ' + tokensOf(result) + ' tokens',
       '  The right files (they hold the reference text): ' + (result.right?.length ? result.right.join(', ') : 'none'),
       '  The agent cited: ' + (result.source || 'nothing'),
@@ -66,8 +67,8 @@ export function refactorEvidence(state, versionId) {
 }
 
 // Compare each version that has a parent with that parent, on the find questions that have a graded result on
-// both. A question with no reference text in one version (the refactor rewrote it) cannot be compared, and
-// shows on its own line.
+// both. A question with no reference text in one version (the refactor rewrote it) is graded by the judge. When
+// the judge gave no usable verdict, the question cannot be compared, and shows on its own line.
 export function compareVersions(state) {
   const byPair = new Map(state.results.filter(isFind).map((r) => [r.versionId + '\n' + r.questionId, r]));
   const questions = findQuestions(state);
@@ -90,7 +91,9 @@ export function compareVersions(state) {
       heldOut: { from: count(held, 'a'), to: count(held, 'b'), total: held.length },
       tokens: { from: tokens('a'), to: tokens('b') },
       regressions: graded.filter(({ a, b }) => passed(a) && !passed(b)).map(({ q }) => q.id),
-      ungraded: pairs.filter(({ a, b }) => a && b && !(GRADED.has(a.status) && GRADED.has(b.status))).map(({ q }) => q.id)
+      ungraded: pairs.filter(({ a, b }) => a && b && !(GRADED.has(a.status) && GRADED.has(b.status))).map(({ q }) => q.id),
+      // A judged answer that contradicts the reference: the answer or the reference is wrong, and a person decides.
+      review: pairs.filter(({ a, b }) => a && b && [a.status, b.status].includes('needs-review')).map(({ q }) => q.id)
     });
   }
   return comparisons;

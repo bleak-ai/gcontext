@@ -26,3 +26,7 @@ These hold beyond bjjgym. Each one comes from a trial in [trials.md](trials.md).
 14. Grade where the agent looked, not how it writes. For the structure of the context, the question is whether the agent reaches the right place. Code can grade a file and a real quote. A judge is only needed when the wording matters.
 15. A fact found in another file is not a failure. It shows the fact lives in more than one place.
 16. Runs are cheap, so run more than once before you trust a difference. One run cannot tell apart two versions that differ by a few turns.
+17. Questions from the generator pass on the version they come from. The generator finds its quotes by reading that version, so the find agent finds them too. With such questions a refactor can only win on tokens. To see failures, test a version with questions made from another source.
+18. A refactor that follows "give each fact one home" deletes or rewrites reference quotes, and an older version lacks the quotes of newer questions. Code then cannot grade the question, so a judge has to, or the verdict loses the questions it most needs.
+19. The judge must see what the agent read, not only the lines around the quote. A point often sits in the entry file or in the next section.
+20. After a refactor, the reference can be the stale side. In the second bjjgym trial the refactor fixed an old warning that the reference still held. A contradiction that is not the known old value needs a person, not a "missed".

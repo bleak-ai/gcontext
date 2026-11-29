@@ -638,9 +638,9 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
   }
 
   const FIND = 'context-health-map-find-v1';
-  const FIND_LABELS = { found: 'Found', 'found-elsewhere': 'Found in another file', missed: 'Missed',
+  const FIND_LABELS = { found: 'Found', 'found-elsewhere': 'Found in another file', 'found-judged': 'Found (judged)', 'needs-review': 'Needs review', missed: 'Missed',
     'no-reference': 'No reference text', 'not-in-context': 'Not in the docs', 'claims-found': 'Claims a find' };
-  const passes = r => r?.status === 'correct' || r?.status === 'found' || r?.status === 'found-elsewhere';
+  const passes = r => r?.status === 'correct' || r?.status === 'found' || r?.status === 'found-elsewhere' || r?.status === 'found-judged';
   const verdictLabel = r => (r?.method === FIND ? FIND_LABELS[r.status] ?? 'Missed' : r?.status === 'correct' ? 'Correct' : 'Incorrect');
   const tokensOf = r => ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens']
     .reduce((sum, key) => sum + (Number.isFinite(r?.run?.usage?.[key]) ? r.run.usage[key] : 0), 0);
@@ -1266,6 +1266,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
         + ', tokens ' + pair.tokens.from.toLocaleString() + ' → ' + pair.tokens.to.toLocaleString() + ')'
         + (pair.regressions.length ? ' · worse on ' + plural(pair.regressions.length, 'question') : '')
         + (pair.ungraded.length ? ' · ' + plural(pair.ungraded.length, 'question') + ' not compared' : '')
+        + (pair.review?.length ? ' (' + pair.review.length + ' need' + (pair.review.length === 1 ? 's' : '') + ' a review)' : '')
       : '';
     const summary = !all.length
       ? ''

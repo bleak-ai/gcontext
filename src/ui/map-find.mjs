@@ -1,12 +1,14 @@
 // "Find, don't answer": one short read-only agent session per question. The agent only finds where the answer
 // is and returns the file and an exact quote. Code grades it against the reference quote of the question, so no
-// judge call is needed. Effort is what Claude Code reports for the session: turns, tokens, time and cost.
+// judge call is needed, except when a refactor rewrote the reference text and no file holds the quote any more:
+// then the judge checks the reference points against the cited text (judgeFinding). Effort is what Claude Code reports for the session: turns, tokens, time and cost.
 // The session runs with the stream output, so the result also keeps each tool call: the path of the agent.
 // The refactor prompt gives that path as evidence (docs/file-structure-method.md).
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { normalized, requestMapModel } from './map-benchmark.mjs';
 import { AGENT_ARGS, parseAgentReply } from './map-generator.mjs';
+import { judgeAnswer } from './map-judge.mjs';
 
 export const FIND_METHOD = 'context-health-map-find-v1';
 
@@ -36,10 +38,75 @@ export function gradeFinding(question, finding, snapshot) {
   const real = Boolean(source && quote && files.has(source) && quoteIn(quote, files.get(source)));
   let status;
   if (question.inContext === false) status = source ? (real ? 'claims-found' : 'missed') : 'not-in-context';
-  else if (!right.length) status = 'no-reference';
   else if (!real) status = 'missed';
+  // A refactor rewrote the reference text. The judge decides if the cited text answers the question (judgeFinding).
+  else if (!right.length) status = 'no-reference';
   else status = right.includes(source) ? 'found' : 'found-elsewhere';
   return { status, source, real, right };
+}
+
+// What the judge reads: the files that the agent read, the cited file first. A point is often in another file
+// that the agent read on its way, such as the entry file. A file the agent did not read is never shown.
+// A long file is cut to the lines around the quote (the cited file) or to its start (the other files).
+const FILE_CHARS = 12000;
+const CONTEXT_CHARS = 40000;
+const AROUND_LINES = 80;
+export function quoteExcerpt(text, quote) {
+  if (text.length <= FILE_CHARS) return text;
+  const lines = text.split('\n');
+  const first = sentences(quote)[0] ?? quote;
+  // The line that holds the first sentence, or else a long line that is part of it (a sentence over two lines).
+  let at = lines.findIndex(line => plain(line).includes(first));
+  if (at < 0) at = lines.findIndex(line => plain(line).length >= 12 && first.includes(plain(line)));
+  if (at < 0) return text.slice(0, FILE_CHARS);
+  return lines.slice(Math.max(0, at - AROUND_LINES), at + AROUND_LINES + 1).join('\n').slice(0, FILE_CHARS);
+}
+
+export function judgeContext(snapshot, source, quote, readPaths) {
+  const files = new Map(snapshot.files.map(f => [f.path, f.text]));
+  const parts = [{ path: source, text: quoteExcerpt(files.get(source), plain(quote)) }];
+  for (const p of [...new Set(readPaths)]) {
+    if (p === source || !files.has(p)) continue;
+    parts.push({ path: p, text: files.get(p).slice(0, FILE_CHARS) });
+  }
+  let out = '';
+  for (const part of parts) {
+    const block = '--- ' + part.path + (part.path === source ? ' (cited)' : ' (also read)') + ' ---\n' + part.text + '\n';
+    if (out && out.length + block.length > CONTEXT_CHARS) break;
+    out += block;
+  }
+  return out.slice(0, CONTEXT_CHARS);
+}
+
+// No file of the version holds the reference quote, but the agent cited real text. The judge of open answers
+// checks the reference points against the files that the agent read. A pass is found (judged). A cited old value
+// is missed. A contradiction that is not the old value needs a review: after a refactor that corrects a stale
+// rule, the reference itself can be the wrong side. A verdict that cannot be used leaves the question not compared.
+export async function judgeFinding({ question, graded, snapshot, readPaths = [], signal, onModel, judge = judgeAnswer }) {
+  if (graded.status !== 'no-reference' || !question.points?.length) return graded;
+  const quote = String(graded.finding?.quote ?? '');
+  const context = judgeContext(snapshot, graded.source, quote, readPaths);
+  try {
+    const verdict = await judge({ question, signal: signal ?? AbortSignal.timeout(5 * 60 * 1000), onModel, given: { answer: context, quote, source: graded.source, excerpt: context } });
+    const judged = { verdict: verdict.verdict, valid: verdict.valid, model: verdict.resolvedModel ?? null, read: [...new Set([graded.source, ...readPaths])] };
+    if (!verdict.valid) return { ...graded, judge: judged };
+    const status = verdict.pass ? 'found-judged'
+      : verdict.verdict.contradicts && !verdict.verdict.outdated ? 'needs-review' : 'missed';
+    return { ...graded, status, judge: judged };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { ...graded, judge: { valid: false, error: error.message } };
+  }
+}
+
+// Grade a saved find result again with the code of today, with no new agent session: the finding and the path
+// stay. Used after a change to the grading. The judge runs again only for a question that needs it.
+export async function regradeFind({ question, result, snapshot, signal, onModel, judge }) {
+  const readPaths = (result.steps ?? []).filter(s => s.tool === 'Read' && s.path).map(s => s.path);
+  const { judge: _old, ...kept } = result;
+  const graded = await judgeFinding({ question, snapshot, readPaths, signal, onModel, judge,
+    graded: { ...kept, ...gradeFinding(question, result.finding, snapshot) } });
+  return { ...graded, regradedAt: new Date().toISOString() };
 }
 
 const MAX_STREAM_BYTES = 16 * 1024 * 1024;
@@ -107,8 +174,12 @@ export async function findAnswer({ question, snapshot, cwd, model = 'sonnet', bu
       extraArgs: [...AGENT_ARGS, '--verbose', '--max-budget-usd', String(budgetUsd)], parse: parseFindStream,
       outputFormat: 'stream-json', maxBytes: MAX_STREAM_BYTES,
       input: { task: FIND_METHOD, question: question.question, entryFiles: snapshot.entries } });
-    return { method: FIND_METHOD, finding: reply.action, ...gradeFinding(question, reply.action, snapshot), run: reply.run,
-      steps: stepsOf(reply.calls, cwd), resolvedModel: reply.resolvedModel, elapsedMs: Math.round(performance.now() - started) };
+    const steps = stepsOf(reply.calls, cwd);
+    const graded = await judgeFinding({ question, snapshot, signal, onModel,
+      readPaths: steps.filter(s => s.tool === 'Read' && s.path).map(s => s.path),
+      graded: { finding: reply.action, ...gradeFinding(question, reply.action, snapshot) } });
+    return { method: FIND_METHOD, ...graded, run: reply.run,
+      steps, resolvedModel: reply.resolvedModel, elapsedMs: Math.round(performance.now() - started) };
   } catch (error) {
     return { method: FIND_METHOD, status: 'error', error: error.message, elapsedMs: Math.round(performance.now() - started) };
   }

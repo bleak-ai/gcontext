@@ -17,7 +17,7 @@ import {
   addQuestion, addQuestions, importQuestions, mapState, readSnapshot, readVersionReportKey, recordResult, removeQuestion, updateQuestion
 } from './map-versions.mjs';
 import { runBenchmark } from './map-benchmark.mjs';
-import { findAnswer } from './map-find.mjs';
+import { FIND_METHOD, findAnswer, regradeFind } from './map-find.mjs';
 import { writeSnapshotFolder } from './map-generator.mjs';
 import { compareVersions, refactorEvidence } from './structure-verdict.mjs';
 import { readdirSync } from 'node:fs';
@@ -365,6 +365,28 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
         throw error;
       } finally {
         benchmarks.delete(item.key);
+      }
+    },
+    // Grade a saved find result again with the grading code of today (the judge, for a rewritten reference).
+    // No new agent session: the finding and the path of the agent stay.
+    'POST /projects/:key/map-regrade': async (item, body) => {
+      const { versionId, questionId } = body;
+      const state = versionState(item);
+      const question = state.questions.find(q => q.id === questionId);
+      const previous = state.results.find(r => r.versionId === versionId && r.questionId === questionId);
+      if (!question || question.grading !== 'find' || previous?.method !== FIND_METHOD || !previous.finding)
+        throw new HttpError(400, 'Choose a saved find result.');
+      free(item.key);
+      const snapshot = bad(() => readSnapshot({ ...storage(item), versionId }));
+      const job = begin(item, 'regrade', { versionId, questionId, question: question.question, model: 'sonnet', unit: 'calls', canStop: false });
+      try {
+        const result = await regradeFind({ question, result: previous, snapshot, onModel: active => modelActivity(job, active) });
+        bad(() => recordResult({ ...storage(item), result, revision: snapshot.revision, questionRevision: question.revision }));
+        finish(job, 'done', null);
+        return result;
+      } catch (error) {
+        finish(job, 'failed', error.message);
+        throw error;
       }
     },
     'GET /projects': () => ({ home, projects: listProjects({ dataRoot, claudeSettingsHome }).map(withRun) }),

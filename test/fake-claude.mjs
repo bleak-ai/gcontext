@@ -102,7 +102,15 @@ if (stdin.startsWith('{')) {
   }
   if (task.task === 'context-health-map-judge-v1') {
     const n = task.reference.points.length;
-    const verdict = task.given.answer.includes('BADJUDGE') ? { points: [] }
+    // Strict mode (the file structure check): a point is there only when its words are in the given text.
+    // The markers count only in the cited quote, as the text holds every file the agent read:
+    // BADJUDGE gives a verdict that cannot be used, OUTDATED the old value, CONTRADICTS a contradiction.
+    const given = task.given.answer;
+    const quote = task.given.quote ?? '';
+    const strict = process.env.CONTEXT_HEALTH_FAKE_JUDGE_STRICT === '1' && (quote.includes('BADJUDGE') ? { points: [] } : {
+      points: task.reference.points.map(point => given.includes(point)), outdated: quote.includes('OUTDATED'),
+      contradicts: quote.includes('CONTRADICTS') || quote.includes('OUTDATED'), supported: true, reason: 'fixture strict' });
+    const verdict = strict ? strict : given.includes('BADJUDGE') ? { points: [] }
       : { points: Array(n).fill(!task.given.answer.includes('OUTDATED')), contradicts: false,
         outdated: task.given.answer.includes('OUTDATED'), supported: true, reason: 'fixture' };
     process.stdout.write(JSON.stringify({ result: JSON.stringify(verdict), modelUsage: { 'fixture-sonnet': {} } }));

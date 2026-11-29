@@ -71,7 +71,8 @@ The verdict compares a version with its parent, on the find questions that are g
 
 ## What we accept
 
-- When the refactor rewrites the reference text, find mode cannot grade the question on the new version ("no reference"). The verdict shows these questions as not compared. [questions/open.md](questions/open.md) item 2 is about this.
+- When no file of a version holds the reference quote (a refactor rewrote it, or the version is older than the question), code cannot grade the find. If the agent cited real text, the judge checks the reference points against the files the agent read, the cited file first. It never sees a file the agent did not read. A pass is "found (judged)". A cited old value is "missed". A contradiction that is not the old value is "needs review": after a refactor that corrects a stale rule, the reference itself can be wrong, so a person decides. The verdict leaves these questions out and lists them. "Found (judged)" is looser than a code check: it means the agent cited a file and read the files that hold the answer.
+- `POST map-regrade` grades a saved find result again with the code of today, with no new agent session. Use it after a change to the grading.
 - Find mode does not see the outdated version. An agent that cites the old value shows as "found in another file", and the evidence shows the file that it cited.
 - A structure can become better only for the questions that we have. The held-out questions are a light check only.
 - There is no single best structure. We can only compare a small number of versions.
@@ -80,6 +81,7 @@ The verdict compares a version with its parent, on the find questions that are g
 
 ## The checks
 
-- [e2e-file-structure.test.mjs](../test/e2e-file-structure.test.mjs) lists 13 ways that this can fail. It makes a project with one known problem for each question: an old value, a long chain of links, a fact far down a long file, and a file without a link. It runs the questions, reads the evidence, saves a good and a bad refactor, and checks both verdicts. Then it imports a generator trial. It writes `out/e2e-file-structure/verdict.json`.
+- [e2e-file-structure.test.mjs](../test/e2e-file-structure.test.mjs) lists 27 ways that this can fail. It makes a project with one known problem for each question: an old value, a long chain of links, a fact far down a long file, and a file without a link. It runs the questions, reads the evidence, saves a good and a bad refactor, and checks both verdicts. Then it imports a generator trial. It writes `out/e2e-file-structure/verdict.json`.
 - [fake-structure-agent.mjs](../test/fake-structure-agent.mjs) acts as Claude Code in that check. It makes no model call, and its results change with the structure: it follows the links from the entry files, it prefers a link with a word of its task, Read gives it at most 2000 lines, it searches one time with Grep, and it stops after 10 tool calls.
+- Two real trials on bjjgym (2026-11-29) are in [file-structure-trials.md](file-structure-trials.md).
 - A real find session on the bjjgym trial files (2026-11-29) found the right file in 5 turns, 7 seconds and 0.06 dollars, with its 4 tool calls in the result.
