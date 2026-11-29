@@ -1,5 +1,6 @@
 // Native CLI and hook proof. No model call. All state stays in a temporary folder.
 import "./on-path.js";
+import { legacyProject } from "./setup-fixture.js";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,7 +70,7 @@ try {
   put("product/overview.md", ["# Product overview", "The product has one handbook."]);
   put("product/ranges.md", ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"]);
   put("unsafe\u001b[31m\nname.md", ["# Filename proof"]);
-  command(["init", name, "--project", project, "--handbook", handbook, "--no-load"]);
+  legacyProject(project, env, { name, handbook: handbook, load: false });
   command(["load", name, "--mode", "tree"]);
   check("The CLI installs tree mode in a temporary project", JSON.parse(readFileSync(config, "utf8")).mode === "tree");
 
@@ -135,7 +136,7 @@ try {
   const noIndex = join(run, "no-index");
   mkdirSync(noIndex, { recursive: true });
   writeFileSync(join(noIndex, "leaf.md"), "# Leaf");
-  command(["init", name, "--project", project, "--handbook", noIndex, "--no-load"]);
+  legacyProject(project, env, { name, handbook: noIndex, load: false });
   const installed = spawnSync(process.execPath, [join(repo, "bin/gcontext.js"), "load", name, "--mode", "tree"], {
     cwd: project, env, encoding: "utf8", timeout: 20_000,
   });

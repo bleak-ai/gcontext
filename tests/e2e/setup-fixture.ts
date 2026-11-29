@@ -8,6 +8,14 @@ import { sandbox } from "./setup-sandbox.mjs";
 export const repo = fileURLToPath(new URL("../../", import.meta.url));
 type Options = { fail?: boolean; cwd?: string; input?: string; env?: NodeJS.ProcessEnv };
 const watchers: string[] = [];
+// Install state from an earlier local release for compatibility proofs.
+export function legacyProject(project: string, env: NodeJS.ProcessEnv, options: { name?: string; handbook?: string; reader?: string; load?: boolean; statusLine?: boolean } = {}, resources = repo) {
+  const source = 'import {initHandbook} from ' + JSON.stringify(join(repo, "src/cli/init.ts")) +
+    '; await initHandbook(JSON.parse(process.argv[1]), process.argv[2]);';
+  const result = spawnSync(process.execPath, ["--import", import.meta.resolve("tsx"), "--input-type=module", "-e", source,
+    JSON.stringify({ project, load: true, ...options }), resources], { cwd: project, env, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+}
 export function fixture() {
   const { root, env, bin } = sandbox() as { root: string; env: Record<string, string>; bin: string };
   watchers.push(join(env.HOME!, "proof-watchers"));

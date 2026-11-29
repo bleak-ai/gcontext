@@ -1,3 +1,4 @@
+import { legacyProject } from "./setup-fixture.js";
 // Real setup and installed hook flow. Failure cases precede code in read-status-product.
 import './on-path.js';
 import { hookLine } from './hook-line.js';
@@ -15,7 +16,7 @@ mkdirSync(bin, { recursive: true }); mkdirSync(project, { recursive: true });
 symlinkSync(join(repo, 'bin/gcontext.js'), join(bin, 'gcontext'));
 symlinkSync(process.execPath, join(bin, 'node'));
 // Doctor gets local test commands. These accept version and auth checks only.
-for (const name of ['uv', 'claude']) writeFileSync(join(bin, name), `#!${process.execPath}\nif (process.argv.includes('--version')) console.log('${name} test fixture'); else if (process.argv.slice(2).join(' ') === 'auth status') console.log('{"loggedIn":true}'); else process.exit(90);\n`, { mode: 0o755 });
+for (const name of ['uv', 'claude', 'codex']) writeFileSync(join(bin, name), `#!${process.execPath}\nif (process.argv.includes('--version')) console.log('${name} test fixture'); else if (process.argv.slice(2).join(' ') === 'login status') console.log('Logged in'); else if (process.argv.slice(2).join(' ') === 'auth status') console.log('{"loggedIn":true}'); else process.exit(90);\n`, { mode: 0o755 });
 const env = { ...process.env, CLAUDE_CONFIG_DIR: join(run, 'claude-config'), PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, GCONTEXT_DATA_DIR: data, NO_COLOR: '1', GCONTEXT_MODEL_PROVIDER: 'replay', GCONTEXT_ANSWERS: join(run, 'no-answers') };
 mkdirSync(env.GCONTEXT_ANSWERS, { recursive: true });
 const original = { permissions: { allow: ['Read'] }, statusLine: { type: 'command', command: 'echo previous' },
@@ -50,9 +51,8 @@ const ownedHooks = () => Object.entries(json(settingsFile).hooks).filter(([event
 let failure: string | undefined;
 let display = '';
 try {
-  const setup = cli('init', 'demo', '--project', project, '--handbook', handbook, '--no-load');
-  check('Setup with --no-load installs no hooks and writes no CLAUDE.md', setup.status === 0
-    && !existsSync(configFile) && json(settingsFile).statusLine.command === 'echo previous' && !existsSync(join(project, 'CLAUDE.md')));
+  legacyProject(project, env, { name: 'demo', handbook, load: false });
+  check('An existing handbook can start without hooks', !existsSync(configFile) && json(settingsFile).statusLine.command === 'echo previous' && !existsSync(join(project, 'CLAUDE.md')));
   const rules = readFileSync(join(handbook, 'rules.md'), 'utf8');
   const page = '# Sentry\n\nServer error reports.\n';
   write(join(handbook, 'connections/sentry.md'), page);
@@ -109,7 +109,8 @@ try {
     && load('--on').status !== 0 && readFileSync(settingsFile, 'utf8') === disabledText && readFileSync(configFile, 'utf8') === savedConfig);
   disabled.disableAllHooks = false; write(settingsFile, JSON.stringify(disabled));
   const secondHandbook = join(run, 'other-handbook');
-  const second = cli('init', 'other', '--project', project, '--handbook', secondHandbook);
+  legacyProject(project, env, { name: 'other', handbook: secondHandbook, load: false });
+  const second = cli('load', 'other', '--on');
   const otherConfig = join(data, 'other/load/config.json');
   check('A second handbook adds its own hooks and guard and does not replace the status line of the first', second.status === 0
     && json(otherConfig).enabled === true && json(otherConfig).installedStatusLine === undefined && json(settingsFile).statusLine.command === json(configFile).installedStatusLine.command
@@ -126,10 +127,9 @@ try {
   check('A changed status command is detected and preserved on disable', load('--check').stderr.includes('status command has changed')
     && load('--off').status === 0 && json(settingsFile).statusLine.command === 'echo user-change');
   const packageProject = join(run, 'package-project'); mkdirSync(packageProject);
-  const packageSetup = cli('init', 'package', '--project', packageProject, '--handbook', join(run, 'package-handbook'), '--reader', 'package', '--no-load');
-  check('Package handbooks get no Claude Code setup', packageSetup.status === 0 && !packageSetup.stdout.includes('--on')
-    && cli('load', 'package', '--on').stderr.includes('does not support the read display') && !existsSync(join(packageProject, '.claude')));
-  check('Public help describes the display without requiring a trial mode', cli('--help').stdout.includes('The Claude Code hooks: on, off, check, reads.')
+  legacyProject(packageProject, env, { name: 'package', reader: 'package', handbook: join(run, 'package-handbook'), load: false });
+  check('Package handbooks get no Claude Code setup', cli('load', 'package', '--on').stderr.includes('does not support the read display') && !existsSync(join(packageProject, '.claude')));
+  check('Public help describes the display without requiring a trial mode', cli('--help').stdout.includes('Stop capture and loading for Claude Code and Codex')
     && cli('load', '--help').stdout.includes('--on') && !cli('load', '--help').stdout.includes('--mode'));
 } catch (error) { failure = String(error); process.exitCode = 1; }
 write(join(run, 'commands.json'), JSON.stringify(events, null, 2));

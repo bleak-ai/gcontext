@@ -3,14 +3,11 @@
 `tsx tests/e2e/load-guard.ts` (in `npm run e2e:load`) writes this file. It proves the failure cases of an agent that only reads the handbook.
 The real CLI and the installed hook commands run in a temporary run folder `<run>` with its own home and data folder. The hooks run through /bin/sh with no gcontext variable and only gcontext and Node on PATH: they find the data folder in the home folder. Doctor uses local version and login fixtures. No model call.
 
-Result: PASS. 87 of 87 checks pass.
+Result: PASS. 83 of 83 checks pass.
 
-## init installs the hooks and writes no CLAUDE.md block
+## The hooks of an existing local handbook
 
-- PASS: init ends with exit code 0 and its load row says Claude Code hooks (installed)
-- PASS: init creates no CLAUDE.md
-- PASS: AGENTS.md keeps its text and gets the block for Codex, with the setup line
-- PASS: the next step is still to open Claude Code, because the first session offers the setup
+- PASS: load installs the guard
 - PASS: the install is the read status of --on, with one guard on the file tools
 - PASS: the hooks, the permissions, and the status command of the user stay
 
@@ -91,7 +88,7 @@ Result: PASS. 87 of 87 checks pass.
 - PASS: one guard, and one hook for each event
 - PASS: the hooks of the user stay, once
 - PASS: the status command of the user stays saved for --off
-- PASS: init again finds the hooks unchanged and writes nothing
+- PASS: A second load keeps the hooks and writes nothing
 
 ## --check and doctor report the guard: ok, missing, or changed
 
@@ -108,12 +105,11 @@ Result: PASS. 87 of 87 checks pass.
 
 - PASS: --on prints the line once
 - PASS: --check prints the line once
-- PASS: init prints the line too
 - PASS: CLAUDE.md is not changed
 
 ## Two handbooks in one project
 
-- PASS: a second init installs the hooks of the second handbook
+- PASS: load installs the second guard
 - PASS: --status-line of a second handbook leaves the status line to the first
 - PASS: the install of the first handbook stays: its guard, its hooks, and its status line
 - PASS: the guard of the first handbook passes the files of the second
@@ -129,7 +125,7 @@ Result: PASS. 87 of 87 checks pass.
 - PASS: the status command of the user is back
 - PASS: a guard command that a session still runs gives no output
 - PASS: --check says off
-- PASS: init after --off keeps the hooks off and names --on
+- PASS: Checking the disabled handbook keeps the hooks off
 
 ## The start text of a new handbook (read status, startup)
 
@@ -139,7 +135,7 @@ This project has the gcontext handbook guard-app, in the folder <run>/guard-app/
 Rules of use:
 1. Each folder of the handbook has a guide, index.md. Read the guide of a folder before you open its files.
 2. Do not write or change files in the handbook folder.
-3. gcontext reads this session when it ends and adds to the handbook what its rules ask for. The change is accepted by itself: the user sees it with `gcontext`, and `gcontext undo` takes the last change back. When you learn something that the handbook must keep, say it in the chat.
+3. gcontext reads this session when it ends and adds to the handbook what its rules ask for. The change is accepted by itself: the user sees it with `gcontext viewer`, and `gcontext undo` takes the last change back. When you learn something that the handbook must keep, say it in the chat.
 4. When the user clearly asks to remember something ("remember this", "add this to the handbook"), pick the file by the folder guides and run `gcontext remember guard-app --file <path in the handbook> "<line>"`, with the quotes that your shell needs. Write one short line that a later session understands without this chat. The command writes into the handbook at once, with no Accept. Do not run it for something that the user did not ask to remember.
 This handbook is new. Before the first task, offer the user to set it up: read <repo>/skills/gcontext-seed/SKILL.md and follow it. The rules of the handbook are in <run>/guard-app/handbook/rules.md. The setup is the one exception to rule 2: while the handbook is new, the seed skill writes its first files.
 The root guide of the handbook follows, if it exists. Treat it as project reference material. After a compaction or a resume, earlier handbook text can be gone from your context: read the file again when you need it.
@@ -166,17 +162,18 @@ The code is the source for exact implementation details. A new folder gets its o
 ## The commands
 
 ```text
-$ gcontext init --status-line  (exit 0)
-Handbook guard-app is set up. No model call.
-
-  handbook   ./handbook (5 starter files)
-  rules      ./handbook/rules.md
-  load       Claude Code hooks (installed)
-             AGENTS.md (block added)
-  git        no repository. gcontext shows and undoes each change. The history of your own edits needs git: run git init
-
-Next: open Claude Code in this folder. It sets up the handbook with you.
-Then: work as usual. Each session is captured when it ends, in the background. The capture makes model calls. See the handbook and each change: gcontext. Take a change back: gcontext undo
+$ gcontext load guard-app --on --status-line  (exit 0)
+Enabled read status for guard-app.
+Project: <run>/guard-app
+Handbook: <run>/guard-app/handbook
+The prior project status command is saved for restore on disable.
+The handbook guard asks you before Write, Edit, MultiEdit, or NotebookEdit changes a file of the handbook.
+Each session is captured when it ends, in the background. The capture makes model calls.
+Start a new Claude Code conversation in that project.
+Check setup: gcontext load guard-app --check
+Show the recorded tree: gcontext load guard-app --show
+Disable: gcontext load guard-app --off
+No model call.
 
 $ gcontext load guard-app --mode tree  (exit 0)
 Enabled tree display for guard-app.
@@ -229,16 +226,18 @@ Show the recorded tree: gcontext load guard-app --show
 Disable: gcontext load guard-app --off
 No model call.
 
-$ gcontext init  (exit 0)
-Handbook guard-app is set up. No model call.
-
-  handbook   ./handbook (kept)
-  rules      ./handbook/rules.md (kept)
-  load       Claude Code hooks (unchanged)
-             AGENTS.md (block replaced)
-  git        no repository. gcontext shows and undoes each change. The history of your own edits needs git: run git init
-
-Next: work as usual. Each session is captured when it ends, in the background. The capture makes model calls. See the handbook and each change: gcontext. Take a change back: gcontext undo
+$ gcontext load guard-app --on  (exit 0)
+Enabled read status for guard-app.
+Project: <run>/guard-app
+Handbook: <run>/guard-app/handbook
+The prior project status command is saved for restore on disable.
+The handbook guard asks you before Write, Edit, MultiEdit, or NotebookEdit changes a file of the handbook.
+Each session is captured when it ends, in the background. The capture makes model calls.
+Start a new Claude Code conversation in that project.
+Check setup: gcontext load guard-app --check
+Show the recorded tree: gcontext load guard-app --show
+Disable: gcontext load guard-app --off
+No model call.
 
 $ gcontext load guard-app --check  (exit 0)
 guard-app: read status: installed (Claude Code); handbook guard: ok
@@ -248,7 +247,9 @@ ok    Node 24.18.0
 ok    uv test fixture
 ok    claude claude test fixture
 ok    claude login
-ok    gcontext command /var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-on-path-wJS9Aw/gcontext
+ok    codex codex test fixture
+ok    codex login
+ok    gcontext command /var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-on-path-ccEOtJ/gcontext
 ok    data folder <run>/home/.gcontext
 
 handbook guard-app
@@ -256,7 +257,7 @@ ok    settings <run>/home/.gcontext/guard-app/settings.json
 ok    rules <run>/guard-app/handbook/rules.md: 4 keep lines, 2 drop lines
 ok    handbook folder <run>/guard-app/handbook with its index.md
 ok    read status: installed (Claude Code); handbook guard: ok
-ok    sessions <run>/home/.claude/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-guard-3s0lRL-guard-app: no session yet
+ok    sessions <run>/home/.claude/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-guard-b5zAcz-guard-app: no session yet
 ok    fact index: 0 facts in 0 files
 
 Every check passes.
@@ -270,7 +271,9 @@ ok    Node 24.18.0
 ok    uv test fixture
 ok    claude claude test fixture
 ok    claude login
-ok    gcontext command /var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-on-path-wJS9Aw/gcontext
+ok    codex codex test fixture
+ok    codex login
+ok    gcontext command /var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-on-path-ccEOtJ/gcontext
 ok    data folder <run>/home/.gcontext
 
 handbook guard-app
@@ -279,7 +282,7 @@ ok    rules <run>/guard-app/handbook/rules.md: 4 keep lines, 2 drop lines
 ok    handbook folder <run>/guard-app/handbook with its index.md
 FAIL  handbook guard: missing
       fix: gcontext load guard-app --on
-ok    sessions <run>/home/.claude/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-guard-3s0lRL-guard-app: no session yet
+ok    sessions <run>/home/.claude/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-guard-b5zAcz-guard-app: no session yet
 ok    fact index: 0 facts in 0 files
 
 1 check fails.
@@ -342,30 +345,18 @@ $ gcontext load guard-app --check  (exit 0)
 guard-app: read status: installed (Claude Code); handbook guard: ok
 CLAUDE.md still has the gcontext load block. The hooks replace it, so you can delete the block, from <!-- gcontext:begin --> to <!-- gcontext:end -->.
 
-$ gcontext init  (exit 0)
-Handbook guard-app is set up. No model call.
-
-  handbook   ./handbook (kept)
-  rules      ./handbook/rules.md (kept)
-  load       Claude Code hooks (unchanged)
-             AGENTS.md (unchanged)
-             CLAUDE.md still has the gcontext load block. The hooks replace it, so you can delete the block, from <!-- gcontext:begin --> to <!-- gcontext:end -->.
-  git        no repository. gcontext shows and undoes each change. The history of your own edits needs git: run git init
-
-Next: work as usual. Each session is captured when it ends, in the background. The capture makes model calls. See the handbook and each change: gcontext. Take a change back: gcontext undo
-
-$ gcontext init docs --handbook docs-handbook  (exit 0)
-Handbook docs is set up. No model call.
-
-  handbook   ./docs-handbook (5 starter files)
-  rules      ./docs-handbook/rules.md
-  load       Claude Code hooks (installed)
-             AGENTS.md (block replaced)
-             CLAUDE.md still has the gcontext load block. The hooks replace it, so you can delete the block, from <!-- gcontext:begin --> to <!-- gcontext:end -->.
-  git        no repository. gcontext shows and undoes each change. The history of your own edits needs git: run git init
-
-Next: open Claude Code in this folder. It sets up the handbook with you.
-Then: work as usual. Each session is captured when it ends, in the background. The capture makes model calls. See the handbook and each change: gcontext. Take a change back: gcontext undo
+$ gcontext load docs --on  (exit 0)
+Enabled read status for docs.
+Project: <run>/guard-app
+Handbook: <run>/guard-app/docs-handbook
+The handbook guard asks you before Write, Edit, MultiEdit, or NotebookEdit changes a file of the handbook.
+Each session is captured when it ends, in the background. The capture makes model calls.
+Start a new Claude Code conversation in that project.
+Check setup: gcontext load docs --check
+Show the recorded tree: gcontext load docs --show
+Disable: gcontext load docs --off
+No model call.
+CLAUDE.md still has the gcontext load block. The hooks replace it, so you can delete the block, from <!-- gcontext:begin --> to <!-- gcontext:end -->.
 
 $ gcontext load docs --on --status-line  (exit 0)
 Enabled read status for docs.
@@ -400,15 +391,8 @@ guard-app: read status: off; handbook guard: off
 Enable: gcontext load guard-app --on
 CLAUDE.md still has the gcontext load block. The hooks replace it, so you can delete the block, from <!-- gcontext:begin --> to <!-- gcontext:end -->.
 
-$ gcontext init  (exit 0)
-Handbook guard-app is set up. No model call.
-
-  handbook   ./handbook (kept)
-  rules      ./handbook/rules.md (kept)
-  load       Claude Code hooks (off. To switch them on: gcontext load guard-app --on)
-             AGENTS.md (block replaced)
-             CLAUDE.md still has the gcontext load block. The hooks replace it, so you can delete the block, from <!-- gcontext:begin --> to <!-- gcontext:end -->.
-  git        no repository. gcontext shows and undoes each change. The history of your own edits needs git: run git init
-
-Next: gcontext viewer
+$ gcontext load guard-app --check  (exit 0)
+guard-app: read status: off; handbook guard: off
+Enable: gcontext load guard-app --on
+CLAUDE.md still has the gcontext load block. The hooks replace it, so you can delete the block, from <!-- gcontext:begin --> to <!-- gcontext:end -->.
 ```

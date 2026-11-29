@@ -5,7 +5,7 @@ Repeat: `node --import tsx tests/e2e/read-status-setup.ts`.
 The CLI runs through a temporary command link from the project folder. Native hooks run with gcontext and Node on PATH and with GCONTEXT_DATA_DIR.
 Doctor uses local version and login fixtures. No live model call or browser check ran.
 
-- PASS: Setup with --no-load installs no hooks and writes no CLAUDE.md.
+- PASS: An existing handbook can start without hooks.
 - PASS: Inspection reports an optional display as off without writing.
 - PASS: Enable installs the hooks and leaves the status line of the project.
 - PASS: Public preview explains the change without writing.
@@ -36,6 +36,6 @@ demo
     connections/sentry.md
 ```
 
-Run files: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-read-status-'$-SGlYYf
+Run files: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-read-status-'$-OakePh
 
 The run keeps commands.json, the project settings, handbook, read records, and setup backups.

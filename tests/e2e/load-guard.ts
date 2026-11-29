@@ -1,3 +1,4 @@
+import { legacyProject } from "./setup-fixture.js";
 // The proof that the agent only reads the handbook: the start text, the guard of the handbook, the setup
 // exception, init with hooks and no CLAUDE.md block, --on, --off, --check, and two handbooks in one project. Each case
 // of "Failure cases before code" has its checks. The real CLI (node bin/gcontext.js) and the installed hook commands
@@ -17,7 +18,7 @@ const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-guard-")));
 const home = join(run, "home"), data = join(home, ".gcontext"), bin = join(run, "bin"), project = join(run, "guard-app");
 for (const folder of [home, data, bin, project]) mkdirSync(folder, { recursive: true });
 // Doctor gets local test commands. These accept version and login checks only.
-for (const name of ["uv", "claude"]) writeFileSync(join(bin, name), `#!${process.execPath}\nif (process.argv.includes('--version')) console.log('${name} test fixture'); else if (process.argv.slice(2).join(' ') === 'auth status') console.log('{"loggedIn":true}'); else process.exit(90);\n`, { mode: 0o755 });
+for (const name of ["uv", "claude", "codex"]) writeFileSync(join(bin, name), `#!${process.execPath}\nif (process.argv.includes('--version')) console.log('${name} test fixture'); else if (process.argv.slice(2).join(' ') === 'login status') console.log('Logged in'); else if (process.argv.slice(2).join(' ') === 'auth status') console.log('{"loggedIn":true}'); else process.exit(90);\n`, { mode: 0o755 });
 const env: NodeJS.ProcessEnv = {};
 for (const [key, value] of Object.entries(process.env)) if (!/^(GCONTEXT_|CLAUDE|ANTHROPIC_|HOME$)/.test(key)) env[key] = value;
 Object.assign(env, { HOME: home, GCONTEXT_DATA_DIR: data, GCONTEXT_MODEL_PROVIDER: "replay", GCONTEXT_ANSWERS: join(run, "no-answers"), NO_COLOR: "1",
@@ -83,11 +84,10 @@ const handlers = (event: string) => (json(settingsFile).hooks?.[event] ?? []).fl
 const guardsOf = (name: string) => handlers("PreToolUse").filter((handler: any) => handler.command === guardOf(name));
 const ownedOf = (name: string) => ["SessionStart", "UserPromptSubmit", "PostToolUse", "PreCompact"].flatMap((event) => handlers(event).filter((handler: any) => handler.command === commandOf(name, event)));
 const RULES = ["Read the guide of a folder before you open its files.", "Do not write or change files in the handbook folder.",
-  "gcontext reads this session when it ends and adds to the handbook what its rules ask for. The change is accepted by itself: the user sees it with `gcontext`"];
+  "gcontext reads this session when it ends and adds to the handbook what its rules ask for. The change is accepted by itself: the user sees it with `gcontext viewer`"];
 // The third rule of a handbook of before 2026-11-23, whose rules are in the state folder.
 const OLD_RULE = "gcontext reads this session when it ends and proposes the changes to the handbook. The user accepts or rejects each change.";
 const SETUP = `This handbook is new. Before the first task, offer the user to set it up: read ${join(repo, "skills/gcontext-seed/SKILL.md")} and follow it.`;
-const AGENT_SETUP = "This handbook is new. Before the first task, offer the user to set it up: read the output of running `gcontext seed-input --guide` and follow it.";
 const handbook = join(project, "handbook");
 const samples: { title: string; text: string }[] = [];
 let failure: string | undefined;
@@ -100,13 +100,10 @@ try {
     hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "echo user-bash" }] }], SessionStart: [{ hooks: [{ type: "command", command: "echo user-start" }] }] } };
   write(settingsFile, JSON.stringify(userSettings));
 
-  part("init installs the hooks and writes no CLAUDE.md block");
-  const init = cli(project, "init", "--status-line");
-  check("init ends with exit code 0 and its load row says Claude Code hooks (installed)", init.status === 0 && init.stdout.includes("  load       Claude Code hooks (installed)"));
-  check("init creates no CLAUDE.md", !existsSync(join(project, "CLAUDE.md")));
-  check("AGENTS.md keeps its text and gets the block for Codex, with the setup line", init.stdout.includes("AGENTS.md (block added)")
-    && read(join(project, "AGENTS.md")).startsWith("Use pnpm.\n\n<!-- gcontext:begin -->") && read(join(project, "AGENTS.md")).includes(AGENT_SETUP));
-  check("the next step is still to open Claude Code, because the first session offers the setup", init.stdout.includes("Next: open Claude Code in this folder. It sets up the handbook with you."));
+  part("The hooks of an existing local handbook");
+  legacyProject(project, env, { load: false });
+  const installedGuard = cli(project, "load", "guard-app", "--on", "--status-line");
+  check("load installs the guard", installedGuard.status === 0);
   check("the install is the read status of --on, with one guard on the file tools", json(configOf("guard-app")).mode === "focus" && guardsOf("guard-app").length === 1
     && guardsOf("guard-app")[0].matcher === "Write|Edit|MultiEdit|NotebookEdit" && ownedOf("guard-app").length === 4);
   check("the hooks, the permissions, and the status command of the user stay", handlers("PreToolUse").some((handler: any) => handler.command === "echo user-bash")
@@ -221,7 +218,7 @@ try {
     && handlers("SessionStart").filter((handler: any) => handler.command === "echo user-start").length === 1);
   check("the status command of the user stays saved for --off", json(configOf("guard-app")).previousStatusLine.command === "echo mine");
   const settingsBefore = read(settingsFile);
-  check("init again finds the hooks unchanged and writes nothing", cli(project, "init").stdout.includes("Claude Code hooks (unchanged)") && read(settingsFile) === settingsBefore);
+  check("A second load keeps the hooks and writes nothing", cli(project, "load", "guard-app", "--on").status === 0 && read(settingsFile) === settingsBefore);
 
   part("--check and doctor report the guard: ok, missing, or changed");
   const ok = cli(project, "load", "guard-app", "--check");
@@ -253,12 +250,12 @@ try {
   const NOTE = "CLAUDE.md still has the gcontext load block. The hooks replace it, so you can delete the block";
   check("--on prints the line once", onNote.stdout.split(NOTE).length === 2);
   check("--check prints the line once", checkNote.stdout.split(NOTE).length === 2);
-  check("init prints the line too", cli(project, "init").stdout.includes(NOTE));
   check("CLAUDE.md is not changed", read(join(project, "CLAUDE.md")) === oldBlock);
 
   part("Two handbooks in one project");
-  const second = cli(project, "init", "docs", "--handbook", "docs-handbook");
-  check("a second init installs the hooks of the second handbook", second.status === 0 && second.stdout.includes("Claude Code hooks (installed)") && guardsOf("docs").length === 1);
+  legacyProject(project, env, { name: "docs", handbook: "docs-handbook", load: false });
+  const second = cli(project, "load", "docs", "--on");
+  check("load installs the second guard", second.status === 0 && guardsOf("docs").length === 1);
   const docsStatus = cli(project, "load", "docs", "--on", "--status-line");
   check("--status-line of a second handbook leaves the status line to the first", docsStatus.stdout.includes("The status line of the project stays with the handbook guard-app."));
   check("the install of the first handbook stays: its guard, its hooks, and its status line", guardsOf("guard-app").length === 1 && ownedOf("guard-app").length === 4
@@ -281,8 +278,7 @@ try {
   check("the status command of the user is back", json(settingsFile).statusLine.command === "echo mine");
   check("a guard command that a session still runs gives no output", silent(guard("guard-app", "Write", join(handbook, "index.md"), project, firstGuard)));
   check("--check says off", cli(project, "load", "guard-app", "--check").stdout.includes("read status: off; handbook guard: off"));
-  const afterOff = cli(project, "init");
-  check("init after --off keeps the hooks off and names --on", afterOff.stdout.includes("Claude Code hooks (off. To switch them on: gcontext load guard-app --on)") && !read(settingsFile).includes("gcontext hook"));
+  check("Checking the disabled handbook keeps the hooks off", cli(project, "load", "guard-app", "--check").stdout.includes("off") && !read(settingsFile).includes("gcontext hook"));
 } catch (error) { failure = error instanceof Error ? error.stack ?? error.message : String(error); process.exitCode = 1; }
 
 const rows = sections.flatMap((item) => item.rows);
