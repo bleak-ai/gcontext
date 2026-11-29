@@ -3,7 +3,14 @@
   "version": "0.1.0",
   "description": "A handbook for your coding agent: gcontext adds what each finished session gives, and gcontext undo takes it back.",
   "license": "MIT",
-  "private": true,
+  "homepage": "https://gcontext.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bleak-ai/gcontext.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bleak-ai/gcontext/issues"
+  },
   "type": "module",
   "bin": {
     "gcontext": "bin/gcontext.js"
@@ -88,5 +95,8 @@
   },
   "overrides": {
     "rollup": "$rollup"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
