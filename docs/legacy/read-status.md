@@ -8,7 +8,7 @@
 
 ## Enable for an existing handbook
 
-`gcontext` must be on the PATH. See the [installation steps](../../README.md#install-and-set-up).
+`gcontext` must be on the PATH. See the [setup steps](../../README.md#set-up).
 
 ```text
 gcontext load myproject --on --preview

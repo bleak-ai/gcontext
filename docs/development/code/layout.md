@@ -14,7 +14,8 @@
 | `templates/` | The starter rules, root guide, and folders of a new handbook | `templates/rules.md`, `templates/handbook/` |
 | `tests/e2e/` | One proof for each part, its fixtures, its `artifacts/` | [checks](../checks/index.md) |
 | `docs/` | This handbook: how gcontext is built and why. Public | `docs/index.md` |
-| `manual/` | The user documents that the README links: three pages for a new user, and `advanced/` for the rest. Public | `manual/advanced/index.md` |
+| `manual/` | The current user pages that the README links. Public | `manual/how-it-works.md` |
+| `docs/legacy/` | Server and older flow pages kept for contributors. Internal | `docs/legacy/index.md` |
 | `work/` | Private notes of one machine, ignored by git | not in git |
 | `dev/` | Private: the archive (decisions, trials, mockups, the vision session). Not in this repo: it is in the private sibling repo `gcontext-framework` | not here |
 | `tests/bench/` | Private: the benches, on real sessions. Not in this repo: it is in the private sibling repo `gcontext-framework` | not here |

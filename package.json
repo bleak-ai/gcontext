@@ -1,7 +1,16 @@
 {
   "name": "@bleak-ai/gcontext",
   "version": "0.1.0",
-  "description": "A handbook for your coding agent: gcontext adds what each finished session gives, and gcontext undo takes it back.",
+  "description": "Keeps what each Claude Code or Codex session learns in a handbook/ folder of your repo.",
+  "keywords": [
+    "claude-code",
+    "codex",
+    "ai-agents",
+    "context",
+    "memory",
+    "handbook",
+    "markdown"
+  ],
   "license": "MIT",
   "homepage": "https://gcontext.ai",
   "repository": {

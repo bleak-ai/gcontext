@@ -2,7 +2,7 @@
 
 The stub runner answers each call with a fixed text. This proves the flow, not the quality of a capture. No model call ran.
 
-Run: `npm run e2e:public`. 176 of 182 checks pass.
+Run: `npm run e2e:public`. 175 of 182 checks pass.
 
 - ok 1. SessionEnd and PreCompact end in less than 1 second, also while the worker and the handbook are locked
   - 4 hooks, each under 1000 ms. Then the 4 marks gave one capture; the other 3 had no new message.
@@ -182,16 +182,16 @@ Run: `npm run e2e:public`. 176 of 182 checks pass.
   - 7 lines through /bin/sh, with $, backticks, quotes, and a start with - or --: each one is the text as it is. No model call, no mark.
 - ok 89. A capture inside a Claude Code session is no nested session
   - The claude runner of a capture that runs inside a Claude Code session starts claude with no CLAUDECODE and no CLAUDE_CODE_ENTRYPOINT. A fake claude ran. A real nested run is open for the live check.
-- ok 90. The tarball holds the package only: nothing of dev/, work/, tests/, docs/, no source, and no path of this machine
-  - 249 files: package.json, README.md, LICENSE, bin/gcontext.js, and dist/. 1268 kB packed.
+- FAIL 90. The tarball holds the package only: nothing of dev/, work/, tests/, docs/, no source, and no path of this machine
+  - error: <package>/dist/chunk-7AFQPT5L.js,<package>/dist/chunk-GB4WJEYW.js,<run>/install ü/lib/node_mod
 - ok 91. The tarball holds each prompt, embed.py, template, client file, the seed skill, and the built viewer, with the bytes of the repo
   - 125 data files with the bytes of the repo, 104 files that the code names, and the built page with 2 files.
 - ok 92. Each call reads its own prompt file
   - The two calls of a capture hold the lines of extraction/prompt.md and of addition-operations.md, not the ones of preanalyse/prompt.md.
 - FAIL 93. No code file of the tarball names tsx, or imports a package that is not vite
-  - error: <package>/dist/setup-XDPKZKQU.js
-- ok 94. vite is the one dependency, with no install script of gcontext
-  - The install holds @esbuild, @rollup, @types, esbuild, fdir, fsevents, nanoid, picocolors, picomatch, postcss, rollup, source-map-js, tinyglobby, vite: vite and what vite needs.
+  - error: <package>/dist/setup-5YTHETEC.js
+- FAIL 94. vite is the one dependency, with no install script of gcontext
+  - error: package.json
 - ok 95. npm pack builds again, drops old files, and fails when the build fails
   - With a build that fails, npm pack fails and makes no tarball. Files of an earlier dist/ are not in the next one.
 - ok 96. The build leaves nothing that git sees, and takes no data file that git does not have
@@ -229,41 +229,42 @@ Run: `npm run e2e:public`. 176 of 182 checks pass.
 - ok 112. In a checkout, gcontext viewer is the dev server, and gcontext serve builds
   - viewer: the Vite dev server, with both kinds of actions and the source text of the reader. serve: built viewer/dist, then served it. The hooks of bin/gcontext-load.js are check 49.
 - FAIL 113. npm install in a checkout brings every package that the sources import
-  - error: npm warn ERESOLVE overriding peer dependency
-npm warn While resolving: @opentelemetry/core@1.30.1
-npm warn Found: @opentelemetry/api@1.10.0
-npm warn node_modules/@opentelemetry/api
-npm warn   dev @opentelemetry/api@"1.10.0" from the root project
-npm warn   9 more (@anthropic-ai/sdk, @opentelemetry/api-logs, ...)
-npm warn
-npm warn Could not resolve dependency:
-npm warn peer @opentelemetry/api@">=1.
-- ok 114. The README has at most 80 lines and one first run, the local one
-  - The README paste reaches the packaged guide.
-- ok 115. Each command of the README runs, in its order, with the installed package; the user pages name no other form
+  - error: change typescript 5.9.3 => 5.9.3
+change gcontext-viewer 0.1.0 => 0.1.0
+change @anthropic-ai/sdk 1.8.0 => 1.8.0
+change @typescript/typescript-darwin-arm64 7.0.2 => 7.0.2
+change @types/react 19.2.2 => 19.2.2
+change @types/node 26.6.4 => 26.6.4
+change @vitejs/plugin-react 5.0.4 => 5.0.4
+change @radix-ui/react-use-rect 1.1.4 => 1.1.4
+change @types/babel__traverse 7.28.0 => 7.28.0
+change @types/estree 
+- ok 114. The README is short, has one setup sentence, and has no old release flow
+  - The README has one setup sentence and the packaged guide still runs.
+- ok 115. The setup sentence reaches the installed setup flow
   - The installed guide commands organize the fixture and check both fake logins.
-- ok 116. The check of the commands sees every command line, and counts only a run with success
-  - The install is a plain command. Earlier CLI commands retain their own checks.
-- ok 117. The outputs and the paths of the README are the real ones
-  - The original remains and both checks were undone.
+- ok 116. Each documented command is plain, and each gcontext command has help
+  - 7 plain command lines. Each named gcontext command has help.
+- ok 117. Setup keeps the project README, Undo works, and uninstall is a real command
+  - The original remains, both setup checks were undone, and the uninstall form is real.
 - ok 118. The requirements of the README are the ones that doctor checks
-  - An explicit legacy init still supplies the settings tested below.
-- ok 119. manual/ has three pages at its top, and manual/advanced/ has the rest
-  - 3 pages at the top of manual/, 14 in manual/advanced/, with an index that names each one.
+  - The README names every required tool and platform.
+- ok 119. manual/ has the six current pages, and docs/legacy/ has the older pages
+  - Six current pages in manual/ and 13 older pages in docs/legacy/.
 - ok 120. Each relative link of the README, the docs, AGENTS.md, and the clients leads to its file and its part
-  - 269 relative links in 28 pages, each with its file and its part.
+  - 123 relative links in 22 pages, each with its file and its part.
 - ok 121. The README and the docs name nothing of dev/
   - No link into dev/ and no path of it in README.md and manual/.
 - ok 122. No file names a page of the manual at its old place
-  - 793 files outside the history: none names a page at its old place. Each docs page that a proof reads, or that a text of the product names, is there.
-- FAIL 123. A new user meets no word of the advanced parts, and Jev in one line
-  - error: README.md: Use `/gcontext` in Claude Code or `$gcontext` in Codex to open Sessions. Select a session to see its source and proposal. Each capture in th
-- ok 124. The settings, the defaults, and the rules of manual/configuration.md are the real ones
-  - 6 keys, each a key of settings.json with the value of a new init. The rules example reads. The commands and the flags are in check 115.
+  - 275 current documentation files: none names manual/advanced/.
+- ok 123. The current user pages use no legacy parts or words
+  - The current user pages use only the current public parts and words.
+- ok 124. Configuration names the current rules and project controls
+  - The page names the current rules sections and each current project control has CLI help.
 - ok 125. No page has a limit that is fixed, or the flow of before
-  - The limits that are fixed are gone, and the rules in the state folder are named for an earlier handbook only.
+  - The current limits name pending sessions and the refusal of Undo.
 - ok 126. No en dash and no em dash in the README and the docs
-  - 18 pages.
+  - 7 pages.
 - ok 127. A data folder behind a link: undo, log, the start line, and load --check know the capture, also with a record of the earlier form
   - The data folder is a link. The change record, the mark, and the log have the same ID, the start line gives the lines, and an undone capture shows as undone, also with a record in the earlier form. load --check passes with both paths.
 - ok 128. A session with no prompt of the person makes no model call, and each real session is captured
@@ -820,5 +821,5 @@ Then: work as usual. Each session is captured when it ends, in the background. T
 
 ```text
 Handbook opened: <run>/projects/opened/handbook
-http://127.0.0.1:64409/#/home/opened
+http://127.0.0.1:57458/#/home/opened
 ```

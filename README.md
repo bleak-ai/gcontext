@@ -1,40 +1,56 @@
 # gcontext
 
-gcontext gives your coding agent a handbook of project decisions, architecture, services and plans. Claude Code or Codex organizes the first handbook with you in the chat where you ask for setup.
+gcontext keeps what each Claude Code or Codex session learns in a `handbook/` folder of your repo.
+
+macOS only for now. Linux is planned.
 
 ## Requirements
 
-Use macOS, Node 22 or later, [uv](https://docs.astral.sh/uv/), and a signed-in [Claude Code](https://claude.com/claude-code) or Codex CLI. Local text comparison uses a small embedding model that uv downloads on first use.
+- macOS.
+- Node 22 or later.
+- [uv](https://docs.astral.sh/uv/).
+- A signed-in [Claude Code](https://claude.com/claude-code) or Codex CLI.
+- A small embedding model. uv downloads it on first use.
 
-## Install and set up
+## Set up
 
-For the public release, install the package:
-
-```
+```sh
 npm install -g @bleak-ai/gcontext
 ```
 
-For a local trial, keep the supplied guide and tarball together. Install the tarball and open your coding agent in the project. Replace the example path with the absolute path to the supplied guide when you paste this line.
+In Claude Code or Codex, open the repo and paste this sentence:
 
 ```text
-Set up gcontext in this repo using /path/to/release/gcontext-setup.md
+Set up gcontext in this repo using https://gcontext.ai/setup
 ```
-
-Reply **yes**. The helper tests the signed-in agents and checks that it can write a page and undo the change. Your agent then reads the project documents and memory notes and writes the handbook. The setup report lists where each document went and which sentences need a closer look.
 
 ## Every day
 
-Start a session in the registered project or a subfolder. The agent follows the handbook and can write a plan or decision when you ask. When the session ends, its own signed-in agent captures what `handbook/rules.md` asks it to keep. A typical capture uses 2 model calls. The next session shows what changed.
+Work as usual. When a session ends, the helper captures what `handbook/rules.md` says to keep. It writes the result directly into `handbook/`. It does not stage or commit anything.
 
-Use `/gcontext` in Claude Code or `$gcontext` in Codex to open Sessions. Select a session to see its source and proposal. Each capture in the session start list links to its own page. In a terminal, `gcontext log` shows the history and `gcontext undo` takes back the latest change. An edit to the same file can prevent Undo.
+`git status` lists the changed handbook files. `git diff -- handbook/` shows the text. Commit the handbook change with the code that it explains, or run `gcontext undo` to take the latest capture back.
 
-Use `gcontext off` to pause capture for this project and `gcontext on` to resume. Run `gcontext setup` to continue setup or test this Mac again.
+The next session starts with `handbook/index.md` and a numbered list of new captures. Open the viewer with `/gcontext` in Claude Code or `$gcontext` in Codex.
 
-## More
+Run `gcontext off` to stop gcontext for this project in Claude Code and Codex. Run `gcontext on` to start it again.
 
-- [How it works](manual/how-it-works.md) follows a session from start to capture.
-- [Configuration](manual/configuration.md) explains the handbook rules and settings.
-- [Limits](manual/limits.md) describes supported hosts and recovery.
-- [Advanced guides](manual/advanced/index.md) cover earlier local setups and server connections.
+[Every day](manual/every-day.md) gives a full example.
+
+## Remove gcontext
+
+```sh
+gcontext uninstall
+```
+
+This stops and removes the Mac helper. It restores the Claude Code and Codex hook settings, removes the gcontext command and skill, and moves gcontext-owned data into its recoverable `.removed/` folder. The `handbook/` folder stays in your repo.
+
+## Read more
+
+- [How it works](manual/how-it-works.md) names the four parts and the two tools around them.
+- [Every day](manual/every-day.md) shows capture, Git, and Undo step by step.
+- [Configuration](manual/configuration.md) explains the current rules and project controls.
+- [Cost and privacy](manual/cost-and-privacy.md) explains model calls and what they read.
+- [Limits](manual/limits.md) lists the current limits.
+- [Words](manual/words.md) defines the main names.
 
 [License](LICENSE)

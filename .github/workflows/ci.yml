@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run check
+
+      - name: Prove handbook setup
+        run: npm run e2e:init
+        env:
+          GCONTEXT_DATA_DIR: ${{ runner.temp }}/gcontext-init
+
+      - name: Prove session events
+        run: npm run e2e:setup-events
+        env:
+          GCONTEXT_DATA_DIR: ${{ runner.temp }}/gcontext-events
+
+      - name: Prove memory input
+        run: npm run e2e:setup-memory
+        env:
+          GCONTEXT_DATA_DIR: ${{ runner.temp }}/gcontext-memory

@@ -8,7 +8,7 @@ These are the rules for anyone who works on this repo, a person or a coding agen
 
 [docs/](docs/index.md) is the handbook of gcontext. It holds what is true now and the reasons. Start at [docs/index.md](docs/index.md): its table says what to read for each task. Read only what your task needs. The vision is [docs/product/vision.md](docs/product/vision.md). Where another document says something else, the vision holds.
 
-[manual/](manual/advanced/index.md) holds the pages for users. The README links them.
+[manual/](manual/how-it-works.md) holds the pages for users. The README links them.
 
 ## Rules
 
