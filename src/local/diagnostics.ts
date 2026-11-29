@@ -23,13 +23,13 @@ export async function localDoctor(p: Project) {
   for (const host of hosts) {
     const file = inst.agents[host];
     if (!file) {
-      rows.push(host + " is absent.");
+      rows.push(say("agent-absent", { agent: agentName(host) }));
       continue;
     }
     if (binary(host) !== file) throw Error(say("setup-program-moved", { file }));
     rows.push(agentName(host) + ": " + file);
     const signedIn = authStatus(host, inst);
-    rows.push(agentName(host) + (signedIn === true ? " is signed in." : signedIn === false ? " is not signed in." : " sign-in status is unknown."));
+    rows.push(say(signedIn === true ? "agent-signed-in" : signedIn === false ? "agent-signed-out" : "agent-login-unknown", { agent: agentName(host) }));
   }
   const test = embed(
     [{

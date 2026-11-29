@@ -84,8 +84,8 @@ const when = (iso?: string) => {
 async function sessionRow(name: string, wanted: string): Promise<InboxRow> {
   const { rows, since } = await listInbox(name);
   const found = rows.filter((row) => row.session === wanted || row.path === wanted);
-  if (!found.length) throw new Error(`No session ${wanted} in the inbox of ${name}. A session that starts before since of settings.json does not show. Open the viewer to find the session.`);
-  if (found.length > 1) throw new Error(`${wanted} names ${found.length} sessions. Use the session ID shown in the viewer.`);
+  if (!found.length) throw new Error(shared("session-not-found", { wanted, name }));
+  if (found.length > 1) throw new Error(shared("session-ambiguous", { wanted, count: found.length }));
   return found[0]!;
 }
 
@@ -101,7 +101,7 @@ async function capture(name: string, wanted: string): Promise<number> {
   // The current Claude Code reader can capture a fixed range while work continues.
   if (row.label === "open" && row.adapter !== "claude-code/3") throw new Error(openRefusal(row.adapter));
   if (row.label === "captured") throw new Error(`This session is captured already${row.proposal ? ` (proposal ${row.proposal.id}, ${row.proposal.status})` : ""}. Review its capture before new work. Rejected messages stay processed.`);
-  if (row.label === "discarded") throw new Error("This session is discarded. Restore it in the viewer to capture it.");
+  if (row.label === "discarded") throw new Error(shared("session-discarded"));
   const { view } = await inspectSource({ instance: name, input: row.input, path: row.path });
   const model = readSettings(name).model;
   // The guard of capture-flow.ts refuses it too. The command says it before the first line of the capture.
@@ -142,7 +142,7 @@ async function capture(name: string, wanted: string): Promise<number> {
       existsSync(join(dir, "addition", "status.json")) ? review(join(dir, "addition"), !!process.stdout.isTTY) : "No proposal.",
       "",
       `Capture folder: ${dir}`,
-      ...(byItself ? [] : link?.status === "proposed" ? [`Proposal: ${id}`, "Review this capture in the viewer."]
+      ...(byItself ? [] : link?.status === "proposed" ? [`Proposal: ${id}`, shared("review-in-viewer")]
         : link?.status === "failed" ? [`The proposal failed: ${link.error ?? "see the capture folder"}`] : []),
     ];
     out(lines.join("\n"));

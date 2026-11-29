@@ -9,7 +9,7 @@ To do this I'll:
 
 - **Read**: your docs, agent rules (AGENTS.md, CLAUDE.md) and this project's Claude memory. The code only to check that the docs are still true.
 - **Write**: only in `handbook/`. None of your files change.
-- **Install**: a helper and agent rules. gcontext writes `~/Library/LaunchAgents/ai.gcontext.capture.plist`, `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.codex/hooks.json`, `~/.agents/skills/gcontext/SKILL.md`, `~/.gcontext/.local/`, and `~/.gcontext/local-<project>-<id>/`. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or `GCONTEXT_DATA_DIR` can change those roots. `.local/` holds the helper receipt, saved originals, local comparison files, project records, pending sessions, locks, test results, logs, and viewer connection state. The project state folder holds settings, the fact index, session packages, traces, changes, and capture receipts. The helper works only in repos where you set up gcontext.
+{{writes}}
 - **Capture**: after each finished session in this repo, the helper uses your signed-in Claude Code or Codex to add what matters to the handbook. Right after your yes, I test this once with a short call.
 
 I found {{docCount}} documents here, about {{words}} words. {{duration}} You can leave it running. If {{agent}} asks you to allow `gcontext setup` commands or new files in `handbook/`, allow them for this session.
@@ -22,7 +22,7 @@ Reply **yes** to start.
 
 This repo already has a gcontext handbook in `handbook/`. I'll connect this Mac to it. I will not change the handbook.
 
-- **Install**: a helper and agent rules. gcontext writes `~/Library/LaunchAgents/ai.gcontext.capture.plist`, `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.codex/hooks.json`, `~/.agents/skills/gcontext/SKILL.md`, `~/.gcontext/.local/`, and `~/.gcontext/local-<project>-<id>/`. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or `GCONTEXT_DATA_DIR` can change those roots. `.local/` holds the helper receipt, saved originals, local comparison files, project records, pending sessions, locks, test results, logs, and viewer connection state. The project state folder holds settings, the fact index, session packages, traces, changes, and capture receipts. The helper works only in repos where you set up gcontext.
+{{writes}}
 - **Capture**: after each finished session in this repo, the helper uses your signed-in Claude Code or Codex to add what matters to the handbook. Right after your yes, I test this once with a short call.
 
 This takes 5 to 20 minutes, depending on the size of the repo. If {{agent}} asks you to allow `gcontext setup` commands, allow them for this session.
@@ -303,6 +303,10 @@ Check that you can create a file in `{{path}}`. If the project is on an external
 ## resume
 You are continuing a setup that was interrupted. Do not start again. First read handbook/references/setup-report.md: a row with a kind is done. Read only the files whose rows are empty, write their pages, fill their rows. If every row is filled, go to step 5.
 
+## writes
+- **Install the helper:** `~/Library/LaunchAgents/ai.gcontext.capture.plist`.
+- **Set up installed agents:** `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.codex/hooks.json`, and `~/.agents/skills/gcontext/SKILL.md`. Claude Code and Codex use their own config folders if you set `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
+- **Save local data:** `~/.gcontext/.local/` holds `install.json`, `originals/`, `runner/`, `locks/`, `projects/`, `tests/`, `wake`, `worker.log`, `setup-error.txt`, `machine.lock`, and `door.json`. Project records include setup files, pending sessions and capture receipts. `~/.gcontext/local-<project>-<id>/` holds settings, session packages, the fact index, traces and changes. The viewer uses `.viewer.json` and `.viewer.lock` in the data folder. Locks can leave recovery files. Set `GCONTEXT_DATA_DIR` to use another data folder.
 ## just-installed
 I installed gcontext with `npm install -g @bleak-ai/gcontext`.
 ## already-installed

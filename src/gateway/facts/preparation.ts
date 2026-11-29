@@ -1,3 +1,4 @@
+import { shared } from "../../local/messages.js";
 // Index validity and snapshot checks. Reading these values makes no model call.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -84,8 +85,8 @@ export function needsIndexUpdate(instance: string): boolean {
 export const hasInformation = (handbook: string, files: string[]) =>
   files.some(file => !isIndex(file) && lineRows(readFileSync(join(handbook, file), 'utf8')).some(row => row.information));
 export const firstIndexMessage = (instance: string, ledger?: Ledger) => ledger
-  ? `The first build of the fact index of this handbook did not finish. Open the fact index for ${instance} in the viewer and click Build. The build sends only the calls of the files that are missing. Then capture again.`
-  : `This handbook has no fact index yet. Open the fact index for ${instance} in the viewer and click Build. Then capture again.`;
+  ? shared("partial-first-index", { instance })
+  : shared("missing-first-index", { instance });
 // The refusal of a capture before any model call, or undefined when a capture can go on. It reads files only.
 export function firstIndexBlock(instance: string): string | undefined {
   const setup = readSetup(instance), ledger = load(paths(instance).ledger);

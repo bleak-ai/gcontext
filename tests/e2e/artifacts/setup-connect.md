@@ -4,7 +4,7 @@ Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup-connect`.
 
 Temporary home, fake login service and agent executables, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-hytTyl
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-d7cArq
 
 - Passed. NO_UV printed its exact stop text
 - Passed. SETTINGS_BROKEN printed its exact stop text
@@ -60,7 +60,7 @@ Then: end your turn.
 
 Claude Code did not answer the helper's test call (no answer in 90 seconds).
 
-**What to do:** Wait a minute. Then reply **retry**. If it stops here again, send the file `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-cu8I1G/GCONTEXT_DATA_DIR/.local/setup-error.txt` to the person who gave you gcontext.
+**What to do:** Wait a minute. Then reply **retry**. If it stops here again, the file is `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-vQdx0N/GCONTEXT_DATA_DIR/.local/setup-error.txt`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -83,7 +83,7 @@ Then: end your turn.
 
 macOS did not let the helper open this project folder.
 
-**What to do:** Check that you can create a file in `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-4WgiGB/marketing-agent/handbook`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on "node". Then reply **retry**.
+**What to do:** Check that you can create a file in `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-yiRqru/marketing-agent/handbook`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on "node". Then reply **retry**.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -93,6 +93,6 @@ Then: end your turn.
 ~~~~
 
 Result: passed.
-Fixture workers stopped: 83259, 83370.
-Fixture workers stopped: 83682, 83693, 83855, 84023, 84133, 84153, 84157.
-Fixture workers stopped: 84974.
+Fixture workers stopped: 51413, 51569.
+Fixture workers stopped: 51948, 51961, 52244, 52955, 53156, 53178, 53183.
+Fixture workers stopped: 54294.

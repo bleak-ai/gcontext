@@ -31,13 +31,16 @@ await proof("capture", async (scope) => {
     recovered.change === a.change && recovered.sentence === a.sentence &&
       JSON.stringify(before) === JSON.stringify(readdirSync(changes).sort()),
   );
-  scope.run("off");
+  const off = scope.run(["off", h.p.name]);
   const input = JSON.stringify({ cwd: scope.project, session_id: "paused", hook_event_name: "SessionStart" });
   scope.check(
-    "A paused project makes no start receipt",
-    scope.run(["local-event", "claude", "SessionStart"], { input }) === "",
+    "Named off stops capture and loading for Claude Code and Codex",
+    off.includes("Claude Code and Codex") &&
+      scope.run(["local-event", "claude", "SessionStart"], { input }) === "" &&
+      scope.run(["local-event", "codex", "SessionStart"], { input }) === "",
   );
-  scope.run("on");
+  const on = scope.run(["on", h.p.name]);
+  scope.check("Named on resumes both agents", on.includes("Claude Code and Codex"));
   scope.run(["undo", "--change", a.change]);
   scope.check(
     "Targeted Undo preserves the later disjoint file",

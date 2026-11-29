@@ -477,3 +477,115 @@ No model call unless a capture asks for one.
 
 ## project-switch
 Capture and handbook loading are {{state}} for Claude Code and Codex in {{project}}.
+
+## codex-missing
+
+codex is not on the PATH: gcontext captures Codex sessions with it
+
+## install-codex
+
+Install Codex (npm install -g @openai/codex), then run codex login.
+
+## codex-login
+
+codex login
+
+## codex-no-login
+
+codex has no login: gcontext uses your Codex login
+
+## sign-in-codex
+
+Run codex login.
+
+## codex-login-unknown
+
+codex login could not be checked
+
+## check-codex-login
+
+Run codex login status, then sign in if needed.
+
+## missing-data-folder
+
+data folder {{root}} (missing: setup creates it)
+
+## fix-settings
+
+Edit {{path}}.
+
+## fix-rules
+
+Fix {{path}}.
+
+## restore-book-folder
+
+Restore the handbook folder or correct its path in settings.json.
+
+## doctor-build-index
+
+Build the fact index for {{name}} in the viewer. No model call.
+
+## doctor-first-index
+
+fact index: {{state}}. Build the fact index for {{name}} in the viewer before the first capture.
+
+## keep-old-rules
+
+Keep a copy of the old rules. Run gcontext setup in the project folder.
+
+## no-handbooks
+
+No handbook in {{root}} yet. Run gcontext setup in the project folder.
+
+## session-not-found
+
+No session {{wanted}} in the inbox of {{name}}. A session that starts before since of settings.json does not show. Open the viewer to find the session.
+
+## session-ambiguous
+
+{{wanted}} names {{count}} sessions. Use the session ID shown in the viewer.
+
+## session-discarded
+
+This session is discarded. Restore it in the viewer to capture it.
+
+## review-in-viewer
+
+Review this capture in the viewer.
+
+## no-project-handbook
+
+No handbook for this folder ({{path}}). Run gcontext setup in the project folder.
+
+## missing-book
+
+No handbook {{instance}} in {{folder}}. Run gcontext setup in the project folder.
+
+## missing-book-settings
+
+The handbook {{name}} has no settings.json ({{file}}). Run gcontext setup in the project folder.
+
+## partial-first-index
+
+The first build of the fact index of this handbook did not finish. Open the fact index for {{instance}} in the viewer and click Build. The build sends only the calls of the files that are missing. Then capture again.
+
+## missing-first-index
+
+This handbook has no fact index yet. Open the fact index for {{instance}} in the viewer and click Build. Then capture again.
+
+## agent-absent
+
+{{agent}} is absent.
+
+## agent-signed-in
+
+{{agent}} is signed in.
+
+## agent-signed-out
+
+{{agent}} is not signed in.
+
+## agent-login-unknown
+
+{{agent}} sign-in status is unknown.

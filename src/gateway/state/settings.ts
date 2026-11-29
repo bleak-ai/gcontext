@@ -1,3 +1,4 @@
+import { shared } from "../../local/messages.js";
 // settings.json of a handbook: one of the two files that the user edits (the other is rules.md). It names the handbook
 // folder, the reader of the sessions, the start time, the model of every call, and the options of the proposal.
 // gcontext init writes it. The command and the viewer read it here, at each run, so a change needs no restart.
@@ -84,7 +85,7 @@ export const ignoreSince = (): void => { sinceIgnored = true; };
 // error names the file and the field.
 export function readSettings(name: string): Settings {
   const file = settingsFile(name);
-  if (!existsSync(file)) throw new Error(`The handbook ${name} has no settings.json (${file}). Run gcontext setup in the project folder.`);
+  if (!existsSync(file)) throw new Error(shared("missing-book-settings", { name, file }));
   let raw: unknown;
   try { raw = JSON.parse(readFileSync(file, "utf8")); }
   catch (error) { throw new Error(`${file} is not JSON: ${(error as Error).message}`); }

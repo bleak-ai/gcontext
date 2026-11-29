@@ -54,6 +54,7 @@ await proof("flow", (scope) => {
   } finally { chmodSync(join(project, "README.md"), before["README.md"]![0] as number); }
   const start = run("setup");
   assert(start.includes("Reply **yes**"));
+  check("Start distinguishes an existing install from one the agent just made", start.includes("already installed") && scope.run("setup", { env: { GCONTEXT_JUST_INSTALLED: "1" } }).includes("I installed gcontext with `npm install -g @bleak-ai/gcontext`."));
   check("Start names the install command and every path written outside the repo",
     [
       "npm install -g @bleak-ai/gcontext",

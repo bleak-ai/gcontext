@@ -67,14 +67,14 @@ function folder(root: string) {
 function start(root: string, files: Files, mode: Project["mode"]) {
   const { docCount } = counts(files);
   const size = files.docs.reduce((n, d) => n + (d.note ? 0 : d.words), 0);
-  const duration = say("duration");
+  const duration = say("duration"), writes = say("writes");
   const installation = say(process.env.GCONTEXT_JUST_INSTALLED === "1" ? "just-installed" : "already-installed");
   const agent = agentName(host());
   const hint = ["Documents", "Desktop", "Downloads"].includes(folder(root))
     ? " " + say("folderHint", { folder: folder(root) })
     : "";
   return output(
-    mode === "connect" ? say("start-connect", { agent, installation }) : say("start", { agent, installation, docCount, words: number(size), duration }),
+    mode === "connect" ? say("start-connect", { agent, installation, writes }) : say("start", { agent, installation, writes, docCount, words: number(size), duration }),
     say("start-next", { folderHint: hint }),
   );
 }

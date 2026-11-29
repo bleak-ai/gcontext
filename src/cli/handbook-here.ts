@@ -1,3 +1,4 @@
+import { shared } from "../local/messages.js";
 // The handbook of a folder, for a command with no handbook name: the Claude Code handbook whose project is the folder or
 // a parent of it. The real paths decide. The nearest project wins; two handbooks of one project stop the command.
 import {projectRoot,registered} from "../local/registry.js";
@@ -24,7 +25,7 @@ export function handbooksHere(folder = process.cwd()): string[] {
 
 export function handbookHere(folder = process.cwd()): string {
   const near = handbooksHere(folder);
-  if (!near.length) throw new Error(`No handbook for this folder (${realpathSync(folder)}). Run gcontext setup in the project folder.`);
+  if (!near.length) throw new Error(shared("no-project-handbook", { path: realpathSync(folder) }));
   if (near.length > 1) throw new Error(`This folder has ${near.length} handbooks: ${near.join(" and ")}. Give the name, for example: gcontext log ${near[0]}`);
   return near[0]!;
 }

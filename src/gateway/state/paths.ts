@@ -1,3 +1,4 @@
+import { shared } from "../../local/messages.js";
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
@@ -100,7 +101,7 @@ export const savedCaptureId = (saved: string): string => saved.startsWith("..") 
 // until its agent saves the rules.
 export function existingInstance(instance: string): InstancePaths {
   const paths = instancePaths(instance);
-  if (!existsSync(paths.rules) && !existsSync(paths.settings)) throw new Error(`No handbook ${instance} in ${dataDirectory()}. Run gcontext setup in the project folder.`);
+  if (!existsSync(paths.rules) && !existsSync(paths.settings)) throw new Error(shared("missing-book", { instance, folder: dataDirectory() }));
   return paths;
 }
 
