@@ -18,4 +18,4 @@ The parts, in the order a run uses them. The reasons are in [decisions.md](decis
 | Real trial | The commands that run it on saved data: `probe`, `generate`, `find` and `run`. See [run.md](run.md). | [questions-real-trial.mjs](../../test/questions-real-trial.mjs) |
 | Check with the fake Claude | Proves the confinement, the set checks, the repair, every judge case and the find grading with no model call. Saves `out/e2e-judged-questions/evidence.json`. | [e2e-judged-questions.test.mjs](../../test/e2e-judged-questions.test.mjs), [fake-claude.mjs](../../test/fake-claude.mjs) |
 
-Not built yet: the dashboard does not use any of this. The trial files live in `out/<project>/map-versions/question-trials/`, not in the database.
+In the dashboard: find mode runs for a question with a reference quote, and its results show next to each version ([file-structure-method.md](../file-structure-method.md)). Not built yet: the generator and the review of its questions in the dashboard. The trial files live in `out/<project>/map-versions/question-trials/`, not in the database.

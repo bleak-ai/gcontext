@@ -1,0 +1,84 @@
+# How to find a better file structure, and prove it
+
+This page is about problem 2 of context-health: how to organize the context files. Problem 1 is in [questions/](questions/index.md). It makes the questions that the context must answer. This page uses those questions to compare structures.
+
+## The goal
+
+We test the structure of the context files. We do not test their contents.
+
+A good structure helps the agent find the right place with fewer tool calls and fewer tokens. We change the structure in one large step, then we compare the new version with the old version. This method is for large restructurings, not for small edits.
+
+The agent is not deterministic. The results are not exact. The method must give a useful signal, not a proof.
+
+## The questions
+
+The question generator of problem 1 makes the questions. Each question has a reference quote, its source files, points, and sometimes an outdated version. Its quote is real: code checks it. A question with `inContext: false` does not go into this benchmark.
+
+So a missed question shows a structure problem. It does not show missing content.
+
+Every third question, in the order that they were added, is held out. It stays out of the refactor evidence. The verdict shows it on a separate line, as a light check that the new structure does not help only the questions that the refactor saw.
+
+## How it works
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| 1. Save a version | Map versions save a copy of the context files. | [map-versions.mjs](../src/ui/map-versions.mjs) |
+| 2. Run the questions | Find mode runs one short Claude Code session for each question, in a folder with the saved files of the version, with Read, Grep and Glob only. The agent gives the file and an exact quote. Code grades it: found, found in another file, or missed. | [map-find.mjs](../src/ui/map-find.mjs), `runFind` in [server.mjs](../src/ui/server.mjs) |
+| 3. Keep the path | The session runs with the stream output. The result keeps each tool call in order, with its file or search, and the turns and tokens of the session. | `parseFindStream` and `stepsOf` in [map-find.mjs](../src/ui/map-find.mjs) |
+| 4. Refactor with evidence | **Copy refactor prompt** adds the four principles, a guide to the causes, and the evidence of each failed or slow question. | `refactorEvidence` in [structure-verdict.mjs](../src/ui/structure-verdict.mjs) |
+| 5. Save the new version | The agent of the owner edits the project. The owner reviews the files and saves a child version. | [map-versions.mjs](../src/ui/map-versions.mjs) |
+| 6. Compare | Run the questions on the child. The side-by-side view shows the verdict. | `compareVersions` in [structure-verdict.mjs](../src/ui/structure-verdict.mjs) |
+
+## The evidence for the refactor
+
+For each question that is not held out, and that was missed, found in another file, or found with more than 4 tool calls, the prompt gets:
+
+- the question and its result, with the tool calls and the tokens,
+- the right files (the files that hold the reference text in this version),
+- the file that the agent cited,
+- the path of the agent: each file it read and each search, in order.
+
+No code gives a question a cause. The AI of the refactor reads the evidence and decides. The prompt has this guide:
+
+| Cause | What the path shows |
+| --- | --- |
+| Unreachable | No link goes to the right file, and the agent did not open it. |
+| Wandered | The agent opened many files or searched many times before the right file. |
+| Split | The facts of the question are in two or more files. |
+| Conflicting | The agent read an old or different value first, or cited another file. |
+| Buried | The agent opened the right file, but the fact is far down in it. |
+
+## The four principles
+
+Each principle comes from how an agent finds information. The refactor uses them as defaults. The benchmark decides. When a version breaks a principle and still wins, the version is correct.
+
+1. **Link every file.** The agent starts at the entry files and follows the links. It finds a file without a link only by a lucky search.
+2. **Name files after the task.** The agent searches with the words of its task. It finds "deploy.md". It does not find "notes-nov.md".
+3. **Give each fact one home.** With two homes, the agent can read the old value first and stop there.
+4. **Put the important text first.** The agent reads the index of a folder and the start of a file. It can miss a fact far down in a long file.
+
+The AI decides all other things: the number of folders, the depth, and the names.
+
+## The verdict
+
+The verdict compares a version with its parent, on the find questions that are graded on both versions. One run for each question is enough, because a large restructuring must show a large difference.
+
+1. Found and found in another file count as passed.
+2. The new version is better when more questions pass. It is also better when the same number pass and it uses at most 80% of the tokens.
+3. Else the new version is not better.
+4. The view shows the held-out questions, the questions that got worse, and the questions that could not be compared, each on its own line.
+
+## What we accept
+
+- When the refactor rewrites the reference text, find mode cannot grade the question on the new version ("no reference"). The verdict shows these questions as not compared. [questions/open.md](questions/open.md) item 2 is about this.
+- Find mode does not see the outdated version. An agent that cites the old value shows as "found in another file", and the evidence shows the file that it cited.
+- A structure can become better only for the questions that we have. The held-out questions are a light check only.
+- There is no single best structure. We can only compare a small number of versions.
+- After a refactor, the real sessions are about different tasks. They give a signal, not a proof.
+- A good structure becomes worse with time, as new facts go to the wrong place. One refactor does not solve this.
+
+## The checks
+
+- [e2e-file-structure.test.mjs](../test/e2e-file-structure.test.mjs) lists 12 ways that this can fail. It makes a project with one known problem for each question: an old value, a long chain of links, a fact far down a long file, and a file without a link. It runs the questions, reads the evidence, saves a good and a bad refactor, and checks both verdicts. It writes `out/e2e-file-structure/verdict.json`.
+- [fake-structure-agent.mjs](../test/fake-structure-agent.mjs) acts as Claude Code in that check. It makes no model call, and its results change with the structure: it follows the links from the entry files, it prefers a link with a word of its task, Read gives it at most 2000 lines, it searches one time with Grep, and it stops after 10 tool calls.
+- A real find session on the bjjgym trial files (2026-11-29) found the right file in 5 turns, 7 seconds and 0.06 dollars, with its 4 tool calls in the result.

@@ -388,25 +388,52 @@ export function updateVersion({ dir, root, versionId }) {
   });
 }
 
-function checkQuestion(db, { question, expected }, id = null) {
+const optional = (value, field, limit) => (value == null || value === '' ? '' : input(value, field, limit));
+const textList = (value, field, limit, most) => {
+  if (value == null) return [];
+  if (!Array.isArray(value) || value.length > most) throw new Error(`Enter at most ${most} ${field}s.`);
+  return value.map((item) => input(item, field, limit));
+};
+
+// A question of the generator (docs/questions/) is graded in find mode: its reference is a quote and the
+// files that hold it. The quote is kept in the expected column too, so a change of the quote clears the results.
+function referenceOf(values) {
+  if (values.quote === undefined) return null;
+  return {
+    grading: 'find',
+    quote: input(values.quote, 'the reference quote', 2000),
+    source: optional(values.source, 'the source file', 1024),
+    otherSources: textList(values.otherSources, 'source file', 1024, 20),
+    points: textList(values.points, 'point', 500, 8),
+    answer: optional(values.answer, 'the reference answer', 4000),
+    outdated: optional(values.outdated, 'the outdated version', 2000),
+    kind: optional(values.kind, 'the kind of question', 40)
+  };
+}
+
+function checkQuestion(db, { question, expected, ...values }, id = null) {
   question = input(question, 'a benchmark question', 1000);
-  expected = input(expected, 'the expected answer', 240);
+  const reference = referenceOf(values);
+  expected = reference ? reference.quote : input(expected, 'the expected answer', 240);
   const questionKey = keyOf(question);
   const match = db.prepare('SELECT id FROM questions WHERE questionKey = ?').get(questionKey);
   if (match && match.id !== id) throw new Error('This question is already in the project.');
-  return { question, expected, questionKey };
+  return { question, expected, questionKey, reference };
 }
 
 export function addQuestion({ dir, root, ...values }) {
   if (root) checkFolder(dir, root);
   return store(dir, true, (db) => {
-    const { question, expected, questionKey } = checkQuestion(db, values);
+    const { question, expected, questionKey, reference } = checkQuestion(db, values);
+    // Every third find question stays out of the refactor prompt. It is fixed when the question is added,
+    // so a removed question does not change which questions the refactor saw.
+    const finds = db.prepare("SELECT COUNT(*) AS n FROM questions WHERE json_extract(metadata, '$.grading') = 'find'").get().n;
     db.prepare('INSERT INTO questions (id, question, questionKey, expected, metadata) VALUES (?, ?, ?, ?, ?)').run(
       randomUUID(),
       question,
       questionKey,
       expected,
-      JSON.stringify(intentOf(values))
+      JSON.stringify({ ...intentOf(values), ...(reference && { ...reference, heldOut: finds % 3 === 2 }) })
     );
     return state(db);
   });
@@ -416,9 +443,10 @@ export function updateQuestion({ dir, questionId, ...values }) {
   return store(dir, true, (db) => {
     const old = db.prepare('SELECT question, expected,metadata FROM questions WHERE id = ?').get(questionId);
     if (!old) throw new Error('Choose a saved benchmark question.');
-    const { question, expected, questionKey } = checkQuestion(db, values, questionId);
+    const { question, expected, questionKey, reference } = checkQuestion(db, values, questionId);
     const changed = question !== old.question || expected !== old.expected;
     const metadata = JSON.parse(old.metadata || '{}');
+    if (reference) Object.assign(metadata, reference);
     if (changed) {
       db.prepare('UPDATE questions SET question = ?, questionKey = ?, expected = ? WHERE id = ?').run(
         question,

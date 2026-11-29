@@ -85,6 +85,12 @@ if (stdin.startsWith('{')) {
   }
   // Find, don't answer: the question text picks what the agent returns.
   if (task.task === 'context-health-map-find-v1') {
+    // The file structure check gives its own agent scripts. Its fake agent follows the saved files.
+    const { fakeAgentKnows, runFakeAgent } = await import('./fake-structure-agent.mjs');
+    if (fakeAgentKnows(task.question)) {
+      await runFakeAgent(task);
+      process.exit(0);
+    }
     const finding = {
       'Fixture find: right file': { source: 'docs/publishing.md', quote: 'Publish from the stable branch.' },
       'Fixture find: joined lines': { source: 'docs/history/old.md', quote: 'Long ago we published from main. We also published from the stable branch.' },

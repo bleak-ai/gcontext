@@ -287,9 +287,17 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
   }
 
   function copyRefactor(pending) {
-    const prompt = refactorPrompt(item.root);
+    let prompt = refactorPrompt(item.root);
     const field = h('textarea', { rows: 10, readonly: true, 'aria-label': 'Refactor prompt' });
     field.value = prompt;
+    // The principles and the evidence of the failed and slow find questions (docs/file-structure-method.md).
+    api('POST', endpoint('map-refactor/evidence'), { versionId: pending.versionId })
+      .then(reply => {
+        if (!reply?.evidence) return;
+        prompt = refactorPrompt(item.root) + '\n\n' + reply.evidence;
+        field.value = prompt;
+      })
+      .catch(() => {});
     const preview = h('details', { class: 'work-details work-prompt' }, h('summary', null, 'Read prompt'), field);
     const status = h('p', { class: 'work-muted', role: 'status' });
     const copy = button('Copy refactor prompt', async () => {
@@ -593,8 +601,36 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
     );
   }
 
+  const FIND = 'context-health-map-find-v1';
+  const FIND_LABELS = { found: 'Found', 'found-elsewhere': 'Found in another file', missed: 'Missed',
+    'no-reference': 'No reference text', 'not-in-context': 'Not in the docs', 'claims-found': 'Claims a find' };
+  const passes = r => r?.status === 'correct' || r?.status === 'found' || r?.status === 'found-elsewhere';
+  const verdictLabel = r => (r?.method === FIND ? FIND_LABELS[r.status] ?? 'Missed' : r?.status === 'correct' ? 'Correct' : 'Incorrect');
+  const tokensOf = r => ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens']
+    .reduce((sum, key) => sum + (Number.isFinite(r?.run?.usage?.[key]) ? r.run.usage[key] : 0), 0);
+  function findEvidence(v, r) {
+    const steps = r.steps ?? [];
+    return h(
+      'section',
+      { class: 'work-evidence' },
+      h('h3', null, v.name),
+      h('p', null, h('strong', null, 'Verdict'), ' · ', verdictLabel(r)),
+      h('p', null, 'Right files · ', r.right?.length ? r.right.join(', ') : 'none in this version'),
+      r.source
+        ? h('p', null, 'Cited file · ', h('a', { href: mapUrl(v.id) + '?' + new URLSearchParams({ file: r.source }), target: '_blank', rel: 'noopener' }, r.source))
+        : h('p', null, 'Cited file · none'),
+      r.finding?.quote ? h('blockquote', null, r.finding.quote) : null,
+      steps.length
+        ? h('details', { class: 'work-details' }, h('summary', null, 'Path of the agent · ' + plural(steps.length, 'tool call')),
+            h('ol', null, steps.map(step => h('li', null, step.tool + ' ' + (step.path ?? '') + (step.query ? ' "' + step.query + '"' : '')))))
+        : null,
+      note([Number.isFinite(r.elapsedMs) ? seconds(r.elapsedMs) : '', r.run?.turns ? plural(r.run.turns, 'turn') : '',
+        tokensOf(r) ? tokensOf(r).toLocaleString() + ' tokens' : ''].filter(Boolean).join(' · '))
+    );
+  }
   function evidence(v, q) {
     const r = resultOf(v, q);
+    if (r?.method === FIND && r.status !== 'error') return findEvidence(v, r);
     if (!r) return h('section', { class: 'work-evidence' }, h('h3', null, v.name), note('Run this question to see the answer and citation.'));
     if (r.status === 'error')
       return h('section', { class: 'work-evidence' }, h('h3', null, v.name), h('p', { class: 'work-error' }, r.error || 'The run failed.'));
@@ -654,9 +690,9 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
   }
   function compareNote(a, b) {
     if (!a || !b || a.status === 'error' || b.status === 'error') return '';
-    if (a.status !== b.status) return b.status === 'correct' ? 'Now correct' : 'Previously correct';
+    if (passes(a) !== passes(b)) return passes(b) ? 'Now ' + verdictLabel(b).toLowerCase() : 'Previously ' + verdictLabel(a).toLowerCase();
     if (
-      a.status !== 'correct' ||
+      !passes(a) ||
       !a.model ||
       a.model !== b.model ||
       (a.resolvedModel || a.model) !== (b.resolvedModel || b.model) ||
@@ -687,12 +723,12 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
       label,
       h('span', { class: 'work-response' }, r.answer || 'No answer'),
       action(
-        r.status === 'correct' ? 'Correct' : 'Incorrect',
+        verdictLabel(r),
         () => inspect(q, [v]),
-        'work-verdict ' + (r.status === 'correct' ? 'matched' : 'mismatch'),
+        'work-verdict ' + (passes(r) ? 'matched' : 'mismatch'),
         {
           'data-focus': 'answer-' + v.id + '-' + q.id,
-          'aria-label': (r.status === 'correct' ? 'Correct' : 'Incorrect') + '. Inspect answer for ' + q.question + ' on ' + v.name
+          'aria-label': verdictLabel(r) + '. Inspect answer for ' + q.question + ' on ' + v.name
         }
       ),
       Number.isFinite(r.elapsedMs) ? h('small', null, ' · ' + seconds(r.elapsedMs)) : null,
@@ -1184,12 +1220,22 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
           )
         : null;
     const completed = all.length - missing.length;
-    const correct = all.filter(({ v, q }) => resultOf(v, q)?.status === 'correct').length;
+    const correct = all.filter(({ v, q }) => passes(resultOf(v, q))).length;
+    const pair = versions.length === 2 ? (state.comparisons ?? []).find(c =>
+      (c.fromId === versions[0].id && c.toId === versions[1].id) || (c.fromId === versions[1].id && c.toId === versions[0].id)) : null;
+    const verdictText = pair
+      ? ' · Verdict: ' + (pair.verdict === 'better' ? 'the new version is better' : 'the new version is not better')
+        + ' (found ' + pair.passed.from + ' → ' + pair.passed.to + ' of ' + pair.passed.total
+        + (pair.heldOut.total ? ', held out ' + pair.heldOut.from + ' → ' + pair.heldOut.to + ' of ' + pair.heldOut.total : '')
+        + ', tokens ' + pair.tokens.from.toLocaleString() + ' → ' + pair.tokens.to.toLocaleString() + ')'
+        + (pair.regressions.length ? ' · worse on ' + plural(pair.regressions.length, 'question') : '')
+        + (pair.ungraded.length ? ' · ' + plural(pair.ungraded.length, 'question') + ' not compared' : '')
+      : '';
     const summary = !all.length
       ? ''
       : completed === 0
         ? plural(all.length, 'check') + ' ready to run'
-        : correct + ' correct of ' + completed + ' checked' + (missing.length ? ' · ' + missing.length + ' pending' : '');
+        : correct + ' passed of ' + completed + ' checked' + (missing.length ? ' · ' + missing.length + ' pending' : '') + verdictText;
     const runLabel = missing.length ? (missing.length === all.length ? 'Run all questions' : 'Run remaining checks') : 'Rerun all questions';
     const canGenerate = Boolean(active() && intentList().length);
     return h(

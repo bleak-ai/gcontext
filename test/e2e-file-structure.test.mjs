@@ -1,0 +1,265 @@
+// The file structure check (docs/file-structure-method.md). It builds a project with known structure problems,
+// runs the questions on it in find mode, gives the evidence of the failed and slow questions to the refactor
+// prompt, saves a good and a bad refactor, and compares the versions.
+// The structure problems (an old value, a long chain of links, a fact far down a long file, a file without a
+// link) are a reference for the refactor. No code gives a question a cause.
+//
+// The ways this can fail, written before the code:
+// 1. Find mode runs in the project folder, not in a folder of the saved files, so a version is tested with the files of another version.
+// 2. The agent gets the reference quote, the points, the source or the outdated version in its input, so it does not have to find them.
+// 3. The agent runs without Read, Grep and Glob, or with tools that can change files or run commands.
+// 4. A tool call is not recorded, is recorded two times, or is recorded in the wrong order.
+// 5. A tool call keeps text that the agent did not get, or a path outside the saved files.
+// 6. A question saved with its reference loses the quote, the sources or the held-out mark.
+// 7. A held-out question, or a question that was found with few tool calls, goes into the refactor evidence.
+// 8. The refactor evidence leaves out the four principles, the causes, the right files or the path of the agent.
+// 9. The verdict says that a version with fewer found questions is better.
+// 10. A question that was found on the old version and missed on the new version is not shown.
+// 11. Held-out questions are mixed into the main count, so the light check is gone.
+// 12. The comparison mixes results of another benchmark method with find results.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+import test from 'node:test';
+import { projectKey } from '../src/data-folder.mjs';
+
+const repo = path.resolve(import.meta.dirname, '..');
+const METHOD = 'context-health-map-find-v1';
+const PRINCIPLES = ['Link every file', 'Name files after the task', 'Give each fact one home', 'Put the important text first'];
+
+// The questions in the order they are added, in the form of the question generator. Every third question is
+// held out of the refactor evidence. needle, stale and search are for the fake agent only.
+const QUESTIONS = [
+  { question: 'Which branch do we publish from?', quote: 'Publish from the stable branch.', source: 'docs/release.md',
+    points: ['The stable branch'], needle: 'stable branch', search: 'release branch' },
+  { question: 'Where is the data folder?', quote: 'The data folder is ~/.gcontext.', source: 'docs/data.md',
+    points: ['~/.gcontext'], outdated: 'The data folder was ~/.old-data.', needle: '~/.gcontext', stale: '~/.old-data', search: 'data folder' },
+  { question: 'How do we deploy a build?', quote: 'Upload the build with rsync.', source: 'docs/deploy/upload.md',
+    points: ['Build with npm run build', 'Upload with rsync'], needle: 'rsync', search: 'deploy' },
+  { question: 'How long are sessions kept?', quote: 'Sessions are kept for 30 days.', source: 'docs/misc/notes-nov.md',
+    points: ['30 days'], needle: '30 days', search: 'sessions' },
+  { question: 'What is the capture timeout?', quote: 'The capture timeout is 90 seconds.', source: 'docs/limits.md',
+    points: ['90 seconds'], needle: '90 seconds', search: 'timeout' },
+  { question: 'Which port does the helper use?', quote: 'The door port starts at 47800.', source: 'docs/helper.md',
+    points: ['47800'], needle: '47800', search: 'helper port' }
+];
+const filler = Array.from({ length: 2100 }, (_, i) => `Row ${i + 1} of the limits table.`).join('\n');
+
+test('Find mode gives the evidence of the failed questions to the refactor, and proves which version is better', { timeout: 60000 }, async t => {
+  const work = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'context-health-structure-')));
+  const root = path.join(work, 'project');
+  const data = path.join(work, 'data');
+  const archive = path.join(work, 'archive');
+  const key = projectKey(root);
+  const project = path.join(data, key);
+  const calls = path.join(work, 'calls.jsonl');
+  const agentLog = path.join(work, 'agent.jsonl');
+  const scripts = path.join(work, 'agent-scripts.json');
+  for (const dir of [path.join(root, 'docs/deploy'), path.join(root, 'docs/misc'), project, archive]) mkdirSync(dir, { recursive: true });
+  const edit = (file, text) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  };
+  const move = (file, to) => renameSync(path.join(root, file), to.startsWith('/') ? to : path.join(root, to));
+  writeFileSync(scripts, JSON.stringify(Object.fromEntries(QUESTIONS.map(q => [q.question, { needle: q.needle, stale: q.stale, search: q.search }]))));
+
+  // The starting structure. Each question has one known problem.
+  const startFiles = {
+    'docs/release.md': 'Publish from the stable branch.\n',
+    'docs/data-old.md': 'The data folder was ~/.old-data in the first version.\n',
+    'docs/data.md': 'The data folder is ~/.gcontext.\n',
+    'docs/deploy/build.md': 'Build with npm run build.\n',
+    'docs/deploy/upload.md': 'Upload the build with rsync.\n',
+    'docs/index.md': '- [Misc](misc/index.md)\n',
+    'docs/misc/index.md': '- [Notes](notes-nov.md)\n',
+    'docs/misc/notes-nov.md': 'Sessions are kept for 30 days.\n',
+    'docs/limits.md': filler + '\nThe capture timeout is 90 seconds.\n',
+    'docs/helper.md': 'The door port starts at 47800.\n'
+  };
+  const startEntry = ['# Project', '- [Release](docs/release.md)', '- [Data folder (old)](docs/data-old.md)', '- [Data](docs/data.md)',
+    '- [Deploy](docs/deploy/build.md)', '- [Guides](docs/index.md)', '- [Limits](docs/limits.md)'];
+  edit('CLAUDE.md', startEntry.join('\n') + '\n');
+  for (const [file, text] of Object.entries(startFiles)) edit(file, text);
+
+  writeFileSync(path.join(project, 'settings.json'), JSON.stringify({ root }));
+  writeFileSync(path.join(project, 'report.json'), JSON.stringify({
+    project: { root }, intents: { sessions: [] }, sessions: { list: [], skipped: [] }, needs: { sessions: [] },
+    groups: { list: [] }, routes: { intents: [] }, health: { v1: { method: 'v3', shown: 'score', proof: { status: 'pass' } } }
+  }));
+
+  let server, base, token;
+  const launch = async () => {
+    server = spawn(process.execPath, ['bin/context-health.mjs', 'ui', '--no-open', '--port', '0'], {
+      cwd: repo, stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, CONTEXT_HEALTH_HOME: data, CONTEXT_HEALTH_CLAUDE_BIN: path.join(repo, 'test/fake-claude.mjs'),
+        CONTEXT_HEALTH_FAKE_LOG: calls, CONTEXT_HEALTH_FAKE_AGENT: scripts, CONTEXT_HEALTH_FAKE_AGENT_LOG: agentLog }
+    });
+    const lines = createInterface({ input: server.stdout });
+    let address;
+    for await (const line of lines) {
+      address = line.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+      if (address) break;
+    }
+    assert.ok(address, 'The local test server started');
+    base = address;
+    token = (await (await fetch(base)).text()).match(/name="token" content="([^"]+)"/)[1];
+  };
+  t.after(() => server?.kill('SIGTERM'));
+  await launch();
+  const request = async (method, route, body, success = true) => {
+    const res = await fetch(base + '/api/projects/' + key + '/' + route, {
+      method, headers: { 'content-type': 'application/json', 'x-context-health-token': token },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const reply = await res.json();
+    assert.equal(res.ok, success, method + ' ' + route + ' ' + JSON.stringify(reply));
+    return reply;
+  };
+  const state = () => request('GET', 'map-versions');
+  const refactor = (action, body, success) => request('POST', 'map-refactor/' + action, body, success);
+  const agentRuns = () => readFileSync(agentLog, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+
+  const [parent] = (await request('POST', 'map-versions', { name: 'Starting structure' })).versions;
+  let questions;
+  for (const { needle, stale, search, ...q } of QUESTIONS) questions = (await request('POST', 'map-questions', q)).questions;
+  assert.equal(questions.length, QUESTIONS.length);
+  const byText = Object.fromEntries(questions.map(q => [q.question, q]));
+  const id = n => byText[QUESTIONS[n].question].id;
+  assert.deepEqual(QUESTIONS.map(q => byText[q.question].heldOut), [false, false, true, false, false, true],
+    'Every third question is held out of the refactor evidence (failure 6)');
+  const saved = byText['Where is the data folder?'];
+  assert.deepEqual([saved.grading, saved.quote, saved.source, saved.points, saved.outdated],
+    ['find', QUESTIONS[1].quote, 'docs/data.md', ['~/.gcontext'], QUESTIONS[1].outdated], 'The reference is kept (failure 6)');
+
+  const runAll = async versionId => {
+    const out = {};
+    for (const q of questions) out[q.question] = await request('POST', 'map-benchmark', { versionId, questionId: q.id });
+    return out;
+  };
+
+  // The starting structure.
+  const before = await runAll(parent.id);
+  const runsBefore = agentRuns();
+  assert.equal(runsBefore.length, 6, 'One agent session for each question');
+  for (const run of runsBefore) {
+    const sent = JSON.stringify(run.input);
+    for (const field of ['quote', 'points', 'source', 'answer', 'outdated']) assert.ok(!sent.includes('"' + field + '"'), 'The agent input has no ' + field + ' (failure 2)');
+    assert.ok(!sent.includes('~/.old-data') && !sent.includes('47800'), 'The agent input has no reference text (failure 2)');
+    assert.deepEqual(run.input.entryFiles, ['CLAUDE.md']);
+    assert.ok(run.files.includes('docs/data-old.md') && run.files.includes('CLAUDE.md'), 'The agent works in the saved files of the version (failure 1)');
+  }
+  const findCalls = readFileSync(calls, 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(call => call.stdin.includes(METHOD));
+  assert.equal(findCalls.length, 6);
+  for (const call of findCalls) {
+    assert.equal(call.argv[call.argv.indexOf('--tools') + 1], 'Read,Grep,Glob', 'Only the read tools (failure 3)');
+    assert.ok(call.argv.includes('--restricted') && call.argv.includes('stream-json'), 'A read-only session with the stream of tool calls (failure 3)');
+    assert.ok(call.cwd !== root && !call.cwd.startsWith(root + path.sep), 'Not in the project folder (failure 1)');
+  }
+
+  const expectBefore = {
+    'Which branch do we publish from?': 'found',
+    'Where is the data folder?': 'found-elsewhere',
+    'How do we deploy a build?': 'missed',
+    'How long are sessions kept?': 'found',
+    'What is the capture timeout?': 'missed',
+    'Which port does the helper use?': 'missed'
+  };
+  for (const [question, status] of Object.entries(expectBefore)) {
+    assert.equal(before[question].status, status, question + ' on the starting structure');
+    assert.equal(before[question].method, METHOD);
+    assert.ok(before[question].run?.usage?.input_tokens > 0, 'The tokens of the session are kept');
+  }
+  assert.equal(before['Where is the data folder?'].source, 'docs/data-old.md');
+  assert.deepEqual(before['Where is the data folder?'].right, ['docs/data.md']);
+
+  const timeout = before['What is the capture timeout?'];
+  assert.deepEqual(timeout.steps.map(s => [s.tool, s.path, s.query]), [
+    ['Read', 'CLAUDE.md', null], ['Read', 'docs/release.md', null], ['Read', 'docs/data-old.md', null], ['Read', 'docs/data.md', null],
+    ['Read', 'docs/deploy/build.md', null], ['Read', 'docs/index.md', null], ['Read', 'docs/limits.md', null],
+    ['Read', 'docs/misc/index.md', null], ['Read', 'docs/misc/notes-nov.md', null], ['Grep', null, 'timeout']
+  ], 'Every tool call is recorded once and in order (failure 4)');
+  const shownLimits = startFiles['docs/limits.md'].split('\n').slice(0, 2000).map((line, i) => String(i + 1).padStart(6) + '\t' + line).join('\n');
+  assert.equal(timeout.steps.find(s => s.path === 'docs/limits.md').chars, shownLimits.length, 'A step keeps the size of the text the tool gave back (failure 5)');
+  for (const result of Object.values(before)) {
+    assert.equal(result.lookups, result.steps.length);
+    assert.ok(result.steps.every(s => s.path === null || !s.path.startsWith('..')), 'No path outside the saved files (failure 5)');
+  }
+
+  // The evidence for the refactor prompt.
+  const { evidence } = await refactor('evidence', { versionId: parent.id });
+  for (const principle of PRINCIPLES) assert.ok(evidence.includes(principle), 'The evidence has the principle ' + principle + ' (failure 8)');
+  for (const cause of ['Unreachable', 'Wandered', 'Split', 'Conflicting', 'Buried']) assert.ok(evidence.includes(cause), 'The evidence has the guide to ' + cause + ' (failure 8)');
+  for (const question of ['Where is the data folder?', 'How long are sessions kept?', 'What is the capture timeout?']) {
+    assert.ok(evidence.includes(question), 'The evidence has ' + question);
+  }
+  assert.match(evidence, /Where is the data folder\?[\s\S]{0,300}right files[^\n]*docs\/data\.md[\s\S]{0,200}cited: docs\/data-old\.md/, 'The right files and the cited file (failure 8)');
+  assert.match(evidence, /What is the capture timeout\?[\s\S]{0,600}path of the agent:[^\n]*read docs\/limits\.md[^\n]*grep "timeout"/, 'The path of the agent (failure 8)');
+  for (const question of ['Which branch do we publish from?', 'How do we deploy a build?', 'Which port does the helper use?']) {
+    assert.ok(!evidence.includes(question), 'The evidence leaves out ' + question + ' (failure 7)');
+  }
+
+  // A good refactor: the owner's agent applies the principles.
+  const start = { versionId: parent.id, revision: parent.revision };
+  const goodStart = await refactor('start', start);
+  edit('CLAUDE.md', ['# Project', '- [Release](docs/release.md)', '- [Data folder](docs/data.md)', '- [Deploy](docs/deploy.md)',
+    '- [Sessions](docs/sessions.md)', '- [Limits and timeouts](docs/limits.md)', '- [Helper port](docs/helper.md)'].join('\n') + '\n');
+  move('docs/data-old.md', path.join(archive, 'data-old.md'));
+  edit('docs/deploy.md', 'Build with npm run build. Upload the build with rsync.\n');
+  move('docs/deploy/build.md', path.join(archive, 'build.md'));
+  move('docs/deploy/upload.md', path.join(archive, 'upload.md'));
+  move('docs/misc/notes-nov.md', 'docs/sessions.md');
+  move('docs/misc/index.md', path.join(archive, 'misc-index.md'));
+  move('docs/index.md', path.join(archive, 'index.md'));
+  edit('docs/limits.md', 'The capture timeout is 90 seconds.\n' + filler + '\n');
+  const goodReview = await refactor('review', { refactorId: goodStart.refactor.id });
+  const good = (await refactor('save', { refactorId: goodStart.refactor.id, workingRevision: goodReview.workingRevision, name: 'By task' }))
+    .versions.find(v => v.name === 'By task');
+  const after = await runAll(good.id);
+  const goodRun = agentRuns().at(-1);
+  assert.ok(!goodRun.files.includes('docs/data-old.md') && goodRun.files.includes('docs/deploy.md'), 'Each version gets its own files (failure 1)');
+  for (const q of QUESTIONS) assert.equal(after[q.question].status, 'found', q.question + ' is found after the refactor');
+  assert.deepEqual(after['How do we deploy a build?'].right, ['docs/deploy.md'], 'The right files come from the files of the version');
+  const goodEvidence = (await refactor('evidence', { versionId: good.id })).evidence;
+  assert.match(goodEvidence, /no question failed or was slow/);
+
+  // A bad refactor: the link to the release guide goes, and the guide gets a name that no search finds.
+  const badStart = await refactor('start', start);
+  const accepted = badStart.refactor ? badStart : await refactor('start', { ...start, acceptRevision: badStart.workingRevision });
+  for (const [file, text] of Object.entries(startFiles)) edit(file, text);
+  for (const file of ['docs/deploy.md', 'docs/sessions.md']) move(file, path.join(archive, 'good-' + path.basename(file)));
+  move('docs/release.md', 'docs/r1.md');
+  edit('CLAUDE.md', startEntry.filter(line => !line.includes('Release')).join('\n') + '\n');
+  const badReview = await refactor('review', { refactorId: accepted.refactor.id });
+  const bad = (await refactor('save', { refactorId: accepted.refactor.id, workingRevision: badReview.workingRevision, name: 'Fewer links' }))
+    .versions.find(v => v.name === 'Fewer links');
+  const worse = await runAll(bad.id);
+  assert.equal(worse['Which branch do we publish from?'].status, 'missed');
+  assert.deepEqual(worse['Which branch do we publish from?'].right, ['docs/r1.md']);
+
+  // The verdicts.
+  const { comparisons } = await state();
+  const compare = to => comparisons.find(c => c.fromId === parent.id && c.toId === to.id);
+  const goodVerdict = compare(good);
+  assert.equal(goodVerdict.verdict, 'better', 'More found questions is better');
+  assert.deepEqual(goodVerdict.passed, { from: 3, to: 4, total: 4 }, 'The main count leaves out held-out questions (failure 11)');
+  assert.deepEqual(goodVerdict.heldOut, { from: 0, to: 2, total: 2 }, 'Held-out questions have their own line (failure 11)');
+  assert.deepEqual(goodVerdict.regressions, []);
+  assert.deepEqual(goodVerdict.ungraded, []);
+  assert.ok(goodVerdict.tokens.to < goodVerdict.tokens.from);
+  const badVerdict = compare(bad);
+  assert.equal(badVerdict.verdict, 'not-better', 'Fewer found questions is never better (failure 9)');
+  assert.deepEqual(badVerdict.passed, { from: 3, to: 2, total: 4 });
+  assert.deepEqual(badVerdict.regressions, [id(0)], 'A question that was found before and is missed now is shown (failure 10)');
+  for (const verdict of [goodVerdict, badVerdict]) assert.equal(verdict.method, METHOD, 'Only find results are compared (failure 12)');
+
+  const artifact = path.join(repo, 'out/e2e-file-structure');
+  mkdirSync(artifact, { recursive: true });
+  writeFileSync(path.join(artifact, 'verdict.json'), JSON.stringify({
+    source: 'Temporary project with known structure problems and the fake structure agent in find mode',
+    versions: { parent, good, bad }, questions, results: { parent: before, good: after, bad: worse },
+    evidence, comparisons: { good: goodVerdict, bad: badVerdict }
+  }, null, 2));
+});

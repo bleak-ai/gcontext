@@ -3,7 +3,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import { moveOldFolders, projectKey, readJson } from '../data-folder.mjs';
@@ -16,6 +17,9 @@ import {
   addQuestion, addQuestions, mapState, readSnapshot, readVersionReportKey, recordResult, removeQuestion, updateQuestion
 } from './map-versions.mjs';
 import { runBenchmark } from './map-benchmark.mjs';
+import { findAnswer } from './map-find.mjs';
+import { writeSnapshotFolder } from './map-generator.mjs';
+import { compareVersions, refactorEvidence } from './structure-verdict.mjs';
 import { benchmarkIntents, generateBenchmarkQuestions } from './map-questions.mjs';
 import { savedMapPage } from './saved-map-page.mjs';
 
@@ -192,8 +196,24 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
   }
   function versionState(item, saved = mapState(storage(item))) {
     versionNames.set(item.key, new Map(saved.versions.map(version => [version.id, version.name])));
-    return { ...saved, intents: intentsFor(item).map(({ id, label }) => ({ id, label })),
+    return { ...saved, comparisons: compareVersions(saved), intents: intentsFor(item).map(({ id, label }) => ({ id, label })),
       running: benchmarks.get(item.key)?.pair ?? null, activity: latest.get(item.key) ?? null };
+  }
+  // The reference of a find question (docs/questions/): only sent fields go on, so an old question stays as it is.
+  const REFERENCE = ['quote', 'source', 'otherSources', 'points', 'answer', 'outdated', 'kind'];
+  function referenceFields(body) {
+    return body.quote === undefined ? {} : Object.fromEntries(REFERENCE.filter(key => body[key] !== undefined).map(key => [key, body[key]]));
+  }
+  // Find mode needs the saved files of the version in a folder of their own, removed after the session.
+  async function runFind({ snapshot, question, signal, onModel }) {
+    const work = mkdtempSync(path.join(os.tmpdir(), 'context-health-find-'));
+    try {
+      const cwd = writeSnapshotFolder(snapshot, path.join(work, 'files'));
+      const found = await findAnswer({ question, snapshot, cwd, model: 'sonnet', signal, onModel });
+      return { answer: found.finding?.quote ?? '', model: 'sonnet', resolvedModel: found.resolvedModel ?? null, lookups: found.steps?.length ?? 0, ...found };
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
   }
   function chosenIntent(item, id) {
     if (id == null || id === '') return { intentId: null, intentLabel: null };
@@ -222,6 +242,11 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       const { versionId, revision, acceptRevision } = body;
       return localMapJob(item, 'refactor-start', { ...storage(item), versionId, revision, acceptRevision });
     },
+    'POST /projects/:key/map-refactor/evidence': (item, body) => {
+      const state = versionState(item);
+      if (!state.versions.some(v => v.id === body.versionId)) throw new HttpError(400, 'Choose a saved version.');
+      return { evidence: refactorEvidence(state, body.versionId) };
+    },
     'POST /projects/:key/map-refactor/review': (item, body) =>
       localMapJob(item, 'refactor-review', { ...storage(item), refactorId: body.refactorId }),
     'POST /projects/:key/map-refactor/save': async (item, body) => {
@@ -232,7 +257,7 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       versionState(item, await localMapJob(item, 'refactor-cancel', { ...storage(item), refactorId: body.refactorId })),
     'POST /projects/:key/map-questions': (item, body) => {
       free(item.key);
-      return versionState(item, bad(() => addQuestion({ ...storage(item), question: body.question, expected: body.expected, ...chosenIntent(item, body.intentId) })));
+      return versionState(item, bad(() => addQuestion({ ...storage(item), question: body.question, expected: body.expected, ...referenceFields(body), ...chosenIntent(item, body.intentId) })));
     },
     'PUT /projects/:key/map-questions': (item, body) => {
       free(item.key);
@@ -243,7 +268,7 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
         const old = mapState(options).questions.find(q => q.id === questionId);
         if (intentId !== old?.intentId) intent = chosenIntent(item, intentId);
       }
-      return versionState(item, bad(() => updateQuestion({ ...options, questionId, question, expected, ...intent })));
+      return versionState(item, bad(() => updateQuestion({ ...options, questionId, question, expected, ...referenceFields(body), ...intent })));
     },
     'DELETE /projects/:key/map-questions': (item, body) => {
       free(item.key);
@@ -298,7 +323,8 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
         model: 'sonnet', unit: 'calls', canStop: true });
       benchmarks.set(item.key, { controller, pair, job });
       try {
-        const measured = await runBenchmark({ snapshot, question, model: 'sonnet', signal: controller.signal, onModel: active => modelActivity(job, active) });
+        const run = question.grading === 'find' ? runFind : runBenchmark;
+        const measured = await run({ snapshot, question, model: 'sonnet', signal: controller.signal, onModel: active => modelActivity(job, active) });
         const result = { ...measured, ...pair, measuredAt: new Date().toISOString() };
         // A failed retry should leave the last completed measurement available.
         if (result.status !== 'error' || !previous || previous.status === 'error') {

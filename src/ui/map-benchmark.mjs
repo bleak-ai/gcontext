@@ -48,12 +48,14 @@ function parseReply(output) {
 }
 
 // tools, cwd, extraArgs and parse are for the question generator, a read-only agent run over a folder of saved files.
-export function requestMapModel({ model, input, signal, instructions, onModel, tools = [''], cwd = tmpdir(), extraArgs = [], parse = parseReply }) {
+// outputFormat and maxBytes let find mode read the stream of the agent's tool calls.
+export function requestMapModel({ model, input, signal, instructions, onModel, tools = [''], cwd = tmpdir(), extraArgs = [], parse = parseReply,
+  outputFormat = 'json', maxBytes = MAX_OUTPUT_BYTES }) {
   signal.throwIfAborted();
   const bin = process.env.CONTEXT_HEALTH_CLAUDE_BIN || 'claude';
   const env = { ...process.env };
   for (const name of PARENT_ENV) delete env[name];
-  const args = ['-p', '--model', model, '--output-format', 'json', '--safe-mode', '--tools', ...tools, ...extraArgs,
+  const args = ['-p', '--model', model, '--output-format', outputFormat, '--safe-mode', '--tools', ...tools, ...extraArgs,
     '--no-session-persistence', '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config', '--system-prompt', instructions];
   return new Promise((resolve, reject) => {
     const child = spawn(bin.includes('/') ? path.resolve(bin) : bin, args,
@@ -66,7 +68,7 @@ export function requestMapModel({ model, input, signal, instructions, onModel, t
     let bytes = 0;
     child.stdout.on('data', chunk => {
       bytes += chunk.length;
-      if (bytes <= MAX_OUTPUT_BYTES) parts.push(chunk);
+      if (bytes <= maxBytes) parts.push(chunk);
       else child.kill('SIGKILL');
     });
     let stderr = '';
@@ -74,7 +76,7 @@ export function requestMapModel({ model, input, signal, instructions, onModel, t
     child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-3000); });
     child.on('error', error => reject(new Error(error.code === 'ENOENT' ? 'Install the Claude Code CLI to run a benchmark.' : 'Claude could not start.')));
     child.on('close', code => {
-      if (bytes > MAX_OUTPUT_BYTES) return reject(new Error('Claude returned more text than this benchmark can read.'));
+      if (bytes > maxBytes) return reject(new Error('Claude returned more text than this benchmark can read.'));
       if (code !== 0) {
         if (/unknown option.*safe-mode/i.test(stderr)) return reject(new Error('Update Claude Code to a version that supports --safe-mode.'));
         if (/authenticat|log in|not logged in|invalid api key/i.test(stderr)) return reject(new Error('Sign in to Claude Code, then run the benchmark again.'));
