@@ -23,6 +23,7 @@ Every third question, in the order that they were added, is held out. It stays o
 | Step | What happens | Where |
 | --- | --- | --- |
 | 1. Save a version | Map versions save a copy of the context files. | [map-versions.mjs](../src/ui/map-versions.mjs) |
+| 1b. Load the questions | **Import generated questions** adds the kept questions of a generator trial (`map-versions/question-trials/` in the data folder of the project). It skips gap questions, questions that failed their checks, and questions that are already there. | `importQuestions` in [map-versions.mjs](../src/ui/map-versions.mjs), `questionTrials` in [server.mjs](../src/ui/server.mjs) |
 | 2. Run the questions | Find mode runs one short Claude Code session for each question, in a folder with the saved files of the version, with Read, Grep and Glob only. The agent gives the file and an exact quote. Code grades it: found, found in another file, or missed. | [map-find.mjs](../src/ui/map-find.mjs), `runFind` in [server.mjs](../src/ui/server.mjs) |
 | 3. Keep the path | The session runs with the stream output. The result keeps each tool call in order, with its file or search, and the turns and tokens of the session. | `parseFindStream` and `stepsOf` in [map-find.mjs](../src/ui/map-find.mjs) |
 | 4. Refactor with evidence | **Copy refactor prompt** adds the four principles, a guide to the causes, and the evidence of each failed or slow question. | `refactorEvidence` in [structure-verdict.mjs](../src/ui/structure-verdict.mjs) |
@@ -79,6 +80,6 @@ The verdict compares a version with its parent, on the find questions that are g
 
 ## The checks
 
-- [e2e-file-structure.test.mjs](../test/e2e-file-structure.test.mjs) lists 12 ways that this can fail. It makes a project with one known problem for each question: an old value, a long chain of links, a fact far down a long file, and a file without a link. It runs the questions, reads the evidence, saves a good and a bad refactor, and checks both verdicts. It writes `out/e2e-file-structure/verdict.json`.
+- [e2e-file-structure.test.mjs](../test/e2e-file-structure.test.mjs) lists 13 ways that this can fail. It makes a project with one known problem for each question: an old value, a long chain of links, a fact far down a long file, and a file without a link. It runs the questions, reads the evidence, saves a good and a bad refactor, and checks both verdicts. Then it imports a generator trial. It writes `out/e2e-file-structure/verdict.json`.
 - [fake-structure-agent.mjs](../test/fake-structure-agent.mjs) acts as Claude Code in that check. It makes no model call, and its results change with the structure: it follows the links from the entry files, it prefers a link with a word of its task, Read gives it at most 2000 lines, it searches one time with Grep, and it stops after 10 tool calls.
 - A real find session on the bjjgym trial files (2026-11-29) found the right file in 5 turns, 7 seconds and 0.06 dollars, with its 4 tool calls in the result.

@@ -456,6 +456,42 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
       q ? 'Changing the question or expected answer clears its previous results.' : ''
     );
   }
+  // Load the questions of a question generator trial (docs/questions/run.md). They run in find mode.
+  async function importTrials() {
+    let trials;
+    try {
+      trials = (await api('GET', endpoint('map-question-trials'))).trials ?? [];
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    if (!trials.length) {
+      modal('Import generated questions',
+        note('No question trials are saved for this project yet. Run the question generator first (docs/questions/run.md).'),
+        foot(button('Close', close)));
+      return;
+    }
+    const status = h('p', { class: 'work-muted', role: 'status' });
+    modal('Import generated questions',
+      h('p', null, 'Each trial is one run of the question generator. Its questions run in find mode: the agent finds the file and a quote, and code grades it. Questions that are already here are skipped.'),
+      h('ul', { class: 'work-trials' }, trials.map(trial => h('li', null,
+        h('strong', null, trial.id),
+        note([trial.version ? 'Made from ' + trial.version : '', plural(trial.usable, 'usable question')].filter(Boolean).join(' · ')),
+        button('Import', async () => {
+          try {
+            const next = await api('POST', endpoint('map-questions/import'), { trial: trial.id });
+            accept(next);
+            close();
+            message = 'Added ' + plural(next.imported.added, 'question') + (next.imported.skipped ? ', skipped ' + next.imported.skipped : '') + '.';
+            draw();
+          } catch (error) {
+            status.textContent = error.message;
+          }
+        }, { kind: 'primary', disabled: !trial.usable })
+      ))),
+      status,
+      foot(button('Close', close)));
+  }
   function removeQuestion(q) {
     confirmAction({
       title: 'Remove this question?',
@@ -1249,6 +1285,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
           'div',
           { class: 'work-actions' },
           action('Add question', () => editQuestion(), 'add-question'),
+          action('Import generated questions', importTrials, 'quiet'),
           action(
             'Generate from intents',
             () => {

@@ -17,6 +17,8 @@
 // 10. A question that was found on the old version and missed on the new version is not shown.
 // 11. Held-out questions are mixed into the main count, so the light check is gone.
 // 12. The comparison mixes results of another benchmark method with find results.
+// 13. The import of a generator trial adds a gap question, a question that failed its checks, or a question that is already there,
+//     or reads a file outside the trials folder of the project.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
@@ -254,6 +256,28 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   assert.deepEqual(badVerdict.passed, { from: 3, to: 2, total: 4 });
   assert.deepEqual(badVerdict.regressions, [id(0)], 'A question that was found before and is missed now is shown (failure 10)');
   for (const verdict of [goodVerdict, badVerdict]) assert.equal(verdict.method, METHOD, 'Only find results are compared (failure 12)');
+
+  // Import the questions of a question generator trial.
+  const trialDir = path.join(project, 'map-versions', 'question-trials', '2026-11-29T10-00-00-000Z');
+  mkdirSync(trialDir, { recursive: true });
+  const generated = { kind: 'rule', question: 'Who approves a release?', answer: 'The owner.', points: ['The owner approves'],
+    quote: 'The owner approves each release.', source: 'docs/release.md', otherSources: ['CLAUDE.md'], outdated: '', inContext: true,
+    check: { kept: true, quoteMatch: 'exact', problems: [] } };
+  writeFileSync(path.join(trialDir, 'trial.json'), JSON.stringify({ at: '2026-11-29T10:00:00.000Z', version: { name: 'Starting structure' }, questions: [
+    generated,
+    { ...generated, question: 'How do we roll back?', quote: '', inContext: false },
+    { ...generated, question: 'Which branch do we publish from?' },
+    { ...generated, question: 'Who signs the build?', check: { kept: false, problems: ['the quote is not in the source'] } }
+  ] }));
+  const { trials } = await request('GET', 'map-question-trials');
+  assert.deepEqual(trials.map(trial => [trial.id, trial.version, trial.questions, trial.usable]), [['2026-11-29T10-00-00-000Z', 'Starting structure', 4, 2]]);
+  assert.ok(!('file' in trials[0]), 'The list reads only the trials folder of the project (failure 13)');
+  await request('POST', 'map-questions/import', { trial: '../../escape' }, false);
+  const imported = await request('POST', 'map-questions/import', { trial: trials[0].id });
+  assert.deepEqual(imported.imported, { added: 1, skipped: 3 }, 'Only the new kept question is added (failure 13)');
+  const added = imported.questions.find(q => q.question === 'Who approves a release?');
+  assert.deepEqual([added.grading, added.quote, added.otherSources, added.heldOut], ['find', generated.quote, ['CLAUDE.md'], false]);
+  assert.equal(imported.questions.length, QUESTIONS.length + 1);
 
   const artifact = path.join(repo, 'out/e2e-file-structure');
   mkdirSync(artifact, { recursive: true });

@@ -14,12 +14,13 @@ import { GIT_REASONS, discardFix, fixConflicts, readyFix } from '../fix-worktree
 import { listProjects, listSuggestions, newProject, readProject, refuse, saveSettings } from './projects.mjs';
 import { Runs } from './runs.mjs';
 import {
-  addQuestion, addQuestions, mapState, readSnapshot, readVersionReportKey, recordResult, removeQuestion, updateQuestion
+  addQuestion, addQuestions, importQuestions, mapState, readSnapshot, readVersionReportKey, recordResult, removeQuestion, updateQuestion
 } from './map-versions.mjs';
 import { runBenchmark } from './map-benchmark.mjs';
 import { findAnswer } from './map-find.mjs';
 import { writeSnapshotFolder } from './map-generator.mjs';
 import { compareVersions, refactorEvidence } from './structure-verdict.mjs';
+import { readdirSync } from 'node:fs';
 import { benchmarkIntents, generateBenchmarkQuestions } from './map-questions.mjs';
 import { savedMapPage } from './saved-map-page.mjs';
 
@@ -204,6 +205,22 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
   function referenceFields(body) {
     return body.quote === undefined ? {} : Object.fromEntries(REFERENCE.filter(key => body[key] !== undefined).map(key => [key, body[key]]));
   }
+  function questionTrials(item) {
+    const folder = path.join(storage(item).dir, 'map-versions', 'question-trials');
+    if (!existsSync(folder)) return [];
+    const trials = [];
+    for (const id of readdirSync(folder).sort().reverse()) {
+      const file = path.join(folder, id, 'trial.json');
+      if (!/^[\w.-]+$/.test(id) || !existsSync(file)) continue;
+      try {
+        const trial = JSON.parse(readFileSync(file, 'utf8'));
+        const questions = Array.isArray(trial.questions) ? trial.questions : [];
+        trials.push({ id, file, at: trial.at ?? null, version: trial.version?.name ?? null, model: trial.model ?? null,
+          questions: questions.length, usable: questions.filter(q => q && q.inContext !== false && q.check?.kept !== false && q.quote).length });
+      } catch {}
+    }
+    return trials;
+  }
   // Find mode needs the saved files of the version in a folder of their own, removed after the session.
   async function runFind({ snapshot, question, signal, onModel }) {
     const work = mkdtempSync(path.join(os.tmpdir(), 'context-health-find-'));
@@ -258,6 +275,15 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
     'POST /projects/:key/map-questions': (item, body) => {
       free(item.key);
       return versionState(item, bad(() => addQuestion({ ...storage(item), question: body.question, expected: body.expected, ...referenceFields(body), ...chosenIntent(item, body.intentId) })));
+    },
+    // The trials of the question generator (docs/questions/run.md), saved in the data folder of the project.
+    'GET /projects/:key/map-question-trials': item => ({ trials: questionTrials(item).map(({ file, ...trial }) => trial) }),
+    'POST /projects/:key/map-questions/import': (item, body) => {
+      free(item.key);
+      const trial = questionTrials(item).find(t => t.id === body.trial);
+      if (!trial) throw new HttpError(400, 'Choose a saved question trial.');
+      const saved = bad(() => importQuestions({ ...storage(item), questions: JSON.parse(readFileSync(trial.file, 'utf8')).questions }));
+      return { ...versionState(item, saved), imported: saved.imported };
     },
     'PUT /projects/:key/map-questions': (item, body) => {
       free(item.key);

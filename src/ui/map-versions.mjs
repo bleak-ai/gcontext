@@ -439,6 +439,31 @@ export function addQuestion({ dir, root, ...values }) {
   });
 }
 
+// Add the kept questions of a generator trial (docs/questions/) as find questions. A gap question
+// (inContext false), a question that failed its checks, and a question already in the project are skipped.
+export function importQuestions({ dir, root, questions }) {
+  if (root) checkFolder(dir, root);
+  if (!Array.isArray(questions)) throw new Error('Choose a trial with questions.');
+  return store(dir, true, (db) => {
+    let added = 0;
+    let skipped = 0;
+    for (const q of questions) {
+      if (!q || q.inContext === false || q.check?.kept === false || !q.quote) { skipped++; continue; }
+      const values = { question: q.question, quote: q.quote, source: q.source, otherSources: q.otherSources,
+        points: q.points, answer: q.answer, outdated: q.outdated, kind: q.kind };
+      let checked;
+      try { checked = checkQuestion(db, values); } catch { skipped++; continue; }
+      const finds = db.prepare("SELECT COUNT(*) AS n FROM questions WHERE json_extract(metadata, '$.grading') = 'find'").get().n;
+      db.prepare('INSERT INTO questions (id, question, questionKey, expected, metadata) VALUES (?, ?, ?, ?, ?)').run(
+        randomUUID(), checked.question, checked.questionKey, checked.expected,
+        JSON.stringify({ intentId: null, intentLabel: null, ...checked.reference, heldOut: finds % 3 === 2 })
+      );
+      added++;
+    }
+    return { ...state(db), imported: { added, skipped } };
+  });
+}
+
 export function updateQuestion({ dir, questionId, ...values }) {
   return store(dir, true, (db) => {
     const old = db.prepare('SELECT question, expected,metadata FROM questions WHERE id = ?').get(questionId);
