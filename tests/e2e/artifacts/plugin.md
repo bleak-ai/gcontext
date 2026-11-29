@@ -97,7 +97,7 @@ The ways the plugin can fail are at the top of tests/e2e/plugin.ts, from the pla
   - Read off: the agent file has "does": "send". The start hook printed {}; the other hooks printed UserPromptSubmit "{}", PostToolUse "{}", PreCompact "{}", Stop "", SessionEnd "".
   - The status line: 200 "". The copy hook: {"copy":"off"}. The log: start 1 then 1, read 5 then 5.
   - The door by project: initialize 200 with no instructions, tools/list []; list, read, and write answer the tool error "Reading is off for this agent. Turn on Read on its card in gcontext, Agents tab.". index.md did not change.
-  - Write off too ("does": "none"): POST /records with ?ready=ended: 403 The agent macbook-gtasks is paused: Read and Write are off. Turn on Write on its card in gcontext, Agents tab, or register it again with "does": "send" or "both".. No file of the state folder changed. gcontext list: agent       macbook-gtasks (macbook-gtasks): claude-code, paused, load index-at-start, add whole-session, project <run>/mac/Documents/projects/gtasks on its machine
+  - Write off too ("does": "none"): POST /records with ?ready=ended: 403 The agent macbook-gtasks is paused: Read and Write are off. Turn on Write on its card in gcontext, Agents tab, or register it again with "does": "send" or "both".. No file of the state folder changed. The viewer shows both switches off.
   - Both on again: the start answers the start text.
 
 Run files: `<run>/commands.json` holds each hook run, command, request, and answer.

@@ -276,7 +276,7 @@ const TITLES: Record<number, string> = {
   18: "No text says the plugin is for the whole machine: the card, plugin.json, the README, and the guides have no \"one time on each machine\", \"one time on the machine\", \"all projects on this machine\", \"all the projects of the user\", or \"for all projects\"; step 1 says the project folder and this project only (way 24)",
   19: "Step 1 is never done from another project: the card rendered with a waiting project of the same machine keeps step 1 with its number and its Copy, says no \"Done on\", and step 2 lists that project with Connect (way 25)",
   20: "No done mark before a Connect: with no folder, step 2 says \"Waiting for Claude Code in your project. Open a new conversation there.\"; a folder that asked after the page opened shows open, with its name field and Connect to <name>; a folder that asked before shows under one folded line \"1 other folder has the plugin\", with a quiet Connect and no name field; no step has a done mark; the note of step 1 names the user settings; the card has the line \"No plugin? Use gcontext connect\" (way 26)",
-  22: "The switches Read and Write of the card: with Read off the agent file has does send; the start hook prints {} and no line, each other hook prints {} or nothing, the status line is empty, the copy hook answers off, and the server logs no start and no read; the door by project still answers initialize, with no instructions, and tools/list is empty, and a direct call of list, read, or the write tool answers that reading is off with no file and no change; the record send still works. With Write off too (does none), a record post and a ready mark get 403 and the server keeps nothing; gcontext list says paused; the agent stays. Both on again: the start text comes back (ways 28, 29, 30)",
+  22: "The switches Read and Write of the card: with Read off the agent file has does send; the start hook prints {} and no line, each other hook prints {} or nothing, the status line is empty, the copy hook answers off, and the server logs no start and no read; the door by project still answers initialize, with no instructions, and tools/list is empty, and a direct call of list, read, or the write tool answers that reading is off with no file and no change; the record send still works. With Write off too (does none), a record post and a ready mark get 403 and the server keeps nothing; the viewer shows both switches off; the agent stays. Both on again: the start text comes back (ways 28, 29, 30)",
   21: "gcontext connect with no claude command on PATH stops before the register: it says so, exits 1, and writes no agent file on the server, no settings, and no state (way 27)",
 };
 const TOTAL = Object.keys(TITLES).length;
@@ -792,8 +792,6 @@ try {
     const posted = await http(`${base}/records/${name}/${agent}?ready=ended`, "POST", `${record}{"type":"user","message":"one more"}\n`, { "content-type": "application/x-ndjson" });
     ensure(posted.status === 403 && /paused/.test(posted.json?.error ?? "") && isDeepStrictEqual(stateFiles(), filesBefore) && read(join(records, keyOf(project), `${S1}.jsonl`)) === recordBefore,
       `a record post with Write off: ${posted.status} ${posted.body}`);
-    const listed = cli(serverEnv, run, "list");
-    ensure(listed.code === 0 && listed.stdout.includes(`${agent} (${agent}): claude-code, paused`), `gcontext list: ${listed.code} ${listed.stdout} ${listed.stderr}`);
     const view = (await http(`${base}/workspace/connection`, "POST", JSON.stringify({ instance: name }), { "content-type": "application/json" })).json;
     const block = view?.blocks?.find((item: any) => item.key === `agent:${agent}`);
     ensure(block && block.flows.read.on === false && block.flows.write.on === false, `the block with does none: ${JSON.stringify(block?.flows)}`);
@@ -805,7 +803,7 @@ try {
     note(`Read off: the agent file has "does": "send". The start hook printed ${start.stdout.trim()}; the other hooks printed ${quiet.map(([event, ran]) => `${event} "${ran.stdout.trim()}"`).join(", ")}.`);
     note(`The status line: ${status.status} "${status.body}". The copy hook: ${copy.body}. The log: start ${before.start} then ${after.start}, read ${before.read} then ${after.read}.`);
     note(`The door by project: initialize ${init.status} with no instructions, tools/list [${toolList.join(", ")}]; list, read, and write answer the tool error "${READ_OFF}". index.md did not change.`);
-    note(`Write off too ("does": "none"): POST /records with ?ready=ended: ${posted.status} ${posted.json?.error}. No file of the state folder changed. gcontext list: ${listed.stdout.split("\n").find(row => row.includes("paused"))?.trim().replaceAll(run, "<run>")}`);
+    note(`Write off too ("does": "none"): POST /records with ?ready=ended: ${posted.status} ${posted.json?.error}. No file of the state folder changed. The viewer shows both switches off.`);
     note("Both on again: the start answers the start text.");
   });
 

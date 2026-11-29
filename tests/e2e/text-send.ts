@@ -177,7 +177,7 @@ const TITLES: Record<number, string> = {
   2: "The register of gcontext connect: a body with no client gives the old-form file that an old connect reads. A second Claude Code agent adds its records folder; two agents with one records folder give one source (way 4)",
   3: "A bad register: a bad client name, a bad does, a project for curl, no project for claude-code, no does, a path in the ID: 400, and no file (way 22)",
   4: "The curl lines of manual/advanced/conventions.md, as written: register, read through the MCP door, send, and remove; after the remove, the session stays and a send is refused (way 24)",
-  5: "A text with a title: the row shows as new in gcontext inbox and in the viewer, with its title and the time of the receive, after the older Claude Code session (ways 5, 6, 7)",
+  5: "A text with a title: the row shows as new in the viewer, with its title and the time of the receive, after the older Claude Code session (ways 5, 6, 7)",
   6: "since of settings.json applies to a text (way 7)",
   7: "A capture of the text with the stub runner gives a proposal, with no model call (ways 8, 26)",
   8: "The same id: the same text answers unchanged; another text or title answers 409; the file stays (way 9)",
@@ -247,8 +247,8 @@ try {
     ensure(!existsSync(textDir) && !existsSync(join(data, brain, "text")), "a text folder exists before any send");
     const rows = await workspace("records", { instance: brain });
     ensure(Array.isArray(rows) && rows.length === 1 && rows.every((row: any) => !row.error), `the viewer list of team-brain: ${JSON.stringify(rows).slice(0, 300)}`);
-    const inbox = cli("inbox", name);
-    ensure(inbox.code === 0 && !/problem/.test(inbox.stdout), `gcontext inbox ${name}: ${inbox.stdout}${inbox.stderr}`);
+    const localRows = await workspace("records", { instance: name });
+    ensure(localRows.every((row: any) => !row.error), JSON.stringify(localRows));
     note(`The sources of gtasks: ${gtasks.map((item: any) => item.location).join(", ")}. The sources of team-brain: ${brainInputs.map((item: any) => item.location).join(", ")}. No text folder, no error row.`);
   });
 
@@ -342,18 +342,12 @@ try {
     const at = Date.parse(kept.startedAt);
     ensure(at >= sent.before - 1000 && at <= sent.after + 1000, `the start time ${kept.startedAt} is not the time of the receive`);
     ensure((statSync(textDir).mode & 0o777) === 0o700, `the text folder has the mode ${(statSync(textDir).mode & 0o777).toString(8)}`);
-    const inbox = cli("inbox", name);
-    const lines = inbox.stdout.split("\n");
-    const textLine = lines.findIndex(row => row.includes(reply.session));
-    const recordLine = lines.findIndex(row => row.includes(S1));
-    ensure(inbox.code === 0 && textLine > 0 && /^new /.test(lines[textLine]!) && lines[textLine + 1]?.trim() === "Meeting notes" && recordLine > 0 && recordLine < textLine,
-      `gcontext inbox: ${inbox.stdout}${inbox.stderr}`);
     const rows = await workspace("records", { instance: name });
     const row = rows.find((item: any) => item.name === reply.session);
     ensure(row && row.status === "new" && row.state === "done" && row.title === "Meeting notes" && row.started === kept.startedAt && !row.error, `the viewer row: ${JSON.stringify(row)}`);
     ensure(rows.some((item: any) => item.name === S1 && !item.error), `the viewer list has no Claude Code row: ${JSON.stringify(rows).slice(0, 300)}`);
     note(`The send answered ${status}: ${body}`);
-    note(`gcontext inbox ${name}:\n${inbox.stdout.trimEnd()}`);
+
     note(`The viewer row: status ${row.status}, state ${row.state}, title "${row.title}", started ${row.started}, ${row.parts} entry.`);
   });
 
@@ -364,11 +358,9 @@ try {
     const since = new Date(Date.now() + 3600_000).toISOString();
     try {
       write(settingsFile, JSON.stringify({ ...JSON.parse(saved), since }, null, 2));
-      const inbox = cli("inbox", name);
-      ensure(inbox.code === 0 && !inbox.stdout.includes(sent.session!) && /before .*since of settings\.json/.test(inbox.stdout), `gcontext inbox with since ${since}: ${inbox.stdout}${inbox.stderr}`);
       const rows = await workspace("records", { instance: name });
       ensure(Array.isArray(rows) && !rows.some((item: any) => item.name === sent.session), `the viewer list with since ${since}: ${JSON.stringify(rows).slice(0, 300)}`);
-      note(`With since ${since}, gcontext inbox does not list the text:\n${inbox.stdout.trimEnd()}`);
+      note(`The viewer excludes the text with since ${since}.`);
     } finally { write(settingsFile, saved); }
   });
 
@@ -382,8 +374,8 @@ try {
     ensure(status.status === "proposed" && status.changed?.includes("meetings.md"), `the proposal: ${JSON.stringify(status)}`);
     const calls = read(stubKeys).split("\n").filter(Boolean).map(row => row.split("\t")[1]);
     ensure(calls.length > 0 && !existsSync(claudeCalls), `the calls: stub ${JSON.stringify(calls)}, claude ${read(claudeCalls)}`);
-    const inbox = cli("inbox", name);
-    ensure(new RegExp(`^captured .*${sent.session}`, "m").test(inbox.stdout), `gcontext inbox after the capture: ${inbox.stdout}`);
+    const rows = await workspace("records", { instance: name });
+    ensure(rows.some((row: any) => row.name === sent.session && row.status === "captured"), JSON.stringify(rows));
     note(`gcontext capture ${name} ${sent.session} printed:\n${captured.stdout.trimEnd()}`);
     note(`The calls, all to the stub runner: ${calls.join(", ")}. The fake claude command got no call.`);
   });
@@ -493,8 +485,6 @@ try {
     write(join(agentsDir, "broken.json"), "{ not json\n");
     const send = await sendText(name, sender, "A text next to a broken agent file.");
     ensure(send.status === 201, `the send of ${sender}: ${send.status} ${send.body}`);
-    const inbox = cli("inbox", name);
-    ensure(inbox.code === 0 && inbox.stdout.includes(send.json.session) && inbox.stdout.includes(S1), `gcontext inbox: ${inbox.stdout}${inbox.stderr}`);
     const rows = await workspace("records", { instance: name });
     ensure(Array.isArray(rows) && rows.some((item: any) => item.name === send.json.session) && rows.some((item: any) => item.name === S1) && rows.every((item: any) => !item.error), `the viewer list: ${JSON.stringify(rows).slice(0, 300)}`);
     const hook = await startHook(macbook);
@@ -502,7 +492,7 @@ try {
     const own = await sendText(name, "broken", "A text from the broken agent.");
     const ownHook = await startHook("broken");
     for (const answer of [own, ownHook]) ensure(answer.status === 500 && /does not read\. Register the agent again/.test(answer.json?.error ?? ""), `the broken agent: ${answer.status} ${answer.body}`);
-    note(`With agents/broken.json not JSON: the send of ${sender} gives ${send.status}, gcontext inbox and the viewer list both sources, and the start hook of ${macbook} gives ${hook.status}.`);
+    note(`With agents/broken.json not JSON: the send of ${sender} gives ${send.status}, the viewer lists both sources, and the start hook of ${macbook} gives ${hook.status}.`);
     note(`The send of broken: ${own.status} ${own.json.error}`);
     note(`The start hook of broken: ${ownHook.status}.`);
   });
@@ -513,10 +503,7 @@ try {
     const section = doctor.stdout.split("\nhandbook ").find(part => part.startsWith(`${name}\n`)) ?? "";
     ensure(/FAIL\s+agent broken: the agent file does not read/.test(section) && section.includes(`ok    agent ${macbook} (MacBook): claude-code, read and send`)
       && section.includes(`ok    agent ${sender} (My notes): curl, send`) && new RegExp(`ok    texts ${textDir}: \\d+ texts`).test(section), `gcontext doctor:\n${doctor.stdout}${doctor.stderr}`);
-    const list = cli("list");
-    ensure(list.code === 0 && list.stdout.includes(`agent       ${sender} (My notes): curl, send`) && list.stdout.includes("agent       broken: the agent file does not read") && list.stdout.includes(`texts       ${textDir}`), `gcontext list:\n${list.stdout}${list.stderr}`);
     note(`gcontext doctor, the part of ${name}:\nhandbook ${section.trimEnd()}`);
-    note(`gcontext list, the part of ${name}:\n${list.stdout.split("\n\n").find(part => part.startsWith(name))?.trimEnd()}`);
     const fixed = await register(name, { id: "broken", client: "curl", does: "send" });
     const after = await sendText(name, "broken", "A text after the fix.");
     ensure(fixed.status === 200 && after.status === 201, `the register of broken: ${fixed.status} ${fixed.body}; its send: ${after.status} ${after.body}`);
@@ -529,12 +516,12 @@ try {
     ensure(made.status === 200 && send.status === 201, `the register and the send: ${made.status} ${made.body}; ${send.status} ${send.body}`);
     const inputs = await catalogInputs(brain);
     ensure(inputs.length === 2 && inputs[0].location === brainInbox && inputs[1].text === true, `the sources of team-brain: ${JSON.stringify(inputs)}`);
-    const inbox = cli("inbox", brain);
-    ensure(inbox.code === 0 && inbox.stdout.includes(P1) && inbox.stdout.includes(send.json.session) && inbox.stdout.includes("Brain note"), `gcontext inbox ${brain}: ${inbox.stdout}${inbox.stderr}`);
+    const rows = await workspace("records", { instance: brain });
+    ensure(rows.some((row: any) => row.name === P1) && rows.some((row: any) => row.name === send.json.session && row.title === "Brain note"), JSON.stringify(rows));
     const mine = await catalogInputs("myproject");
     ensure(mine.length === 2 && mine[0].adapter === "claude-code/3" && mine[0].project === myProject && mine[1].text === true, `the sources of myproject: ${JSON.stringify(mine)}`);
     note(`team-brain: ${inputs.map((item: any) => `${item.location}${item.text ? " (text)" : ""}`).join(", ")}.`);
-    note(`gcontext inbox ${brain}:\n${inbox.stdout.trimEnd()}`);
+
     note(`myproject, with the curl agent of check 4: ${mine.map((item: any) => `${item.adapter} ${item.location}${item.text ? " (text)" : ""}`).join(", ")}.`);
   });
 
@@ -543,8 +530,8 @@ try {
     const claudeArgs = read(claudeCalls).split("\n").filter(Boolean).map(row => JSON.parse(row) as string[]);
     ensure(claudeArgs.every(args => isDeepStrictEqual(args, ["--version"])), `the fake claude command got calls: ${read(claudeCalls)}`);
     ensure(realStamp() === realBefore, `the data folder of the developer changed: ${realBefore} then ${realStamp()}`);
-    const listed = cli("list");
-    ensure(listed.stdout.includes(data), "gcontext list does not use the temporary data folder");
+    const listed = cli("doctor");
+    ensure(listed.stdout.includes(data), "gcontext doctor does not use the temporary data folder");
     note(`GCONTEXT_DATA_DIR=${data}, HOME=${home}, GCONTEXT_MODEL_PROVIDER=stub. The fake claude command got ${claudeArgs.length ? claudeArgs.map(args => `claude ${args.join(" ")}`).join(", ") + " (gcontext doctor)" : "no call"}, no -p. ~/.gcontext did not change (${realBefore === "absent" ? "absent" : "same time and names"}).`);
     note(`The stub runner got ${read(stubKeys).split("\n").filter(Boolean).length} calls, all in check 7.`);
   });
