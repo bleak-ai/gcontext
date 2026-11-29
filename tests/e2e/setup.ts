@@ -54,6 +54,20 @@ await proof("flow", (scope) => {
   } finally { chmodSync(join(project, "README.md"), before["README.md"]![0] as number); }
   const start = run("setup");
   assert(start.includes("Reply **yes**"));
+  check("Start names the install command and every path written outside the repo",
+    [
+      "npm install -g @bleak-ai/gcontext",
+      "~/Library/LaunchAgents/ai.gcontext.capture.plist",
+      "~/.claude/settings.json",
+      "~/.claude/commands/gcontext.md",
+      "~/.codex/hooks.json",
+      "~/.agents/skills/gcontext/SKILL.md",
+      "~/.gcontext/.local/",
+      "~/.gcontext/local-<project>-<id>/",
+    ].every((text) => start.includes(text)));
+  const setupGuide = read(join(repo, "src/cli/setup/guide.md"));
+  check("The guide shows marked person text and answers questions without a secrecy rule",
+    setupGuide.includes("Show each marked text") && setupGuide.includes("answer plainly") && !/never show/i.test(setupGuide));
   scope.output("gcontext setup", start);
   const declined = run("setup stop");
   scope.output("gcontext setup stop", declined);
@@ -256,7 +270,7 @@ await proof("flow", (scope) => {
     /And [\d,]+ more of the same kinds/.test(structure) && [longList, structure].every((s) => s.length <= 30000));
   const forbidden =
     /\b(?:instances?|engines?|adapters?|hooks?|seeds?|blocks?|inventor(?:y|ies)|maps?|drafts?|sources?|queues?|registr(?:y|ies)|probes?)\b/i;
-  const texts = read(join(repo, "src/cli/setup/texts.md")).replaceAll("/hooks", "").replaceAll("{{setting}}", "");
+  const texts = read(join(repo, "src/cli/setup/texts.md")).replaceAll("/hooks", "").replaceAll("hooks.json", "").replaceAll("{{setting}}", "");
   check(
     "Fixed texts use the approved words. Person messages ask for no file choices",
     !forbidden.test(texts) && ![yes, good, foreign, finished].some((s) => /\?/.test(s.split("--- end ---")[0]!)),

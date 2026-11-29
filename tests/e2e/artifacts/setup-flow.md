@@ -4,7 +4,7 @@ Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup`.
 
 Temporary home, fake login service and agent executables, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-tH2kI2
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-hbMuKw
 
 - Passed. An unreadable document at Start gives INTERNAL_START and writes no log
 
@@ -16,12 +16,14 @@ Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof
 
 gcontext hit an error that it does not know. Nothing was installed and nothing changed.
 
-**What to do:** Reply **retry** and I try again. If it stops here again, send this line to the person who gave you gcontext: `EACCES: permission denied, open '/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-tH2kI2/HOME/Documents/marketing-agent/README.md'`
+**What to do:** Reply **retry** and I try again. If it stops here again, save this error in a file: `EACCES: permission denied, open '/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-hbMuKw/HOME/Documents/marketing-agent/README.md'` Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 --- end ---
 --- for you ---
 Show the text. End your turn. When the person replies, run "gcontext setup".
 Then: end your turn.
 ~~~~
+- Passed. Start names the install command and every path written outside the repo
+- Passed. The guide shows marked person text and answers questions without a secrecy rule
 
 ## gcontext setup
 
@@ -29,22 +31,24 @@ Then: end your turn.
 --- show this to the person, word for word ---
 **gcontext setup · step 1 of 5 · Start**
 
+I installed gcontext with `npm install -g @bleak-ai/gcontext`.
+
 gcontext keeps this project's knowledge in one place: a `handbook/` folder in this repo. I'll build it now from your existing docs. After that, gcontext adds what matters from each finished session, so you don't have to keep docs up to date by hand.
 
 To do this I'll:
 
 - **Read**: your docs, agent rules (AGENTS.md, CLAUDE.md) and this project's Claude memory. The code only to check that the docs are still true.
 - **Write**: only in `handbook/`. None of your files change.
-- **Install**: a small helper on this Mac that starts at login, plus user-level rules for Claude Code and Codex. It works only in repos where you set up gcontext.
+- **Install**: a helper and agent rules. gcontext writes `~/Library/LaunchAgents/ai.gcontext.capture.plist`, `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.codex/hooks.json`, `~/.agents/skills/gcontext/SKILL.md`, `~/.gcontext/.local/`, and `~/.gcontext/local-<project>-<id>/`. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or `GCONTEXT_DATA_DIR` can change those roots. `.local/` holds the helper receipt, saved originals, local comparison files, project records, pending sessions, locks, test results, logs, and viewer connection state. The project state folder holds settings, the fact index, session packages, traces, changes, and capture receipts. The helper works only in repos where you set up gcontext.
 - **Capture**: after each finished session in this repo, the helper uses your signed-in Claude Code or Codex to add what matters to the handbook. Right after your yes, I test this once with a short call.
 
-I found 16 documents here, about 196 words. This takes a few minutes. You can leave it running. If Claude Code asks you to allow `gcontext setup` commands or new files in `handbook/`, allow them for this session.
+I found 16 documents here, about 196 words. This takes 5 to 20 minutes, depending on the size of the repo. You can leave it running. If Claude Code asks you to allow `gcontext setup` commands or new files in `handbook/`, allow them for this session.
 
 Reply **yes** to start.
 --- end ---
 --- for you ---
 When the person replies yes, write this line in the chat, then run "gcontext setup yes" with a timeout of 3 minutes:
-**Step 2 of 5 · Connect.** I'm installing the helper and testing it. This takes about a minute. macOS may ask to let "node" open your Documents folder: click Allow.
+**Step 2 of 5 · Connect.** I'm installing the helper and testing it. Setup takes 5 to 20 minutes, depending on the size of the repo. macOS may ask to let "node" open your Documents folder: click Allow.
 If the reply is not a clear yes or no, write this line and end your turn:
 Nothing has changed. Reply **yes** when you want to start.
 If the person says no, run "gcontext setup stop".
@@ -75,7 +79,7 @@ gcontext made the start of the handbook in handbook/: index.md, rules.md, four f
 
 ## The files
 
-Memory notes are in: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-tH2kI2/CLAUDE_CONFIG_DIR/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-proof-tH2kI2-HOME-Documents-marketing-agent/memory
+Memory notes are in: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-hbMuKw/CLAUDE_CONFIG_DIR/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-proof-hbMuKw-HOME-Documents-marketing-agent/memory
     8  AGENTS.md
    10  README.md
     6  docs/guide.md
@@ -196,7 +200,7 @@ What happened:
 - **Check**: 7 documents are now written into the handbook pages. 2 are kept as old or raw material in `handbook/references/`. 7 files stay where they are, because the app reads them or they are not project knowledge.
 - 0 passages have no clear match: look at them in `handbook/references/setup-report.md`.
 
-None of your existing files changed. Setup took 1s. It used 10,120 input and 131 output tokens.
+None of your existing files changed. Setup took 2s. It used 10,120 input and 131 output tokens.
 
 **What to do now:** include `handbook/` in your next commit. Nothing else.
 
@@ -261,7 +265,7 @@ Then: end your turn.
 - Passed. Fixed texts use the approved words. Person messages ask for no file choices
 
 Result: passed.
-Fixture workers stopped: 80459, 80469, 80919.
-Fixture workers stopped: 81143, 81161.
-Fixture workers stopped: 81685, 81695.
-Fixture workers stopped: 81927, 81935.
+Fixture workers stopped: 10012, 10017, 10345.
+Fixture workers stopped: 10534, 10538.
+Fixture workers stopped: 10917, 10923.
+Fixture workers stopped: 11123, 11128.

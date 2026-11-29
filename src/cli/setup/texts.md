@@ -1,13 +1,15 @@
 ## start
 **gcontext setup · step 1 of 5 · Start**
 
+I installed gcontext with `npm install -g @bleak-ai/gcontext`.
+
 gcontext keeps this project's knowledge in one place: a `handbook/` folder in this repo. I'll build it now from your existing docs. After that, gcontext adds what matters from each finished session, so you don't have to keep docs up to date by hand.
 
 To do this I'll:
 
 - **Read**: your docs, agent rules (AGENTS.md, CLAUDE.md) and this project's Claude memory. The code only to check that the docs are still true.
 - **Write**: only in `handbook/`. None of your files change.
-- **Install**: a small helper on this Mac that starts at login, plus user-level rules for Claude Code and Codex. It works only in repos where you set up gcontext.
+- **Install**: a helper and agent rules. gcontext writes `~/Library/LaunchAgents/ai.gcontext.capture.plist`, `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.codex/hooks.json`, `~/.agents/skills/gcontext/SKILL.md`, `~/.gcontext/.local/`, and `~/.gcontext/local-<project>-<id>/`. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or `GCONTEXT_DATA_DIR` can change those roots. `.local/` holds the helper receipt, saved originals, local comparison files, project records, pending sessions, locks, test results, logs, and viewer connection state. The project state folder holds settings, the fact index, session packages, traces, changes, and capture receipts. The helper works only in repos where you set up gcontext.
 - **Capture**: after each finished session in this repo, the helper uses your signed-in Claude Code or Codex to add what matters to the handbook. Right after your yes, I test this once with a short call.
 
 I found {{docCount}} documents here, about {{words}} words. {{duration}} You can leave it running. If {{agent}} asks you to allow `gcontext setup` commands or new files in `handbook/`, allow them for this session.
@@ -16,12 +18,14 @@ Reply **yes** to start.
 ## start-connect
 **gcontext setup · Start**
 
+I installed gcontext with `npm install -g @bleak-ai/gcontext`.
+
 This repo already has a gcontext handbook in `handbook/`. I'll connect this Mac to it. I will not change the handbook.
 
-- **Install**: a small helper on this Mac that starts at login, plus user-level rules for Claude Code and Codex. It works only in repos where you set up gcontext.
+- **Install**: a helper and agent rules. gcontext writes `~/Library/LaunchAgents/ai.gcontext.capture.plist`, `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.codex/hooks.json`, `~/.agents/skills/gcontext/SKILL.md`, `~/.gcontext/.local/`, and `~/.gcontext/local-<project>-<id>/`. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or `GCONTEXT_DATA_DIR` can change those roots. `.local/` holds the helper receipt, saved originals, local comparison files, project records, pending sessions, locks, test results, logs, and viewer connection state. The project state folder holds settings, the fact index, session packages, traces, changes, and capture receipts. The helper works only in repos where you set up gcontext.
 - **Capture**: after each finished session in this repo, the helper uses your signed-in Claude Code or Codex to add what matters to the handbook. Right after your yes, I test this once with a short call.
 
-This takes about a minute. If {{agent}} asks you to allow `gcontext setup` commands, allow them for this session.
+This takes 5 to 20 minutes, depending on the size of the repo. If {{agent}} asks you to allow `gcontext setup` commands, allow them for this session.
 
 Reply **yes** to start.
 ## read-open
@@ -157,19 +161,19 @@ Open System Settings, Privacy & Security, Files and Folders. Find "node" and tur
 Run `{{program}}` in a terminal and sign in with `{{loginCommand}}`. Then reply **retry**.
 ## NO_ANSWER
 {{agent}} did not answer the helper's test call ({{reason}}).
-Wait a minute. Then reply **retry**. If it stops here again, send the file `{{log}}` to the person who gave you gcontext.
+Wait a minute. Then reply **retry**. If it stops here again, the file is `{{log}}`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 ## COMPARE
 I could not compare the texts on this Mac. The first run downloads a small model and needs the internet.
 Check the connection. Then reply **retry**.
 ## CHECK_STUCK
 The pages are written, but I could not get the handbook through its check after {{tries}} tries. Capture is not on yet.
-Reply **retry** and I try again. If it stops here again, send the file `{{log}}` to the person who gave you gcontext.
+Reply **retry** and I try again. If it stops here again, the file is `{{log}}`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 ## INTERNAL
 gcontext hit an error that it does not know.
-Reply **retry** and I do this step again. If it stops here again, send the file `{{log}}` to the person who gave you gcontext.
+Reply **retry** and I do this step again. If it stops here again, the file is `{{log}}`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 ## start-next
 When the person replies yes, write this line in the chat, then run "gcontext setup yes" with a timeout of 3 minutes:
-**Step 2 of 5 · Connect.** I'm installing the helper and testing it. This takes about a minute.{{folderHint}}
+**Step 2 of 5 · Connect.** I'm installing the helper and testing it. Setup takes 5 to 20 minutes, depending on the size of the repo.{{folderHint}}
 If the reply is not a clear yes or no, write this line and end your turn:
 Nothing has changed. Reply **yes** when you want to start.
 If the person says no, run "gcontext setup stop".
@@ -180,9 +184,9 @@ Setup did not start. Nothing was installed and nothing changed.
 ## folderHint
 macOS may ask to let "node" open your {{folder}} folder: click Allow.
 ## duration
-This takes a few minutes.
-This takes about 10 to 15 minutes.
-This takes 20 minutes or more.
+This takes 5 to 20 minutes, depending on the size of the repo.
+This takes 5 to 20 minutes, depending on the size of the repo.
+This takes 5 to 20 minutes, depending on the size of the repo.
 ## test
 Test with {{name}}: {{result}}.
 ## absent
@@ -290,7 +294,7 @@ Memory notes are in: {{folder}}
 And {{n}} more of the same kinds. Fix these first, then run "gcontext setup check" again.
 ## INTERNAL_START
 gcontext hit an error that it does not know. Nothing was installed and nothing changed.
-Reply **retry** and I try again. If it stops here again, send this line to the person who gave you gcontext: {{error}}
+Reply **retry** and I try again. If it stops here again, save this error in a file: {{error}} Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 ## flag-hidden
 - Line {{line}}: (not shown: this sentence holds a key or a password)
 ## keep-gone
