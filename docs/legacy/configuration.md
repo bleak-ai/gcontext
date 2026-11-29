@@ -1,6 +1,6 @@
 # Configuration: the full reference
 
-The short version is [../configuration.md](../configuration.md).
+The current user page is [Configuration](../../manual/configuration.md).
 
 Each handbook has a state folder: `~/.gcontext/<name>/`, or `$GCONTEXT_DATA_DIR/<name>/`. You edit `settings.json` in it. gcontext owns the other files. The rules are in the handbook folder, `handbook/rules.md`, so git brings them to each clone. A handbook of before 2026-11-23, or one that the viewer made, has `rules.md` in the state folder.
 

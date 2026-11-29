@@ -1,6 +1,6 @@
 # Limits of the advanced parts
 
-The limits of a handbook on this machine are in [../limits.md](../limits.md).
+The current user page is [Limits](../../manual/limits.md).
 
 - **Agents.** The only reader of agent transcripts is `claude-code`. Other agents can write session packages (the `package` reader), or send text to a server. Readers for Codex and pi are planned. See [agents.md](agents.md).
 - **The model runner.** The default calls `claude -p` with your Claude Code login. It removes `ANTHROPIC_API_KEY` from the environment of the call, so an API key alone does not work there. `GCONTEXT_MODEL_PROVIDER` picks another runner ([configuration.md](configuration.md#environment)).

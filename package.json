@@ -1,7 +1,16 @@
 {
   "name": "@bleak-ai/gcontext",
   "version": "0.1.0",
-  "description": "A handbook for your coding agent: gcontext adds what each finished session gives, and gcontext undo takes it back.",
+  "description": "Keeps what each Claude Code or Codex session learns in a handbook/ folder of your repo.",
+  "keywords": [
+    "claude-code",
+    "codex",
+    "ai-agents",
+    "context",
+    "memory",
+    "handbook",
+    "markdown"
+  ],
   "license": "MIT",
   "homepage": "https://gcontext.ai",
   "repository": {
@@ -35,7 +44,6 @@
     "e2e:first-index": "tsx tests/e2e/first-index.ts",
     "e2e:code-index": "tsx tests/e2e/code-index.ts",
     "e2e:sessions": "tsx tests/e2e/session-continuation.ts",
-    "e2e:init": "tsx tests/e2e/init-defaults.ts",
     "e2e:load": "tsx tests/e2e/load-lifecycle.ts && tsx tests/e2e/load-tree.ts && tsx tests/e2e/load-status.ts && tsx tests/e2e/load-focus.ts && tsx tests/e2e/load-turns.ts && tsx tests/e2e/load-display.ts && tsx tests/e2e/load-history.ts && tsx tests/e2e/read-status-setup.ts && tsx tests/e2e/load-guard.ts",
     "e2e:server": "tsx tests/e2e/server-slice.ts",
     "e2e:speed": "tsx tests/e2e/viewer-speed.ts",

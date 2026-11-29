@@ -1,21 +1,31 @@
 # How it works
 
-## The handbook
+gcontext has four parts.
 
-The root guide is `handbook/index.md`. Each folder has a guide that describes its files. During setup your agent writes pages and records where each document went. gcontext makes exact copies in references and lists sentences with no clear match in the pages. Existing files keep their original bytes.
+```text
+session ends -> capture -> handbook files
+                    |
+                   undo
+```
 
-## A session starts
+## 1. The handbook
 
-The login helper uses the registered project folder to find the handbook. Both agents receive its start instructions. When finished sessions have contributed something new, the next chat gets the saved results in a numbered list.
+The handbook is the `handbook/` folder in your repo. It contains plain Markdown files. Each file and folder has a clear purpose. `handbook/index.md` is the start page and links to the other pages.
 
-## A session ends
+## 2. The rules
 
-Claude Code and Codex send a session end. The helper reads the matching session record and uses the same agent's login for capture. A resumed chat can contribute its new messages after the next end. A chat with no recorded end stays pending.
+`handbook/rules.md` controls what a session can add. A Keep line describes information worth saving. A Drop line describes information to leave out.
 
-The capture applies the Keep and Drop lines of the rules. It compares what the session says with current pages. New or changed project memory can contribute too. If a note conflicts with current guidance, the handbook keeps the earlier text and shows the passages in references for a decision.
+## 3. The capture
 
-## You look at it
+After a session ends, the helper reads it in the background. It uses your own signed-in Claude Code or Codex to choose what matters and write it into the right handbook file.
 
-Open Sessions with `/gcontext` in Claude Code or `$gcontext` in Codex. Select a session to see its source and the changed files. The address at the end of each session start line opens its detail. The command `gcontext undo` restores the affected files when they still match the change.
+## 4. Undo
 
-[Advanced capture details](advanced/how-it-works.md) explain how gcontext chooses and writes information.
+Run `gcontext undo` to take back the latest capture. You can also choose Undo in the viewer. Undo stops if a later edit changed the same file.
+
+## The two tools around the parts
+
+The helper waits for finished sessions and runs captures in the background. The viewer shows the handbook, sessions, changes, and Undo. Open it with `/gcontext` in Claude Code or `$gcontext` in Codex.
+
+See [Every day](every-day.md) for the Git workflow.

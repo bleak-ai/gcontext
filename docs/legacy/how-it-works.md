@@ -1,6 +1,6 @@
 # How gcontext works, in detail
 
-The short version is [../how-it-works.md](../how-it-works.md).
+The current user page is [How it works](../../manual/how-it-works.md).
 
 gcontext sits between the sessions of a coding agent and a handbook: a folder of Markdown files with what the agent needs to know about a project. It works in two directions.
 

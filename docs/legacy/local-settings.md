@@ -47,7 +47,7 @@ Where new information goes is not in the rules. The `index.md` of each folder sa
 | `protect` | Regular expressions. A capture cannot change or remove a line that matches one. | `[]` |
 | `capture` | How a session becomes a change: `two-calls`, `filter`, `steps`, or `shortlist`. The last three use Jev, an optional decision model with its own key. | not there: `two-calls` |
 
-All keys: [advanced/configuration.md](configuration.md).
+All keys: [configuration.md](configuration.md).
 
 ## Review each change
 

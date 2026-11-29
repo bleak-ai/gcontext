@@ -9,6 +9,7 @@ This handbook keeps what a person or a coding agent needs to understand, use, an
 - [server/](server/index.md): how to run gcontext on a server.
 - [viewer/](viewer/index.md): the pages of the web app, and how they must look and read.
 - [development/](development/index.md): how to work on this repo: rules, checks, and where the code is.
+- [legacy/](legacy/index.md): server and older flow pages kept for contributors.
 
 ## When you do this, read that
 
@@ -16,7 +17,7 @@ This handbook keeps what a person or a coding agent needs to understand, use, an
 | --- | --- |
 | are new to gcontext | [product/overview/](product/overview/index.md) |
 | write a text that a user sees | [product/words/now/](product/words/now/index.md) |
-| change the README or a user page | [../manual/](../manual/advanced/index.md) is what a user reads, and `npm run e2e:public` checks it. What a change reaches: [reach/load.md](development/text-changes/reach/load.md) |
+| change the README or a user page | [../manual/](../manual/how-it-works.md) is what a user reads, and `npm run e2e:public` checks it. What a change reaches: [reach/load.md](development/text-changes/reach/load.md) |
 | install it or start a handbook | [handbook/start/](handbook/start/index.md) |
 | start any work in this repo | [../AGENTS.md](../AGENTS.md), [development/work/](development/work/index.md) |
 | do not know if a command makes a model call | [development/checks/model-calls.md](development/checks/model-calls.md) |

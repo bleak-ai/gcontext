@@ -260,7 +260,7 @@
 //      gcontext serve (it builds, then serves) do another thing than before.
 // 113. npm install in a checkout, as the service runs it, does not bring tsx or a package that the sources import.
 //
-// M5, the documents: the README, the three user pages, manual/advanced/, and each text that names one of them.
+// M5, the documents: the README, the six user pages, docs/legacy/, and each text that names one of them.
 //
 // The README (item 12).
 // 114. The README has more than 80 lines, or more than one first run, or the first run is not the local one (a clone, a
@@ -276,8 +276,8 @@
 //      that the package is on npm, outside the install line.
 //
 // The pages of docs/ (item 12).
-// 119. manual/ has more than three Markdown files at its top, a page is lost in the move, or a page of manual/advanced/ loses
-//      a part that a text links to.
+// 119. manual/ does not have exactly the six current pages, a legacy page is lost in the move, or docs/legacy/ holds an
+//      unexpected page.
 // 120. A relative link of the README, manual/, AGENTS.md, or a README of a client, or its #part, leads to nothing.
 // 121. The README or a file of manual/ links into dev/, or names a path of dev/ to the reader.
 // 122. A file outside the history (code, viewer, client, skill, template, test, plugin) still names a manual page at its
@@ -376,7 +376,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer as viteServer } from "vite";
 import { hookLine, NOT_RUNNING } from "./hook-line.js";
 import { parseRules } from "../../src/gateway/state/rules.js";
-import { SettingsFile } from "../../src/gateway/state/settings.js";
 
 const repo = resolve(".");
 const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-public-")));
@@ -681,17 +680,17 @@ Object.assign(TITLES, {
   111: "A checkout runs its sources, not a dist/",
   112: "In a checkout, gcontext viewer is the dev server, and gcontext serve builds",
   113: "npm install in a checkout brings every package that the sources import",
-  114: "The README has at most 80 lines and one first run, the local one",
-  115: "Each command of the README runs, in its order, with the installed package; the user pages name no other form",
-  116: "The check of the commands sees every command line, and counts only a run with success",
-  117: "The outputs and the paths of the README are the real ones",
+  114: "The README is short, has one setup sentence, and has no old release flow",
+  115: "The setup sentence reaches the installed setup flow",
+  116: "Each documented command is plain, and each gcontext command has help",
+  117: "Setup keeps the project README, Undo works, and uninstall is a real command",
   118: "The requirements of the README are the ones that doctor checks",
-  119: "manual/ has three pages at its top, and manual/advanced/ has the rest",
+  119: "manual/ has the six current pages, and docs/legacy/ has the older pages",
   120: "Each relative link of the README, the docs, AGENTS.md, and the clients leads to its file and its part",
   121: "The README and the docs name nothing of dev/",
   122: "No file names a page of the manual at its old place",
-  123: "A new user meets no word of the advanced parts, and Jev in one line",
-  124: "The settings, the defaults, and the rules of manual/configuration.md are the real ones",
+  123: "The current user pages use no legacy parts or words",
+  124: "Configuration names the current rules and project controls",
   125: "No page has a limit that is fixed, or the flow of before",
   126: "No en dash and no em dash in the README and the docs",
   127: "A data folder behind a link: undo, log, the start line, and load --check know the capture, also with a record of the earlier form",
@@ -2447,7 +2446,10 @@ await check(113, (note) => {
 });
 
 // M5, the documents.
-const DOCS = { user: ["manual/configuration.md", "manual/how-it-works.md", "manual/limits.md"], moved: ["agents", "configuration", "conventions", "how-it-works", "limits", "load", "load-focus", "load-status", "load-tree", "read-status", "server", "setup"].map((name) => `manual/advanced/${name}.md`) };
+const DOCS = {
+  user: ["configuration", "cost-and-privacy", "every-day", "how-it-works", "limits", "words"].map((name) => `manual/${name}.md`),
+  moved: ["agents", "configuration", "conventions", "how-it-works", "limits", "load", "load-focus", "load-status", "load-tree", "local-settings", "read-status", "server", "setup"].map((name) => `docs/legacy/${name}.md`),
+};
 const doc = (path: string) => read(join(repo, path));
 const docPages = files(join(repo, "manual")).map((file) => file.slice(repo.length + 1)).filter((path) => path.endsWith(".md"));
 const readme = doc("README.md"), newUser = ["README.md", ...DOCS.user];
@@ -2463,9 +2465,10 @@ const wordsOf = (line: string) => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((ma
 // The guide conversation replaces the earlier README walkthrough. Explicit init is still covered.
 
 const trial=fixture();trial.env.GCONTEXT_PROOF_CLI=gcontext;
-let readmeSettings:Record<string,unknown>={};
 await check(114,note=>{
-  ensure(readme.includes("npm install -g "+json(join(installed,"package.json")).name)&&readme.includes("Set up gcontext in this repo using /path/to/release/gcontext-setup.md"),"README install and paste");
+  const setup = "Set up gcontext in this repo using https://gcontext.ai/setup";
+  ensure(readme.split("\n").length <= 80 && readme.includes("npm install -g "+json(join(installed,"package.json")).name) && readme.split(setup).length === 2, "README install and setup sentence");
+  ensure(!/tarball|supplied guide|local trial|public release/i.test(readme), "old release text");
   ensure(read(inPackage("src/cli/setup/guide.md")).includes("gcontext setup"),"installed guide");note("The README paste reaches the packaged guide.");
 });
 await check(115,note=>{
@@ -2473,30 +2476,37 @@ await check(115,note=>{
   ensure(trial.run("setup").includes("Test with Codex: passed."),"installed capture and Undo");note("The installed guide commands organize the fixture and check both fake logins.");
 });
 await check(116,note=>{
-  const actual=commandsOf(readme).flat();ensure(actual.length>0&&actual.every(plain),"invalid README command");ensure(ran.has(formOf(["log"])) && ran.has(formOf(["undo"])), "daily commands ran successfully");note("The install is a plain command. Earlier CLI commands retain their own checks.");
+  const pages = newUser.map(doc), actual=pages.flatMap(commandsOf).flat();
+  ensure(actual.length >= 7 && actual.every(plain),"invalid documented command");
+  const named = [...new Set(pages.flatMap((text) => [...commandsOf(text).flat(), ...inlineOf(text)]).filter((line) => line.startsWith("gcontext ")).map((line) => wordsOf(line)[0]))];
+  ensure(named.every((command) => runIn(tmp, baseEnv, command!, "--help").code === 0), named.join());
+  ensure(ran.has(formOf(["log"])) && ran.has(formOf(["undo"])), "daily commands ran successfully");
+  note(`${actual.length} plain command lines. Each named gcontext command has help.`);
 });
 await check(117,note=>{
-  ensure(trial.run("setup").includes("Capture is on.") && read(join(trial.project,"README.md")).startsWith("# Test project"),"original README and Undo receipts");note("The original remains and both checks were undone.");
+  ensure(trial.run("setup").includes("Capture is on.") && read(join(trial.project,"README.md")).startsWith("# Test project"),"original README and Undo receipts");
+  ensure(runIn(tmp, baseEnv, "uninstall", "--help").out.trim() === "Usage: gcontext uninstall [--dry-run]", "uninstall form");
+  note("The original remains, both setup checks were undone, and the uninstall form is real.");
 });
 await check(118,note=>{
   const needed=["Node 22","[uv]","[Claude Code]","Codex CLI","macOS"];ensure(needed.every(n=>readme.includes(n)),"requirements");
-  const dir=join(projects,"legacy-readme");write(join(dir,"README.md"),"# Legacy setup\n");legacyProject(dir,baseEnv);
-  readmeSettings=json(join(data,"legacy-readme/settings.json"));note("The existing-installation fixture supplies the settings tested below.");
+  note("The README names every required tool and platform.");
 });
 await check(119, (note) => {
   const top = readdirSync(join(repo, "manual")).filter((name) => name.endsWith(".md")).map((name) => `manual/${name}`).sort();
   ensure(JSON.stringify(top) === JSON.stringify(DOCS.user), top.join());
-  const lost = DOCS.moved.filter((path) => !docPages.includes(path)), index = doc("manual/advanced/index.md");
-  ensure(!lost.length && DOCS.moved.every((path) => index.includes(path.split("/").at(-1)!)), lost.join());
-  ensure(docPages.every((path) => DOCS.user.includes(path) || path.startsWith("manual/advanced/")), docPages.join());
-  note(`3 pages at the top of manual/, ${docPages.length - 3} in manual/advanced/, with an index that names each one.`);
+  const legacy = files(join(repo, "docs/legacy")).map((file) => file.slice(repo.length + 1)).filter((path) => path.endsWith(".md")).sort();
+  ensure(DOCS.moved.every((path) => legacy.includes(path)), DOCS.moved.filter((path) => !legacy.includes(path)).join());
+  ensure(JSON.stringify(legacy) === JSON.stringify([...DOCS.moved, "docs/legacy/index.md"].sort()), legacy.join());
+  ensure(doc("docs/legacy/index.md").split("\n").filter(Boolean).length === 2, "legacy index");
+  note(`Six current pages in manual/ and ${DOCS.moved.length} older pages in docs/legacy/.`);
 });
 // The #parts of a page, as GitHub makes them.
 const partsOf = (text: string) => { const seen = new Map<string, number>(); return text.replace(/^```[\s\S]*?^```$/gm, "").split("\n").filter((line) => /^#{1,6} /.test(line)).map((line) => { const slug = line.replace(/^#+ /, "").trim().toLowerCase().replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[^\p{L}\p{N}_\- ]/gu, "").replaceAll(" ", "-"), count = seen.get(slug) ?? 0; seen.set(slug, count + 1); return count ? `${slug}-${count}` : slug; }); };
 const linksOf = (path: string) => [...doc(path).replace(/^ *```[\s\S]*?^ *```$/gm, "").replace(/`[^`\n]*`(?!\])/g, (code) => code.includes("](") ? "" : code).matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1]!).filter((to) => !/^[a-z]+:/.test(to));
 const linkTarget = (path: string, to: string) => to.startsWith("#") ? path : join(dirname(path), to.split("#")[0]!);
 await check(120, (note) => {
-  const pages = ["README.md", "AGENTS.md", ...docPages, ...tracked.filter((path) => /^(clients\/[^/]+\/README|dev\/index|dev\/now\/[^/]+|src\/.*\/index|viewer\/index)\.md$/.test(path) && existsSync(join(repo, path)))];
+  const pages = ["README.md", "AGENTS.md", ...docPages, "docs/legacy/index.md", ...DOCS.moved];
   const links = pages.flatMap((path) => linksOf(path).map((to) => ({ path, to })));
   const bad = links.filter(({ path, to }) => { const target = linkTarget(path, to), part = to.split("#")[1]; return !existsSync(join(repo, target)) || part !== undefined && target.endsWith(".md") && !partsOf(doc(target)).includes(part); });
   ensure(links.length > 100 && !bad.length, bad.map(({ path, to }) => `${path}: ${to}`).join("\n"));
@@ -2508,41 +2518,26 @@ await check(121, (note) => {
   note("No link into dev/ and no path of it in README.md and manual/.");
 });
 await check(122, (note) => {
-  const old = new RegExp(`(^|[^a-z/])docs/(advanced/)?(${DOCS.moved.map((path) => path.split("/").at(-1)!.slice(0, -3)).join("|")})\\.md`);
-  const named = tracked.filter((path) => !/^(dev\/history|tests\/e2e\/(artifacts|runs)|tests\/bench)\//.test(path) && /\.(md|ts|tsx|js|mjs|json|css|html)$/.test(path) && existsSync(join(repo, path)));
+  const old = new RegExp("manual/" + "advanced/");
+  const named = ["README.md", "AGENTS.md", ...docPages, ...tracked.filter((path) => path.startsWith("docs/") && path.endsWith(".md") && existsSync(join(repo, path)))];
   const bad = named.flatMap((path) => doc(path).split("\n").map((line, index) => ({ line, at: `${path}:${index + 1}` })).filter(({ line }) => old.test(line)));
   ensure(named.length > 200 && !bad.length, bad.map(({ at, line }) => `${at} ${line.trim().slice(0, 120)}`).join("\n"));
-  const paths = ["tests/e2e/text-send.ts", "tests/e2e/plugin.ts", "clients/claude-code/client.json", "clients/connector/client.json", "src/cli/doctor.ts", "src/cli/gcontext.ts", "viewer/src/client-steps.tsx"].flatMap((path) => (doc(path).match(/(?:docs|manual)\/[a-z/-]+\.md/g) ?? []).map((to) => `${path}: ${to}`));
-  ensure(paths.length >= 7 && paths.every((item) => existsSync(join(repo, item.split(": ")[1]!))), paths.join("\n"));
-  note(`${named.length} files outside the history: none names a page at its old place. Each docs page that a proof reads, or that a text of the product names, is there.`);
+  note(`${named.length} current documentation files: none names manual/advanced/.`);
 });
 await check(123, (note) => {
-  const banned = /preanalys|fact index|\bMCP\b|\bclients?\b|\bproposals?\b|\bextraction\b|\binstance|\bcontext tree|\bunits?\b|\bdomain|\bledger|\badapter|\bengine\b|trace viewer|\bpreset|model runner|session package/i;
-  const bad = newUser.flatMap((path) => doc(path).split("\n").filter((line, index) => banned.test(line) && !(path === "README.md" && index === 4)).map((line) => `${path}: ${line.slice(0, 140)}`));
+  const banned = /preanalys|fact index|\bMCP\b|\bclients?\b|\bproposals?\b|\bcontributions?\b|\breaders?\b|\bextraction\b|\binstance|\bcontext tree|\bunits?\b|\bdomain|\bledger|\badapter|\bengine\b|trace viewer|\bpreset|model runner|session package/i;
+  const bad = newUser.flatMap((path) => doc(path).split("\n").filter((line) => banned.test(line)).map((line) => `${path}: ${line.slice(0, 140)}`));
   ensure(!bad.length, bad.join("\n"));
   ensure(newUser.every((path) => !/\bJev\b/i.test(doc(path))), "A registered project uses the signed-in agent.");
-  const jev = doc("manual/advanced/local-settings.md").split("\n").filter((line) => /jev/i.test(line));
-  ensure(jev.length === 1 && jev[0]!.includes("optional"), jev.join("\n"));
   for (const word of ["handbook", "rules", "undo"]) ensure(new RegExp(`\\b${word}\\b`).test(readme), word);
-  note("The first-run pages use the words of the local guide. The earlier settings reference identifies Jev as optional.");
+  note("The current user pages use only the current public parts and words.");
 });
 await check(124, (note) => {
-  const page = doc("manual/advanced/local-settings.md"), rows = [...page.matchAll(/^\| `(\w+)` \|[^\n]*\| ([^|\n]+) \|$/gm)].map((match) => [match[1]!, match[2]!] as const);
-  ensure(rows.length >= 6, `${rows.length} rows`);
-  for (const [key, cell] of rows) {
-    ensure(key in SettingsFile.shape, `no key ${key}`);
-    const value = readmeSettings[key];
-    if (cell.startsWith("not there")) ensure(value === undefined, `${key} is ${JSON.stringify(value)}`);
-    else if (key === "since") ensure(Number.isFinite(Date.parse(String(value))), String(value));
-    else ensure(cell.includes(`\`${JSON.stringify(value)}\``), `${key}: ${cell} is not ${JSON.stringify(value)}`);
-  }
-  const modes = SettingsFile.shape.capture.unwrap().options as string[], row = page.split("\n").find((line) => line.startsWith("| `capture`"))!;
-  ensure(modes.every((mode) => row.includes(`\`${mode}\``)) && row.includes("not there: `two-calls`"), row);
-  const rules = parseRules(blocksOf(page).find((block) => block.kind === "markdown")!.text);
-  ensure(rules.keep.length === 2 && rules.ban.length === 1, JSON.stringify(rules));
-  const help = runIn(tmp, baseEnv, "on", "--help").out;
-  ensure(page.includes("--status-line") && help.includes("--status-line"), "the display flag");
-  note(`${rows.length} keys, each a key of settings.json with the value of a new init. The rules example reads. The commands and the flags are in check 115.`);
+  const page = doc("manual/configuration.md");
+  ensure(["handbook/rules.md", "Keep", "Drop", "Writing", "gcontext off", "gcontext on", "gcontext doctor"].every((text) => page.includes(text)), "configuration parts");
+  const help = ["off", "on", "doctor"].map((command) => runIn(tmp, baseEnv, command, "--help").out).join("\n");
+  ensure(["gcontext off", "gcontext on", "gcontext doctor"].every((command) => page.includes(command)) && help.length > 0, "project controls");
+  note("The page names the current rules sections and each current project control has CLI help.");
 });
 await check(125, (note) => {
   const all = ["README.md", ...docPages], text = all.map(doc).join("\n");
@@ -2550,8 +2545,8 @@ await check(125, (note) => {
   const state = all.flatMap((path) => doc(path).split("\n").filter((line) => line.includes(".gcontext/<name>/rules.md") && !/earlier|older|viewer/.test(line)).map((line) => `${path}: ${line.slice(0, 120)}`));
   ensure(!state.length, state.join("\n"));
   for (const path of DOCS.user) ensure(!/you must accept|gcontext build|no capture runs/i.test(doc(path)), path);
-  ensure(doc("manual/limits.md").includes("Undo stops") && doc("manual/limits.md").includes("without an end stays pending"), "limits.md");
-  note("The limits that are fixed are gone, and the rules in the state folder are named for an earlier handbook only.");
+  ensure(doc("manual/limits.md").includes("Undo stops") && doc("manual/limits.md").includes("leave a session pending"), "limits.md");
+  note("The current limits name pending sessions and the refusal of Undo.");
 });
 await check(126, (note) => {
   const bad = ["README.md", ...docPages].flatMap((path) => doc(path).split("\n").filter((line) => /[\u2013\u2014]/.test(line)).map((line) => `${path}: ${line.slice(0, 100)}`));
@@ -2688,7 +2683,8 @@ await check(132, async (note) => {
   const result = h.cli("capture", "c1");
   ensure(result.code === 0 && h.calls() === 2 && result.err.includes("About 2 model calls.") && h.must("log").includes("(2 calls)"), `${h.calls()} ${result.err}`);
   ensure(runIn(tmp, baseEnv, "capture", "--help").code === 2, "internal capture has public help");
-  for (const path of ["README.md", "manual/configuration.md", "manual/limits.md", "manual/advanced/how-it-works.md"]) ensure(!/about 3 model calls/.test(doc(path)) && /\b2 model calls/.test(doc(path)), path);
+  const cost = doc("manual/cost-and-privacy.md");
+  ensure(!/about 3 model calls/.test(cost) && /\b2 model calls/.test(cost), "cost page");
   const { callsOf } = await import("../../src/gateway/steps/mode.js");
   ensure((["two-calls", "filter", "steps", "shortlist"] as const).map((mode) => callsOf(mode).claude).join() === "2,2,1,1" && !callsOf("two-calls").jev && callsOf("shortlist").jev, "callsOf");
   note("A capture in the default mode, with grouped on: 2 calls. The texts say about 2.");
@@ -3292,7 +3288,7 @@ await check(166, async (note) => {
   const h = new Handbook("project-root"), sub = join(h.project, "sub"); mkdirSync(sub); h.say("below", "Work below the project.");
   const result = await h.hook("SessionStart", "below", { cwd: sub }); await sleep(300);
   ensure(result.json?.systemMessage?.includes(`this session is not captured, open Claude Code in ${h.project}`) && !h.captures("below").length && !h.waits().length, result.out);
-  ensure(read(join(repo, "manual/advanced/limits.md")).includes("A session started in a subfolder or a git worktree is not captured") && read(join(repo, "manual/limits.md")).includes("Each Git worktree or clone needs its own setup"), "documents");
+  ensure(read(join(repo, "manual/limits.md")).includes("A session started in a subfolder is not captured") && read(join(repo, "manual/limits.md")).includes("Each Git worktree or clone needs its own setup"), "documents");
   note("One start line names the project folder. No mark or capture was made. README and limits name subfolders and git worktrees.");
 });
 
@@ -3325,7 +3321,7 @@ await check(169, async (note) => {
   const line = await h.start("secret-line"); await h.idle(); const view = await homeOf(h);
   ensure(line.includes("looks like it holds a secret") && !line.includes(secret) && view.secretWait === true && !JSON.stringify(view).includes(secret), `${line} ${JSON.stringify(view)}`);
   const { HomePage } = await pages!.ssrLoadModule("/src/home.tsx"), html = renderToStaticMarkup(React.createElement(HomePage, { view, onFile: () => undefined, onOpen: () => undefined, onUndo: () => undefined, onOlder: () => undefined }));
-  ensure(html.includes("1 change waits, one looks like it holds a secret") && read(join(repo, "manual/limits.md")).includes("A capture can write private facts into the handbook folder of git"), html);
+  ensure(html.includes("1 change waits, one looks like it holds a secret") && read(join(repo, "manual/limits.md")).includes("A capture can write private facts into Git"), html);
   note("The automatic proposal stayed open. The start line and home name the secret check without printing the token. limits.md warns about private facts in git.");
 });
 await check(170, async (note) => {

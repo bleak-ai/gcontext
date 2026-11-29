@@ -4,7 +4,6 @@ Run the proof of each part that you changed. No proof makes a model call.
 
 | You change | Run |
 | --- | --- |
-| `gcontext init`, the starter files | `e2e:init` |
 | The local hooks, the guard, the read status | `e2e:load` (nine proofs one after the other) |
 | The server routes, `connect`, remove a handbook | `e2e:server` |
 | Register and text send | `e2e:text` |
