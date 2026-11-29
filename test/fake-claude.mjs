@@ -83,6 +83,17 @@ if (stdin.startsWith('{')) {
     process.stdout.write(JSON.stringify({ result: JSON.stringify(action), modelUsage: { 'fixture-sonnet': {} } }));
     process.exit(0);
   }
+  // Find, don't answer: the question text picks what the agent returns.
+  if (task.task === 'context-health-map-find-v1') {
+    const finding = {
+      'Fixture find: right file': { source: 'docs/publishing.md', quote: 'Publish from the stable branch.' },
+      'Fixture find: joined lines': { source: 'docs/history/old.md', quote: 'Long ago we published from main. We also published from the stable branch.' },
+      'Fixture find: invented': { source: 'docs/publishing.md', quote: 'Publish on Fridays only.' },
+      'Fixture find: gap': { source: '', quote: '' }
+    }[task.question];
+    process.stdout.write(JSON.stringify({ result: JSON.stringify(finding), total_cost_usd: 0.01, num_turns: 3, modelUsage: { 'fixture-sonnet': {} } }));
+    process.exit(0);
+  }
   if (task.task === 'context-health-map-judge-v1') {
     const n = task.reference.points.length;
     const verdict = task.given.answer.includes('BADJUDGE') ? { points: [] }

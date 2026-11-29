@@ -11,6 +11,8 @@
 //  8. A correct answer from a file outside the accepted sources is failed, or passes with no flag.
 //  9. A question that the context cannot answer yet counts as a normal failure.
 // 10. The route of a read (link, search or guess) is not recorded.
+// 11. Find mode: a real quote joined from two lines is failed, an invented quote passes, an answer from another
+//     file counts as the right place, or a gap question that the agent cannot find counts as a failure.
 // The evidence of every case is saved in out/e2e-judged-questions/evidence.json.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,6 +27,7 @@ process.env.CONTEXT_HEALTH_CLAUDE_BIN = path.join(repo, 'test/fake-claude.mjs');
 process.env.CONTEXT_HEALTH_FAKE_LOG = log;
 const { runBenchmark } = await import('../src/ui/map-benchmark.mjs');
 const { generateAgentQuestions, overviewFiles } = await import('../src/ui/map-generator.mjs');
+const { findAnswer } = await import('../src/ui/map-find.mjs');
 
 const snapshot = {
   entries: ['CLAUDE.md'],
@@ -114,6 +117,19 @@ test('Judged answers pass only with a read quote, every point, no outdated state
   assert.equal(results.gap.expectedMiss, true);
   assert.equal(results.gap.judgeCalls, 0);
   evidence.benchmark = results;
+  const reference = { quote: 'Publish from the stable branch.', inContext: true };
+  const found = {};
+  for (const [name, question, extra] of [['rightFile', 'Fixture find: right file'], ['joinedLines', 'Fixture find: joined lines'],
+    ['invented', 'Fixture find: invented'], ['gap', 'Fixture find: gap', { inContext: false, quote: 'give me the full path' }]]) {
+    const result = await findAnswer({ question: { question, ...reference, ...extra }, snapshot, cwd: work });
+    found[name] = { status: result.status, source: result.source, right: result.right, turns: result.run?.turns };
+  }
+  assert.equal(found.rightFile.status, 'found');
+  assert.equal(found.joinedLines.status, 'found-elsewhere', 'two real lines joined in one quote are real, from a file without the reference');
+  assert.deepEqual(found.joinedLines.right, ['docs/publishing.md']);
+  assert.equal(found.invented.status, 'missed');
+  assert.equal(found.gap.status, 'not-in-context');
+  evidence.find = found;
   const out = path.join(repo, 'out', 'e2e-judged-questions');
   mkdirSync(out, { recursive: true });
   writeFileSync(path.join(out, 'evidence.json'), JSON.stringify(evidence, null, 2));

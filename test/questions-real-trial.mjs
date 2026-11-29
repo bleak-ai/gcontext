@@ -7,6 +7,8 @@
 //   node test/questions-real-trial.mjs generate --project bjjgym-813b6b --version "Docs organized by task" [--model opus]
 //   node test/questions-real-trial.mjs run --project bjjgym-813b6b --trial <trial folder name> --version "Original map"
 //        [--version ...] [--repeats 2] [--parallel 4]
+//   node test/questions-real-trial.mjs find --project bjjgym-813b6b --trial <trial folder name> --questions 8,9,12
+//        --version "Original map" [--version ...] [--parallel 8]
 //
 // probe: one small Sonnet run in a temp folder. It asks the agent to read a file inside the folder, a file in
 // the parent folder and /etc/hosts. Only the first must work, or the generator is not safe to run.
@@ -15,6 +17,8 @@
 // every candidate with its check, the cost) and questions.md (the page to mark: essential, fine or useless).
 // run: the judged benchmark of the kept questions of a trial on one or more versions, each question repeated.
 // It writes results-<time>.json (every run with its steps, verdict and cost) and results-<time>.md in the trial folder.
+// find: "find, don't answer". One short read-only agent session per question and version; code grades the file
+// and the quote. It writes find-<time>.json and find-<time>.md in the trial folder.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -23,12 +27,13 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { requestMapModel, runBenchmark } from '../src/ui/map-benchmark.mjs';
 import { mapLimit } from '../src/intents.mjs';
-import { AGENT_ARGS, GENERATOR_INSTRUCTIONS, GENERATOR_METHOD, generateAgentQuestions, parseAgentReply } from '../src/ui/map-generator.mjs';
+import { AGENT_ARGS, GENERATOR_INSTRUCTIONS, GENERATOR_METHOD, generateAgentQuestions, parseAgentReply, writeSnapshotFolder } from '../src/ui/map-generator.mjs';
+import { findAnswer } from '../src/ui/map-find.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   project: { type: 'string' }, version: { type: 'string', multiple: true }, trial: { type: 'string' },
-  repeats: { type: 'string', default: '2' }, parallel: { type: 'string', default: '4' }, model: { type: 'string', default: 'opus' },
+  repeats: { type: 'string', default: '2' }, questions: { type: 'string' }, parallel: { type: 'string', default: '4' }, model: { type: 'string', default: 'opus' },
   budget: { type: 'string', default: '15' }
 } });
 const step = positionals[0];
@@ -144,7 +149,47 @@ async function run() {
   console.log(path.join(dir, `results-${stamp}.md`));
 }
 
+async function find() {
+  if (!values.project || !values.trial || !values.version?.length || !values.questions) throw new Error('Give --project, --trial, --questions and --version.');
+  const base = path.join(repo, 'out', values.project);
+  const dir = path.join(base, 'map-versions', 'question-trials', values.trial);
+  const trial = JSON.parse(readFileSync(path.join(dir, 'trial.json'), 'utf8'));
+  const picked = values.questions.split(',').map(Number);
+  const questions = picked.map(n => ({ n, ...trial.questions[n - 1] }));
+  const db = new DatabaseSync(path.join(base, 'map-versions', 'versions.sqlite'), { readOnly: true });
+  const at = new Date().toISOString();
+  const stamp = at.replace(/[:.]/g, '-');
+  const versions = values.version.map((name, i) => {
+    const row = db.prepare('SELECT id, name, revision, snapshot FROM versions WHERE name = ?').get(name);
+    if (!row) throw new Error(`No version named "${name}".`);
+    const snapshot = JSON.parse(row.snapshot);
+    const cwd = writeSnapshotFolder(snapshot, path.join(dir, `find-${stamp}`, `v${i + 1}`));
+    return { id: row.id, name: row.name, revision: row.revision, snapshot, cwd };
+  });
+  db.close();
+  const jobs = versions.flatMap(v => questions.map(q => ({ v, q })));
+  console.log(`${jobs.length} sessions: ${questions.length} questions x ${versions.length} versions`);
+  const results = await mapLimit(jobs, Number(values.parallel), async ({ v, q }) => {
+    const result = await findAnswer({ question: q, snapshot: v.snapshot, cwd: v.cwd });
+    console.log(`${v.name} q${q.n}: ${result.status} ${result.run?.turns ?? '?'} turns ${result.run?.costUsd?.toFixed(3) ?? '?'} ${result.source ?? ''}${result.error ? ' ' + result.error : ''}`);
+    return { version: v.name, question: q.n, result };
+  });
+  writeFileSync(path.join(dir, `find-${stamp}.json`), JSON.stringify({ at, trial: values.trial,
+    versions: versions.map(({ snapshot, cwd, ...v }) => v), questions: questions.map(q => ({ n: q.n, kind: q.kind, question: q.question, source: q.source })), results }, null, 2));
+  const cell = r => r ? `${r.status}, ${r.run?.turns ?? '?'} turns, ${r.run?.costUsd?.toFixed(3) ?? '?'}${r.source ? `, ${r.source}` : ''}` : '';
+  const lines = [`# Find benchmark, ${at}`, '', `| Question | ${versions.map(v => v.name).join(' | ')} |`, `|---|${versions.map(() => '---').join('|')}|`,
+    ...questions.map(q => `| ${q.n}. [${q.kind}] ${q.question.replace(/\|/g, '/')} | ${versions.map(v => cell(results.find(x => x.version === v.name && x.question === q.n)?.result)).join(' | ')} |`)];
+  for (const v of versions) {
+    const rs = results.filter(x => x.version === v.name).map(x => x.result);
+    const turns = rs.map(r => r.run?.turns ?? 0);
+    lines.push('', `${v.name}: ${rs.filter(r => ['found', 'not-in-context'].includes(r.status)).length} of ${rs.length} right, ${turns.reduce((a, b) => a + b, 0)} turns in all, ${rs.reduce((a, r) => a + (r.run?.costUsd ?? 0), 0).toFixed(2)}.`);
+  }
+  writeFileSync(path.join(dir, `find-${stamp}.md`), lines.join('\n'));
+  console.log(path.join(dir, `find-${stamp}.md`));
+}
+
 if (step === 'probe') await probe();
+else if (step === 'find') await find();
 else if (step === 'run') await run();
 else if (step === 'generate') await generate();
 else { console.error('Use: probe | generate --project <folder> --version <name> | run --project <folder> --trial <name> --version <name>'); process.exit(1); }
