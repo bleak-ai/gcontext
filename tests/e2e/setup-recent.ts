@@ -79,7 +79,7 @@ await proof("view", async scope => {
     await until(() => read(queueFile).attempts === 8, "Missing chat did not finish its automatic retries");
     const nothing = receipts.find(r => r.session === empty)!;
     const ordinary = await rows();
-    assert(!ordinary.some(row => row.name === failedId));
+    assert.equal(ordinary.filter(row => row.name === failedId).length, 1);
     const written = ordinary.find(row => row.name === receipt.id)!;
     assert.equal(written.previous?.dir, target.get("dir"));
     const failed = (await rows(failedId)).find(row => row.name === failedId)!;
@@ -130,7 +130,7 @@ await proof("view", async scope => {
     assert.match(log, /^Approval for drafts\n\d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2}\nAdded\n\nproduct\/decisions\.md\n/);
     assert(log.includes(sentence) && log.includes("Saved because:"));
     const renderer = await createServer({ root: repo, configFile: false, optimizeDeps: { noDiscovery: true, include: [] },
-      server: { middlewareMode: true, hmr: false }, esbuild: { jsx: "automatic" }, cacheDir: join(scope.root, "vite") });
+      server: { middlewareMode: true, hmr: false, ws: false }, esbuild: { jsx: "automatic" }, cacheDir: join(scope.root, "vite") });
     try {
       const { parseRoute, routeHash } = await renderer.ssrLoadModule("/viewer/src/common.tsx");
       const { sessionScreen, isCurrentSession } = await renderer.ssrLoadModule("/viewer/src/inspection-workspace.tsx");

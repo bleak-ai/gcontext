@@ -294,7 +294,7 @@ export function workspaceRoute(repoRoot: string, options: {
     await Promise.all(Array.from({ length: Math.min(MAP_LANES, items.length) }, lane));
     job.state = items.every((item) => item.state === "done") ? "done" : "failed";
   };
-  const events = new HomeEvents((instance) => execute("home-stamp", { instance }) as ReturnType<Stamp>);
+  const events = new HomeEvents((instance, sync) => execute("home-stamp", { instance, ...(sync && { sync }) }) as ReturnType<Stamp>);
   const handler = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const send = (status: number, value: unknown) => {
       res.statusCode = status;

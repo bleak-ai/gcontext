@@ -18,6 +18,7 @@ import { additionLink, captureDir, captureId, titleOfCapture } from "../../src/g
 import { changedFileTexts, doneChanges, REMEMBER, undoable, undoLast, UNDO_BUSY, type DoneChange } from "../../src/gateway/edit/changes.js";
 import { lineCounts } from "../../src/gateway/edit/line-counts.js";
 import { included } from "../../src/gateway/state/handbook.js";
+import { projects, registration } from "../../src/local/registry.js";
 import { localCapture } from "../../src/gateway/state/local.js";
 import { lockHolder } from "../../src/gateway/state/lock.js";
 import { existingInstance, rawSettings, sessionKey } from "../../src/gateway/state/paths.js";
@@ -271,5 +272,8 @@ export function homeStamp(body: unknown): { stamp: string; folders: string[] } {
     folder = settings.handbook;
     parts.push(included(settings).map((path) => [path, look(join(folder, path))?.filter((_, index) => index !== 1)]));
   } catch { parts.push("not read"); }
-  return { stamp: createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 24), folders: [folder, join(root, "auto"), join(root, "changes")].filter(Boolean) };
+  const project = projects().find(p => p.name === instance && p.phase === "active");
+  const localFolders = project ? ["starts", "queue", "results"].map(key => join(registration(project.project), key)) : [];
+  for (const dir of localFolders) parts.push((names(dir) ?? []).filter(f => f.endsWith(".json")).map(f => [f, look(join(dir, f))]));
+  return { stamp: createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 24), folders: [folder, join(root, "auto"), join(root, "changes"), ...localFolders].filter(Boolean) };
 }

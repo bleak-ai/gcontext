@@ -9,7 +9,7 @@ import type { ReviewContext, ReviewPrompt, ReviewSelection, RuleChange, ReviewEx
 export type { ReviewContext, ReviewSelection } from "../server/contract.ts";
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const requestId = () => crypto.randomUUID();
-export function useReviewContext(instance: string, dir: string) {
+export function useReviewContext(instance: string, dir: string, status?: string) {
   const [savedContext, setContext] = useState<{ dir: string; value: ReviewContext } | null>(null), [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -17,7 +17,7 @@ export function useReviewContext(instance: string, dir: string) {
     setError(null);
     workspace<ReviewContext>("review-context", { instance, dir }).then((value) => { if (current) setContext({ dir, value }); }).catch((problem) => { if (current) setError(errorText(problem)); });
     return () => { current = false; };
-  }, [instance, dir, version]);
+  }, [instance, dir, version, status]);
   useEffect(() => { const refresh = () => setVersion((value) => value + 1); window.addEventListener("review-rule-saved", refresh); return () => window.removeEventListener("review-rule-saved", refresh); }, []);
   useEffect(() => { if (savedContext?.dir !== dir || savedContext.value.pending?.status !== "running") return; const timer = window.setInterval(() => setVersion((value) => value + 1), 2000); return () => clearInterval(timer); }, [savedContext?.dir, savedContext?.value.pending?.status, dir]);
   return { context: savedContext?.dir === dir ? savedContext.value : null, error, refresh: () => setVersion((value) => value + 1) };

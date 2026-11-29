@@ -23,7 +23,8 @@ const sameProject = (cwd: unknown, project: string) => {
   }
 };
 // Session metadata can include lengthy host instructions. Read just the first line.
-function rolloutHeader(file: string, project: string): Row | undefined {
+// null is a complete header that does not belong here. An unreadable header can be retried.
+export function rolloutHeader(file: string, project: string): Row | null | undefined {
   const fd = openSync(file, "r"), parts: Buffer[] = [];
   try {
     while (true) {
@@ -37,12 +38,15 @@ function rolloutHeader(file: string, project: string): Row | undefined {
     if (row.type === "session_meta" && sameProject(row.payload?.cwd, project) && typeof row.payload.id === "string") {
       return row.payload;
     }
+    return null;
   } catch {
     return undefined;
   } finally {
     closeSync(fd);
   }
 }
+export const backgroundRollout = (meta: Row) => typeof meta.source === "object" || meta.source === "exec";
+
 export function transcript(host: Host, project: string, id: string, hint?: string) {
   const root = hostStore(host, project);
   const paths = hint
@@ -54,7 +58,7 @@ export function transcript(host: Host, project: string, id: string, hint?: strin
     if (!file.startsWith(root + "/") || !file.endsWith(".jsonl")) continue;
     const path = safe(root, file.slice(root.length + 1));
     if (!existsSync(path) || !lstatSync(path).isFile() || lstatSync(path).nlink !== 1) continue;
-    if (host === "codex" && rolloutHeader(path, project)?.id !== id) continue;
+    if (host === "codex" && !hint && rolloutHeader(path, project)?.id !== id) continue;
     const lines = readFileSync(path, "utf8").split("\n").filter((s) => s.trim());
     let rows: Row[];
     try {
@@ -63,15 +67,15 @@ export function transcript(host: Host, project: string, id: string, hint?: strin
       throw new CaptureProblem("no-record", say("session-record-is-still-incomplete"));
     }
     if (host === "codex") {
-      const meta = rows.find((r) => r.type === "session_meta")?.payload;
+      const meta = rows[0]?.type === "session_meta" && rows[0].payload;
       if (
-        meta?.id !== id || !sameProject(meta.cwd, project) || typeof meta.source === "object" || meta.source === "exec"
+        meta?.id !== id || !sameProject(meta.cwd, project) || backgroundRollout(meta)
       ) {
         continue;
       }
     } else if (
-      !rows.some((r) => r.sessionId === id && sameProject(r.cwd, project)) ||
-      rows.some((r) => r.sessionId && r.sessionId !== id || r.cwd && !sameProject(r.cwd, project))
+      !sameProject(rows.find(r => r.cwd)?.cwd, project) || !rows.some(r => r.sessionId === id) ||
+      rows.some((r) => r.sessionId && r.sessionId !== id)
     ) {
       continue;
     }

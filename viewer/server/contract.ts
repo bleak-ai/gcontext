@@ -128,6 +128,7 @@ export type CapturePart = { dir: string; time: string; result: string; automatic
 // with no agent file.
 export type SessionAgent = { id?: string; label: string; client?: string };
 export type RecordItem = {
+  localSession?: { state: "open" | "capturing" | "added" | "nothing" | "undone" | "failed"; file?: string; more?: number };
   agent?: SessionAgent;
   input: string; path: string; name: string; time: string; started?: string; ended?: string; parts?: number; excluded?: number; first?: string;
   title?: string; origin?: string; rawRevision?: string; status: RecordStatus; error?: string; previous?: CaptureLink; addition?: AdditionLink;
@@ -156,7 +157,8 @@ export type ChangeTexts = { before: string | null; after: string | null };
 export type RowItem = { input: string; path: string };
 // A session to do: not discarded, and new, failed, or with a proposal that waits or runs. The home page counts it on the
 // server, and the Sessions tab in the page.
-export const pendingRow = (row: Pick<RecordItem, "status" | "addition">) => row.status !== "discarded" && (row.status === "new" || row.status === "failed" || ["proposed", "running", "waiting"].includes(row.addition?.status ?? ""));
+export const pendingRow = (row: Pick<RecordItem, "status" | "addition" | "localSession">) =>
+  row.localSession ? row.localSession.state === "failed" : row.status !== "discarded" && (row.status === "new" || row.status === "failed" || ["proposed", "running", "waiting"].includes(row.addition?.status ?? ""));
 // When the capture of an open session opens. The row of an open session says it on hover of its word open, and the
 // server says it when it refuses the capture. Only the old cut reader claude-code/2 ends a session 30 minutes after its
 // last message (QUIET_MS of src/readers/claude-code/cuts.ts), or when the user closes it (the action close). A

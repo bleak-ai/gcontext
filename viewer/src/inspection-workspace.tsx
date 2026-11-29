@@ -18,10 +18,17 @@ import { useRunning } from "./captured.tsx";
 import { ConnectionPage, StartHandbookPage, removedLine } from "./connection-page.tsx";
 import type { InstanceState } from "./capture-progress.ts";
 
+import sessionWords from "./session-states.md?raw";
+const localWords = new Map(Array.from(sessionWords.matchAll(/^\| (\w+) \| (.+?) \|$/gm), match => [match[1], match[2]!]));
+function localStatus(session: NonNullable<RecordItem["localSession"]>) {
+  return localWords.get(session.state === "added" && session.more ? "more" : session.state)!
+    .replace("{{file}}", () => session.file ?? "").replace("{{n}}", String(session.more ?? 0));
+}
 type HandbookRoute = Exclude<Route, { screen: "instances" } | { screen: "new" } | { screen: "home" }>;
 export const sessionTitle = (row: RecordItem) => row.title || row.first || row.name;
 // The state word of a session row. running: the capture lock of the handbook, when a capture runs on this session.
 export const sessionStatus = (row: RecordItem, running?: InstanceState | null) => row.status === "discarded" ? "Discarded" : row.error ? "Could not load"
+  : row.localSession ? localStatus(row.localSession)
   : (running?.state === "running" && running.session === row.name) || ["running", "waiting"].includes(row.addition?.status ?? "") ? "Capturing"
   : row.state === "open" ? "Open" : row.status === "new" ? "Ready"
   : row.addition?.nothing ? "Nothing to change"
@@ -141,7 +148,7 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
     narrowStart.current = !saved.collapsed && typeof window.matchMedia === "function" && window.matchMedia(NARROW).matches;
     return narrowStart.current ? { ...saved, collapsed: true } : saved;
   }), [resizing, setResizing] = useState(false);
-  const [filter, setFilter] = useState<SessionFilter>(instance.local && route.instance === instance.name ? "all" : "todo"), [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<SessionFilter>(instance.local ? "all" : "todo"), [query, setQuery] = useState("");
   const drag = useRef<{ id: number; x: number; width: number } | null>(null);
   useEffect(() => {
     if (resizing) return;
@@ -182,7 +189,7 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
   const nextRow = nextSessionRow(list, current);
   const next: NextSession = nextRow ? { title: sessionTitle(nextRow), open: () => open(nextRow) } : null;
   useEffect(() => {
-    const first = instance.local && route.instance === instance.name ? rows.data?.[0] : rows.data?.find(pendingSession);
+    const first = instance.local ? rows.data?.[0] : rows.data?.find(pendingSession);
     if (route.screen === "instance" && mode === "sessions" && !session && !route.path && !route.editCapture && first) open(first);
   }, [route, rows.data, mode]);
   useEffect(() => {
@@ -283,9 +290,9 @@ export function SessionsEmpty({ rows, missing, history, showAll }: { rows: Recor
 }
 
 // The glyph of a session state. The state word is in the tooltip and in the accessible name of the row.
-const GLYPHS: Record<string, string> = { Ready: "ready", Open: "open", "To review": "review", Failed: "failed", "Could not load": "failed", Capturing: "run", Accepted: "accepted", Rejected: "rejected", "No change": "nochange", "Nothing to change": "nochange", Discarded: "discarded" };
+const GLYPHS: Record<string, string> = { [localWords.get("nothing")!]: "nochange", [localWords.get("undone")!]: "rejected", [localWords.get("failed")!]: "failed", Ready: "ready", Open: "open", "To review": "review", Failed: "failed", "Could not load": "failed", Capturing: "run", Accepted: "accepted", Rejected: "rejected", "No change": "nochange", "Nothing to change": "nochange", Discarded: "discarded" };
 export function SessionGlyph({ status }: { status: string }) {
-  const kind = GLYPHS[status] ?? "previous";
+  const kind = status.startsWith(localWords.get("added")!.split("{{")[0]!) ? "accepted" : GLYPHS[status] ?? "previous";
   const icon = kind === "accepted" ? <Check size={14} strokeWidth={2.4} /> : kind === "rejected" ? <X size={14} strokeWidth={2.4} /> : kind === "nochange" ? <Minus size={14} strokeWidth={2.4} />
     : kind === "discarded" ? <Ban size={14} strokeWidth={2.2} /> : kind === "previous" ? <CircleDashed size={14} strokeWidth={2.2} /> : <span className="glyph-dot" />;
   return <span className="session-glyph" data-glyph={kind} aria-hidden="true">{icon}</span>;
@@ -296,7 +303,7 @@ export function SessionList({ rows, total, todo, filter, onFilter, query, onQuer
   maps: RecordMap[]; route: HandbookRoute; open: (row: RecordItem) => void; loading: boolean; error: string | null; retry: () => void; running?: InstanceState | null;
 }) {
   const groups = new Map<string, RecordItem[]>();
-  for (const row of rows) { const date = dateLabel(row.started ?? row.time); groups.set(date, [...groups.get(date) ?? [], row]); }
+  for (const row of rows) { const date = dateLabel(row.localSession ? row.time : row.started ?? row.time); groups.set(date, [...groups.get(date) ?? [], row]); }
   return <>
     <div className="session-filter" role="group" aria-label="Filter sessions">
       <button type="button" aria-pressed={filter === "todo"} title="To do" aria-label={`To do: ${todo}`} onClick={() => onFilter("todo")}><span className="rail-text">To do</span><span className="inspect-count" data-todo-count>{todo}</span></button>
@@ -306,14 +313,15 @@ export function SessionList({ rows, total, todo, filter, onFilter, query, onQuer
     <div className="session-list"><ReadState loading={loading} error={error} retry={retry} />{[...groups].map(([date, items]) => <section key={date}><h2>{date}</h2>{items.map(row => {
       const selected = isCurrentSession(route, row);
       const status = sessionStatus(row, running), title = sessionTitle(row);
-      // The time of a row is the start of its session (item 6).
-      const start = row.started ?? row.time;
+      // Local rows show the time of the last message. Other rows show the session start.
+      const start = row.localSession ? row.time : row.started ?? row.time;
       const time = start && !Number.isNaN(Date.parse(start)) ? new Date(start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
       // auto: gcontext captured the last part of the session by itself. A failed automatic capture shows its message.
       const auto = !!row.captures?.at(-1)?.automatic || !!row.automatic;
       return <button type="button" className="session-item" key={`${row.input}:${row.path}`} data-todo={pendingSession(row) ? "" : undefined} data-status={status} aria-current={selected ? "true" : undefined}
         aria-label={`${row.request ? "Request: " : ""}${title}, ${status}${auto ? ", automatic" : ""}${row.automatic ? `, automatic capture failed: ${row.automatic.error}` : ""}`} title={`${title}: ${status}${auto ? ", automatic" : ""}`} onClick={() => open(row)}>
         <SessionGlyph status={row.automatic && status === "Ready" ? "Failed" : status} /><span className="session-item-title">{row.request && <span className="request-mark" data-request-mark="">Request</span>}{title}</span><time>{time}{auto && <span className="auto-mark" data-auto-mark="">auto</span>}</time>
+        {row.localSession && <span className="session-item-note local-session-state">{status}</span>}
         {row.automatic && <span className="session-item-note" data-automatic-failed="" title={row.automatic.error}>{`Automatic capture failed. ${row.automatic.error}`}</span>}
         {row.request && (status === "Capturing" || status === "Ready") && <span className="session-item-note request-note" data-request-note="">Your request. The proposal comes here.</span>}
       </button>;

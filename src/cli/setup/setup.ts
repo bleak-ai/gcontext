@@ -26,9 +26,11 @@ import { check, type Log, pagesOf, pathList } from "./check.js";
 import { connect, host, logPath, say } from "./connect.js";
 import { counts, fileList, type Files, number, scan, startBook } from "./files.js";
 import { measure } from "./usage.js";
+import { address, doorPort, firstPort } from "../../local/door-address.js";
 
 const brief = promptFile(new URL("./brief.md", import.meta.url));
 const viewer = () => host() === "codex" ? "$gcontext" : "/gcontext";
+const page = () => address(doorPort() ?? firstPort());
 function output(person = "", instructions = "", end = true) {
   return [
     person && marked(person.trimEnd()),
@@ -119,7 +121,7 @@ function active(p: Project) {
 async function resume(p: Project, sub: string) {
   const dir = registration(p.project), book = join(p.project, "handbook");
   const status = (log: Log) => output(say("status", {
-    tests: log.tests, otherAgent: log.otherAgent, viewer: viewer(), onOff: p.phase === "active" ? "on" : "off",
+    tests: log.tests, otherAgent: log.otherAgent, viewer: viewer(), page: page(), onOff: p.phase === "active" ? "on" : "off",
   }));
   if (sub === "stop") {
     if (p.phase === "active" || p.phase === "off") return status(json<Log>(join(dir, "log.json")));
@@ -140,7 +142,7 @@ async function resume(p: Project, sub: string) {
     record(join(dir, "log.json"), log);
     if (p.mode === "connect") {
       active(p);
-      return output(say("ready-connect", { tests: log.tests, otherAgent: log.otherAgent, viewer: viewer(), time: time(p) }));
+      return output(say("ready-connect", { tests: log.tests, otherAgent: log.otherAgent, viewer: viewer(), page: page(), time: time(p) }));
     }
     p.phase = "organizing";
     record(join(dir, "project.json"), p);
@@ -165,7 +167,7 @@ async function resume(p: Project, sub: string) {
       ...result.ready,
       tests: log.tests,
       otherAgent: log.otherAgent,
-      viewer: viewer(),
+      viewer: viewer(), page: page(),
       time: time(p),
       tokens,
     }),

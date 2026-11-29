@@ -157,7 +157,7 @@ try {
 } catch (error) { failure = String(error); process.exitCode = 1; }
 finally {
   server.closeAllConnections(); server.close();
-  const artifact = ["# Session continuation proof", "", "Run: `npm run e2e:sessions`.", "", "Fixed answers. No browser. No live model calls.", "", ...checks.map(text => `- PASS: ${text}.`), ...(failure ? ["", `FAIL: ${failure}`] : []), "", `Run files: ${relative(process.cwd(), run)}`, ""].join("\n");
+  const artifact = ["# Session continuation proof", "", "Run: `npm run e2e:session-continuation`.", "", "Fixed answers. No browser. No live model calls.", "", ...checks.map(text => `- PASS: ${text}.`), ...(failure ? ["", `FAIL: ${failure}`] : []), "", `Run files: ${relative(process.cwd(), run)}`, ""].join("\n");
   writeFileSync("tests/e2e/artifacts/session-continuation.md", artifact);
   console.log(artifact);
 }

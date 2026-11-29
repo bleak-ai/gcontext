@@ -28,6 +28,10 @@ function messageText(content: unknown): string {
 
 const firstLine = (value: string) => value.split(/\r?\n/).find((line) => line.trim() !== "")?.trim() ?? "";
 
+export function askLine(text: string): string {
+  return firstLine(text.replace(WRAPPED, "").replace(WRAPPER_TAG, "").replace(TAG, ""));
+}
+
 export function titleOf(input: AdapterInput): string | null {
   let custom: string | null = null;
   let ai: string | null = null;
@@ -37,8 +41,7 @@ export function titleOf(input: AdapterInput): string | null {
     if (line.type === "custom-title") custom = text(line.customTitle) ?? custom;
     else if (line.type === "ai-title") ai = text(line.aiTitle) ?? ai;
     else if (!ask && line.type === "user" && line.isSidechain !== true) {
-      const left = messageText(object(line.message).content).replace(WRAPPED, "").replace(WRAPPER_TAG, "").replace(TAG, "");
-      const first = firstLine(left);
+      const first = askLine(messageText(object(line.message).content));
       if (first && !first.startsWith("/")) ask = first;
     }
   }

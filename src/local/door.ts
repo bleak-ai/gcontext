@@ -7,6 +7,7 @@ import { existingInstance } from "../gateway/state/paths.js";
 import { address, doorFile, firstPort, savedDoor } from "./door-address.js";
 import { BUILD } from "../built.js";
 import { projects, record } from "./registry.js";
+import { starts } from "./open-sessions.js";
 import { queued, results } from "./recent.js";
 import { shared } from "./messages.js";
 
@@ -20,6 +21,7 @@ export function captureFolder(name: string, id: string, capture?: string) {
 function destination(code: string) {
   const matches = projects().flatMap(p => [
     ...results(p).filter(r => !r.error),
+    ...starts(p).filter(s => !s.ended).map(s => ({ id: s.id, time: s.start, capture: undefined })),
     ...queued(p).map(e => ({ ...e, capture: undefined })),
   ].filter(r => r.id.startsWith(code)).map(r => ({ p, r }))).sort((a,b) => b.r.time.localeCompare(a.r.time));
   const match = matches[0];

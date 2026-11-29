@@ -295,7 +295,9 @@ export const reviewAllows = (status: string, superseded: boolean) => ({ ask: REA
 // file: the capture page shows one file at a time. The other files stay in the page, hidden.
 // A text selection inside one change opens the bar of the marks, grown to whole blocks (review-marks.tsx).
 export function HandbookReview({ capture, review, instance = capture.instance ?? "", file }: { capture: CaptureView; review: AdditionReview | null; instance?: string; file?: string }) {
-  const files = handbookReviewFiles(capture, review), { context, error, refresh } = useReviewContext(instance, capture.dir);
+  const files = handbookReviewFiles(capture, review), { context, error: loadError, refresh } = useReviewContext(instance, capture.dir, capture.status);
+  // A running capture has no trace yet: the tools load when it ends, without an error.
+  const error = capture.status === "running" ? null : loadError;
   const store = useMarks();
   const next = context?.changes.find((change) => change.sourceCapture === capture.dir && change.status === "done" && change.rerun)?.rerun;
   // The capture page has Compare with previous in the rerun row under the head of the proposal pane.

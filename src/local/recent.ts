@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { json, projects, type Project, record, registration, sha } from "./registry.js";
 import type { Receipt } from "./capture.js";
 import { SECRET } from "../gateway/proposal/secret.js";
-import type { End } from "./events.js";
+import { askLine } from "../readers/claude-code/title.js";
+import type { End, Part } from "./events.js";
 import { when } from "./when.js";
 import type { Host } from "./install.js";
 import { captureRecords } from "../gateway/edit/changes.js";
@@ -24,19 +25,38 @@ export function emptyReceipt(p: Project, e: End) {
     left: [],
   });
 }
+export function userTexts(parts: Part[] = []) {
+  const user = parts.filter(part => part.kind === "user");
+  return (user.length ? user : parts).map(part => part.text);
+}
+export function localTitle(texts: string | (string | undefined)[] | undefined, time: string) {
+  let command: string | undefined;
+  for (const text of Array.isArray(texts) ? texts : [texts]) {
+    if (!text) continue;
+    const line = askLine(text);
+    const typed = line.startsWith("/") || line.startsWith("$");
+    if (line && !typed && !line.startsWith("# AGENTS.md instructions for ") && !SECRET.test(line)) return line.slice(0, 120);
+    if (!command) {
+      const name = text.trimStart().match(/^<command-(name|message)>\s*\/?([\w:-]+)\s*<\/command-\1>/);
+      const raw = text.trimStart().split(/\r?\n/, 1)[0]?.trim();
+      const candidate = name ? "/" + name[2] : raw?.startsWith("/") || raw?.startsWith("$") ? raw : undefined;
+      if (candidate && !SECRET.test(candidate)) command = candidate;
+    }
+  }
+  return command ?? say("session-at", { time: when(time) });
+}
 export function queueTitle(e: End) {
-  const title = e.parts?.[0]?.text.split("\n")[0]?.trim();
-  return title && !SECRET.test(title) ? title : say("session-at", { time: when(e.time) });
+  return localTitle(userTexts(e.parts), e.time);
 }
 export function queued(p: Project) {
   const dir = join(registration(p.project), "queue");
   return (existsSync(dir) ? readdirSync(dir) : []).filter(f => f.endsWith(".json"))
     .map(f => json<End>(join(dir, f))).filter(e => !e.done);
 }
-export function results(p: Project) {
+export function results(p: Project, waiting = queued(p)) {
   const dir = join(registration(p.project), "results");
   const changes = captureRecords(p.name);
-  const failed: Receipt[] = queued(p).filter((e) => e.error && (e.attempts ?? 0) >= 8).map((e) => ({
+  const failed: Receipt[] = waiting.filter((e) => e.error && (e.attempts ?? 0) >= 8).map((e) => ({
     id: e.id + "-failed",
     capture: e.id + "-failed",
     session: e.session,

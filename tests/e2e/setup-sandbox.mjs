@@ -74,6 +74,7 @@ export function sandbox() {
 }
 if (process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) {
   const { env } = sandbox();
-  const run = spawnSync("npm", process.argv.slice(2), { env, stdio: "inherit" });
+  const node = process.argv[2] === "node";
+  const run = spawnSync(node ? process.execPath : "npm", process.argv.slice(node ? 3 : 2), { env, stdio: "inherit" });
   process.exitCode = run.status ?? 1;
 }

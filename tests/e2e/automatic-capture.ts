@@ -526,9 +526,9 @@ try {
     ensure(put.status === 201, `PUT /packages: ${put.status}`);
     const row = (await rows("inbox")).find(item => item.name === "p1");
     ensure(row?.state === "open" && row.status === "new", `the package row: ${JSON.stringify(row)}`);
-    const proof = spawnSync("npm", ["run", "e2e:sessions"], { cwd: repo, encoding: "utf8", timeout: 300000 });
-    ensure(proof.status === 0, `npm run e2e:sessions: ${proof.status} ${proof.stdout.slice(-600)}`);
-    note(`A package with ended false shows as open, as before (quietMinutes of the package reader). npm run e2e:sessions passes: the old claude-code/2 capture, its discard and delete marks, and the old queued cut path.`);
+    const proof = spawnSync("npm", ["run", "e2e:session-continuation"], { cwd: repo, encoding: "utf8", timeout: 300000 });
+    ensure(proof.status === 0, `npm run e2e:session-continuation: ${proof.status} ${proof.stdout.slice(-600)}`);
+    note("An unfinished package stays open for its quiet period. The session continuation proof checked the old capture, its discard and delete marks, and the queued path.");
   });
 
   await check(14, async note => {

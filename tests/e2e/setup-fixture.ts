@@ -89,11 +89,12 @@ export async function proof(
     },
   ) => unknown,
 ) {
-  const command = name.startsWith("view") ? "e2e:" + name : "e2e:setup" + (name === "flow" ? "" : "-" + name);
+  const standalone = name.startsWith("view") || name === "sessions";
+  const command = standalone ? "e2e:" + name : "e2e:setup" + (name === "flow" ? "" : "-" + name);
   const rows = [
     "# Setup " + name + " proof",
     "",
-    "Repeat with `node tests/e2e/setup-sandbox.mjs run " + command + "`.",
+    "Repeat with `" + (name === "sessions" ? "npm run " : "node tests/e2e/setup-sandbox.mjs run ") + command + "`.",
     "",
     "Temporary home, fake login service and agent executables, model runner set to stub.",
     "",
@@ -123,7 +124,7 @@ export async function proof(
       assert(!pids.some(alive), "A fixture worker is still running");
       rows.push("Fixture workers stopped: " + pids.join(", ") + ".");
     }
-    writeFileSync(join(repo, "tests/e2e/artifacts/" + (name.startsWith("view") ? "" : "setup-") + name + ".md"), rows.join("\n") + "\n");
+    writeFileSync(join(repo, "tests/e2e/artifacts/" + (standalone ? "" : "setup-") + name + ".md"), rows.join("\n") + "\n");
   }
 }
 export function agents(scope: ReturnType<typeof fixture>, absent: string[] = []) {
@@ -170,16 +171,20 @@ export function agents(scope: ReturnType<typeof fixture>, absent: string[] = [])
    if(mode==="out"||mode==="broken")process.exit(11);
    reply(word);return
  }
+ fs.appendFileSync(process.env.HOME+"/calls",host+"\\n");
+ if(fs.existsSync(process.env.HOME+"/record-prompts"))fs.appendFileSync(process.env.HOME+"/prompts.jsonl",JSON.stringify(prompt)+"\\n");
  const sample=fs.readFileSync(process.env.HOME+"/sentence","utf8"),sentence=sample,quote=sample;
  if(!sample||!prompt.includes(sample))process.exit(10);
- if(mode==="wait-for-setup") {
-   fs.writeFileSync(process.env.HOME+"/capture-waiting","");
+ if(mode==="wait-for-setup" || mode==="wait-and-drop") {
+   const setupExit=mode==="wait-and-drop";
+   fs.writeFileSync(process.env.HOME+(setupExit?"/setup-capture-waiting":"/capture-waiting"),"");
    const until=Date.now()+20000;
-   while(!fs.existsSync(process.env.HOME+"/setup-finished") && Date.now()<until) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50);
+   while(!fs.existsSync(process.env.HOME+(setupExit?"/release-setup-capture":"/setup-finished")) && Date.now()<until) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50);
  }
- fs.appendFileSync(process.env.HOME+"/calls",host+"\\n");if(mode==="broken")process.exit(12);
+ if(mode==="broken")process.exit(12);
  const file="product/decisions"+(sample.startsWith("The second campaign")?"-second":"")+".md";
- const answer=prompt.includes("discards")?(mode==="drop"?{pieces:[],discards:[{what:sample,line:"one-task",reason:"One task only."}]}:{pieces:[{id:"decision",text:sample,type:"decision",line:"project-decision",from:[quote]}],discards:[]}):{operations:[{op:"new_file",file,text:"# Decision\\n\\n"+sentence+"\\n",pieces:["decision"]}],pieces:{decision:"Saved the decision."},summary:"Saved the decision."};
+ const drop=mode==="drop" || mode==="wait-and-drop";
+ const answer=prompt.includes("discards")?(drop?{pieces:[],discards:[{what:sample,line:"one-task",reason:"One task only."}]}:{pieces:[{id:"decision",text:sample,type:"decision",line:"project-decision",from:[quote]}],discards:[]}):{operations:[{op:"new_file",file,text:"# Decision\\n\\n"+sentence+"\\n",pieces:["decision"]}],pieces:{decision:"Saved the decision."},summary:"Saved the decision."};
  if(host==="claude")console.log(JSON.stringify({result:JSON.stringify(answer),usage:{input_tokens:10,output_tokens:4}}));
  else {console.log(JSON.stringify({type:"item.completed",item:{type:"agent_message",text:JSON.stringify(answer)}}));console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:10,output_tokens:4}}));}`,
     );

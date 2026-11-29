@@ -11,8 +11,9 @@ import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { z } from "zod";
 import { adapters, adapterByName } from "../../src/readers/index.js";
-import { projects, registration, json } from "../../src/local/registry.js";
-import { queueTitle } from "../../src/local/recent.js";
+import { projects, registration, json, type Project } from "../../src/local/registry.js";
+import { starts, syncOpenSessions, type Start } from "../../src/local/open-sessions.js";
+import { localTitle, queued, results, userTexts } from "../../src/local/recent.js";
 import { agentName } from "../../src/local/install.js";
 import type { End } from "../../src/local/events.js";
 import type { Receipt } from "../../src/local/capture.js";
@@ -186,29 +187,67 @@ async function allRecords(instance: string, context?: ListContext): Promise<Reco
   }
   return records.sort((a, b) => b.time.localeCompare(a.time) || a.name.localeCompare(b.name));
 }
-// An end can arrive without a readable chat. For a direct link only, give the existing
-// session page the saved title, time and host. A real source record always takes precedence.
+// A start or end without an inbox package still opens in the existing session view.
+function missingRow(id: string, input: SavedInput, hidden: (time?: string) => boolean,
+  start?: Start, end?: End, result?: Receipt): RecordItem | undefined {
+  const file = id + ".json";
+  if (!NAME.test(id) || (!end && !result && !start) || result?.probe || input.deleted?.includes(file)) return;
+  const path = resolve(input.location, file);
+  const time = result?.time ?? end?.time ?? start!.start;
+  if (hidden(end?.start ?? start?.start ?? time)) return;
+  return {
+    input: input.id, path, name: id, title: localTitle(result?.title ? [result.title] : userTexts(end?.parts), end?.time ?? start?.first ?? time),
+    time, started: start?.first ?? end?.start ?? start?.start, ...(start?.ended === false ? {} : { ended: time }),
+    ...(result || end ? { agent: { label: agentName(result?.host ?? end!.host) } } : {}),
+    status: input.discarded?.includes(file) ? "discarded" : result ? "captured" : end ? "failed" : "new",
+  };
+}
 async function linkedEnd(instance: string, id: string): Promise<RecordItem | undefined> {
   if (!NAME.test(id) || !hasHome(instance)) return;
   const project = projects().find(p => p.name === instance);
   if (!project) return;
+  const input = (await inputs(instance)).find(i => i.adapter === "package/1" && !i.text);
+  if (!input) return;
   const root = registration(project.project);
   const queue = resolve(root, "queue", id + ".json"), receipt = resolve(root, "results", id + ".json");
   const end = existsSync(queue) ? json<End>(queue) : undefined;
+  if (end?.background) return;
   const result = existsSync(receipt) ? json<Receipt>(receipt) : undefined;
-  if ((!end && !result) || result?.probe) return;
-  const input = (await inputs(instance)).find(item => item.adapter === "package/1" && !item.text);
-  const file = id + ".json";
-  if (!input || input.deleted?.includes(file)) return;
-  const path = resolve(input.location, file);
-  if (existsSync(path)) return;
-  const time = result?.time ?? end!.time;
-  if (sessionsBefore(readSettings(instance))(end?.start ?? time)) return;
-  return {
-    input: input.id, path, name: id, title: result?.title ?? queueTitle(end!), time, started: end?.start, ended: time,
-    agent: { label: agentName(result?.host ?? end!.host) },
-    status: input.discarded?.includes(file) ? "discarded" : result ? "captured" : "failed",
-  };
+  const start = !end && !result ? starts(project).find(s => s.id === id && !s.background) : undefined;
+  return missingRow(id, input, sessionsBefore(readSettings(instance)), start, end, result);
+}
+// Merge the local lifecycle with the inbox row, including a start or end that has no readable package yet.
+async function localRows(p: Project, rows: RecordItem[], input?: string) {
+  const begun = starts(p).filter(s => !s.background), waiting = queued(p), receipts = results(p, waiting).filter(r => !r.error);
+  const byStart = new Map(begun.map(s => [s.id, s]));
+  const byEnd = new Map(waiting.map(e => [e.id, e]));
+  const byResult = new Map(receipts.map(r => [r.id, r]));
+  const ids = new Set([...byStart.keys(), ...byEnd.keys(), ...byResult.keys()]);
+  const inbox = (await inputs(p.name)).find(i => i.adapter === "package/1" && !i.text);
+  if (!inbox || input && input !== inbox.id) return rows;
+  const existing = new Map(rows.filter(r => r.input === inbox.id).map(r => [basename(r.path, ".json"), r]));
+  const hidden = sessionsBefore(readSettings(p.name));
+  for (const id of ids) {
+    const start = byStart.get(id), end = byEnd.get(id), receipt = byResult.get(id);
+    let row = existing.get(id);
+    if (!row) {
+      row = missingRow(id, inbox, hidden, start, end, receipt);
+      if (!row) continue;
+      rows.push(row);
+    }
+    row.name = id;
+    row.localSession = receipt?.undone ? { state: "undone" } : receipt?.file
+      ? { state: "added", file: receipt.file, more: new Set([receipt.file, ...receipt.items.map(i => i.file)]).size - 1 }
+      : receipt ? { state: "nothing" } : end?.error && (end.attempts ?? 0) >= 8 ? { state: "failed" }
+      : end || start?.ended ? { state: "capturing" } : { state: "open" };
+    row.state = row.localSession.state === "open" ? "open" : "done";
+    if (receipt && row.status !== "discarded") row.status = "captured";
+    row.started = start?.first ?? row.started ?? start?.start ?? end?.start;
+    row.time = end?.parts?.findLast(part => part.at)?.at ?? start?.last ?? (row.time || receipt?.time || row.started || "");
+    const title = row.title ?? row.first;
+    row.title = localTitle(title === id || title === start?.session || title === end?.session || title === receipt?.session || title === "Session" ? undefined : title, row.started ?? row.time);
+  }
+  return rows.sort((a, b) => b.time.localeCompare(a.time) || a.name.localeCompare(b.name));
 }
 // The title of the session row of each capture folder: the last capture of the row and each of its parts.
 const rowTitles = (rows: RecordItem[]) => new Map(rows.flatMap((row) => {
@@ -292,7 +331,11 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
       // The line of the home page: the sessions to do and the newest change. A listing that fails leaves them out.
       try {
         const item: WorkspaceInstance = { name, traces: existingInstance(name).traces, handbook: readSetup(name).handbook, inputs: await inputs(name) };
-        try { item.todo = (await allRecords(name)).filter(pendingRow).length; } catch { /* the line says nothing of the sessions */ }
+        try {
+          const project = hasHome(name) && projects().find(p => p.name === name && p.phase === "active");
+          const rows = await allRecords(name);
+          item.todo = (project ? await localRows(project, rows) : rows).filter(pendingRow).length;
+        } catch { /* the line says nothing of the sessions */ }
         try { const last = lastChange(name); if (last) item.last = last; } catch { /* no last change */ }
         if (hasHome(name)) item.local = true;
         instances.push(item);
@@ -304,7 +347,14 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
   // The first screen of a handbook of the local version (home.ts). Reads, but home-undo: gcontext undo of the newest change.
   if (action === "home") return homeView(body);
   if (action === "home-file") return homeFile(body);
-  if (action === "home-stamp") return homeStamp(body);
+  if (action === "home-stamp") {
+    const request = Listing.extend({ sync: z.boolean().optional() }).parse(body);
+    if (request.sync && hasHome(request.instance)) {
+      const p = projects().find(p => p.name === request.instance && p.phase === "active");
+      if (p) await syncOpenSessions(p);
+    }
+    return homeStamp(body);
+  }
   if (action === "home-undo") return homeUndo(body);
   if (action === "handbook-texts") {
     // The page This handbook: the texts of one handbook with their files (texts.ts). Read only.
@@ -473,12 +523,17 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
     // With an input, the records of that input. With none, the records of every saved input of the instance, in one
     // list (plans/sessions-any-rows.md, D5). An input that does not list gives one row with its error.
     const request = Listing.extend({ session: z.string().optional() }).parse(body);
+    const project = hasHome(request.instance) && projects().find(p => p.name === request.instance);
+    if (project && project.phase === "active") await syncOpenSessions(project);
     const context = await listContext(request.instance);
     if (request.input) {
       const input = await savedInput(request.instance, request.input);
-      return (await listInput(request.instance, input, context, await sendersOf(request.instance))).sort((a, b) => b.time.localeCompare(a.time) || a.name.localeCompare(b.name));
+      const rows = await listInput(request.instance, input, context, await sendersOf(request.instance));
+      if (project) return localRows(project, rows, input.id);
+      return rows.sort((a, b) => b.time.localeCompare(a.time) || a.name.localeCompare(b.name));
     }
     const rows = await allRecords(request.instance, context);
+    if (project) return localRows(project, rows);
     if (request.session && !rows.some(row => row.name === request.session)) {
       const end = await linkedEnd(request.instance, request.session);
       if (end) return [...rows, end].sort((a, b) => b.time.localeCompare(a.time) || a.name.localeCompare(b.name));

@@ -1,13 +1,15 @@
-import { existsSync, readdirSync, readFileSync, watch } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, watch } from "node:fs";
 import { parentPort, Worker, workerData } from "node:worker_threads";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { withLock } from "../gateway/state/lock.js";
+import { processGone, withLock } from "../gateway/state/lock.js";
 import { handleTests } from "./test.js";
-import { transcript } from "../cli/setup/usage.js";
+import { backgroundRollout, hostStore, rolloutHeader, transcript } from "../cli/setup/usage.js";
 import { conversationSource } from "../readers/claude-code/conversation.js";
 import {
   json,
+  plain,
+  safe,
   local,
   type Project,
   projectLock,
@@ -17,7 +19,11 @@ import {
   registration,
   sha,
 } from "./registry.js";
-import { type Host } from "./install.js";
+import { configRoot, type Host } from "./install.js";
+import { inboxFolder } from "../readers/package/inbox.js";
+import { writePackage } from "../readers/package/write.js";
+import type { Start } from "./open-sessions.js";
+import { localTitle, userTexts } from "./recent.js";
 import { messages } from "./messages.js";
 const say = messages(new URL("./messages.md", import.meta.url));
 import { CaptureProblem, type ProblemCode, problemText } from "./problem.js";
@@ -34,6 +40,7 @@ export type End = {
   code?: ProblemCode;
   lastTry?: string;
   done?: boolean;
+  background?: boolean;
   retry?: number;
   attempts?: number;
 };
@@ -42,16 +49,15 @@ const files = (dir: string) =>
 export function diagnostics(p: Project) {
   const dir = registration(p.project);
   return [
-    ...files(join(dir, "starts")).map((f) => json<{ ended: boolean; session: string }>(f)).filter((r) => !r.ended).map(
+    ...files(join(dir, "starts")).map((f) => json<Start>(f)).filter((r) => !r.ended && !r.background).map(
       (r) => r.session + ": Waiting for session end",
     ),
-    ...files(join(dir, "queue")).map((f) => json<End>(f)).filter((e) => !e.done).map((e) =>
+    ...files(join(dir, "queue")).map((f) => json<End>(f)).filter((e) => !e.done && !e.background).map((e) =>
       e.error ? problemText(e.code, e.host) : say("end-received")
     ),
   ];
 }
-export function readParts(p: Project, e: End): Part[] {
-  const rec = transcript(e.host, p.project, e.session, e.hint);
+export function readParts(p: Project, e: Pick<End, "host" | "session" | "hint">, rec = transcript(e.host, p.project, e.session, e.hint)): Part[] {
   if (!rec) throw new CaptureProblem("no-record", say("waiting-for-the-session-record-for", { host: e.host, session: e.session }));
   if (e.host === "claude") {
     return conversationSource({
@@ -75,6 +81,26 @@ export function readParts(p: Project, e: End): Part[] {
     ).map((c: { text: string }) => ({ text: c.text, origin: "line:" + (i + 1), kind: msg.role, at: r.timestamp }));
   });
 }
+export function endedPackage(p: Project, end: End, parts: Part[]) {
+  const title = localTitle(userTexts(parts), end.start);
+  return { schema: 1, handbook: p.name, session: end.id, agent: { name: end.host }, sentAt: end.time,
+    startedAt: end.start, endedAt: end.time, ended: true, title, parts };
+}
+function isBackground(project: string, hint?: string) {
+  const root = hostStore("codex", project);
+  if (typeof hint !== "string" || !hint.startsWith(root + "/") || !hint.endsWith(".jsonl")) return false;
+  try {
+    const file = safe(root, hint.slice(root.length + 1));
+    if (!lstatSync(file).isFile()) return false;
+    const meta = rolloutHeader(file, project);
+    return !!meta && backgroundRollout(meta);
+  } catch {
+    return false;
+  }
+}
+const startFile = (project: string, host: Host, session: string) =>
+  join(registration(project), "starts", sha(host + "\0" + session) + ".json");
+
 export async function event(host: Host, kind: string) {
   const e = JSON.parse(readFileSync(0, "utf8"));
   if (
@@ -93,43 +119,103 @@ export async function event(host: Host, kind: string) {
     return "";
   }
   const p = registered(root);
-  if (!p || p.phase !== "active" || p.session === e.session_id) return "";
-  const dir = registration(root), key = sha(host + "\0" + e.session_id), file = join(dir, "starts", key + ".json");
+  if (!p || p.phase !== "active") return "";
+  const session = e.session_id, hint = typeof e.transcript_path === "string" ? e.transcript_path : undefined;
+  const file = startFile(root, host, session);
+  if (host === "codex" && isBackground(root, hint)) {
+    if (kind === "SessionEnd") {
+      await withLock(projectLock(root, "events"), async () => {
+        if (registered(root)?.phase !== "active" || !existsSync(file)) return;
+        const old = json<Start>(file);
+        if (!old.ended) record(file, { ...old, background: true, ended: true });
+      });
+    }
+    return "";
+  }
+  if (kind === "SessionEnd") return endSession(p, host, session, hint);
   return withLock(projectLock(root, "events"), async () => {
     if (registered(root)?.phase !== "active") return "";
-    const old = existsSync(file) ? json<{ id: string; start: string; ended: boolean }>(file) : undefined;
-    if (kind === "SessionStart") {
-      if (!old || old.ended || Date.parse(old.start) < Date.parse(p.since)) {
-        record(file, { id: randomUUID(), session: e.session_id, start: new Date().toISOString(), ended: false });
-      }
-      const { start } = await import("./recent.js");
-      return start(p, host, e.session_id, e.source);
+    const old = existsSync(file) ? json<Start>(file) : undefined;
+    if (!old || old.ended || Date.parse(old.start) < Date.parse(p.since)) {
+      record(file, { id: randomUUID(), session, start: new Date().toISOString(), ended: false });
     }
-    if (!old || old.ended || Date.parse(old.start) < Date.parse(p.since)) return "";
-    const end: End = {
+    const { start } = await import("./recent.js");
+    return start(p, host, session, e.source);
+  });
+}
+export async function endSession(p: Project, host: Host, session: string, hint?: string): Promise<string> {
+  const dir = registration(p.project), file = startFile(p.project, host, session);
+  return withLock(projectLock(p.project, "events"), async () => {
+    if (registered(p.project)?.phase !== "active") return "";
+    let old = existsSync(file) ? json<Start>(file) : undefined;
+    if (old?.ended) return "";
+    const needsFirst = !old || old.found && !old.first && old.start === p.since;
+    if (!old) {
+      old = { id: randomUUID(), session, start: p.since, ended: false, found: true };
+      record(file, old);
+    }
+    if (Date.parse(old.start) < Date.parse(p.since)) old.start = p.since;
+    let end: End = {
       host,
-      session: e.session_id,
+      session,
       id: old.id,
       time: new Date().toISOString(),
       start: old.start,
-      ...(typeof e.transcript_path === "string" && { hint: e.transcript_path }),
+      hint,
     };
     const dest = join(dir, "queue", old.id + ".json");
-    if (!existsSync(dest)) {
+    if (existsSync(dest)) end = json<End>(dest);
+    else {
       try {
-        end.parts = readParts(p, end);
+        const rec = transcript(host, p.project, end.session, end.hint);
+        if (!rec) throw new CaptureProblem("no-record", say("waiting-for-the-session-record-for", { host, session: end.session }));
+        if (needsFirst) {
+          const first = rec.rows.find(r => Number.isFinite(Date.parse(r.timestamp)))?.timestamp;
+          old.first = first;
+          if (first && Date.parse(first) > Date.parse(p.since)) old.start = end.start = first;
+        }
+        end.parts = readParts(p, end, rec);
       } catch (err) {
-        end.code = err instanceof CaptureProblem ? err.code : "other";
+        end.code = err instanceof CaptureProblem ? err.code : "no-record";
         end.error = (err as Error).message;
+      }
+      const parts = end.parts?.filter(part => !part.at || Date.parse(part.at) >= Date.parse(p.since));
+      if (parts?.length) {
+        try { await writePackage(inboxFolder(p.name), endedPackage(p, end, parts)); }
+        catch (err) { end.error = (err as Error).message; }
       }
       record(dest, end);
     }
     const { acknowledge } = await import("./recent.js");
-    acknowledge(p, host, e.session_id, true);
-    record(file, { ...old, session: e.session_id, ended: true });
+    acknowledge(p, host, session, true);
+    record(file, { ...old, start: end.start, session, ended: true, endedAt: end.time, last: end.parts?.findLast(part => part.at)?.at ?? end.time });
     record(join(local(), "wake"), randomUUID());
     return "";
   });
+}
+function setupChat(p: Project) {
+  if (p.host !== "claude" || !p.session || basename(p.session) !== p.session) return;
+  const start = startFile(p.project, "claude", p.session);
+  if (existsSync(start) && json<Start>(start).ended) return;
+  try {
+    const chat = safe(hostStore("claude", p.project), p.session + ".jsonl");
+    if (lstatSync(chat, { throwIfNoEntry: false })?.isFile()) return chat;
+  } catch { /* An unsafe or unreadable chat cannot establish a session end. */ }
+}
+function setupSessionGone(p: Project): boolean {
+  const dir = join(configRoot("claude"), "sessions");
+  let names: string[];
+  try { names = readdirSync(plain(dir)); } catch { return false; }
+  for (const name of names.filter(name => name.endsWith(".json"))) {
+    try {
+      const file = plain(join(dir, name));
+      if (!lstatSync(file).isFile()) continue;
+      const agent = json<{ pid: number; sessionId: string }>(file);
+      if (agent.sessionId !== p.session || !Number.isSafeInteger(agent.pid) || agent.pid <= 0) continue;
+      if (!processGone(agent.pid)) return false;
+    } catch { continue; }
+  }
+  return true;
 }
 export async function drain(run?: (p: Project, e: End, parts: Part[]) => Promise<void>) {
   const projects = join(local(), "projects");
@@ -139,11 +225,23 @@ export async function drain(run?: (p: Project, e: End, parts: Part[]) => Promise
     if (p.phase !== "active") continue;
     await withLock(projectLock(p.project, "worker"), async () => {
       if (registered(p.project)?.phase !== "active") return;
+      const chat = setupChat(p);
+      if (chat && setupSessionGone(p)) await endSession(p, "claude", p.session, chat);
       const blocked = new Set<string>();
       for (const file of files(join(dir, "queue")).sort((a, b) => json<End>(a).time.localeCompare(json<End>(b).time))) {
         const e = json<End>(file);
         const sessionKey = e.host + ":" + e.session;
-        if (e.done || blocked.has(sessionKey)) continue;
+        if (e.done) continue;
+        if (e.host === "codex" && isBackground(p.project, e.hint)) {
+          await withLock(projectLock(p.project, "events"), async () => {
+            const tracking = startFile(p.project, e.host, e.session);
+            const start = existsSync(tracking) ? json<Start>(tracking) : undefined;
+            if (start?.id === e.id) record(tracking, { ...start, background: true });
+            record(file, { ...e, done: true, background: true, code: undefined, error: undefined });
+          });
+          continue;
+        }
+        if (blocked.has(sessionKey)) continue;
         if ((e.attempts ?? 0) >= 8 || e.retry && Date.now() < e.retry) {
           blocked.add(sessionKey);
           continue;

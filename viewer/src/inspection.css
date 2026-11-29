@@ -1216,6 +1216,7 @@ button.index-row:hover .index-path { color: var(--foreground); }
 .edit-agents-line { margin: 0; font-size: 12.5px; color: var(--muted-foreground); }
 .edit-agents-prompt { display: grid; gap: 8px; padding-top: 6px; }
 .edit-agents-paste { margin: 0; font-size: 12.5px; color: var(--foreground); }
+.session-item-note.local-session-state { color: var(--muted-foreground); }
 .session-item-note.request-note { color: var(--primary); }
 .changes .day { color: var(--faint); font-size: 12px; margin: 12px 0 2px; }
 .changes > div:first-child .day { margin-top: 0; }

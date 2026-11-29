@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { json, type Project, record, registration, safe, save, sha, walk } from "./registry.js";
 import { authStatus, type Install, receipt } from "./install.js";
-import { type End, type Part } from "./events.js";
+import { endedPackage, type End, type Part } from "./events.js";
 import { loginRunner, RunnerFailure } from "../models/local-login.js";
 import { withRunner } from "../models/runner.js";
 import { writePackage } from "../readers/package/write.js";
@@ -59,10 +59,38 @@ export function captureSettings(p: Project) {
     );
   }
 }
+const skippedCommands = new Set(readFileSync(new URL("./skipped-commands.md", import.meta.url), "utf8").trim().split(/\s+/));
+function skippedCommand(text: string) {
+  if (skippedCommands.has(text.trim())) return true;
+  const tags = /<(command-name|command-message|command-args)>([^<>]*)<\/\1>/g;
+  let named = false;
+  for (const match of text.matchAll(tags)) {
+    const value = match[2]!.trim();
+    if (match[1] === "command-args") {
+      if (value) return false;
+    } else {
+      const command = match[1] === "command-message" && /^[\w:-]+$/.test(value) ? "/" + value : value;
+      if (!skippedCommands.has(command)) return false;
+      named = true;
+    }
+  }
+  return named && !text.replace(tags, "").trim();
+}
+
 export async function captureEnd(p: Project, e: End, parts: Part[], maxCalls = Infinity): Promise<Receipt> {
   captureSettings(p);
   const state = registration(p.project), file = safe(join(state, "results"), e.id + ".json");
   if (existsSync(file)) return json<Receipt>(file);
+  const original = parts;
+  const pack = endedPackage(p, e, parts), title = pack.title;
+  const savePackage = (source: Part[]) => writePackage(inboxFolder(p.name), { ...pack, parts: source });
+  const people = parts.filter(part => part.kind === "user");
+  if (people.length && people.every(part => skippedCommand(part.text))) {
+    await savePackage(parts);
+    const result: Receipt = { id: e.id, host: e.host, session: e.session, title, time: e.time, capture: e.id, items: [], left: [] };
+    record(file, result);
+    return result;
+  }
   const { memoryPlan, memoryUpdate } = await import("./memory.js");
   const planFile = join(state, "observations", e.id + ".json");
   const notes = existsSync(planFile)
@@ -99,9 +127,8 @@ export async function captureEnd(p: Project, e: End, parts: Part[], maxCalls = I
     });
     record(inputPlan, { parts, duplicates });
   }
-  const initial = e.parts?.[0]?.text ?? parts[0]?.text ?? e.session;
-  const title = initial.split("\n")[0]!.slice(0, 120);
   if (!parts.length) {
+    if (original.length) await savePackage(original);
     const r: Receipt = {
       id: e.id,
       host: e.host,
@@ -165,21 +192,8 @@ export async function captureEnd(p: Project, e: End, parts: Part[], maxCalls = I
     }
   };
   return withRunner({ ...runner, runSync: guarded, run: async (req) => guarded(req) }, async () => {
+    await savePackage(parts);
     if (firstIndexBlock(p.name)) await build(p.name);
-
-    const pack = {
-      schema: 1,
-      handbook: p.name,
-      session: e.id,
-      agent: { name: e.host },
-      sentAt: e.time,
-      startedAt: e.start,
-      endedAt: e.time,
-      ended: true,
-      title,
-      parts,
-    };
-    await writePackage(inboxFolder(p.name), pack);
     const row = (await listInbox(p.name)).rows.find((r) => r.session === e.id);
     if (!row) throw Error(say("session-package-is-unavailable"));
     const traces = join(existingInstance(p.name).traces, e.id);

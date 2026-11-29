@@ -1,0 +1,15 @@
+/gcontext
+$gcontext
+/clear
+/compact
+/help
+/status
+/model
+/config
+/mcp
+/hooks
+/login
+/logout
+/resume
+/exit
+/quit

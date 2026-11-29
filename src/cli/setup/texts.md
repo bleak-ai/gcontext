@@ -46,7 +46,9 @@ What happened:
 
 **What to do now:** include `handbook/` in your next commit. Nothing else.
 
-**From now on:** when a session in this repo ends, gcontext adds what matters to the handbook. Your next session starts with a short list of what was added. `{{viewer}}` shows each capture and why, and you can undo it there.
+**From now on:** when a session in this repo ends, gcontext adds what matters to the handbook. Your next session starts with a short list of what was added.
+
+**See your sessions:** type `{{viewer}}` in any session. It opens the page with every session of this repo and what each one added to the handbook. You can undo an addition there. The page is also at {{page}}.
 
 **Your old docs** are still where they were. When you want to tidy up, give your agent one of these two messages.
 
@@ -67,7 +69,9 @@ Remove the old documents listed under "Old documents you can remove" in handbook
 
 The helper is installed on this Mac. {{tests}} The handbook did not change. Setup took {{time}}.
 
-**From now on:** when a session in this repo ends, gcontext adds what matters to the handbook. Your next session starts with a short list of what was added. `{{viewer}}` shows each capture and why, and you can undo it there.
+**From now on:** when a session in this repo ends, gcontext adds what matters to the handbook. Your next session starts with a short list of what was added.
+
+**See your sessions:** type `{{viewer}}` in any session. It opens the page with every session of this repo and what each one added to the handbook. You can undo an addition there. The page is also at {{page}}.
 {{otherAgent}}
 ## stopped
 **Setup stopped.** None of your existing files changed.{{handbookLine}} The helper stays installed, and it does nothing in this repo.
@@ -76,7 +80,7 @@ To continue later, send the setup sentence again. To take gcontext off this Mac,
 ## status
 **gcontext is set up in this repo.** The handbook is `handbook/index.md`. {{tests}} Capture is {{onOff}}.
 
-`{{viewer}}` shows each capture and why.
+**See your sessions:** type `{{viewer}}` in any session, or open {{page}}.
 {{otherAgent}}
 ## stop-frame
 **gcontext setup stopped at step {{n}} of 5 · {{step}}**

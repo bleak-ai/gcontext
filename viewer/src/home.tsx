@@ -124,6 +124,7 @@ export function HomeTop({ name, traces, tab, running }: { name: string; traces?:
     <span className="home-name">{name}</span>
     <nav aria-label="Main navigation">
       <a href={routeHash({ screen: "home", name })} aria-current={tab ? undefined : "page"}>Handbook</a>
+      {traces && <a href={routeHash({ screen: "instance", instance: traces, mode: "sessions" })} data-sessions-link="">Sessions</a>}
       <a href={routeHash({ screen: "home", name, tab: "rules" })} aria-current={tab ? "page" : undefined}>Rules</a>
     </nav>
     {traces && <a className="home-advanced" href={routeHash({ screen: "instance", instance: traces })}>Advanced</a>}

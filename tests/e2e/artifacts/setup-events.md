@@ -4,7 +4,7 @@ Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup-events`.
 
 Temporary home, fake login service and agent executables, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-G6jE0J/TMPDIR/gcontext-proof-uFUQgG
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-amcFtT
 
 - Passed. Two open chats and compacting a turn create zero jobs
 - Passed. A partial final line is retriable and two ends enqueue one job
@@ -13,4 +13,4 @@ Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof
 - Passed. The second open chat still has no capture
 
 Result: passed.
-Fixture workers stopped: 24837, 25145, 25232, 25749, 25922.
+Fixture workers stopped: 89845, 89849, 89975, 90012, 90199, 90297.
