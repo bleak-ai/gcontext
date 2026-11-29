@@ -44,4 +44,10 @@ jobs:
         run: npm run check
 
       - name: Publish
-        run: npm publish --access public
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if npm view "@bleak-ai/gcontext@${version}" version >/dev/null 2>&1; then
+            echo "Version ${version} is already on npm. Nothing to publish."
+            exit 0
+          fi
+          npm publish --access public
