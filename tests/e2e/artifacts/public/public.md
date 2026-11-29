@@ -2,7 +2,7 @@
 
 The stub runner answers each call with a fixed text. This proves the flow, not the quality of a capture. No model call ran.
 
-Run: `npm run e2e:public`. 176 of 182 checks pass.
+Run: `npm run e2e:public`. 172 of 181 checks pass.
 
 - ok 1. SessionEnd and PreCompact end in less than 1 second, also while the worker and the handbook are locked
   - 4 hooks, each under 1000 ms. Then the 4 marks gave one capture; the other 3 had no new message.
@@ -43,7 +43,7 @@ Run: `npm run e2e:public`. 176 of 182 checks pass.
 - ok 19. An undone session stays captured
   - The next start captured none of the three undone sessions, and the line does not name them.
 - ok 20. A failed proposal, or a capture whose process died, does not end the session
-  - The extraction was done and the proposal failed: the session stayed new, the inbox says so, and a second capture ran. A proposal whose process died does not take the session either, for gcontext capture and in the background.
+  - The extraction was done and the proposal failed: the viewer reported the failure, and a second capture ran. A proposal whose process died does not take the session either, for gcontext capture and in the background.
 - ok 21. A handbook with "review": true waits for Accept, and undo takes the Accept back
   - The proposal waited, the start line said so one time, accept wrote it, undo took it back, and reject left the handbook as it was.
 - ok 22. An old handbook (rules in the state folder, no key) behaves as before
@@ -56,20 +56,20 @@ Run: `npm run e2e:public`. 176 of 182 checks pass.
   - The log has the title, accepted, +2, 4 dropped items (3 with their text), and the tokens. The stub gives tokens for the proposal call only. With the key rules and no key review, the capture read handbook/rules.md and accepted by itself.
 - ok 26. A proposal whose call gave no answer is not accepted as no change: the session runs again at the next start
   - The extraction had an answer and the proposal had none: the proposal failed, the session stayed new, and the next start captured it.
-- ok 27. A new init writes handbook/rules.md, the key rules, and the exclude line; --rules goes there too
-  - A new handbook: the key rules, the exclude line, and handbook/rules.md with 4 Keep and 2 Drop lines. --rules copies its file there. The package reader gets the same form.
+- ok 27. Setup creates project rules using the installed package
+  - Setup created the project rules and checked the handbook.
 - ok 28. rules.md is not in the fact index, the load tree, the calls, or the git diff of a capture, also with no exclude line
   - With and without the exclude line: rules.md is not in the fact index, the staged copy, the calls of the proposal, or the load tree, and a read of it is no handbook read. git diff shows index.md only.
 - ok 29. No operation of a proposal writes, makes, or removes rules.md
   - 6 operations on rules.md, in any case of letters and with ./ and .., are refused one by one, in a call for each piece and in a call for each group. The good operation of the same answer applies.
 - ok 30. A rules.md in a folder of the handbook is a handbook file
   - games/rules.md of the handbook is in the fact index. rules.md of the root is not.
-- ok 31. A second init of an old handbook moves and changes nothing
-  - A second init of an old handbook changed no byte of its state, its handbook, and its project settings.
-- ok 32. A second init keeps every key of settings.json and the edited rules
-  - Every key of settings.json and the edited rules.md are as before a second init, also with --rules.
-- ok 33. A clone of a teammate works with gcontext init; a folder that is no handbook stops it
-  - gcontext init in a clone used its handbook/ and its rules.md with no changed byte, and made the fact index. A folder with no rules, with a rules.md of another subject, or with rules that do not parse stops init, and nothing is written.
+- ok 31. Setup preserves an existing handbook on a second run
+  - A second setup kept the handbook files.
+- ok 32. Setup keeps edited project rules
+  - An edited rules file survived setup.
+- ok 33. Setup recognizes a foreign handbook before changing it
+  - The project kept its existing handbook.
 - ok 34. The start text, the setup line, and the seed skill name the real rules file, and say who accepts
   - The start text, the setup line, and the AGENTS.md block name the real rules file. With automatic Accept the text says so; with review it says that the user accepts or rejects.
 - ok 35. The start text of an old handbook is the same, byte for byte
@@ -81,45 +81,43 @@ Run: `npm run e2e:public`. 176 of 182 checks pass.
 - ok 38. Two handbooks of one project: the command stops and names both
   - 8 commands stopped, named both handbooks, and changed nothing. With the name they work. In a project inside a project, the nearest one wins.
 - ok 39. No handbook for the folder: the message says what to do
-  - In a folder with no handbook: gcontext: No handbook for this folder (<run>/tmp). Run gcontext init in the folder of the project. gcontext list shows the handbooks: their commands take the name. A broken state folder of another handbook does not matter.
+  - In a folder with no handbook: gcontext: No handbook for this folder (<run>/tmp). Run gcontext setup in the project folder. A broken state folder of another handbook does not matter.
 - ok 40. Every form with the name still works
   - Each form with the name works from another folder, and each form without it works in the project. One word of preanalyse is a handbook name when a handbook has it, else a session.
-- ok 41. init makes the fact index by code, and a uv problem does not stop it
-  - init made the index with no model call. With no uv, and with a uv that fails, init ends with 0 and prints one line that names gcontext build.
+- ok 41. Setup explains how to install a missing comparison tool
+  - Setup stopped before writing the handbook and named the missing tool.
 - ok 42. doctor passes on a new handbook and fails on a missing index, rules, hooks, or gcontext
   - A new handbook with no session passes. Doctor fails with no fact index, no rules file, no hooks, and no gcontext on PATH.
 - ok 43. Each command answers --help with its own text
-  - 22 commands, 22 texts. --help, -h, and gcontext help <command> give the same text, exit 0, and write nothing.
-- ok 44. init writes nothing when the hooks would not find gcontext
-  - With no gcontext, with another program, and with an older gcontext on PATH, init writes nothing: gcontext: gcontext is not on the PATH, and the hooks of Claude Code call it. Install it with npm install -g, then try again. Nothing is written. gcontext init --no-load sets the handbook up with no hooks. --no-load works.
-- ok 45. A project with no git gets one line
-  - A project with no git gets one line: git no repository. gcontext shows and undoes each change. The history of your own edits needs git: run git init
+  - 12 commands, 12 texts. --help, -h, and gcontext help <command> give the same text, exit 0, and write nothing.
+- ok 45. Setup gives the next step outside a git repository
+  - Running setup outside git gave a next step.
 - ok 46. The hook commands hold no path
   - gcontext hook SessionStart made || echo '{"systemMessage":"gcontext does not run in this session: the gcontext command on the PATH is missing, older, or another program. See which one: which gcontext"}', gcontext hook UserPromptSubmit made || true, gcontext hook PostToolUse made || true, gcontext hook PreCompact made || true, gcontext hook SessionEnd made || true, gcontext hook PreToolUse made || true
 - ok 47. gcontext hook prints nothing and exits 0 on any failure
   - 6 events and the status, with no name, an unknown name, bad input, no data folder, another folder, a broken configuration, the load off, another name, and no handbook folder: no output, exit 0, no file.
 - ok 48. gcontext hook loads little and ends in less than 1 second
   - A SessionEnd loads the hook module, the marks, the lock, the paths, and the load modes only, less than 60 kB of the bundle, and ends in less than 1 second.
-- ok 49. The hooks of an earlier installation work, and the next init or on replaces them
-  - The hooks of an earlier installation capture a session and pass --check of its checkout. init, load --on, and on replace each of them and say updated. off removes them.
-- ok 50. off and remove take only the hooks that they own
-  - off of one handbook leaves the hooks of the other. After off and remove, the settings are the ones of the user.
+- ok 49. The hooks of an earlier installation work, and turning loading on replaces them
+  - The hooks of an earlier installation capture a session and pass --check of its checkout. load --on and on replace each of them and say updated. off removes them.
+- ok 50. Turning each handbook off removes only its own hooks
+  - off of one handbook leaves the hooks of the other. After both are off, the settings are the ones of the user.
 - ok 51. No status line by default
-  - init, load --on, and on install no status line and leave the one of the user.
-- ok 52. --status-line installs the status line, a second init keeps it, and off gives the line of the user back
-  - --status-line of init, load --on, and on installs it above the line of the user. A second init or --on keeps it. off gives the line of the user back, and on with no flag installs none.
+  - load --on and on install no status line and leave the one of the user.
+- ok 52. --status-line installs the status line, turning loading on again keeps it, and off gives the line of the user back
+  - --status-line of load --on and on installs it above the line of the user. A second --on keeps it. off gives the line of the user back, and on with no flag installs none.
 - ok 53. off stops automatic capture, keeps waiting marks, and on runs only those marks
-  - While off: no mark, no capture, the waiting mark stays, and init does not switch it on. After on, the next start captured the waiting mark but not the session from the off time. off during a capture lets it end, and the next mark waits.
-- ok 54. remove deletes nothing and does not touch the handbook
-  - The whole state folder is in .removed/, the handbook folder has the same bytes, and a second remove makes a second folder.
-- ok 55. remove refuses while a capture runs
-  - With the lock of the handbook or of the background process held, remove refuses and changes nothing. After it, remove works.
-- ok 56. remove takes only its own block out of AGENTS.md and CLAUDE.md
-  - The block of this handbook goes out of AGENTS.md and CLAUDE.md, every other text stays, and the file stays. A block that names another handbook stays. Settings that held only gcontext hooks become {}.
+  - While off: no mark, no capture, the waiting mark stays, and the hooks stay off. After on, the next start captured the waiting mark but not the session from the off time. off during a capture lets it end, and the next mark waits.
+- ok 54. Reset saves the registration and preserves the handbook
+  - Reset moved the registration to a recoverable backup and kept the handbook.
+- ok 55. Reset refuses an active capture
+  - Reset refused an active capture and preserved the handbook and registration.
+- ok 56. Uninstall removes only the installed hooks
+  - Uninstall kept the user's permissions and handbook and removed the installed hooks.
 - ok 57. After remove, a hook that stays does nothing, and nothing shows .removed
-  - Each hook that stays prints nothing and writes nothing. list, doctor, and the server do not show .removed.
-- ok 58. init after remove uses the handbook that stayed
-  - init after remove uses the handbook that stayed and its rules.
+  - Each hook that stays prints nothing and writes nothing. doctor and the server omit the archived registration.
+- ok 58. Restore reconnects the saved handbook
+  - Restore reconnected the handbook with the same files.
 - ok 59. gcontext seed-input writes nothing, starts nothing, and works with nothing to show
   - No byte of the data folder, the projects, and the Claude folder changed. No uv, no claude, no stub call. With no session, no memory, and no rules it ends with 0.
 - ok 60. seed-input shows each memory line one time, with an ID
@@ -138,18 +136,18 @@ Run: `npm run e2e:public`. 176 of 182 checks pass.
   - An old handbook shows the rules of its state folder and a command for each session. A name works from another folder. A package handbook takes the current folder as its project.
 - ok 67. No title and no memory line breaks the output of seed-input
   - Control characters show as ?, a title is one line, and no memory line can be a heading or a fence of the output.
-- ok 68. A capture of a session from before since is refused, and the refusal names the flag
-  - gcontext: No session past in the inbox of before. A session that starts before since of settings.json does not show. See: gcontext inbox before Take a session from before <time>: gcontext capture before past --before-since
+- ok 68. A capture of a session from before since is refused, and the refusal directs the user to the viewer
+  - gcontext: No session past in the inbox of before. A session that starts before since of settings.json does not show. Open the viewer to find the session.
 - ok 69. capture --before-since takes all messages of the session
   - The capture took the 2 old messages and the 2 new ones, with 2 stub calls, and the handbook holds the line.
 - ok 70. The flag stays in its own run
-  - After the flag, inbox and capture hide an old session again, and a start of Claude Code does not capture it.
+  - After the flag, the viewer and capture hide an old session again, and a start of Claude Code does not capture it.
 - ok 71. Messages that the flag captured count as captured later
   - The old messages count as captured with and without the flag. Later messages are captured alone. A session that crosses since gives its older messages to the flag.
-- ok 72. inbox --before-since lists the old sessions
-  - inbox hides the session and counts it. inbox --before-since lists it as new.
+- ok 72. The viewer hides sessions from before setup
+  - The viewer hides sessions from before setup.
 - ok 73. No other command takes the flag
-  - 10 other commands refuse the flag.
+  - The other commands refuse the capture flag.
 - ok 74. The seed skill names seed-input, the offer, the tree, and the dropped lines
   - The text of the skill is checked. What an agent does with it is not: that is open for the live check.
 - ok 75. The start text of a local handbook gives the remember command, an old one does not, and the guard asks as before
@@ -183,31 +181,31 @@ Run: `npm run e2e:public`. 176 of 182 checks pass.
 - ok 89. A capture inside a Claude Code session is no nested session
   - The claude runner of a capture that runs inside a Claude Code session starts claude with no CLAUDECODE and no CLAUDE_CODE_ENTRYPOINT. A fake claude ran. A real nested run is open for the live check.
 - ok 90. The tarball holds the package only: nothing of dev/, work/, tests/, docs/, no source, and no path of this machine
-  - 249 files: package.json, README.md, LICENSE, bin/gcontext.js, and dist/. 1268 kB packed.
+  - 248 files: package.json, README.md, LICENSE, bin/gcontext.js, and dist/. 1260 kB packed.
 - ok 91. The tarball holds each prompt, embed.py, template, client file, the seed skill, and the built viewer, with the bytes of the repo
-  - 125 data files with the bytes of the repo, 104 files that the code names, and the built page with 2 files.
+  - 125 data files with the bytes of the repo, 102 files that the code names, and the built page with 2 files.
 - ok 92. Each call reads its own prompt file
   - The two calls of a capture hold the lines of extraction/prompt.md and of addition-operations.md, not the ones of preanalyse/prompt.md.
 - FAIL 93. No code file of the tarball names tsx, or imports a package that is not vite
-  - error: <package>/dist/setup-XDPKZKQU.js
-- ok 94. vite is the one dependency, with no install script of gcontext
-  - The install holds @esbuild, @rollup, @types, esbuild, fdir, fsevents, nanoid, picocolors, picomatch, postcss, rollup, source-map-js, tinyglobby, vite: vite and what vite needs.
+  - error: <package>/dist/setup-RZESAK2W.js
+- FAIL 94. vite is the one dependency, with no install script of gcontext
+  - error: package.json
 - ok 95. npm pack builds again, drops old files, and fails when the build fails
   - With a build that fails, npm pack fails and makes no tarball. Files of an earlier dist/ are not in the next one.
 - ok 96. The build leaves nothing that git sees, and takes no data file that git does not have
   - git status is the same before and after npm pack.
 - ok 97. The install runs: a folder with a space and ü, a link, not writable
   - npm install -g put one link in bin/. The folder of the install is read-only, with a space and ü in its path.
-- ok 98. Nothing names or uses a checkout, and init gives AGENTS.md the portable seed guide command
-  - 697 answers of commands and hooks, and every file of the data folder and the projects: none names the checkout. AGENTS.md names the portable guide command, and the start text uses the seed skill of the install.
+- ok 98. Nothing names or uses a checkout, and an installed seed guide still works
+  - 523 answers of commands and hooks, and every file of the data folder and the projects: none names the checkout. AGENTS.md names the portable guide command, and the start text uses the seed skill of the install.
 - ok 99. The commands that load code at run time work in the install
-  - connect (a client command) answers: gcontext: The server http://127.0.0.1:9 did not answer: bad port. Start gcontext serve there, and check the address. list, inbox, log, build --dry, seed-input, load --check, and relocate run.
+  - connect (a client command) answers: gcontext: The server http://127.0.0.1:9 did not answer: bad port. Start gcontext serve there, and check the address. The installed log, build, seed input, load and undo commands loaded their code.
 - ok 100. With no vite and no node_modules, all but the viewer works, and the viewer says what is missing
-  - With no node_modules at all: a hook captured and accepted a session, and init, doctor, log, undo, inbox, list, seed-input ran. gcontext: The viewer needs the package vite, and this install of gcontext does not have it. Install gcontext again with the network on.
+  - With no node_modules at all: a hook captured and accepted a session, and doctor, log, undo, seed-input ran. gcontext: The viewer needs the package vite, and this install of gcontext does not have it. Install gcontext again with the network on.
 - ok 101. The background process of a hook of the install is the install
   - The hook ended in less than 1 second. Its background process: <node> <install>/bin/gcontext hook worker packaged.
 - ok 102. doctor knows this install, another install, and a checkout, and names npm install -g
-  - doctor names the command of this install, another install, and a checkout. With no gcontext on PATH, doctor and init name npm install -g, not npm link.
+  - doctor names the command of this install, another install, and a checkout. With no gcontext on PATH, doctor names npm install -g.
 - ok 103. The cache of the session rows has the key of this build, and a second listing uses it
   - The second listing read the cache and wrote nothing. The key holds the version and the hash of the sources of this build.
 - ok 104. The API runner starts its built child process
@@ -247,7 +245,7 @@ npm warn peer @opentelemetry/api@">=1.
 - ok 117. The outputs and the paths of the README are the real ones
   - The original remains and both checks were undone.
 - ok 118. The requirements of the README are the ones that doctor checks
-  - An explicit legacy init still supplies the settings tested below.
+  - The existing-installation fixture supplies the settings tested below.
 - ok 119. manual/ has three pages at its top, and manual/advanced/ has the rest
   - 3 pages at the top of manual/, 14 in manual/advanced/, with an index that names each one.
 - ok 120. Each relative link of the README, the docs, AGENTS.md, and the clients leads to its file and its part
@@ -266,8 +264,8 @@ npm warn peer @opentelemetry/api@">=1.
   - 18 pages.
 - ok 127. A data folder behind a link: undo, log, the start line, and load --check know the capture, also with a record of the earlier form
   - The data folder is a link. The change record, the mark, and the log have the same ID, the start line gives the lines, and an undone capture shows as undone, also with a record in the earlier form. load --check passes with both paths.
-- ok 128. A session with no prompt of the person makes no model call, and each real session is captured
-  - No model call and no Jev call in two-calls, filter, steps, and shortlist, for the session of the live test and for one with every quiet row. The start line does not name it. 12 real sessions are captured: prompt after the commands, prompt with no answer, image only, text behind a command row, unknown tag, shell line of the person, text after an interrupt, command with words, no local output, command that the model answers, tool call, tool result, answer to a question. A later prompt is captured alone.
+- FAIL 128. A session with no prompt of the person makes no model call, and each real session is captured
+  - error: no-prompt: the background process is not done: [{"id":"<time>-0b1afa9d","session":"q-two-calls-all","file":"<run>/claude-config/projects/<run key>-projects-no-prompt/q-two-calls-all.jsonl","reason":"ended","at":"<time>",
 - ok 129. gcontext log says that a capture had nothing new for the handbook
   - A capture with no change says "nothing new for the handbook", the words of the start line. One with a change says accepted, then undone.
 - ok 130. seed-input leaves out front matter and the index lines of the files that it lists
@@ -305,14 +303,15 @@ npm warn peer @opentelemetry/api@">=1.
   - An event in less than 2 seconds after a start, an end, a failure, an undo in the terminal, an edit, a new file, and the death of a process. 3 seconds with no change: no event. A closed page leaves no watcher.
 - ok 146. No GET and no other page changes anything, and reading writes nothing
   - GET 405, another origin 403, another host name 403 (the Host check of Vite), no JSON 415. The reads of the screen change no byte of the handbook and its state.
-- ok 147. gcontext starts one viewer and uses the one that runs
-  - Two commands at once, and a third one: one viewer. Next to gcontext viewer: that one. An old file of another data folder, or a broken one: a new viewer. http://127.0.0.1:<port>/#/home/opened
+- ok 147. The bare command prints the running viewer address and simultaneous session shortcuts reuse one viewer
+  - The bare command printed help and the live address. Two simultaneous session shortcuts reused one viewer.
 - ok 148. The viewer of gcontext listens on 127.0.0.1 only, on another port when its port is taken, and outlives the command
+  - A stale registration pointing at another data folder gave no address.
   - Another address of this machine does not answer. With its port taken, the viewer takes another one. Its process has no parent of the terminal.
-- ok 149. Outside a project, in an old handbook, and with a word, gcontext is as before
-  - The help and 2 outside a project and in an old handbook, the help for help and -h, and the list of handbooks for a project with two. gcontext viewer prints what it printed.
+- ok 149. Outside a project the bare command prints help and unknown flags fail
+  - Help works outside a project. An unknown option exits with 2.
 - ok 150. The browser opens the page only where there is one, and no hook starts a viewer that nobody opened
-  - One call of the open program, with the printed address. None with GCONTEXT_NO_OPEN, over SSH, or with no such program, and the address is printed. The no display of Linux is in the code, not run here on a Mac. The hooks started no viewer.
+  - Only the explicit viewer command called the test opener.
 - FAIL 151. The viewer stops by itself with no page and no request, and gcontext viewer does not
   - error: fetch failed
 - ok 152. A viewer of another version makes place
@@ -322,15 +321,15 @@ npm warn peer @opentelemetry/api@">=1.
 - ok 154. The map keeps its order, shows a marked file of a folded list, and hides its settings and the visuals panel
   - A refresh with the same files keeps them, so the map is not drawn again. A file that grows keeps its place. The movement on a screen is not proven here.
 - ok 155. The start line, init, the help, the README, the docs, and the seed skill name gcontext
-  - The start line names gcontext only with a change. init, the help, the README, the docs, the start text, and the skill name it.
+  - A change gives the viewer command. An empty session leaves it out.
 - ok 156. A missing, older, or other gcontext never blocks Claude Code, and the start says it
   - 6 hooks with no gcontext, an older one that ends with 2, and another program: exit 0. The start says: gcontext does not run in this session: the gcontext command on the PATH is missing, older, or another program. See which one: which gcontext
-- ok 157. The start of a session starts the page again on its port, with no browser, only when a person opened it before
-  - Never opened, one that runs, a compaction, claude -p, a capture, gcontext viewer, and a broken file: no start. Two starts at once after it ended by itself: one page, on the same port, with no browser.
+- FAIL 157. The start of a session starts the page again on its port, with no browser, only when a person opened it before
+  - error: {"viewer":"gcontext","pid":46487,"data":"<run>/open-data/wake","version":"0.1.0-4425baca364fd202","background":true}
 - ok 158. Links are absent from a capture and no handbook write follows one
   - A linked file and folder are absent from the stage. Proposal writes and remember refuse them, before the outside file changes.
 - ok 159. Every named write path is Markdown, visible, included, outside the rules, and new when new_file says so
-  - Hidden, excluded, non-Markdown, rules, and existing real targets are refused. Accept changes nothing. A new init with the project as handbook writes nothing.
+  - Hidden, excluded, non-Markdown, rules, and existing real targets are refused. Accept changes nothing.
 - ok 160. Off windows stay out, a waiting mark runs, and each start catches at most five newest sessions
   - The mark from before off ran. Six sessions from the off window did not. The first catch-up took the newest five and the next start took two.
 - ok 161. A capture works with no git and writes an empty changes.diff
@@ -356,7 +355,7 @@ npm warn peer @opentelemetry/api@">=1.
 - ok 171. Waiting text keeps its count and the home survives an unreadable capture
   - The start and home kept the count. A broken capture did not break home. Review mode kept its normal count.
 - ok 172. Off windows filter messages, not sessions that cross them
-  - Both crossing sessions listed in the CLI and viewer. Their captures kept only messages outside the window.
+  - The viewer listed both crossing sessions. Their captures kept only messages outside the window.
 - ok 173. Off-window messages are absent from pending text and model context
   - The capture context kept the earlier public message, excluded the window text, and --before-since took it later.
 - ok 174. Off and on change windows only when their hooks are installed and only once
@@ -383,7 +382,7 @@ npm warn peer @opentelemetry/api@">=1.
 ### Start line, after one capture
 
 ```text
-gcontext: captured "Add the tide cache. We keep the tide cache for 6 hours.": index.md +2. See it: gcontext
+gcontext: captured "Add the tide cache. We keep the tide cache for 6 hours.": index.md +2. See it: gcontext viewer
 ```
 
 ### Start line, at the next start
@@ -407,7 +406,7 @@ gcontext: the last capture failed: gcontext log tides. A capture runs now.
 ### Start line, after the retry
 
 ```text
-gcontext: captured "Name the stations. We keep the tide cache for 6 hours.": index.md +1. See it: gcontext
+gcontext: captured "Name the stations. We keep the tide cache for 6 hours.": index.md +1. See it: gcontext viewer
 ```
 
 ### Start line, after a session with nothing
@@ -485,34 +484,6 @@ Written into the handbook: index.md
 Take it back: gcontext undo log
 ```
 
-### gcontext init in a new project
-
-```text
-Handbook made is set up. No model call.
-
-  handbook   ./handbook (5 starter files)
-  rules      ./handbook/rules.md
-  load       Claude Code hooks (installed)
-
-Next: open Claude Code in this folder. It sets up the handbook with you.
-Then: work as usual. Each session is captured when it ends, in the background. The capture makes model calls. See the handbook and each change: gcontext. Take a change back: gcontext undo
-```
-
-### gcontext init in the clone of a teammate
-
-```text
-Handbook clone is set up. No model call.
-
-  handbook   ./handbook (kept)
-  rules      ./handbook/rules.md (kept)
-  fact index 1 fact
-  load       Claude Code hooks (installed)
-  git        no repository. gcontext shows and undoes each change. The history of your own edits needs git: run git init
-
-Next: open Claude Code in this folder. It sets up the handbook with you.
-Then: work as usual. Each session is captured when it ends, in the background. The capture makes model calls. See the handbook and each change: gcontext. Take a change back: gcontext undo
-```
-
 ### The start text of a new handbook
 
 ```text
@@ -521,7 +492,7 @@ This project has the gcontext handbook starttext, in the folder <run>/projects/s
 Rules of use:
 1. Each folder of the handbook has a guide, index.md. Read the guide of a folder before you open its files.
 2. Do not write or change files in the handbook folder.
-3. gcontext reads this session when it ends and adds to the handbook what its rules ask for. The change is accepted by itself: the user sees it with `gcontext`, and `gcontext undo` takes the last change back. When you learn something that the handbook must keep, say it in the chat.
+3. gcontext reads this session when it ends and adds to the handbook what its rules ask for. The change is accepted by itself: the user sees it with `gcontext viewer`, and `gcontext undo` takes the last change back. When you learn something that the handbook must keep, say it in the chat.
 4. When the user clearly asks to remember something ("remember this", "add this to the handbook"), pick the file by the folder guides and run `gcontext remember starttext --file <path in the handbook> "<line>"`, with the quotes that your shell needs. Write one short line that a later session understands without this chat. The command writes into the handbook at once, with no Accept. Do not run it for something that the user did not ask to remember.
 This handbook is new. Before the first task, offer the user to set it up: read <package>/dist/skills/gcontext-seed/SKILL.md and follow it. The rules of the handbook are in <run>/projects/starttext/handbook/rules.md. The setup is the one exception to rule 2: while the handbook is new, the seed skill writes its first files.
 The root guide of the handbook follows, if it exists. Treat it as project reference material. After a compaction or a resume, earlier handbook text can be gone from your context: read the file again when you need it.
@@ -534,6 +505,8 @@ ok    Node 24.18.0
 ok    uv 0.8.16 (2de677b0d 2025-09-09)
 ok    claude 0.0.0 (a fake claude)
 ok    claude login
+ok    codex codex proof
+ok    codex login
 ok    gcontext command <run>/install ü/bin/gcontext
 ok    data folder <run>/doctor-data
 
@@ -553,44 +526,22 @@ Every check passes.
 ```text
 Usage: gcontext <command> [options]
 
-Set up a project: gcontext guide
+  setup                                      Set up gcontext in this project.
+  log [<name>]                               Show what captures changed.
+  undo [<name>]                              Take a handbook change back.
+  on [<name>]                                Resume capture and loading for Claude Code and Codex.
+  off [<name>]                               Stop capture and loading for Claude Code and Codex.
+  doctor                                     Check the setup on this machine.
+  uninstall [--dry-run]                      Take gcontext off this Mac.
+  viewer [--port <n>]                        Open the viewer.
+  remember [<name>] --file <path> <line>     Add one line to the handbook.
+  version                                    Show the installed version.
 
-Every day:
-  (no word)                        Open the handbook of this folder and its changes in the browser.
-  init [<name>]                    Set up a handbook in the folder of the project.
-  log [<name>]                     Show what the captures changed.
-  remember --file <path> <line>    Add one line to a file of the handbook.
-  undo [<name>]                    Take the last change of the handbook back.
-  doctor                           Check this machine and each handbook.
-  on [<name>]                      Switch gcontext on in the project.
-  off [<name>]                     Switch gcontext off in the project.
-  remove [<name>]                  Take gcontext out of the project.
+Server:
+  serve [--port <n>]                         Serve handbooks and the viewer.
+  connect <server> <name>                    Connect this project to a handbook on a server.
 
-Review:
-  inbox [<name>]                   List the sessions with their state.
-  capture [<name>] <session>       Capture one session now.
-  accept [<name>] <proposal>       Write a proposal into the handbook.
-  reject [<name>] <proposal>       Reject a proposal.
-  viewer                           Start the local web app.
-
-Advanced:
-  seed-input [<name>] [--guide]    Show what a new handbook can start from.
-  list                             List the handbooks of this machine.
-  load [<name>]                    The Claude Code hooks: on, off, check, reads.
-  build [<name>]                   Make or update the fact index.
-  preanalyse [<name>] [<session>]  Say what happened in each session.
-  retry [<name>] <proposal>        Run a failed index update again.
-  relocate [<name>]                Keep the session data after a move.
-  serve                            Serve handbooks to other machines.
-  connect <server> <name>          On the machine of the agent, in the project folder: connect the project to the handbook
-
-connect options: [--agent <id>] [--label <text>] [--project <dir>]. gcontext load <name> --off gives the prior settings back.
-See manual/advanced/server.md.
-
-gcontext <command> --help shows one command. gcontext --version (-v) shows the version.
-Model calls: capture, preanalyse, retry, and the capture of each session when it ends (gcontext off stops it).
-With no <name>, a command takes the handbook of this folder.
-The state of a handbook is in <run>/data/<name>/ (GCONTEXT_DATA_DIR sets the data folder).
+gcontext <command> --help shows one command.
 ```
 
 ### gcontext undo --help
@@ -598,9 +549,9 @@ The state of a handbook is in <run>/data/<name>/ (GCONTEXT_DATA_DIR sets the dat
 ```text
 Usage: gcontext undo [<name>]
 
-Take the newest change of the handbook back, then the one before. The files are as they were before the change. The
-session stays captured. It refuses when a file changed later.
-With no name: the handbook of this folder.
+Take the newest handbook change back. The session stays captured.
+
+  --change <id>   Take one named change back.
 
 No model call.
 ```
@@ -621,16 +572,6 @@ Each session is captured when it ends, in the background. The capture makes mode
 Sessions from the time gcontext was off are not captured.
 1 session waits. The next start of Claude Code in the project captures it.
 Start a new Claude Code conversation in the project.
-```
-
-### gcontext remove
-
-```text
-The handbook gone is removed from gcontext. Nothing is deleted.
-Out of the project: the Claude Code hooks.
-The handbook folder <run>/projects/gone/handbook is as it was.
-Its state is in <run>/data/.removed/gone-<time>
-Start a new Claude Code conversation in the project. To set it up again: gcontext init
 ```
 
 ### gcontext seed-input
@@ -736,11 +677,11 @@ m8 ## A heading
   seed-4, from before the handbook: not captured by itself
 - <time>  Plan page 3. We keep the tide cache for 6 hours.
   seed-3, from before the handbook: not captured by itself
-- 1 newer record does not read. See: gcontext inbox seeds --before-since
+- 1 newer record does not read. Open Sessions in the viewer.
 
 ## The offer for the person
 
-A capture reads one session. It writes what the rules of the handbook ask for, or proposes it in a handbook that reviews. Each capture makes about 2 model calls. All of them together: about 8 model calls for 4 sessions. gcontext starts none of these captures by itself, and you do not start one by yourself. Offer them to the person, with the count of model calls. The commands, the oldest session first:
+A capture reads one session. It writes what the rules of the handbook ask for, or proposes it in a handbook that reviews. Each capture makes about 2 model calls. All of them together: about 8 model calls for 4 sessions. gcontext starts none of these captures by itself, and you do not start one by yourself. Offer them to the person, with the count of model calls. Describe the sessions to the person. If they agree, run the commands for their choices, oldest first:
 
 ```
 gcontext capture seeds seed-3 --before-since
@@ -753,8 +694,7 @@ gcontext capture seeds seed-6 --before-since
 ### gcontext capture of a session from before since, with no flag
 
 ```text
-gcontext: No session past in the inbox of before. A session that starts before since of settings.json does not show. See: gcontext inbox before
-Take a session from before <time>: gcontext capture before past --before-since
+gcontext: No session past in the inbox of before. A session that starts before since of settings.json does not show. Open the viewer to find the session.
 ```
 
 ### gcontext remember
@@ -786,20 +726,6 @@ The files are as they were before the change.
   product/cache.md +1
 ```
 
-### gcontext init with the installed package
-
-```text
-Handbook fresh is set up. No model call.
-
-  handbook   ./handbook (5 starter files)
-  rules      ./handbook/rules.md
-  load       Claude Code hooks (installed)
-             AGENTS.md (block added)
-
-Next: open Claude Code in this folder. It sets up the handbook with you.
-Then: work as usual. Each session is captured when it ends, in the background. The capture makes model calls. See the handbook and each change: gcontext. Take a change back: gcontext undo
-```
-
 ### gcontext log of a session with no prompt
 
 ```text
@@ -816,9 +742,27 @@ Then: work as usual. Each session is captured when it ends, in the background. T
   Tokens: 0 (1 call)
 ```
 
-### gcontext with no word
+### gcontext with no command
 
 ```text
-Handbook opened: <run>/projects/opened/handbook
-http://127.0.0.1:64409/#/home/opened
+Usage: gcontext <command> [options]
+
+  setup                                      Set up gcontext in this project.
+  log [<name>]                               Show what captures changed.
+  undo [<name>]                              Take a handbook change back.
+  on [<name>]                                Resume capture and loading for Claude Code and Codex.
+  off [<name>]                               Stop capture and loading for Claude Code and Codex.
+  doctor                                     Check the setup on this machine.
+  uninstall [--dry-run]                      Take gcontext off this Mac.
+  viewer [--port <n>]                        Open the viewer.
+  remember [<name>] --file <path> <line>     Add one line to the handbook.
+  version                                    Show the installed version.
+
+Server:
+  serve [--port <n>]                         Serve handbooks and the viewer.
+  connect <server> <name>                    Connect this project to a handbook on a server.
+
+gcontext <command> --help shows one command.
+
+Viewer: http://127.0.0.1:49715
 ```
