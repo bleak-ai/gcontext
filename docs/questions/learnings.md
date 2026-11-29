@@ -1,0 +1,28 @@
+# Learnings for any project
+
+These hold beyond bjjgym. Each one comes from a trial in [trials.md](trials.md). The decisions that apply them are in [decisions.md](decisions.md).
+
+## Making the questions
+
+1. Check the whole set, not only each question. All 79 questions of runs 1 to 3 had a real quote in a real file. The problems were all in the set: too many "Can I...?" questions, no overview questions, work with no question.
+2. Code enforces structure, the instruction alone does not. Asking for overview questions gave none. A code check with a repair run gave one for every part on the first try.
+3. Left alone, the generator goes to detail files. Decision logs and how-to files hold short exact answers, so the upper levels go untested unless overview questions are required.
+4. Define an overview by its name and its links. The name alone also takes the index of a prototype folder, and the links alone also take change logs.
+5. Sessions decide what matters, the documents decide the answer. Tag each question with the kind of work it serves, so that coverage can be counted.
+6. Past corrections give the most essential questions. When a correction disagrees with a document, write down the conflict and keep the question.
+7. Ask for the shape of the questions. Without it, 19 of 27 questions were "Can I X? No, because". Ask for overview, system, how, process, why, rule and state questions.
+8. Some questions expire. A question about the current plan is true today and wrong next month. Check state questions again on each version, and build the stable core from rules, processes and overviews.
+9. Code can check that a decision exists, not that it is right. Every correction got an outcome, but one "covered" pointed to a question about another rule.
+
+## Checking the questions
+
+10. A real quote does not prove the answer. One answer quoted its source correctly but added a step that the source does not say.
+11. Checking the answers audits the context. No answer was false, but the checks found 4 places where the documents disagree with each other. Report them as fixes of the context.
+12. Let the AI review the questions and give the owner a summary. A person cannot mark 27 detailed questions. The owner reads the summary and the doubtful cases.
+
+## Testing a version
+
+13. Test the flow with a few questions. 7 questions on 2 versions took 37 seconds and $1.16. The first design would have cost about 10 times more for the same answer.
+14. Grade where the agent looked, not how it writes. For the structure of the context, the question is whether the agent reaches the right place. Code can grade a file and a real quote. A judge is only needed when the wording matters.
+15. A fact found in another file is not a failure. It shows the fact lives in more than one place.
+16. Runs are cheap, so run more than once before you trust a difference. One run cannot tell apart two versions that differ by a few turns.

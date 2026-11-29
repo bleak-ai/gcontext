@@ -8,7 +8,7 @@
 - [Version workflow check](../test/e2e-version-proposals.test.mjs) starts with an older saved map and verifies that a selected fix creates an independent version.
 - [External refactor check](../test/e2e-context-refactor.test.mjs) tests a server restart, checks the saved folder maps and recorded session activity, and compares benchmark results.
 - [Benchmark workflow check](../test/e2e-benchmark-questions.test.mjs) exercises question generation and verifies the evidence behind a correct or incorrect answer.
-- [Question generation](question-generation.md) tells how AI-made benchmark questions are made, checked and judged, and what the bjjgym trials taught about it.
+- [Benchmark questions made by AI](questions/index.md) tells what is built to make and test the questions that a context must answer, why, what the trials showed, and what is open.
 
 - [Dashboard interface](../src/ui/page/app.js) presents projects, settings, report updates and activity across the dashboard.
 - [Version and benchmark interface](../src/ui/page/map-versions.js) handles map selection, review of struggles, shared questions and grade evidence.
