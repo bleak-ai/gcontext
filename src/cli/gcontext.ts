@@ -16,7 +16,7 @@ import { firstIndexBlock, needsIndexUpdate } from "../gateway/facts/preparation.
 import { load } from "../gateway/facts/ledger.js";
 import { review } from "../gateway/proposal/addition.js";
 import { paths } from "../gateway/state/handbook.js";
-import { NAME, existingInstance, instancePaths } from "../gateway/state/paths.js";
+import { NAME, dataDirectory, existingInstance, instancePaths } from "../gateway/state/paths.js";
 import { ignoreSince, readSettings } from "../gateway/state/settings.js";
 import { pendingTraces } from "../gateway/timings.js";
 import { inspectSource, openRefusal } from "../readers/capture-selection.js";
