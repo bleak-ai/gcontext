@@ -385,7 +385,7 @@ const TITLES: Record<number, string> = {
   39: "New handbook and the home page (viewer review, items 7 and 11): Empty makes the purpose and no folder, the purpose of each start is the one given, the purpose saves on rules with no keep line, a capture of an Empty handbook runs with the stub runner and gets the purpose and no keep line, the form has three labelled fields and check marks, the Rules page of a new handbook has its first line, a purpose with no verb reads Purpose:, Remove shows Undo, and the home line says what waits and the last change (ways 78 to 81)",
   38: "What you allow (viewer review, item 3, and its bugs): the switches sit under a hairline and the label You allow, with full names (Capture and accept by itself, Change files directly, Copy in the project folder), no arrow label, and only the automatic one speaks of model calls; Change files directly says where the Undo is; a chat copy agent has no Change files switch, a connector, a Claude Code agent, and a curl agent have one (grey for a curl agent that does not read); the title is the label with the ID as a quiet second name; the tab and New handbook say agents; the Rules flow names the agents and how each is captured; curl in Add agent has a name field and the ?test=1 send; How it was set up of an agent of gcontext connect shows the command and the rows of connect; the first agent card of a client can carry the line of where its setup went (ways 72 to 77)",
   37: "The texts of a kind come from its client file: the card files of the viewer name no client; a made-up client gets its own where, rows, and hue; a client file with a row of a call that it does not make, or a mark with markup, is left out with its reason; a client file without the card fields still loads, and its rows come from its calls (way 70)",
-  27: "The catalogue refuses a second client with registerDefault, a command of gcontext, and a command that another client owns, each with its reason; the shipped catalogue has one registerDefault (claude-code), the prefix /hooks, and the command connect, and gcontext --help lists connect from its client file (ways 40, 41)",
+  27: "The catalogue refuses a second client with registerDefault, a command of gcontext, and a command that another client owns, each with its reason; the shipped catalogue has one registerDefault (claude-code), the prefix /hooks, and the command connect, and the Server heading lists connect and its help gives the options (ways 40, 41)",
 };
 const TOTAL = Object.keys(TITLES).length;
 const results = new Map<number, Result>();
@@ -977,11 +977,11 @@ try {
     ensure(reasons["second-default/client.json"] === "registerDefault belongs to the client claude-code" && reasons["takes-serve/client.json"] === "the command serve is a command of gcontext"
       && reasons["takes-connect/client.json"] === "the command connect belongs to the client claude-code" && value.left.length === 3, `the reasons: ${JSON.stringify(value.left)}`);
     const helpText = cli(baseEnv, run, "--help");
-    ensure(helpText.code === 0 && /\n  connect <server> <name> +On the machine of the agent/.test(helpText.stdout) && helpText.stdout.includes("connect options: [--agent <id>]"), `gcontext --help: ${helpText.stdout.slice(-900)}`);
+    ensure(helpText.code === 0 && /Server:[\s\S]*\n  connect <server> <name>/.test(helpText.stdout) && cli(baseEnv, run, "connect", "--help").stdout.includes("--agent <id>"), `gcontext --help: ${helpText.stdout.slice(-900)}`);
     const unknown = cli(baseEnv, run, "connect", "http://127.0.0.1:1");
     ensure(unknown.code === 2 && /takes 2 words/.test(unknown.stderr), `connect with one word: ${unknown.code} ${unknown.stderr}`);
     note(`The shipped catalogue: registerDefault ${defaults.join(", ")}; claude-code has the prefix /hooks, the session type claude-code-record, and the command connect. A copy with four more clients: left out ${value.left.map(item => `${item.file}: ${item.reason}`).join("; ")}.`);
-    note(`gcontext --help lists connect from clients/claude-code/client.json; gcontext connect with one word ends with 2: ${unknown.stderr.trim()}`);
+    note(`The Server heading lists connect and its command help includes the agent option; gcontext connect with one word ends with 2: ${unknown.stderr.trim()}`);
   });
 
   await check(28, async note => {

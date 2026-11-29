@@ -6,7 +6,7 @@
 //  2. A second agent on a handbook is refused (409), or it replaces the first one.
 //  3. The old-form (schema 1) agent file stops working: its hooks or its record sends fail, or its file changes.
 //  4. gcontext connect gets an agent file that it cannot read, or the file of connect changes its form.
-//  5. The sent text shows in no list: not in gcontext inbox, not in the viewer.
+//  5. The viewer fails to list the sent text.
 //  6. The row shows open for 30 minutes, and the capture refuses it.
 //  7. The row has no start time: it sorts first, and since of settings.json does not apply.
 //  8. A capture of the text makes no proposal, or makes a model call.
@@ -26,7 +26,7 @@
 // 22. The register of a client that is not Claude Code asks for a project, or takes a bad client name or a bad does.
 // 23. A handbook with only text agents loses the reader of settings.json: the package inbox of team-brain stops listing.
 // 24. The curl lines of manual/advanced/conventions.md do not work as written: register, read through the MCP door, send, remove.
-// 25. gcontext doctor and gcontext list fail with two agents, or hide a broken agent file.
+// 25. Doctor fails with two agents or hides a broken agent file.
 // 26. The proof writes outside its temporary data folder, or makes a model call.
 //
 // The real CLI starts gcontext serve on a free port of 127.0.0.1 with a temporary data folder. The calls are the curl
@@ -191,7 +191,7 @@ const TITLES: Record<number, string> = {
   16: "A broken agent file: the other agents send and list; its own send and hook get a plain message (ways 19, 20)",
   17: "Before any text: a handbook keeps its sources, and a missing text folder is no error (way 21)",
   18: "A package handbook with a curl agent keeps its inbox and lists the text next to it; a local Claude Code handbook keeps the reader of settings.json (way 23)",
-  19: "gcontext doctor and gcontext list show every agent and the texts, and name the broken agent file; a new register fixes it (way 25)",
+  19: "Doctor shows the agents and texts and names the broken file. Registering the agent again fixes it (way 25)",
   20: "The proof stays in its temporary folder and makes no model call (way 26)",
 };
 const TOTAL = Object.keys(TITLES).length;
@@ -345,7 +345,8 @@ try {
     const rows = await workspace("records", { instance: name });
     const row = rows.find((item: any) => item.name === reply.session);
     ensure(row && row.status === "new" && row.state === "done" && row.title === "Meeting notes" && row.started === kept.startedAt && !row.error, `the viewer row: ${JSON.stringify(row)}`);
-    ensure(rows.some((item: any) => item.name === S1 && !item.error), `the viewer list has no Claude Code row: ${JSON.stringify(rows).slice(0, 300)}`);
+    const earlier = rows.find((item: any) => item.name === S1);
+    ensure(earlier && !earlier.error && Date.parse(earlier.started) < Date.parse(row.started), `session dates: ${earlier?.started}, ${row.started}`);
     note(`The send answered ${status}: ${body}`);
 
     note(`The viewer row: status ${row.status}, state ${row.state}, title "${row.title}", started ${row.started}, ${row.parts} entry.`);
