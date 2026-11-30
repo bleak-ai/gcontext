@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of Start a handbook: the empty Create, a handbook
 // with no rules, PUT /rules/<name>, the commands of the prompt of the Start box, the five checks, the kickoff text, and
 // the refusal of a capture before the rules. Since the rules can change at any time, also GET
@@ -25,7 +26,7 @@
 // 13. The read and the save commands of the prompt do not run with sh, curl, and jq, or the save sends no version.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createServer as netServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -36,7 +37,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer as viteServer } from "vite";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-start-")));
+const run = makeTempRun("gcontext-start-");
 const data = join(run, "data"), home = join(run, "home"), tmp = join(run, "tmp"), bin = join(run, "bin");
 const books = join(run, "handbooks"), claudeConfig = join(run, "claude-config"), project = join(run, "projects", "short-videos");
 const name = "demo", today = "today";

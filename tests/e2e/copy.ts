@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the handbook copy: the switch Handbook copy of an
 // agent, the address ?copy of POST /hooks/<name>/<agent> of the client claude-code, and the hook COPY of cli.ts in
 // gcontext connect and in the plugin.
@@ -30,7 +31,7 @@
 //
 //   npm run e2e:copy   writes tests/e2e/artifacts/copy.md. Exit 0 only when every check passes.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer as httpServer, type Server } from "node:http";
 import { createServer as netServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -41,7 +42,7 @@ import { PLUGIN_READ_TOOL } from "../../src/gateway/server/read-answer.js";
 import { claudeLoad } from "../../src/readers/claude-code/load/index.js";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-copy-")));
+const run = makeTempRun("gcontext-copy-");
 const data = join(run, "data"), macData = join(run, "mac-data"), home = join(run, "home"), tmp = join(run, "tmp"), bin = join(run, "bin");
 const name = "gtasks";
 const handbook = join(run, "handbooks", name);

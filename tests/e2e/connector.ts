@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of phase A and phase B of the client "Chat app, connector": the public listener of gcontext
 // serve, the declared fields public and doorSend, the tool report of the door, the client "Chat app, connector", and
 // the login of the public listener (OAuth for the chat app, with an OpenID Connect provider).
@@ -73,7 +74,7 @@
 //
 //   npm run e2e:connector   writes tests/e2e/artifacts/connector.md. Exit 0 only when every check passes.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { createHash, generateKeyPairSync, randomBytes, sign as rsaSign } from "node:crypto";
 import { createServer as httpServer, request as httpRequest, type IncomingHttpHeaders } from "node:http";
 import { createServer as netServer } from "node:net";
@@ -86,7 +87,7 @@ import { createServer as viteServer } from "vite";
 import { readClients } from "../../src/gateway/agents/clients.js";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-connector-")));
+const run = makeTempRun("gcontext-connector-");
 const data = join(run, "data"), home = join(run, "home"), tmp = join(run, "tmp"), bin = join(run, "bin");
 const log: object[] = [];
 const PUBLIC_ADDRESS = "https://casa.example.org";

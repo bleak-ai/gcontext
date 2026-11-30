@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of Ask on the Handbook tab: the words of the owner
 // become a request, a session in Sessions, and its capture makes one model call that writes the operations. Accept
 // writes the file and the fact index as for any proposal.
@@ -19,15 +20,14 @@
 // index run with the local model of embed.py (no Claude call), with the caches of tests/e2e/runs/cache.
 //
 //   npm run e2e:ask   writes tests/e2e/artifacts/ask-request.md. Exit 0 only when every check passes.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-ask-request-")));
+const run = makeTempRun("gcontext-ask-request-");
 const data = join(run, "data"), bin = join(run, "bin"), replies = join(run, "replies");
 const name = "asks", folder = join(run, "handbooks", name), state = join(data, name);
 const stubKeys = join(run, "model-calls.txt"), claudeCalls = join(run, "claude-calls.jsonl");

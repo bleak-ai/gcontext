@@ -1,3 +1,5 @@
+import { makeTempRun } from "./tmp-run.mjs";
+import { tmpdir } from "node:os";
 // The proof of the provider layer (C4): the runners anthropic and
 // openrouter next to claude, replay, and stub. No model call and no real network call: a local fake server stands for
 // each API, and GCONTEXT_ANTHROPIC_BASE_URL and GCONTEXT_OPENROUTER_BASE_URL point the runners at it.
@@ -21,8 +23,7 @@
 //
 //   npm run e2e:providers   writes tests/e2e/artifacts/providers.md. Exit 0 only when every check passes.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { modelRunner, type ModelReply, type ModelRequest } from "../../src/models/runner.js";
@@ -33,11 +34,11 @@ import { ANSWER, type Api, type Plan } from "./providers-fake.js";
 
 const ANTHROPIC_KEY = "sk-ant-fake-proof-key";
 const OPENROUTER_KEY = "sk-or-fake-proof-key";
-process.env.GCONTEXT_DATA_DIR = mkdtempSync(join(tmpdir(), "gcontext-providers-"));
+process.env.GCONTEXT_DATA_DIR = makeTempRun("gcontext-providers-");
 for (const name of ["GCONTEXT_MODEL_ID", "GCONTEXT_MAX_TOKENS", "GCONTEXT_RECORD", "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"]) delete process.env[name];
 
 // The fake APIs run in their own process (providers-fake.ts). Their state is in files of this folder.
-const fakeState = mkdtempSync(join(tmpdir(), "gcontext-providers-fake-"));
+const fakeState = makeTempRun("gcontext-providers-fake-");
 const fake = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), new URL("./providers-fake.ts", import.meta.url).pathname, fakeState], { stdio: ["ignore", "pipe", "inherit"] });
 const urls = JSON.parse(await new Promise<string>((done) => createInterface({ input: fake.stdout! }).once("line", done))) as Record<Api, string>;
 process.env.GCONTEXT_ANTHROPIC_BASE_URL = urls.anthropic;
@@ -188,8 +189,8 @@ try {
   using("anthropic");
   anthropic.clear();
   const records: any[] = [];
-  const folder = mkdtempSync(join(tmpdir(), "gcontext-providers-records-"));
-  const captureDir = mkdtempSync(join(tmpdir(), "gcontext-providers-capture-"));
+  const folder = makeTempRun("gcontext-providers-records-");
+  const captureDir = makeTempRun("gcontext-providers-capture-");
   let result: { data?: unknown; provider?: string; model?: string } = {};
   await timedCapture("capture", {}, () => withModelRecords({ folder, records }, async () => {
     result = await step("extract call", () => selectProvider("extract", "sonnet").generate({

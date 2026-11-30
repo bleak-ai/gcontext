@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the Claude Code plugin, draft 3: one install line with
 // --scope local in each project folder, and one Connect for each project. Draft 2 installed it for the whole machine. The plugin gcontext in clients/claude-code/plugin/ (its option server, its
 // hooks, and its MCP server at /mcp/project), POST /hooks/where, the waiting list (GET /hooks/waiting, POST
@@ -63,7 +64,7 @@
 //
 //   npm run e2e:plugin   writes tests/e2e/artifacts/plugin.md. Exit 0 only when every check passes.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer as httpServer, request as httpRequest, type Server } from "node:http";
 import { createServer as netServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -77,7 +78,7 @@ import { PLUGIN_READ_TOOL } from "../../src/gateway/server/read-answer.js";
 import { claudeLoad } from "../../src/readers/claude-code/load/index.js";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-plugin-")));
+const run = makeTempRun("gcontext-plugin-");
 const data = join(run, "data"), macData = join(run, "mac-data"), home = join(run, "home"), tmp = join(run, "tmp"), bin = join(run, "bin");
 const name = "gtasks", other = "gymsite";
 const pluginFolder = join(repo, "clients/claude-code/plugin");

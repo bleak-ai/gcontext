@@ -1,12 +1,12 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // Native CLI and hook proof. Failure cases precede code in the turn-load-status decision.
 import "./on-path.js";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-load-turns-")));
+const run = makeTempRun("gcontext-load-turns-");
 const project = join(run, "project"), handbook = join(run, "handbook"), data = join(run, "data"), name = "turns";
 const state = join(data, name, "load"), config = join(state, "config.json");
 const env = { ...process.env, CLAUDE_CONFIG_DIR: join(run, "claude-config"), NO_COLOR: "1", GCONTEXT_DATA_DIR: data };

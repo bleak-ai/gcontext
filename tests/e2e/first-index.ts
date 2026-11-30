@@ -1,3 +1,5 @@
+import { makeTempRun } from "./tmp-run.mjs";
+import { tmpdir } from "node:os";
 // The proof of the first fact index: the first build is a step
 // that the person starts, a capture waits for it, a file with no fact is fine, and each group that passes is saved, so a
 // retry sends only the missing calls. The viewer side is checked on its server actions: index-state, index-cost, and
@@ -26,13 +28,12 @@
 //
 //   npm run e2e:first-index   writes tests/e2e/artifacts/first-index.md. Exit 0 only when every check passes.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-first-index-")));
+const run = makeTempRun("gcontext-first-index-");
 const data = join(run, "data"), bin = join(run, "bin"), replies = join(run, "replies");
 const name = "travel", folder = join(run, "handbooks", name), state = join(data, name);
 const blank = "blank", blankFolder = join(run, "handbooks", blank);

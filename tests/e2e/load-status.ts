@@ -1,12 +1,12 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // Native hook and CLI proof. Failure cases are in docs/agents/claude-code/local/index.md.
 import "./on-path.js";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-load-status-")));
+const run = makeTempRun("gcontext-load-status-");
 const project = join(run, "project");
 const handbook = join(run, "handbook");
 const data = join(run, "data");

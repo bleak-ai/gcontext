@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of phases 2 and 3 of clients and conventions. Phase 2: the log of what the server saw, the
 // door with the agent in its address, the catalogue of clients (clients/), the Connection tab, and New handbook with
 // Create. Phase 3: the Test of an agent: the server side check, the calls in memory, ?test=1, and the test texts.
@@ -156,7 +157,7 @@
 //
 //   npm run e2e:connection   writes tests/e2e/artifacts/connection.md. Exit 0 only when every check passes.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer as httpServer, request as httpRequest, type ServerResponse } from "node:http";
 import { createServer as netServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -169,7 +170,7 @@ import { CORE_PREFIXES, readClients, type ClientServer } from "../../src/gateway
 import { clientRouter, loadClientRoutes } from "../../src/gateway/server/client-routes.js";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-connection-")));
+const run = makeTempRun("gcontext-connection-");
 const data = join(run, "data"), home = join(run, "home"), tmp = join(run, "tmp"), bin = join(run, "bin");
 const newBooks = join(run, "handbooks-new"), claudeConfig = join(run, "claude-config"), macData = join(run, "mac-data");
 const name = "gtasks", macbook = "macbook", macProject = "/Users/me/Documents/projects/gtasks";

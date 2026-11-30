@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the review marks: Good and Bad marks on a
 // proposal, the Accept panel, and a trimmed Accept through the viewer action, the guided queue, and the command.
 // Three test handbooks with fixed proposals in a temporary data folder. No model call: the review-prompt read shows
@@ -30,16 +31,15 @@
 //     proposal it is refused with a message.)
 // 22. The locked review allows a change of the marks.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { createServer as httpServer } from "node:http";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-review-marks-")));
+const run = makeTempRun("gcontext-review-marks-");
 const data = join(run, "data");
 mkdirSync(data, { recursive: true });
 process.env.GCONTEXT_DATA_DIR = data;

@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the shortlist capture. It runs the real command with the Jev stub and the stub model runner.
 //
 // The ways it can fail, written before the code. Each one is a check below.
@@ -35,8 +36,7 @@
 // 21. A handbook with no ## Folders loses its one-folder pass 1 (keep or drop for the best folder).
 import "./on-path.js";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Source } from "../../src/gateway/contracts/source.js";
@@ -51,7 +51,7 @@ const ARTIFACT = join(HERE, "artifacts", "shortlist-capture.md");
 const CACHE = process.env.GCONTEXT_E2E_CACHE || join(HERE, "runs", "cache");
 const NAME = "tides";
 const SESSION = "7f3c2a10-5b4e-4d8a-9c61-2e0f4b8a1d35";
-const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-shortlist-capture-")));
+const ROOT = makeTempRun("gcontext-shortlist-capture-");
 const CHOSEN_TEXT = "Good. We stop using NOAA: Harborline also covers the US harbors, so one source is enough. And we launch in Europe first, not worldwide, because most people on the waitlist sail in France and Spain.";
 const ADDED = "- Tides uses Harborline for US and European harbors, and launches in Europe first.";
 

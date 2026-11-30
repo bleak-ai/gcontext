@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of "Any chat app": the client chat-copy, "Chat app, copy and
 // paste" (clients/chat-copy/client.json). It is a normal client (the maintainer, 2026-11-13: "another client"): a person adds an agent
 // of it with a name, for example ChatGPT, and the block of that agent has the template of every client plus its actions:
@@ -68,7 +69,7 @@
 //
 //   npm run e2e:chat   writes tests/e2e/artifacts/chat-copy.md. Exit 0 only when every check passes.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createServer as netServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -76,7 +77,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-chat-copy-")));
+const run = makeTempRun("gcontext-chat-copy-");
 const data = join(run, "data"), home = join(run, "home"), tmp = join(run, "tmp"), bin = join(run, "bin");
 const books = join(run, "handbooks"), claudeConfig = join(run, "claude-config");
 const log: object[] = [];

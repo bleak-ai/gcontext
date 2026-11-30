@@ -29,9 +29,9 @@ The ways it can fail are at the top of tests/e2e/chat-copy.ts, written before th
 - PASS 7. A handbook with no rules.md and no guide: the handbook text and the report prompt work, with no {{ (way 9).
   - bare has no rules.md, no index.md, and a folder with no guide. Its texts are in the artifact below.
 - PASS 8. The report through POST /text/notes/chatgpt keeps a session; the row shows in Sessions as new and done, ready to capture (way 13).
-  - The send answered 201 {"session":"2026-11-16T14-45-33-501Z-76945a67c186","state":"new"}. The row shows in Sessions as new and done, from the agent ChatGPT.
+  - The send answered 201 {"session":"2026-11-29T19-25-03-567Z-f83949c8f790","state":"new"}. The row shows in Sessions as new and done, from the agent ChatGPT.
 - PASS 9. The block of chatgpt: the client chat-copy, its three actions with the addresses of chatgpt, the info address of the copy step and its fit line (all 7 files), the two calls with their seen times from the log for chatgpt only, and the test texts of the Test; the report prompt and the fit line are not logged (ways 12, 14, 30, 32).
-  - The log of chatgpt: {"start":{"last":"2026-11-16T14:45:32.927Z","count":2},"send":{"last":"2026-11-16T14:45:33.502Z","count":1}}. claude-app has no log: the copies of chatgpt count for chatgpt only.
+  - The log of chatgpt: {"start":{"last":"2026-11-29T19:25:02.932Z","count":2},"send":{"last":"2026-11-29T19:25:03.568Z","count":1}}. claude-app has no log: the copies of chatgpt count for chatgpt only.
 - PASS 10. A handbook with no agent of chat-copy has no chat block; its Add an agent offers chat-copy first, and New handbook gets chat-copy first (ways 15, 17).
   - strict, with no agent, has the blocks [] and no chat block. Add an agent offers chat-copy, claude-code, connector, curl.
 - PASS 11. The client file and the built page: the actions of chat-copy, with the info address, pickFirst, the prefix /chat, and local; the page has the steps, the status texts, the info line, Add an agent with its cards and the name field, and New handbook picks the clients with pickFirst; no + Add an agent, no download, no old block, no ID chat-copy in the page (ways 16, 17, 31).
@@ -49,7 +49,7 @@ The ways it can fail are at the top of tests/e2e/chat-copy.ts, written before th
 - PASS 17. The proof stays in its temporary folders and makes no model call (way 21).
   - GCONTEXT_DATA_DIR, GCONTEXT_HANDBOOKS_DIR, HOME, and CLAUDE_CONFIG_DIR are folders of <run>. The model runner is the stub with no answers. The fake claude command got no call. No handbook has a capture. ~/.gcontext and ~/gcontext-handbooks did not change.
 - PASS 18. Remove on gcontext serve: the agent chatgpt of team-brain goes with its log, its session stays and still lists, its copy and its send are refused, its block goes, the package inbox block and the cards stay, and a count that waited does not write the log again (ways 22, 23, 24, 27).
-  - DELETE /agents/team-brain/chatgpt: 200 {"removed":"chatgpt"}. Gone: agents/chatgpt.json, seen/chatgpt.json. Nothing else changed; the session text/2026-11-16T14-45-39-544Z-1fa3b7c16d34.json stays and lists in Sessions.
+  - DELETE /agents/team-brain/chatgpt: 200 {"removed":"chatgpt"}. Gone: agents/chatgpt.json, seen/chatgpt.json. Nothing else changed; the session text/2026-11-29T19-25-09-627Z-ff7079a70a1c.json stays and lists in Sessions.
   - After the remove: the copy gives 404, the send gives 404 (No agent chatgpt for the handbook team-brain. Register it first: curl -X POST <s...). The blocks: unregistered; the cards: chat-copy, claude-code, connector, curl. 5600 ms later, no seen/chatgpt.json.
 - PASS 19. Remove refuses an ID with .. or /, an unknown agent, an unknown handbook, and a foreign Origin, and writes nothing (ways 25, 26).
   - 404 for: .., ..%2Fsettings, a%2Fb, chatgpt/more, nobody, and a handbook nohandbook. 403 for the Origin https://example.com: Remove the agent from the gcontext page of this server.

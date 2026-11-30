@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of direct changes ("no edit mode, direct changes"): an agent
 // with the switch Change files on changes the handbook files at once through the write tools of its MCP door, each
 // change has a record with the files before and after, and Undo of one change puts it back.
@@ -41,17 +42,16 @@
 //
 //   npm run e2e:edit   writes tests/e2e/artifacts/edit-mode.md. Exit 0 only when every check passes.
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer as viteServer } from "vite";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-direct-changes-")));
+const run = makeTempRun("gcontext-direct-changes-");
 const data = join(run, "data"), bin = join(run, "bin"), replies = join(run, "replies");
 const name = "edits", folder = join(run, "handbooks", name), state = join(data, name);
 const stubKeys = join(run, "model-calls.txt"), claudeCalls = join(run, "claude-calls.jsonl");

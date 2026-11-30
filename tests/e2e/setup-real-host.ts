@@ -1,6 +1,7 @@
+import { makeTempRun } from "./tmp-run.mjs";
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +18,7 @@ console.log(
 );
 if (process.argv.slice(2).join(" ") !== "--approved") throw Error("This check needs --approved.");
 if (process.platform !== "darwin") throw Error("This check needs macOS.");
-const scratch = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-host-")));
+const scratch = makeTempRun("gcontext-host-");
 process.env.GCONTEXT_DATA_DIR = join(scratch, "state");
 process.env.GCONTEXT_HELPER_LABEL = "ai.gcontext.capture.check";
 const { hosts, installHelper, launch, gui, label } = await import("../../src/local/install.js");

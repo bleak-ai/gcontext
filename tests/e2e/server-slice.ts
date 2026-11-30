@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the first server slice: gcontext serve with the viewer, /hooks, /records,
 // and /mcp on one port of 127.0.0.1, and gcontext connect on the Mac side. The checks are the failure list of the plan,
 // written before the code. The real CLI starts the server on a free port with a temporary data folder. The hook
@@ -8,7 +9,7 @@
 //
 //   npm run e2e:server   writes tests/e2e/artifacts/server-slice.md. Exit 0 only when every check passes.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { connect as netConnect, createServer as netServer, type Server, type Socket } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
@@ -16,7 +17,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-server-slice-")));
+const run = makeTempRun("gcontext-server-slice-");
 const name = "gtasks", agent = "macbook", tailnet = "example-host.example.ts.net";
 // The server: its data folder and the handbook. The Mac: its data folder, the project, and the Claude Code folder.
 const serverData = join(run, "server/data"), handbook = join(run, "server/handbooks/gtasks");

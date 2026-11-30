@@ -1,14 +1,14 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // Native CLI and hook proof. No model call. All state stays in a temporary folder.
 import "./on-path.js";
 import { legacyProject } from "./setup-fixture.js";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const run = mkdtempSync(join(tmpdir(), "gcontext-load-tree-"));
+const run = makeTempRun("gcontext-load-tree-");
 const project = join(run, "project");
 const handbook = join(run, "handbook");
 const data = join(run, "data");

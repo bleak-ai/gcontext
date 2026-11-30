@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of phase 1 of clients and conventions: the conventions (manual/advanced/conventions.md), the register
 // of any client, many agents for one handbook, and the text send POST /text/<name>/<agent>.
 //
@@ -35,7 +36,7 @@
 //
 //   npm run e2e:text   writes tests/e2e/artifacts/text-send.md. Exit 0 only when every check passes.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createServer as netServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -44,7 +45,7 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-text-send-")));
+const run = makeTempRun("gcontext-text-send-");
 const data = join(run, "data"), home = join(run, "home"), tmp = join(run, "tmp"), bin = join(run, "bin"), replies = join(run, "replies");
 const claudeConfig = join(run, "claude-config"), notes = join(run, "notes");
 const name = "gtasks", macbook = "macbook", sender = "notes-script";

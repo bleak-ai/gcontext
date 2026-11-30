@@ -1,13 +1,13 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // CLI installation and native hook proof. Failure cases precede code in the load-trials decision.
 import "./on-path.js";
 import { hookLine } from "./hook-line.js";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const repo = resolve(".");
-const run = mkdtempSync(join(tmpdir(), "gcontext-load-'$-"));
+const run = makeTempRun("gcontext-load-'$-");
 const data = join(run, "data"), project = join(run, "project"), handbook = join(run, "handbook"), name = "trial";
 for (const path of [join(data, name), join(project, ".claude"), join(handbook, "product")]) mkdirSync(path, { recursive: true });
 const env = { ...process.env, CLAUDE_CONFIG_DIR: join(run, "claude-config"), GCONTEXT_DATA_DIR: data };

@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 import { legacyProject } from "./setup-fixture.js";
 // The proof that the agent only reads the handbook: the start text, the guard of the handbook, the setup
 // exception, init with hooks and no CLAUDE.md block, --on, --off, --check, and two handbooks in one project. Each case
@@ -9,12 +10,11 @@ import { legacyProject } from "./setup-fixture.js";
 import "./on-path.js";
 import { hookLine } from "./hook-line.js";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-guard-")));
+const run = makeTempRun("gcontext-guard-");
 const home = join(run, "home"), data = join(home, ".gcontext"), bin = join(run, "bin"), project = join(run, "guard-app");
 for (const folder of [home, data, bin, project]) mkdirSync(folder, { recursive: true });
 // Doctor gets local test commands. These accept version and login checks only.

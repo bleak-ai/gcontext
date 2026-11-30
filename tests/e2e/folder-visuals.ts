@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the folder visuals of the Branches display. A fixture
 // handbook with nested folders in a temporary data folder, the workspace route of the viewer on a free port, the Jev
 // stub of src/models/jev.ts with fixed probabilities, and the drawing code of the viewer loaded through its Vite config.
@@ -20,15 +21,14 @@
 //
 //   npm run e2e:visuals   writes tests/e2e/artifacts/folder-visuals.md. Exit 0 only when every check passes.
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer as createVite } from "vite";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-visuals-")));
+const run = makeTempRun("gcontext-visuals-");
 const home = join(run, "home"), data = join(run, "data");
 delete process.env.JEV_API_KEY; delete process.env.TYPESAFE_API_KEY;
 const stubFile = join(run, "jev-stub.json"), requestsFile = join(run, "jev-requests.jsonl");

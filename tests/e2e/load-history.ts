@@ -1,11 +1,11 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // Native CLI and hook proof. Failure cases precede code in the read-history decision.
 import './on-path.js';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-const repo = resolve('.'), run = realpathSync(mkdtempSync(join(tmpdir(), 'gcontext-load-history-')));
+const repo = resolve('.'), run = makeTempRun('gcontext-load-history-');
 const project = join(run, 'project'), handbook = join(run, 'handbook'), data = join(run, 'data');
 const config = join(data, 'history/load/config.json'), session = 'history-proof';
 const env = { ...process.env, CLAUDE_CONFIG_DIR: join(run, 'claude-config'), GCONTEXT_DATA_DIR: data, NO_COLOR: '1' };

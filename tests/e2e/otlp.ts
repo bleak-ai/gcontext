@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the Phoenix exporter (src/gateway/otlp.ts): the spans
 // of each capture go to GCONTEXT_OTLP_URL as OTLP protobuf, with the OpenInference names.
 //
@@ -32,14 +33,13 @@
 // package of an agent, with the stub runner: no model call.
 //
 //   npm run e2e:otlp   writes tests/e2e/artifacts/otlp.md. Exit 0 only when every check passes.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-otlp-")));
+const run = makeTempRun("gcontext-otlp-");
 const data = join(run, "data"), bin = join(run, "bin"), replies = join(run, "replies");
 const name = "traced", folder = join(run, "handbooks", name), state = join(data, name);
 const stubKeys = join(run, "model-calls.txt"), claudeCalls = join(run, "claude-calls.jsonl");

@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the viewer speed work: the quick read-only actions run in the server process, and the session rows of an
 // unchanged record come from a cache under the state folder of the handbook. The checks are the failure list, written
 // before the code. A generated handbook with many large Claude Code records, a temporary data folder, and the stub
@@ -5,13 +6,12 @@
 //
 //   npm run e2e:speed   writes tests/e2e/artifacts/viewer-speed.md. Exit 0 only when every check passes.
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, utimesSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-viewer-speed-")));
+const run = makeTempRun("gcontext-viewer-speed-");
 const home = join(run, "home"), data = join(run, "data"), claudeConfig = join(run, "claude-config"), replies = join(run, "replies");
 const project = join(home, "projects/speed"), handbook = join(home, "handbooks/speed"), name = "speed", state = join(data, name);
 for (const folder of [home, data, claudeConfig, replies, project, handbook, state]) mkdirSync(folder, { recursive: true });

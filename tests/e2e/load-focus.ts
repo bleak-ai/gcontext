@@ -1,14 +1,14 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // Native CLI and hook proof. Failure cases precede code in the observed-reads decision.
 import './on-path.js';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { LoadRecord } from '../../src/gateway/load/contract.js';
 
 const repo = resolve('.');
-const run = realpathSync(mkdtempSync(join(tmpdir(), 'gcontext-load-focus-')));
+const run = makeTempRun('gcontext-load-focus-');
 const project = join(run, 'project'), handbook = join(run, 'handbook'), data = join(run, 'data');
 const state = join(data, 'trial', 'load'), config = join(state, 'config.json');
 const env = { ...process.env, CLAUDE_CONFIG_DIR: join(run, 'claude-config'), NO_COLOR: '1', GCONTEXT_DATA_DIR: data };

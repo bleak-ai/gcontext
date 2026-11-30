@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of remove_file: a proposal can remove a whole file, also a
 // guide (index.md), and an update with no fact id and empty new text removes the text of its span, such as the line of
 // a guide that links to the removed file.
@@ -27,15 +28,14 @@
 // embeddings of the fact index run with the local model of embed.py (no Claude call), with the caches of tests/e2e/runs/cache.
 //
 //   npm run e2e:remove-file   writes tests/e2e/artifacts/remove-file.md. Exit 0 only when every check passes.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-remove-file-")));
+const run = makeTempRun("gcontext-remove-file-");
 const data = join(run, "data"), bin = join(run, "bin"), replies = join(run, "replies");
 const name = "removes", folder = join(run, "handbooks", name), state = join(data, name);
 const stubKeys = join(run, "model-calls.txt"), claudeCalls = join(run, "claude-calls.jsonl");

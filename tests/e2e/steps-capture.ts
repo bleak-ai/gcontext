@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the steps capture: the capture of the Tides
 // session of the quickstart, through the real gcontext command (node bin/gcontext.js capture and accept), which calls
 // captureSession and acceptCapture of src/gateway/capture-flow.ts, the same functions as the Capture and Accept
@@ -21,8 +22,7 @@
 //   npm run e2e:steps-capture   writes tests/e2e/artifacts/steps-capture.md. Exit 0 only when every check passes.
 import "./on-path.js";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,7 +34,7 @@ const CACHE = process.env.GCONTEXT_E2E_CACHE || join(HERE, "runs", "cache");
 const NAME = "tides";
 const SESSION = "7f3c2a10-5b4e-4d8a-9c61-2e0f4b8a1d35";
 const CANARY = "canary-not-a-real-key-7Hq2";
-const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-steps-capture-")));
+const ROOT = makeTempRun("gcontext-steps-capture-");
 
 const KEPT = "We stop using NOAA: Harborline also covers the US harbors, so one source is enough.";
 const LOW = "push alert one hour before low tide";

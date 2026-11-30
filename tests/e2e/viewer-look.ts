@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // A local look at the viewer with sample data (the viewer review, batch D). Not a proof: it seeds a temporary data folder
 // and starts the viewer on it, for a person to look.
 //
@@ -11,12 +12,11 @@
 // so a click on Capture in the look makes no model call either. Nothing is written in ~/.gcontext, ~/gcontext-handbooks,
 // or a project folder.
 import { spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-look-")));
+const run = makeTempRun("gcontext-look-");
 const data = join(run, "data"), books = join(run, "handbooks"), replies = join(run, "replies");
 const cache = (path: string) => resolve("tests/e2e/runs/cache", path);
 const env = {

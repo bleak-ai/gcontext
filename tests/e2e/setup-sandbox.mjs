@@ -1,12 +1,12 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // Run a proof with only scratch configuration and explicitly selected programs.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 
 export function sandbox() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-proof-")));
+  const root = makeTempRun("gcontext-proof-");
   const env = {
     GCONTEXT_PROOF_BIN_ROOT: root,
     GIT_CONFIG_NOSYSTEM:"1",

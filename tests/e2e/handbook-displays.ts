@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the displays of the Handbook page. Two fixture
 // handbooks in a temporary data folder, the workspace route of the viewer on a free port, and the display code of the
 // viewer loaded through its own Vite config. No browser, no model call, no network call outside 127.0.0.1.
@@ -23,15 +24,14 @@
 //
 //   npm run e2e:displays   writes tests/e2e/artifacts/handbook-displays.md. Exit 0 only when every check passes.
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, utimesSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer as createVite } from "vite";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-displays-")));
+const run = makeTempRun("gcontext-displays-");
 const home = join(run, "home"), data = join(run, "data");
 Object.assign(process.env, { HOME: home, GCONTEXT_DATA_DIR: data, CLAUDE_CONFIG_DIR: join(run, "claude-config"), GCONTEXT_MODEL_PROVIDER: "stub", GCONTEXT_STUB: join(run, "replies") });
 const rules = "# Rules of the handbook\n\nPurpose: keep project knowledge.\n\n## Keep\n\n- decision: Decisions with reasons.\n\n## Drop\n\n- task-steps: How one task was done.\n";

@@ -1,13 +1,13 @@
+import { makeTempRun } from "./tmp-run.mjs";
 import { legacyProject } from "./setup-fixture.js";
 // Real setup and installed hook flow. Failure cases precede code in read-status-product.
 import './on-path.js';
 import { hookLine } from './hook-line.js';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 
-const repo = resolve('.'), run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-read-status-'$-")));
+const repo = resolve('.'), run = makeTempRun("gcontext-read-status-'$-");
 const project = join(run, 'project'), handbook = join(run, 'handbook'), data = join(run, 'data'), bin = join(run, 'bin');
 const settingsFile = join(project, '.claude/settings.local.json'), configFile = join(data, 'demo/load/config.json');
 const write = (path: string, text: string) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); };

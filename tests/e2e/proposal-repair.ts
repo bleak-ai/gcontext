@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the repair of the operations with no file (gtasks, 2026-11-11). A real capture made a proposal in two
 // groups, and in group 02 the model wrote two adds and two updates with a fact id but no "file". The code joined a path
 // with undefined, and the viewer showed "14 changes could not be written" with the raw JSON of the answer.
@@ -18,8 +19,7 @@
 // 5. Its error goes to every piece of the group, not only to its own piece.
 // 6. The review shows an applied operation as refused, or counts one operation once for each of its pieces.
 // 7. The viewer line holds JSON for an old capture, shows one reason two times, or opens by default.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -27,7 +27,7 @@ import { createServer } from "vite";
 
 const repo = resolve(".");
 const fixture = join(repo, "tests/e2e/fixture/proposal-repair");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-proposal-repair-")));
+const run = makeTempRun("gcontext-proposal-repair-");
 process.env.GCONTEXT_DATA_DIR = join(run, "data");
 mkdirSync(join(run, "data"), { recursive: true });
 

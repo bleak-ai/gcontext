@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the filter capture (src/gateway/steps/filter.ts):
 // "capture": "filter" in settings.json runs the Jev filter on the session, then the two-call capture on what it kept.
 // The captures run through the real gcontext command (node bin/gcontext.js capture), as in steps-capture.ts; the request
@@ -31,10 +32,9 @@
 //   npm run e2e:filter-capture   writes tests/e2e/artifacts/filter-capture.md. Exit 0 only when every check passes.
 import "./on-path.js";
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -45,7 +45,7 @@ const ARTIFACT = join(HERE, "artifacts", "filter-capture.md");
 const CACHE = process.env.GCONTEXT_E2E_CACHE || join(HERE, "runs", "cache");
 const NAME = "tides";
 const SESSION = "7f3c2a10-5b4e-4d8a-9c61-2e0f4b8a1d35";
-const ROOT = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-filter-capture-")));
+const ROOT = makeTempRun("gcontext-filter-capture-");
 
 // The texts of the session that the checks look for.
 const DROPPED = "The test fetch read 40 harbors";

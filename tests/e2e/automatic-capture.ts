@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of automatic capture: the ready mark of a client, the
 // switch Automatic capture of an agent, the queue of the server, and the capture and the Accept with no click.
 //
@@ -28,9 +29,8 @@
 //
 //   npm run e2e:automatic   writes tests/e2e/artifacts/automatic-capture.md. Exit 0 only when every check passes.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { createServer as netServer } from "node:net";
-import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -38,7 +38,7 @@ import { createServer as viteServer } from "vite";
 import { READY_COUNT } from "../../clients/claude-code/cli.js";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-automatic-")));
+const run = makeTempRun("gcontext-automatic-");
 const serverData = join(run, "server/data"), macData = join(run, "mac/data"), claudeConfig = join(run, "mac/claude-config");
 const home = join(run, "home"), tmp = join(run, "tmp"), bin = join(run, "bin"), replies = join(run, "replies"), calls = join(run, "model-calls.txt");
 const write = (path: string, text: string) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); };

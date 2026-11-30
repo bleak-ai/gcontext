@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { onTempCleanup } from "./tmp-run.mjs";
 // @ts-expect-error The shared launcher is plain Node and also runs before TypeScript.
 import { sandbox } from "./setup-sandbox.mjs";
 export const repo = fileURLToPath(new URL("../../", import.meta.url));
@@ -16,6 +17,15 @@ export function legacyProject(project: string, env: NodeJS.ProcessEnv, options: 
     JSON.stringify({ project, load: true, ...options }), resources], { cwd: project, env, encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
 }
+onTempCleanup(() => {
+  for (const file of watchers) {
+    if (!existsSync(file)) continue;
+    for (const pid of readFileSync(file, "utf8").trim().split("\n").map(Number)) {
+      if (!Number.isSafeInteger(pid) || pid <= 1) continue;
+      try { process.kill(pid, "SIGTERM"); } catch { /* already stopped */ }
+    }
+  }
+});
 export function fixture() {
   const { root, env, bin } = sandbox() as { root: string; env: Record<string, string>; bin: string };
   watchers.push(join(env.HOME!, "proof-watchers"));

@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The answers of the addresses of a Claude Code agent of gcontext connect, as the live projects gtasks and gymsite call
 // them every day ("a hook call with the old body of gtasks gives the
 // same answer as before the move"). The calls are the curl lines that gcontext connect writes into
@@ -11,15 +12,14 @@
 // <run>. tests/e2e/answers/hook-answers-before.json is the run on the code before phase 3 (main at a27bf93c, with phases
 // 1 and 2 not in it); the check 26 of tests/e2e/connection.ts runs this file on the code of today, and compares. No model
 // call, no write outside the temporary folder.
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const [root, out] = process.argv.slice(2);
 if (!root || !out) { console.error("Usage: tsx tests/e2e/hook-answers.ts <code root> <answers file>"); process.exit(2); }
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-hook-answers-")));
+const run = makeTempRun("gcontext-hook-answers-");
 const data = join(run, "data"), home = join(run, "home");
 process.env.GCONTEXT_DATA_DIR = data;
 process.env.HOME = home;

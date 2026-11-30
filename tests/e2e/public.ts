@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the public local version: the local automatic
 // capture, the automatic Accept, gcontext undo, the visible start line, and gcontext log. No gcontext serve runs.
 //
@@ -365,7 +366,7 @@
 import { legacyProject as installLegacy } from "./setup-fixture.js";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer as httpServer, request as httpRequest } from "node:http";
 import { createServer as netServer } from "node:net";
 import { homedir, networkInterfaces, tmpdir } from "node:os";
@@ -378,7 +379,7 @@ import { hookLine, NOT_RUNNING } from "./hook-line.js";
 import { parseRules } from "../../src/gateway/state/rules.js";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-public-")));
+const run = makeTempRun("gcontext-public-");
 const data = join(run, "data"), home = join(run, "home"), claudeConfig = join(run, "claude-config"), tmp = join(run, "tmp"), bin = join(run, "bin"), projects = join(run, "projects");
 const claudeCalls = join(run, "claude-calls.txt"), uvCalls = join(run, "uv-calls.txt");
 for (const folder of [data, home, claudeConfig, tmp, bin, projects]) mkdirSync(folder, { recursive: true });

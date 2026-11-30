@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the gate of each handbook (the viewer review, item 5)
 // and of the lock with a dead process.
 //
@@ -19,16 +20,15 @@
 //
 //   npm run e2e:gate   writes tests/e2e/artifacts/handbook-gate.md. Exit 0 only when every check passes.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer as httpServer } from "node:http";
-import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-gate-")));
+const run = makeTempRun("gcontext-gate-");
 const data = join(run, "data"), bin = join(run, "bin"), claudeCalls = join(run, "claude-calls.jsonl"), stubKeys = join(run, "model-calls.txt");
 mkdirSync(data, { recursive: true });
 mkdirSync(bin, { recursive: true });

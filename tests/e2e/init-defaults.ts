@@ -1,3 +1,4 @@
+import { makeTempRun } from "./tmp-run.mjs";
 // The proof of the easy init: gcontext init with no arguments in the folder of a project, and the
 // nine ways it can fail. Then the init part of the first session setup: the short
 // output, and the setup line while the handbook is new. Since the agent only reads the handbook, init installs
@@ -9,14 +10,13 @@
 //   npm run e2e:init   writes tests/e2e/artifacts/init-defaults.md. Exit 0 only when every case passes.
 import "./on-path.js";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { loadBlock } from "../../src/cli/init.js";
 import { included, readSetup, stage } from "../../src/gateway/state/handbook.js";
 
 const repo = resolve(".");
-const run = realpathSync(mkdtempSync(join(tmpdir(), "gcontext-init-")));
+const run = makeTempRun("gcontext-init-");
 const home = join(run, "home"), data = join(home, ".gcontext"), projects = join(home, "projects"), noAnswers = join(run, "no-answers");
 for (const folder of [home, data, projects, noAnswers]) mkdirSync(folder, { recursive: true });
 
