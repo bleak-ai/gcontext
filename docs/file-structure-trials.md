@@ -333,6 +333,52 @@ Each version cut the tool calls of the missed questions (15 to 3, 13 to 3, 6 to 
 - "Move the text with its own words" kept code grading alive: of the 78 questions, none needed the judge in A and C, and one did in B. It also has a cost. A guide made of moved text holds what the old files said and not more, so a point such as "Bernat approves the city list per batch" is there only if the agent took the right sentence.
 - The held-out questions show no gain in any of the 7 runs of trials 7 and 8. The method proves the refactor for the questions that it saw.
 
+### What trial 8 proves, and what it does not
+
+Proved, on bjjgym:
+
+- Agents follow the new prompt in the same way. Three of three wrote 3 or 4 short guides for the same tasks and kept `CLAUDE.md` from growing. With the first prompt, the four refactors each made a different kind of change.
+- It makes the questions that it saw cheaper, in every run: 52% to 72% of the tokens in 6 of 6 runs.
+- It does no harm to other questions: 0 of 78 lost, tokens at 98% to 102%. The first prompt gave 110% on the same questions in trial 6.
+
+Not proved:
+
+- That it fixes more failures than the first prompt. It fixed 1, 1 and 2 missed questions, and the first prompt fixed 3 in trial 7. That is one old run against three new ones, so it does not show a loss either.
+- That the gain reaches questions that the refactor did not see. The held-out line shows no gain in any run.
+- That it helps where the first prompt lost. The test used the evidence of trial 7, where the first prompt had won. The cases of trial 6 (session questions) and trial 5 (gcontext-framework) did not run again. There the new prompt would probably change less, which is "no harm" and not "better".
+
+In short: the new prompt is consistent, cheaper and safe. It is not shown to repair more missed questions.
+
+### Side effects of the new prompt, for the owner to review
+
+- To keep `CLAUDE.md` at its size, each agent took lines out of it. All three removed the pointers to the scoreboard and the change log and the stale sentence about the language run. A and C removed the line for `docs/PLAN.md`. A and B removed the sentence about `factory-status.py --check`, and B and C the command `uv run ops/weekly-report.py`. B also removed the command `uv run ops/gsc.py date 7 10` with the guardrail of 22 clicks. The moved text is in the new guides, but the owner must check that no line left the entry file that every session needs.
+- The new lines in `CLAUDE.md` use the words of the evidence questions. B wrote "Get passing gyms that the city cap left out extracted and live (cap fix)", which is close to the question of the benchmark. The prompt asks for "the task in the words of a person who starts it", and the evidence is where the agent finds those words. So the questions of the evidence get a route in their own words, and the held-out questions and the 78 others are the fair check.
+- Each agent also corrected stale facts that the project files prove, without being asked: the language run that "continues" (it stopped on 2026-11-12), and "design approved, not built" for a city page design that is live since 2026-11-08.
+
+### What the three agents found, with no contact between them
+
+The lists of missing content of the three reports agree, which makes them a result of their own. All three named the first four points, and at least two named each of the others:
+
+- No file holds the commands of the cap fix: the one that moves seed rows from `city_more` to `cap`, and the one that queues a batch. `ops/queue-new-only-seed-cities.py` queues only cities with a competition row.
+- The demand cap rule is only a row in `docs/seo/log.md`. It has no row in the decision log, which rule 3 of the project asks for.
+- No file says if the results hub is open, stopped or dropped.
+- No file says which steps of the old weekly ritual still run after the weekly loop replaced it.
+- No file gives a state after 2026-11-11 for the other plans (B and C).
+- A contradiction (all three): `docs/data-v2/ORCHESTRATOR.md` says that `factory-status.py --check` fails on the old factory STOP file. The script and `ops/README.md` say that it looks only at the v2 runner.
+- A broken link (A and C): `docs/decisions/gear-finder.md` links to `plans/gear-admin.md`, which is not in git.
+
+These are the content fixes that no refactor can make. The two questions that stay missed in every version (the plans and the design folder) need them.
+
+### The models
+
+The find sessions and the judge use Sonnet (`claude-sonnet-5-5`), set in `runFind` in [server.mjs](../src/ui/server.mjs) and in `judgeAnswer` in [map-judge.mjs](../src/ui/map-judge.mjs). All trials on this page ran that way, so their results can be compared. Fable ran only the three refactor subagents. A find run with another model would need new runs of the parent version and new noise numbers.
+
+### How the runs were driven
+
+- Three dashboards ran on ports 4767 to 4769 over the same data folder, one for each version, because one dashboard runs one question at a time for a project. Each write is one short database transaction, and no result was lost or doubled in 618 sessions. The three versions took about 75 minutes side by side.
+- One refactor slot is open at a time, so the three versions were saved one after the other: the folder of bjjgym at `60d1bc33` to start the refactor (the dashboard saw no changed file against "Original map"), then at the trial commit to review and save.
+- The `sets` step of [structure-real-trial.mjs](../test/structure-real-trial.mjs) gives the verdict for one set of questions from a saved state file. The verdict in the dashboard itself mixes all 103 questions of a version, so it is not the number of the tables above.
+
 ### Cost
 
 The find sessions (Sonnet, as in all trials): $21.70 for the three first runs and $21.58 for the three second runs, $43.28 in all (618 sessions). The judge ran for 14 to 17 questions in each run, 92 calls in all, which the dashboard does not price. The three Fable subagents used 228k, 238k and 257k tokens.
@@ -340,3 +386,18 @@ The find sessions (Sonnet, as in all trials): $21.70 for the three first runs an
 ## Running cost of the reliability goal
 
 Model cost of this goal, as the sessions report it: $43.28 for the find runs of trial 8, plus 92 judge calls that are not priced. The analysis and the prompt change made no model call from the dashboard. The three refactor subagents (723k tokens together) and the session that drove the work are not in this number.
+
+## A finding outside the trials: the project list of the dashboard is slow to load (2026-11-30)
+
+The first page shows "Reading local projects…" for a long time. Measured on the data of this machine: the first load of the list takes 12.6 seconds, and a second load takes 0.05 seconds.
+
+| Project | Session logs of Claude Code | Time to read the project |
+| --- | --- | --- |
+| bjjgym | 67 files, 389 MB | 5.0 s |
+| gcontext-framework | 202 files, 412 MB | 6.0 s |
+| marketing-agent, show-context, gcontext-framework-trial | small | 0.9 s, 0.7 s, 0.01 s |
+
+- The cause is the count of new sessions on each project card (`pendingSessions` in [projects.mjs](../src/ui/projects.mjs)). It calls `readSessions`, which reads every session log of the project in full: 4.8 s for bjjgym and 5.9 s for gcontext-framework. The stamp of the files takes 2 ms and `planIntents` takes 9 ms.
+- The count is kept in memory with a stamp of the session files. A new server process has no count, and a count is thrown away when a session file of the project changes. So with a Claude Code session open in a project, each load of the list pays again.
+- The request for the list waits for all the counts, so the page shows nothing until the slowest project is read.
+- Not fixed yet. The fix that fits: give the list at once with the last known count, and count again in the background, off the thread that answers requests. Its failure case goes into the E2E check of the dashboard first.
