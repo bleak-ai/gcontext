@@ -43,3 +43,28 @@ Cost: $6.20 for the second runs of the 29 questions (with the mistake), $6.68 fo
 ### A grading fix found in this trial: the judge did not see the quoted line
 
 When a file is long, the judge gets a cut of it around the quote of the agent. The cut took 80 lines before the quoted line and then kept the first 12,000 characters. In a file with long lines the quoted line was past that limit. Example in the files: on "Original map" the agent cited `docs/decisions/city-pages.md` (30,580 characters) for the Visitor friendly score. The quoted line was 16,835 characters after the start of the cut, so the judge said "the quoted scoring sentence does not appear in the cited excerpt". The cut now grows from the quoted line to both sides (`quoteExcerpt` in [map-find.mjs](../src/ui/map-find.mjs), failure 33 of the E2E check, written before the fix).
+
+## Trial 3: questions from the files that real sessions read (2026-11-30)
+
+- Why: questions of the generator pass on the version they come from (learning 17). So this trial takes the place of each answer from real work, not from an agent that explores the version.
+- Questions: the report of bjjgym lists the files that past sessions read. All 52 project files are in "Original map". The new `needs` step of [questions-real-trial.mjs](../test/questions-real-trial.mjs) gave one Opus agent each file with the goals of the sessions that read it, and asked for one question that such work needs from that file. Code checked every quote and that the source is the file of the item. 49 questions for 51 files, 2 files skipped as lists of links (`2026-11-29T23-58-47-222Z`, $3.66). 9 of the files had no link path in the report, 23 were reached by search.
+- Result on "Original map": 49 of 49 passed, in both runs (39 found and 10 found in another file, then 42 and 7). No question failed at the start.
+- What it taught: with a question in its hands, the find agent searches until it finds the text. In a project of 169 files it reaches every fact, also in a file with no link. So this source does not give failures either. The only misses in all bjjgym runs are questions about facts that the version does not hold (trial 1 questions on "Original map"). The found count cannot tell structures apart here. The tokens and the tool calls can.
+- "Found in another file" was checked: the judge read the cited text of all 32 such results. It passed 19 and failed 13. The failed ones that I read in the files were right answers in a second home of the fact (for example the Visitor friendly score in `docs/decisions/city-pages.md`), and one was the grading bug of the section above. So "found in another file" stays a pass.
+- Not done: no refactor ran from this evidence, because no question failed. See "Open decision" at the end of this page.
+
+## Trial 4, the control: a refactor that is bad on purpose (2026-11-30)
+
+- Refactor: [structure-bad-refactor.mjs](../test/structure-bad-refactor.mjs) moved all 168 context files of "Original map" except `CLAUDE.md` to one flat folder with names without meaning (`docs/f001.md` to `docs/f168.md`). No text changed, so every reference quote stays and code grades every question. Every link and every path in the files now points to a file that is gone. bjjgym branch `trial/bad-control`, commits `061b82bc` and the one after it, made from `60d1bc33` (the files of "Original map"). Never merged, and bjjgym is back on `docs/context-health-trial`. Version "Bad on purpose (control)". The files are under `docs/` because the tool drops a file with no link from the context when it is in another folder.
+- Questions: the 29 of trial 2 and the 49 of trial 3, one run with real agents.
+- Verdict: not better. Both versions pass 52 of 52, held out 26 of 26. The control uses 3.17M tokens against 2.44M (130%), and 317 tool calls against 244. No question got worse in the grading.
+
+| Questions | Tokens, Original map | Tokens, control | Share | Tool calls |
+| --- | --- | --- | --- | --- |
+| Trial 2, in the verdict (19) | 1.06M | 1.52M | 144% | 97 to 145 |
+| Trial 2, held out (10) | 0.46M | 0.48M | 104% | 43 to 51 |
+| Trial 3, in the verdict (33) | 1.37M | 1.65M | 120% | 147 to 172 |
+| Trial 3, held out (16) | 0.75M | 0.68M | 92% | 68 to 82 |
+
+- What it taught: the verdict is right, but the signal is small. A structure with no working link and no file name with meaning still lets the agent find all 78 answers by search, for 30% more tokens. The token noise is up to 16%, and the held-out questions alone do not show the damage (104% and 92%). So the method can show a large loss or gain in tokens, and it cannot show a failure to find.
+- Cost: $6.14.
