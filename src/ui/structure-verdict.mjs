@@ -8,8 +8,13 @@ const PASSED = new Set(['found', 'found-elsewhere', 'found-judged']);
 const GRADED = new Set(['found', 'found-elsewhere', 'found-judged', 'missed']);
 // A question that passed with more tool calls than this is slow, and its path is evidence too.
 const SLOW_CALLS = 4;
-// The same number of passed questions is better only with at most this share of the tokens.
-const CHEAPER = 0.8;
+// The noise of the agent, measured on bjjgym (docs/file-structure-trials.md, "Noise"): two runs of the same
+// version with the same questions. No question changed between passed and not passed (0 of 107), and the
+// token total of a set changed by up to 16%. A difference inside the noise is "not better".
+export const NOISE = { passed: 0, tokens: 0.16 };
+// The same number of passed questions is better only with a token cut of more than two times the token noise,
+// because the noise comes from only 3 pairs of runs. It is never less strict than the old rule (80%).
+const CHEAPER = Math.min(0.8, 1 - 2 * NOISE.tokens);
 
 export const PRINCIPLES = `The four principles. Each one comes from how an agent finds information. Use them as defaults. Change the structure in other ways when the evidence asks for it.
 1. Link every file. The agent starts at the entry files and follows the links. It finds a file without a link only by a lucky search.
@@ -84,12 +89,15 @@ export function compareVersions(state) {
     const tokens = (side) => main.reduce((sum, pair) => sum + tokensOf(pair[side]), 0);
     const passedFrom = count(main, 'a');
     const passedTo = count(main, 'b');
-    const better = passedTo > passedFrom || (passedTo === passedFrom && main.length > 0 && tokens('b') <= CHEAPER * tokens('a'));
+    const better = passedTo - passedFrom > NOISE.passed
+      || (passedTo >= passedFrom && main.length > 0 && tokens('b') <= CHEAPER * tokens('a'));
     comparisons.push({
       fromId: to.parentId, toId: to.id, method: FIND_METHOD, verdict: better ? 'better' : 'not-better',
       passed: { from: passedFrom, to: passedTo, total: main.length },
       heldOut: { from: count(held, 'a'), to: count(held, 'b'), total: held.length },
       tokens: { from: tokens('a'), to: tokens('b') },
+      // What the rule used, so a reader can check it: the noise, and the share of the tokens that counts as cheaper.
+      noise: NOISE, cheaperAt: CHEAPER,
       regressions: graded.filter(({ a, b }) => passed(a) && !passed(b)).map(({ q }) => q.id),
       ungraded: pairs.filter(({ a, b }) => a && b && !(GRADED.has(a.status) && GRADED.has(b.status))).map(({ q }) => q.id),
       // A judged answer that contradicts the reference: the answer or the reference is wrong, and a person decides.

@@ -62,12 +62,15 @@ The AI decides all other things: the number of folders, the depth, and the names
 
 ## The verdict
 
-The verdict compares a version with its parent, on the find questions that are graded on both versions. One run for each question is enough, because a large restructuring must show a large difference.
+The verdict compares a version with its parent, on the find questions that are graded on both versions. One run for each question is enough, because a large restructuring must show a difference larger than the noise.
+
+The noise is what two runs of the same version differ by. It is measured on bjjgym ([file-structure-trials.md](file-structure-trials.md), "Noise"): 0 questions changed between passed and not passed, and the token total of a set changed by up to 16%. A difference inside the noise is "not better".
 
 1. Found and found in another file count as passed.
-2. The new version is better when more questions pass. It is also better when the same number pass and it uses at most 80% of the tokens.
-3. Else the new version is not better.
-4. The view shows the held-out questions, the questions that got worse, and the questions that could not be compared, each on its own line.
+2. The new version is better when it passes more questions, by more than the noise of the found count (0 questions).
+3. It is also better when it passes at least as many questions and uses at most 68% of the tokens. That is a cut of two times the token noise, because the noise comes from only 3 pairs of runs.
+4. Else the new version is not better.
+5. The view shows the held-out questions, the questions that got worse, and the questions that could not be compared, each on its own line. The verdict also holds the noise and the token share it used (`noise`, `cheaperAt`).
 
 ## What we accept
 
@@ -81,7 +84,7 @@ The verdict compares a version with its parent, on the find questions that are g
 
 ## The checks
 
-- [e2e-file-structure.test.mjs](../test/e2e-file-structure.test.mjs) lists 27 ways that this can fail. It makes a project with one known problem for each question: an old value, a long chain of links, a fact far down a long file, and a file without a link. It runs the questions, reads the evidence, saves a good and a bad refactor, and checks both verdicts. Then it imports a generator trial. It writes `out/e2e-file-structure/verdict.json`.
+- [e2e-file-structure.test.mjs](../test/e2e-file-structure.test.mjs) lists 32 ways that this can fail. It makes a project with one known problem for each question: an old value, a long chain of links, a fact far down a long file, and a file without a link. It runs the questions, reads the evidence, saves a good and a bad refactor, and checks both verdicts. It also saves three versions that keep every result and change only the tokens, to check the noise rule. Then it imports a generator trial. It writes `out/e2e-file-structure/verdict.json`.
 - [fake-structure-agent.mjs](../test/fake-structure-agent.mjs) acts as Claude Code in that check. It makes no model call, and its results change with the structure: it follows the links from the entry files, it prefers a link with a word of its task, Read gives it at most 2000 lines, it searches one time with Grep, and it stops after 10 tool calls.
-- Two real trials on bjjgym (2026-11-29) are in [file-structure-trials.md](file-structure-trials.md).
+- The real trials are in [file-structure-trials.md](file-structure-trials.md). [structure-real-trial.mjs](../test/structure-real-trial.mjs) runs them through the API of the dashboard.
 - A real find session on the bjjgym trial files (2026-11-29) found the right file in 5 turns, 7 seconds and 0.06 dollars, with its 4 tool calls in the result.

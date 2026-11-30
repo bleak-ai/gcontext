@@ -35,9 +35,16 @@
 // 25. A cited old value (the judge says outdated) needs a review instead of counting as missed.
 // 26. A question that needs a review is counted in the verdict, or is not shown.
 // 27. Grading a saved result again runs a new agent session, changes its path, or changes a result that code grades.
+// The noise of the agent (two runs of the same version differ, docs/file-structure-trials.md, "Noise"):
+// 28. A version that changes nothing an agent reads gets "better".
+// 29. A token cut that is inside the measured noise of the tokens counts as better, so two runs of the same
+//     version can give "better".
+// 30. A token cut that is larger than the noise is "not better", so the rule can never say better on tokens.
+// 31. The verdict does not show the noise that it used, so a reader cannot check the rule.
+// 32. The noise rule changes the held-out line, or hides a question that got worse.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -368,6 +375,43 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   assert.deepEqual(splitVerdict.ungraded, [id(4)]);
   assert.deepEqual(splitVerdict.regressions, []);
 
+  // The noise of the agent. Three refactors that keep every question as it was on the starting structure:
+  // - one adds a file that no agent reads
+  // - one makes the rows of the long limits file a little shorter, so the token cut is inside the noise
+  // - one makes them much shorter, so the token cut is larger than the noise
+  const rows = make => Array.from({ length: 2100 }, (_, i) => make(i + 1)).join('\n') + '\nThe capture timeout is 90 seconds.\n';
+  const sameAsStart = async (name, change) => {
+    const opened = await refactor('start', start);
+    const open = opened.refactor ? opened : await refactor('start', { ...start, acceptRevision: opened.workingRevision });
+    edit('CLAUDE.md', startEntry.join('\n') + '\n');
+    for (const [file, text] of Object.entries(startFiles)) edit(file, text);
+    if (existsSync(path.join(root, 'docs/deploy.md'))) move('docs/deploy.md', path.join(archive, 'noise-deploy-' + name.replace(/\W/g, '') + '.md'));
+    change();
+    const review = await refactor('review', { refactorId: open.refactor.id });
+    const version = (await refactor('save', { refactorId: open.refactor.id, workingRevision: review.workingRevision, name })).versions.find(v => v.name === name);
+    const results = await runAll(version.id);
+    assert.deepEqual(Object.fromEntries(Object.entries(results).map(([question, result]) => [question, result.status])), expectBefore,
+      name + ' keeps every question as on the starting structure');
+    return (await state()).comparisons.find(c => c.fromId === parent.id && c.toId === version.id);
+  };
+  const unread = await sameAsStart('Unread file', () => edit('docs/zz/attic.md', 'Nothing here.\n'));
+  assert.equal(unread.tokens.to, unread.tokens.from);
+  assert.equal(unread.verdict, 'not-better', 'A version that changes nothing an agent reads is not better (failure 28)');
+  const little = await sameAsStart('Shorter rows', () => edit('docs/limits.md', rows(n => 'Row ' + n + ': a limit.')));
+  const littleShare = little.tokens.to / little.tokens.from;
+  assert.ok(little.noise?.tokens > 0 && little.noise.tokens < 0.5 && Number.isInteger(little.noise.passed), 'The verdict shows the noise it used (failure 31)');
+  assert.ok(littleShare < 1 - little.noise.tokens && littleShare > little.cheaperAt,
+    'The case is a token cut larger than one noise and smaller than the rule asks for: ' + littleShare);
+  assert.equal(little.verdict, 'not-better', 'A token cut inside the noise is not better (failure 29)');
+  const large = await sameAsStart('Much shorter rows', () => edit('docs/limits.md', rows(n => String(n))));
+  assert.ok(large.tokens.to / large.tokens.from <= large.cheaperAt);
+  assert.equal(large.verdict, 'better', 'A token cut larger than the noise is better (failure 30)');
+  for (const verdict of [unread, little, large]) {
+    assert.deepEqual([verdict.passed, verdict.heldOut, verdict.regressions], [{ from: 3, to: 3, total: 4 }, { from: 0, to: 0, total: 2 }, []],
+      'The noise rule leaves the counts and the worse questions as they are (failure 32)');
+  }
+  assert.deepEqual(badVerdict.regressions, [id(0)], 'A question that got worse is still shown (failure 32)');
+
   // Grade saved results again, with no agent session.
   const sessionsBefore = agentRuns().length;
   const judgesBefore = judgeCalls().length;
@@ -412,6 +456,6 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   writeFileSync(path.join(artifact, 'verdict.json'), JSON.stringify({
     source: 'Temporary project with known structure problems and the fake structure agent in find mode',
     versions: { parent, good, bad, rewritten }, questions, results: { parent: before, good: after, bad: worse, rewritten: reworded },
-    evidence, judgeCalls: judgeCalls(), comparisons: { good: goodVerdict, bad: badVerdict, rewritten: rewordVerdict, split: splitVerdict }
+    evidence, judgeCalls: judgeCalls(), comparisons: { good: goodVerdict, bad: badVerdict, rewritten: rewordVerdict, split: splitVerdict, unread, shorterRows: little, muchShorterRows: large }
   }, null, 2));
 });
