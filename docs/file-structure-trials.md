@@ -72,6 +72,7 @@ When a file is long, the judge gets a cut of it around the quote of the agent. T
 ## Trial 5: the full flow on gcontext-framework (2026-11-30)
 
 - Project: gcontext-framework had uncommitted work on `main`, so the trial did not touch its folder. It ran in a git worktree, `/Users/bsampera/Documents/bleak-dev/gcontext-framework-trial`, on the new branch `trial/context-health-flow` made from commit `0dfa8632` (a clean tree). The worktree is its own project in the dashboard (`gcontext-framework-trial-c10df9`). The questions used the report of the real project (`--report`).
+- Accepted by the owner (2026-11-30): the worktree counts as the run on gcontext-framework. It is the same git repository, the trial branch lives in it, and the uncommitted work in the real folder stays untouched.
 - Step 1, the version: "Start (main 0dfa8632)", 495 context files, 3 entry files (`CLAUDE.md`, `docs/product/vision.md`, `AGENTS.md`).
 - Step 1b, the questions: 25 usable questions of a generator run (`2026-11-30T00-31-11-632Z`, $1.92, no set problems) and 29 from the 30 files that the most sessions read (`2026-11-30T00-31-13-671Z`, $0.83). 54 in all, 18 held out.
 - Steps 2 and 3, the start: 54 of 54 passed (26 found, 28 found in another file), 0 missed. 2.14M tokens and 352 tool calls. 46 questions took more than 4 tool calls. The session questions point at decision records in `dev/history/`, and the agent cited the current guide in `docs/` for 25 of the 29. That is two homes for a fact, by the design of the project.
