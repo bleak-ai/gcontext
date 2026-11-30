@@ -49,9 +49,9 @@ When a file is long, the judge gets a cut of it around the quote of the agent. T
 - Why: questions of the generator pass on the version they come from (learning 17). So this trial takes the place of each answer from real work, not from an agent that explores the version.
 - Questions: the report of bjjgym lists the files that past sessions read. All 52 project files are in "Original map". The new `needs` step of [questions-real-trial.mjs](../test/questions-real-trial.mjs) gave one Opus agent each file with the goals of the sessions that read it, and asked for one question that such work needs from that file. Code checked every quote and that the source is the file of the item. 49 questions for 51 files, 2 files skipped as lists of links (`2026-11-29T23-58-47-222Z`, $3.66). 9 of the files had no link path in the report, 23 were reached by search.
 - Result on "Original map": 49 of 49 passed, in both runs (39 found and 10 found in another file, then 42 and 7). No question failed at the start.
-- What it taught: with a question in its hands, the find agent searches until it finds the text. In a project of 169 files it reaches every fact, also in a file with no link. So this source does not give failures either. The only misses in all bjjgym runs are questions about facts that the version does not hold (trial 1 questions on "Original map"). The found count cannot tell structures apart here. The tokens and the tool calls can.
+- What it taught: with a question in its hands, the find agent searches until it finds the text. In a project of 169 files it reaches every fact, also in a file with no link. So this source does not give failures either. The only misses in all bjjgym runs are on the questions of a newer version (trial 1 questions on "Original map"): see trial 7. The found count cannot tell structures apart here. The tokens and the tool calls can.
 - "Found in another file" was checked: the judge read the cited text of all 32 such results. It passed 19 and failed 13. The failed ones that I read in the files were right answers in a second home of the fact (for example the Visitor friendly score in `docs/decisions/city-pages.md`), and one was the grading bug of the section above. So "found in another file" stays a pass.
-- Not done: no refactor ran from this evidence, because no question failed. See "Open decision" at the end of this page.
+- No question failed, so the failures that step 2 asks for come from trial 7. The refactor from this evidence is trial 6.
 
 ## Trial 4, the control: a refactor that is bad on purpose (2026-11-30)
 
@@ -114,9 +114,31 @@ Two runs of the same version differ by 1 to 4 in this count (8 and 10 of 19, 3 a
 
 - How many failures the refactor fixed: 6 of the 11 problem questions it saw became fast, but 8 other questions became slow, so the count went from 11 to 13. Held out: 3 of 6 fixed and 2 new, 6 to 5. Two runs of the same version already change 8 of these 33 questions between slow and fast (15 and 11 problems in the two runs of trial 3). So the fixed and the new questions here are inside the noise, and the refactor shows no gain.
 - All 4 session questions that were found in another file are now found in the reference file, which is the one home at work. As on gcontext-framework, it did not make the search shorter.
-- What it taught: the method does not flatter a refactor. Of four refactors by an agent, it calls one better (trial 2, 49% to 67% of the tokens, problems 8 to 3), two not better (trials 5 and 6, tokens 104% and 110%), and the bad one clearly worse (trial 4, 130%, problems 21 to 32). A larger entry file and more index text cost tokens on every question, and an agent with a question searches first in any case.
+- What it taught: the method does not flatter a refactor. With trial 7, of five refactors it calls two better (trials 2 and 7), two not better (trials 5 and 6, tokens 104% and 110%), and the bad one clearly worse (trial 4, 130%, problems 21 to 32). A larger entry file and more index text cost tokens on every question, and an agent with a question searches first in any case.
 - Cost: $5.95 for the find runs. The subagent used 236k tokens.
+
+## Trial 7: questions from a newer version, with failures at the start (2026-11-30)
+
+This is the trial that step 2 of the goal asks for: the questions do not come from the version under test, and some fail at the start.
+
+- Questions: the 25 questions of trial 1. The generator made them from "Docs organized by task", a newer version that the owner wrote by hand. The version under test is "Original map", which is older. No file of "Original map" holds most of the reference quotes, so the judge checks the points of each reference against the files that the agent read. 17 questions are in the verdict line and 8 are held out.
+- Start, a fresh run on "Original map": 14 passed, 6 missed, 5 need a review. Against the saved run of the day before, no question changed between passed and not passed.
+- Refactor: a Fable subagent got the refactor prompt of the dashboard with the evidence of 9 questions (5 missed, 2 found in another file, 2 slow), and no access to the data folder of context-health. It never saw the newer version, the reference answers or the held-out questions. I approved its plan in advance. bjjgym branch `trial/newer-questions` from `60d1bc33`, commit `b9bee725`, 31 Markdown files, 5 of them new: a front door for the SEO work (`docs/seo/README.md`), a cap fix guide (`docs/data-v2/cap-fix.md`), an index of plans with the state of each, a guide to the city table, an index of the audits, and old statements marked as replaced. Never merged, and bjjgym is back on `docs/context-health-trial`. Version "One guide per task (newer questions)".
+- Verdict: better. Found 9 to 12 of the 14 questions that are graded on both versions, tokens 903k to 493k (55%), no question worse. Held out: 5 to 5 of 6.
+
+| Questions | Missed at the start | Fixed | Still missed | Need a review, before and after |
+| --- | --- | --- | --- | --- |
+| In the verdict (17), the refactor saw their evidence | 5 | 3 | 2 | 3 and 3 |
+| Held out (8) | 1 | 0 | 1 | 2 and 1 (one became missed) |
+
+- The 3 fixed failures: the pieces and jobs of the SEO waves work (5 tool calls to 2), how to get gyms that the city cap left out extracted (13 to 3), and whether Barcelona may join the wave 1 batch (6 to 3). In "Original map" each answer was split over several files. The refactor brought the parts together in one guide, and the judge passed them against reference points that come from the owner's own newer version.
+- The 2 still missed: the design folder (the point "search the code before removing a file" is not in the old documents) and the open and stopped plans (the old documents do not call two of the plans dropped). These are missing content. The subagent named both as content gaps and did not invent them.
+- The held-out line shows no gain: the one held-out failure (the steps to ship a title change) is still missed, and one held-out question went from "needs a review" to missed. So the proof is for the questions that the refactor saw. For other questions of the same work it is not shown.
+- A correction to trial 2: its text says that the misses of these questions on "Original map" were facts that did not exist yet. That was too strong. 3 of the 5 were facts that existed in parts, in several files.
+- Not done: the other 78 questions did not run on this version, so a loss on them is not ruled out.
+- What it taught: questions from a newer version are the one source that fails at the start, because their answers ask for facts brought together or corrected later. The method then shows what a refactor fixes and what only new content can fix.
+- Cost: $2.00 for the start run and $1.62 for the run after. The subagent used 257k tokens.
 
 ## Running cost of this goal
 
-Model cost of the trials on this page from "Noise" on, as the sessions report it: $6.20 and $6.68 (noise), $3.66 (session questions for bjjgym), $6.14 (control), $11.08 (gcontext-framework), $5.95 (trial 6), and about $8 of judge calls that were not measured. About $48 in all. The two refactor subagents (218k and 236k tokens) and the session that drove the trials are not in this number. The owner lifted the $40 limit at the start of the work.
+Model cost of the trials on this page from "Noise" on, as the sessions report it: $6.20 and $6.68 (noise), $3.66 (session questions for bjjgym), $6.14 (control), $11.08 (gcontext-framework), $5.95 (trial 6), $3.62 (trial 7), and about $8 of judge calls that were not measured. About $51 in all. The three refactor subagents (218k, 236k and 257k tokens) and the session that drove the trials are not in this number. The owner lifted the $40 limit at the start of the work.
