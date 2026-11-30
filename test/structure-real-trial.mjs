@@ -14,17 +14,29 @@
 //        compare the find results of a version in a saved state file with the results of now
 //   node test/structure-real-trial.mjs verdict --project <key> --version <name>
 //        print the verdict of a version against its parent, and the cost of its find sessions
-import { readFileSync, writeFileSync } from 'node:fs';
+//   node test/structure-real-trial.mjs sets --project <key> --version <name> [--trial <id>,<id>] [--state <file.json>]
+//        [--entries <path>,<path>]
+//        the verdict of a version against its parent for one set of questions, with the held-out questions
+//        apart, and where the tokens go. Without --trial: one block for each generator trial. With --trial:
+//        one block for the questions of those trials together. --state: read a saved state file, not the
+//        dashboard, so a first run stays comparable after a second run replaced its results.
+//        The verdict is compareVersions of the dashboard on the questions of the set. No rule changes.
+//   node test/structure-real-trial.mjs prompt --project <key> --version <name> --root <project folder> --out <file.txt>
+//        [--trial <id>,<id>]
+//        the refactor prompt as the dashboard gives it: the text of the page (/map-versions.js) and the
+//        evidence of the API. --trial keeps only the evidence of the questions of those trials.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { tokensOf } from '../src/ui/structure-verdict.mjs';
+import { compareVersions, tokensOf } from '../src/ui/structure-verdict.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   base: { type: 'string', default: 'http://127.0.0.1:4767' }, project: { type: 'string' }, version: { type: 'string' },
   like: { type: 'string' }, trial: { type: 'string' }, rerun: { type: 'boolean', default: false },
-  out: { type: 'string' }, before: { type: 'string' }
+  out: { type: 'string' }, before: { type: 'string' }, state: { type: 'string' }, root: { type: 'string' },
+  entries: { type: 'string', default: 'CLAUDE.md,AGENTS.md' }
 } });
 
 const FIND = 'context-health-map-find-v1';
@@ -38,7 +50,9 @@ async function api(method, route, body) {
   if (!response.ok) throw new Error(method + ' ' + route + ': ' + (answer.error ?? response.status));
   return answer;
 }
-const state = () => api('GET', `/projects/${values.project}/map-versions`);
+const state = () => values.state ? JSON.parse(readFileSync(values.state, 'utf8')) : api('GET', `/projects/${values.project}/map-versions`);
+const trialsFolder = () => path.join(repo, 'out', values.project, 'map-versions', 'question-trials');
+const trialTexts = id => new Set(JSON.parse(readFileSync(path.join(trialsFolder(), id, 'trial.json'), 'utf8')).questions.map(q => q.question.trim()));
 function versionOf(saved, name) {
   const found = saved.versions.find(v => v.name === name || v.id === name);
   if (!found) throw new Error('No version is named ' + name + '. Saved: ' + saved.versions.map(v => v.name).join(', '));
@@ -55,9 +69,8 @@ function chosen(saved) {
     list = list.filter(q => has.has(q.id));
   }
   if (values.trial) {
-    const file = path.join(repo, 'out', values.project, 'map-versions', 'question-trials', values.trial, 'trial.json');
-    const texts = new Set(JSON.parse(readFileSync(file, 'utf8')).questions.map(q => q.question.trim()));
-    list = list.filter(q => texts.has(q.question.trim()));
+    const texts = values.trial.split(',').map(trialTexts);
+    list = list.filter(q => texts.some(set => set.has(q.question.trim())));
   }
   return list;
 }
@@ -118,7 +131,82 @@ if (step === 'state') {
   const comparison = saved.comparisons.find(c => c.toId === version.id);
   console.log(JSON.stringify({ version: version.name, parent: saved.versions.find(v => v.id === version.parentId)?.name ?? null,
     comparison, all: summary(findResults(saved, version.id), saved.questions) }, null, 2));
+} else if (step === 'sets') {
+  const saved = await state();
+  const version = versionOf(saved, values.version);
+  const entries = new Set(values.entries.split(','));
+  const a = findResults(saved, version.parentId);
+  const b = findResults(saved, version.id);
+  const blocks = [];
+  if (values.trial) blocks.push([values.trial, chosen(saved)]);
+  else {
+    // Each question belongs to the newest generator trial that holds its text.
+    const taken = new Set();
+    for (const id of existsSync(trialsFolder()) ? readdirSync(trialsFolder()).sort().reverse() : []) {
+      if (!existsSync(path.join(trialsFolder(), id, 'trial.json'))) continue;
+      const texts = trialTexts(id);
+      const list = saved.questions.filter(q => q.grading === 'find' && q.inContext !== false && texts.has(q.question.trim()) && !taken.has(q.id));
+      for (const q of list) taken.add(q.id);
+      blocks.unshift([id, list]);
+    }
+  }
+  // Where the tokens go. A tool result stays in the context of every later turn, so the text of call i of n
+  // costs about its characters / 3.3 tokens, times the n - i turns that follow. The rest is the fixed part of
+  // each turn (the system prompt and the tools) and the output.
+  const split = rows => {
+    const sum = { tokens: 0, entryFiles: 0, otherReads: 0, searches: 0, calls: 0, oneFileAfterEntry: 0, slow: 0 };
+    for (const r of rows) {
+      const steps = r.steps ?? [];
+      const isEntry = s => s.tool === 'Read' && entries.has(s.path);
+      steps.forEach((s, i) => {
+        const cost = (s.chars ?? 0) / 3.3 * (steps.length - i);
+        sum[isEntry(s) ? 'entryFiles' : s.tool === 'Read' ? 'otherReads' : 'searches'] += cost;
+      });
+      sum.tokens += tokensOf(r);
+      sum.calls += steps.length;
+      if (steps.filter(s => !isEntry(s)).length <= 1) sum.oneFileAfterEntry++;
+      if (steps.length > 4) sum.slow++;
+    }
+    return Object.fromEntries(Object.entries(sum).map(([key, value]) => [key, Math.round(value)]));
+  };
+  const statuses = rows => rows.reduce((count, r) => ({ ...count, [r.status]: (count[r.status] ?? 0) + 1 }), {});
+  for (const [name, list] of blocks) {
+    const both = list.filter(q => a.has(q.id) && b.has(q.id));
+    if (!both.length) continue;
+    const ids = new Set(both.map(q => q.id));
+    const comparison = compareVersions({ ...saved, questions: saved.questions.filter(q => ids.has(q.id)) }).find(c => c.toId === version.id);
+    const text = id => saved.questions.find(q => q.id === id).question;
+    const side = held => {
+      const part = both.filter(q => Boolean(q.heldOut) === held);
+      return { questions: part.length, from: { statuses: statuses(part.map(q => a.get(q.id))), ...split(part.map(q => a.get(q.id))) },
+        to: { statuses: statuses(part.map(q => b.get(q.id))), ...split(part.map(q => b.get(q.id))) } };
+    };
+    console.log(JSON.stringify({ set: name, version: version.name, questions: both.length,
+      costUsd: summary(b, both).costUsd,
+      comparison: comparison && { ...comparison, tokenShare: Number((comparison.tokens.to / comparison.tokens.from).toFixed(2)),
+        regressions: comparison.regressions.map(text), ungraded: comparison.ungraded.map(text), review: comparison.review.map(text) },
+      inVerdict: side(false), heldOut: side(true) }, null, 2));
+  }
+} else if (step === 'prompt') {
+  if (!values.root || !values.out) throw new Error('Give --root and --out.');
+  const saved = await state();
+  const version = versionOf(saved, values.version);
+  // The text of the page is a function in the script that the dashboard serves.
+  const page = await (await fetch(values.base + '/map-versions.js')).text();
+  const source = page.match(/function refactorPrompt\(root\) \{[\s\S]*?\n\}/)?.[0];
+  if (!source) throw new Error('The page of the dashboard has no refactorPrompt.');
+  const pageText = new Function(source + '\nreturn refactorPrompt;')()(values.root);
+  let { evidence } = await api('POST', `/projects/${values.project}/map-refactor/evidence`, { versionId: version.id });
+  const all = evidence.split('\n\n').filter(part => part.startsWith('- Question: ')).length;
+  if (values.trial) {
+    const texts = values.trial.split(',').map(trialTexts);
+    evidence = evidence.split('\n\n').filter(part => !part.startsWith('- Question: ')
+      || texts.some(set => set.has(part.split('\n')[0].slice('- Question: '.length).trim()))).join('\n\n');
+  }
+  const kept = evidence.split('\n\n').filter(part => part.startsWith('- Question: ')).length;
+  writeFileSync(values.out, pageText + '\n\n' + evidence + '\n');
+  console.log(`saved ${values.out}: ${kept} of ${all} evidence questions, ${(pageText + evidence).length} characters`);
 } else {
-  console.error('Use state, find, noise or verdict. The usage is at the top of this file.');
+  console.error('Use state, find, noise, verdict, sets or prompt. The usage is at the top of this file.');
   process.exit(1);
 }

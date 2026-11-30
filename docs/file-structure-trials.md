@@ -155,3 +155,73 @@ Each commit holds the check and the code together, so git does not show the orde
 ## Running cost of this goal
 
 Model cost of the trials on this page from "Noise" on, as the sessions report it: $6.20 and $6.68 (noise), $3.66 (session questions for bjjgym), $6.14 (control), $11.08 (gcontext-framework), $5.95 (trial 6), $3.62 (trial 7), and about $8 of judge calls that were not measured. About $51 in all. The three refactor subagents (218k, 236k and 257k tokens) and the session that drove the trials are not in this number. The owner lifted the $40 limit at the start of the work.
+
+## Why two refactors were better and two were not (2026-11-30)
+
+This section starts a new goal: make the refactor step reliable on bjjgym. It reads the saved results of trials 2, 5, 6 and 7 again and asks one question: what did the two better refactors change that the two others did not?
+
+The numbers come from the results in the dashboard, saved in `structure-trials/state-reliability-start.json`, and from the four commits. `node test/structure-real-trial.mjs sets --state <file> --version <name>` prints them again. For trial 2 the dashboard holds the second run of both versions, so its token share is 66% here and not the 49% of the first run.
+
+### Where the tokens of a find session go
+
+A find session reads the entry file first, and then each tool result stays in the context of every later turn. So the text of call 2 of a session with 8 calls is paid 7 times. The table splits the tokens of the verdict questions by that rule: the entry files, the other files that the agent read, its searches, and the rest (the fixed part of each turn and the output).
+
+| Trial | Verdict | Tokens | Entry files | Other reads | Searches | Tool calls | Answered with one file after the entry file | Slow questions |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2, guides by task (19 questions) | better | 1,062k to 696k (66%) | 166k to 121k | 287k to 142k | 276k to 147k | 97 to 62 | 3 to 6 | 10 to 2 |
+| 7, one guide per task (17) | better | 1,094k to 732k (67%) | 168k to 137k | 321k to 159k | 319k to 127k | 98 to 67 | 1 to 4 | 8 to 5 |
+| 6, task routing (33 session questions) | not better | 1,373k to 1,451k (106%) | 252k to 302k | 214k to 366k | 466k to 286k | 147 to 142 | 0 to 2 | 11 to 13 |
+| 5, task table on gcontext-framework (36) | not better | 1,406k to 1,460k (104%) | 472k to 767k | 194k to 92k | 383k to 261k | 230 to 210 | 2 to 2 | 29 to 28 |
+
+Trial 7 has all 17 questions in this table. Its verdict counts only the 14 that are graded on both versions (903k to 493k, 55%).
+
+### The changes that helped
+
+**A new short guide for one task, with the parts that were in several files.** Both better refactors wrote such guides, and the two others wrote none. Trial 2 (commit `c1eb65b2`) added `docs/guides/ship-a-change.md` (4.8k characters), `deploy-extraction-code.md` (3.3k), `gym-facts-sources.md` (4.7k) and `smoothcomp-and-competition-data.md` (4.0k). Trial 7 (commit `b9bee725`) added `docs/seo/README.md` (9.1k), `docs/data-v2/cap-fix.md` (10.2k), `docs/plans/README.md` (4.1k) and `docs/seo/city-table-guide.md` (3.8k). Each guide holds the answer itself, not a list of links.
+
+**A line in the entry file that names the task and points at that guide.** After the entry file, the agent then opens one file and stops. Examples from the paths:
+
+| Question | Before | After | The path after |
+| --- | --- | --- | --- |
+| Trial 2: where do the facts on a gym page come from, and does an AI text model write any of it? | 11 calls, 137k tokens | 2 calls, 19k | `CLAUDE.md`, then `docs/guides/gym-facts-sources.md` |
+| Trial 2: Bernat said OK to commit. Can I push to main now? | 6 calls, 45k | 2 calls, 19k | `CLAUDE.md`, then `docs/guides/ship-a-change.md` |
+| Trial 2: what is Smoothcomp used for in the extraction work? | 9 calls, 72k | 3 calls, 21k | `CLAUDE.md`, one search, then the Smoothcomp guide |
+| Trial 7: how do we get the gyms that the city cap left out extracted? | 13 calls, 178k, missed | 3 calls, 24k, found | `CLAUDE.md`, one search, then `docs/data-v2/cap-fix.md` |
+| Trial 7: what are the main pieces of the waves work? | 5 calls, 65k, missed | 2 calls, 21k, found | `CLAUDE.md`, then `docs/seo/README.md` |
+| Trial 7: which plans are open or stopped? | 15 calls, 160k | 2 calls, 19k | `CLAUDE.md`, then `docs/plans/README.md` (still missed: two plans have no state in the old documents) |
+
+**The gain comes from a few questions.** In trial 2, the 5 questions with the largest cut saved 328k tokens, and all 19 together saved 366k. In trial 7 the 5 largest cuts saved 398k, and all 17 together saved 362k, because 7 other questions cost a little more. These questions were missed at the start or took 8 to 15 tool calls, and each one asked about a task whose facts were in 3 or more files. The "Original map" had such questions in the sets of trials 2 and 7: 5 and 3 questions with 8 or more calls, and 5 missed ones in trial 7.
+
+### The changes that cost tokens
+
+**A longer entry file.** Every question reads it, and its text is paid again on every later turn. On gcontext-framework (commit `71495f12`) the task table moved into `AGENTS.md`, which grew from 3,307 to 11,398 bytes. The agent searched less (searches 383k to 261k, other reads 194k to 92k, tool calls 230 to 210), but the entry files went from 472k to 767k tokens, so the total rose to 104%. On bjjgym in trial 6 (commit `f826b4dd`) `CLAUDE.md` grew from 5,453 to 6,780 bytes, which cost about 50k tokens on 33 questions. The better refactors also made it longer (6,196 bytes in trial 2, 6,502 in trial 7), and their held-out questions, which no new guide served, went to 94% and 119% of the tokens.
+
+**A line in the entry file that points at a long file with many topics.** Trial 6 put a task list in `CLAUDE.md` with lines such as "Data pipeline and extraction (city seed and cap, gym extraction and set 1, twins, publication, the runner): `docs/data-v2/ORCHESTRATOR.md`" and one line for each decisions file. The agent followed these lines, read the long file, did not see the fact, and searched after it. Before the refactor a search with the word of the fact went to the small right file at once.
+
+| Question of trial 6 | Before | After | What the new line made the agent read |
+| --- | --- | --- | --- |
+| Which seed parts get an extraction job when a seed is imported? | 4 calls, 39k | 7 calls, 124k | `docs/data-v2/ORCHESTRATOR.md` (21k characters) before the search |
+| Is an answer in the gear finder a hard filter or a preference? | 4 calls, 25k | 5 calls, 79k | `docs/decisions/gear-finder.md` (61k characters read) before the right file of 8k |
+| Can the data factory write fields of a claimed gym? | 5 calls, 34k | 5 calls, 72k | `docs/decisions/claims-and-owners.md` (24k) first |
+
+On the 33 questions the searches fell from 466k to 286k tokens, and the other reads rose from 214k to 366k. The agent changed a cheap search for an expensive read.
+
+**More text in a file that many questions read.** Trial 6 added a task table to `ORCHESTRATOR.md` (18,090 to 20,203 bytes) and a topic index to the decision log. Trial 2 made `docs/decisions/city-pages.md` longer (30,585 to 33,453 bytes), and that file was then read in full for 2 questions that had read a part of it before.
+
+### The changes that made no difference to the cost
+
+**One home for a fact.** It works as designed: in trial 6 all 4 session questions that were found in another file are found in the reference file after it, and on gcontext-framework 8 questions made the same step. The agent needed as many tool calls as before. So one home matters when the other file holds an old or different value, not as a way to make the search shorter.
+
+**Better routing for a question about one small fact.** A question such as "In the city table, what makes a gym count in the dupes column?" has a word that a search finds at once. The 33 session questions of trial 6 needed 4.5 tool calls on average at the start, and none more than 7. There was nothing large to win, and each added line was a cost.
+
+### What follows for the refactor prompt
+
+1. Work on the missed questions and the slowest questions first. Put them first in the evidence.
+2. Fix such a question with one short guide for its task, which holds the answer and has the words of the task in its name. A list of links, or one more index, is not such a guide.
+3. Do not make an entry file longer. A line for a new guide takes the place of a line that the guide covers. The evidence gives the size of the entry files.
+4. Do not point from an entry file at a long file with many topics.
+5. Leave a question alone when it was found with few tool calls, and leave its files in place.
+6. Move text with its own words. The old prompt asked to "rewrite them as one coherent explanation", and a fact in new words can change, and code can no longer check it (learning 18).
+7. Name missing content, and do not invent it (learning 26). The old prompt did not say this. The trial 7 agent did it because its brief said so.
+
+The old prompt also asked to "design the file tree you would choose if you were writing the guidance today". No trial showed a gain from a new tree, and the control showed that even a tree with no working link costs only 30% more. So the new prompt asks for a small number of guides, not for a new tree.
