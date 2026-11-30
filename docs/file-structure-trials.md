@@ -39,3 +39,7 @@ The verdict rule now uses these numbers (`NOISE` in [structure-verdict.mjs](../s
 A mistake in this trial: the second run on "Guides by task" had no question filter, so it also ran the 25 questions of trial 1 on that version, for about $1.80. Those results are in the dashboard. The verdict of that pair in the dashboard now mixes both question sets (27 to 26 passed of 33), and the misses of the trial 1 questions are facts that these versions do not hold.
 
 Cost: $6.20 for the second runs of the 29 questions (with the mistake), $6.68 for the two runs of the 49 questions, about $5 for the judge calls (not measured).
+
+### A grading fix found in this trial: the judge did not see the quoted line
+
+When a file is long, the judge gets a cut of it around the quote of the agent. The cut took 80 lines before the quoted line and then kept the first 12,000 characters. In a file with long lines the quoted line was past that limit. Example in the files: on "Original map" the agent cited `docs/decisions/city-pages.md` (30,580 characters) for the Visitor friendly score. The quoted line was 16,835 characters after the start of the cut, so the judge said "the quoted scoring sentence does not appear in the cited excerpt". The cut now grows from the quoted line to both sides (`quoteExcerpt` in [map-find.mjs](../src/ui/map-find.mjs), failure 33 of the E2E check, written before the fix).

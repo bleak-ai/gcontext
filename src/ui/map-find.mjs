@@ -48,6 +48,8 @@ export function gradeFinding(question, finding, snapshot) {
 // What the judge reads: the files that the agent read, the cited file first. A point is often in another file
 // that the agent read on its way, such as the entry file. A file the agent did not read is never shown.
 // A long file is cut to the lines around the quote (the cited file) or to its start (the other files).
+// The cut grows from the quoted line to both sides until it is full, so the quoted line is always in it,
+// also when the lines are long.
 const FILE_CHARS = 12000;
 const CONTEXT_CHARS = 40000;
 const AROUND_LINES = 80;
@@ -59,7 +61,18 @@ export function quoteExcerpt(text, quote) {
   let at = lines.findIndex(line => plain(line).includes(first));
   if (at < 0) at = lines.findIndex(line => plain(line).length >= 12 && first.includes(plain(line)));
   if (at < 0) return text.slice(0, FILE_CHARS);
-  return lines.slice(Math.max(0, at - AROUND_LINES), at + AROUND_LINES + 1).join('\n').slice(0, FILE_CHARS);
+  let from = at;
+  let to = at;
+  let size = lines[at].length;
+  while (to - from < 2 * AROUND_LINES && (from > 0 || to < lines.length - 1)) {
+    // Take the next line after the cut, then the next line before it, while they fit.
+    const after = to < lines.length - 1 && to - at <= at - from ? to + 1 : null;
+    const next = after ?? (from > 0 ? from - 1 : to < lines.length - 1 ? to + 1 : null);
+    if (next == null || size + lines[next].length + 1 > FILE_CHARS) break;
+    size += lines[next].length + 1;
+    if (next > to) to = next; else from = next;
+  }
+  return lines.slice(from, to + 1).join('\n').slice(0, FILE_CHARS);
 }
 
 export function judgeContext(snapshot, source, quote, readPaths) {

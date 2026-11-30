@@ -35,6 +35,9 @@
 // 25. A cited old value (the judge says outdated) needs a review instead of counting as missed.
 // 26. A question that needs a review is counted in the verdict, or is not shown.
 // 27. Grading a saved result again runs a new agent session, changes its path, or changes a result that code grades.
+// 33. The cited file has long lines, and the text for the judge is cut before the line that the agent quoted,
+//     so the judge does not see the cited text and fails a right answer. Seen on bjjgym: in a decision log of
+//     30,580 characters the quoted line was 16,835 characters after the start of the cut, which keeps 12,000.
 // The noise of the agent (two runs of the same version differ, docs/file-structure-trials.md, "Noise"):
 // 28. A version that changes nothing an agent reads gets "better".
 // 29. A token cut that is inside the measured noise of the tokens counts as better, so two runs of the same
@@ -294,7 +297,11 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   move('docs/r1.md', 'docs/release.md');
   edit('CLAUDE.md', [...startEntry, '- [Helper port](docs/helper.md)'].join('\n') + '\n');
   for (const [file, text] of Object.entries(startFiles)) edit(file, text);
-  edit('docs/helper.md', 'The helper port is 47800 and the ports after it.\n');
+  // The helper guide becomes a log with long lines, and the new text is far down in it (failure 33).
+  const longLine = n => 'Decision ' + n + ': ' + 'a long row of an old decision about the helper. '.repeat(8);
+  const helperLog = [...Array.from({ length: 90 }, (_, i) => longLine(i + 1)), 'The helper port is 47800 and the ports after it.',
+    ...Array.from({ length: 90 }, (_, i) => longLine(i + 91))].join('\n') + '\n';
+  edit('docs/helper.md', helperLog);
   edit('docs/misc/notes-nov.md', 'Sessions stay for 30 days. OUTDATED\n');
   edit('docs/limits.md', 'BADJUDGE: a capture stops after 90 seconds.\n' + filler + '\n');
   edit('docs/deploy/upload.md', 'Ask the owner.\n');
@@ -317,7 +324,9 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
     'A judge call only for a real quote with no reference left: not for a found quote or an empty finding (failures 15, 16)');
   const helperCall = judged.find(call => call.question === 'Which port does the helper use?');
   assert.equal(helperCall.given.source, 'docs/helper.md');
-  assert.ok(helperCall.given.excerpt.includes('The helper port is 47800'), 'The judge sees the text around the quote (failure 21)');
+  assert.ok(helperCall.given.excerpt.includes('The helper port is 47800'), 'The judge sees the text around the quote, also in a file with long lines (failures 21, 33)');
+  assert.ok(helperCall.given.excerpt.includes('Decision 90:') && helperCall.given.excerpt.includes('Decision 91:'), 'The text before and after the quote is there (failure 33)');
+  assert.ok(helperCall.given.excerpt.length < helperLog.length, 'A long file is still cut');
   assert.deepEqual(helperCall.reference.points, ['47800'], 'The judge checks the reference points');
   assert.equal(reworded['Which port does the helper use?'].judge.valid, true);
   assert.equal(reworded['What is the capture timeout?'].judge.valid, false, 'A verdict that cannot be used is kept as not usable (failure 18)');
