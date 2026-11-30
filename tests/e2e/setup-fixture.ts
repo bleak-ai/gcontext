@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { onTempCleanup } from "./tmp-run.mjs";
+import { markFailed, onTempCleanup, stopProcessGroups } from "./tmp-run.mjs";
 // @ts-expect-error The shared launcher is plain Node and also runs before TypeScript.
 import { sandbox } from "./setup-sandbox.mjs";
 export const repo = fileURLToPath(new URL("../../", import.meta.url));
@@ -17,15 +17,10 @@ export function legacyProject(project: string, env: NodeJS.ProcessEnv, options: 
     JSON.stringify({ project, load: true, ...options }), resources], { cwd: project, env, encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
 }
-onTempCleanup(() => {
-  for (const file of watchers) {
-    if (!existsSync(file)) continue;
-    for (const pid of readFileSync(file, "utf8").trim().split("\n").map(Number)) {
-      if (!Number.isSafeInteger(pid) || pid <= 1) continue;
-      try { process.kill(pid, "SIGTERM"); } catch { /* already stopped */ }
-    }
-  }
-});
+const watcherPids = (file: string) => existsSync(file)
+  ? readFileSync(file, "utf8").trim().split("\n").map(Number).filter(pid => Number.isSafeInteger(pid) && pid > 1)
+  : [];
+onTempCleanup(() => watchers.flatMap(watcherPids));
 export function fixture() {
   const { root, env, bin } = sandbox() as { root: string; env: Record<string, string>; bin: string };
   watchers.push(join(env.HOME!, "proof-watchers"));
@@ -122,18 +117,19 @@ export async function proof(
     });
     rows.push("", "Result: passed.");
   } catch (e) {
+    markFailed();
     rows.push("", "Result: failed. " + String(e).split("\n")[0]);
     throw e;
   } finally {
-    for (const file of watchers.splice(0)) {
+    for (const file of watchers) {
       if (!existsSync(file)) continue;
-      const pids = readFileSync(file, "utf8").trim().split("\n").map(Number);
+      const pids = watcherPids(file);
       const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-      for (const pid of pids) if (alive(pid)) process.kill(pid, "SIGTERM");
-      for (const end = Date.now() + 5000; pids.some(alive) && Date.now() < end;) await new Promise(resolve => setTimeout(resolve, 50));
+      await stopProcessGroups(pids);
       assert(!pids.some(alive), "A fixture worker is still running");
       rows.push("Fixture workers stopped: " + pids.join(", ") + ".");
     }
+    watchers.length = 0;
     writeFileSync(join(repo, "tests/e2e/artifacts/" + (standalone ? "" : "setup-") + name + ".md"), rows.join("\n") + "\n");
   }
 }

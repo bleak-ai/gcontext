@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of the gate of each handbook (the viewer review, item 5)
 // and of the lock with a dead process.
 //
@@ -294,4 +294,4 @@ ${events.map((event) => `- ${new Date(event.at).toISOString().slice(11, 23)} ${e
 mkdirSync(join(repo, "tests/e2e/artifacts"), { recursive: true });
 writeFileSync(join(repo, "tests/e2e/artifacts/handbook-gate.md"), artifact);
 console.log(`\n${failed ? `${failed} checks failed` : "All checks pass"}. Artifact: tests/e2e/artifacts/handbook-gate.md`);
-process.exit(failed ? 1 : 0);
+await exitTempRun(failed ? 1 : 0);

@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of the Phoenix exporter (src/gateway/otlp.ts): the spans
 // of each capture go to GCONTEXT_OTLP_URL as OTLP protobuf, with the OpenInference names.
 //
@@ -449,4 +449,4 @@ ${failed ? `${failed} of ${lines.length} checks failed.` : `All ${lines.length} 
 write(join(repo, "tests/e2e/artifacts/otlp.md"), artifact);
 console.log(failed ? `\n${failed} of ${lines.length} checks failed` : `\nall ${lines.length} checks pass`);
 // The embedding server of the proposal keeps its pipes open.
-process.exit(failed ? 1 : 0);
+await exitTempRun(failed ? 1 : 0);

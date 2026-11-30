@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of Ask on the Handbook tab: the words of the owner
 // become a request, a session in Sessions, and its capture makes one model call that writes the operations. Accept
 // writes the file and the fact index as for any proposal.
@@ -264,4 +264,4 @@ ${written}\`\`\`
 mkdirSync(join(repo, "tests/e2e/artifacts"), { recursive: true });
 writeFileSync(join(repo, "tests/e2e/artifacts/ask-request.md"), artifact);
 console.log(`\n${failed ? `${failed} checks failed` : "All checks pass"}. Artifact: tests/e2e/artifacts/ask-request.md`);
-process.exit(failed ? 1 : 0);
+await exitTempRun(failed ? 1 : 0);

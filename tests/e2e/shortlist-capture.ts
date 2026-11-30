@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of the shortlist capture. It runs the real command with the Jev stub and the stub model runner.
 //
 // The ways it can fail, written before the code. Each one is a check below.
@@ -492,6 +492,6 @@ const artifact = ["# The shortlist capture proof", "", `Run: ${new Date().toISOS
   ...steps.filter(step => !["init", "build"].includes(step.title)).flatMap(step => [`### ${step.run}: ${step.command} (exit ${step.code})`, "", fence(`${step.stdout}${step.stderr ? `\n${step.stderr}` : ""}`), ""]),
 ].join("\n");
 mkdirSync(dirname(ARTIFACT), { recursive: true });
-writeFileSync(ARTIFACT, `${artifact}\n`);
+writeFileSync(ARTIFACT, `${artifact.replaceAll(ROOT, "<run>")}\n`);
 process.stdout.write(`${checks.length - failed.length} of ${checks.length} checks pass. Artifact: ${relative(REPO, ARTIFACT)}. Run folder: ${ROOT}\n`);
-process.exit(failed.length ? 1 : 0);
+await exitTempRun(failed.length ? 1 : 0);

@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 export function sandbox() {
   const root = makeTempRun("gcontext-proof-");
   const env = {
+    ...(process.env.GCONTEXT_E2E_KEEP === "1" && { GCONTEXT_E2E_KEEP: "1" }),
     GCONTEXT_PROOF_BIN_ROOT: root,
     GIT_CONFIG_NOSYSTEM:"1",
     GIT_CONFIG_GLOBAL:join(root,"git-config"),

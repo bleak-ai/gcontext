@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of the review marks: Good and Bad marks on a
 // proposal, the Accept panel, and a trimmed Accept through the viewer action, the guided queue, and the command.
 // Three test handbooks with fixed proposals in a temporary data folder. No model call: the review-prompt read shows
@@ -441,4 +441,4 @@ ${cliOutput.trim()}
 mkdirSync(join(repo, "tests/e2e/artifacts"), { recursive: true });
 writeFileSync(join(repo, "tests/e2e/artifacts/review-marks.md"), artifact);
 console.log(`\n${failed ? `${failed} checks failed` : "All checks pass"}. Artifact: tests/e2e/artifacts/review-marks.md`);
-process.exit(failed ? 1 : 0);
+await exitTempRun(failed ? 1 : 0);

@@ -14,4 +14,4 @@
 
 Some files draw old screens that the app does not open now: the list screens of `app.tsx`, `records.tsx`, `rules-tab.tsx`, `texts-page.tsx`, `guided-queue.tsx`, and the Why column of `review-loop.tsx` (`WhyColumn`). A change there does not show. The address keys keep old names: the Agents page is `mode=connection`.
 
-`npx tsx tests/e2e/viewer-look.ts` starts the viewer on sample data in a temporary folder, with the stub runner. It is for a person to look, not a proof. Which proof goes with which change is in [development/checks/](../../development/checks/index.md).
+`node --import tsx tests/e2e/viewer-look.ts` starts the viewer on sample data in a temporary folder, with the stub runner. It is for a person to look, not a proof. Which proof goes with which change is in [development/checks/](../../development/checks/index.md).

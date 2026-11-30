@@ -6,6 +6,8 @@ A proof runs the real command in a temporary data folder, with stub or replay an
 
 Do not run two proofs at the same time. Most of them open ports on 127.0.0.1, or use uv, the local embedding model, and the shared cache in `tests/e2e/runs/cache/`.
 
+A passing E2E run removes its temporary folders. Set `GCONTEXT_E2E_KEEP=1` to keep them. A failure, SIGINT or SIGTERM keeps the folders and prints each path to stderr. A proof that reports a failed check and still exits with code 0 calls `markFailed()`. A benchmark run directly keeps its answers by default. When an E2E starts a benchmark, the parent owns its folders until the proof ends.
+
 In this folder:
 
 - [proofs/](proofs/index.md): which proof to run for which change. Read it first

@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of the repair of the operations with no file (gtasks, 2026-11-11). A real capture made a proposal in two
 // groups, and in group 02 the model wrote two adds and two updates with a fact id but no "file". The code joined a path
 // with undefined, and the viewer showed "14 changes could not be written" with the raw JSON of the answer.
@@ -181,4 +181,4 @@ diff --git${decisionsDiff.trimEnd()}
 mkdirSync(join(repo, "tests/e2e/artifacts"), { recursive: true });
 writeFileSync(join(repo, "tests/e2e/artifacts/proposal-repair.md"), artifact);
 console.log(`\n${failed ? `${failed} checks failed` : "All checks pass"}. Artifact: tests/e2e/artifacts/proposal-repair.md`);
-process.exit(failed ? 1 : 0);
+await exitTempRun(failed ? 1 : 0);

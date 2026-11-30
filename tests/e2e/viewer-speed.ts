@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of the viewer speed work: the quick read-only actions run in the server process, and the session rows of an
 // unchanged record come from a cache under the state folder of the handbook. The checks are the failure list, written
 // before the code. A generated handbook with many large Claude Code records, a temporary data folder, and the stub
@@ -228,4 +228,4 @@ const lines = ["# Viewer speed proof", "", "Repeat:", "", "```text", "npm run e2
 mkdirSync(join(repo, "tests/e2e/artifacts"), { recursive: true });
 writeFileSync(join(repo, "tests/e2e/artifacts/viewer-speed.md"), lines.join("\n"));
 process.stdout.write(`${passed} of ${checks.length} checks pass. Artifact: tests/e2e/artifacts/viewer-speed.md\n`);
-process.exit(passed === checks.length ? 0 : 1);
+await exitTempRun(passed === checks.length ? 0 : 1);

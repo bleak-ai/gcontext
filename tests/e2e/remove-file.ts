@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of remove_file: a proposal can remove a whole file, also a
 // guide (index.md), and an update with no fact id and empty new text removes the text of its span, such as the line of
 // a guide that links to the removed file.
@@ -341,4 +341,4 @@ ${secondOps.map((item: any) => `- \`${JSON.stringify({ op: item.op, ...(item.fil
 mkdirSync(join(repo, "tests/e2e/artifacts"), { recursive: true });
 writeFileSync(join(repo, "tests/e2e/artifacts/remove-file.md"), artifact);
 console.log(`\n${failed ? `${failed} checks failed` : "All checks pass"}. Artifact: tests/e2e/artifacts/remove-file.md`);
-process.exit(failed ? 1 : 0);
+await exitTempRun(failed ? 1 : 0);

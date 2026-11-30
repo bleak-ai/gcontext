@@ -13,64 +13,123 @@ function inside(folder, parent) {
   return path !== "" && path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 }
 
-function stopDescendants() {
-  const result = spawnSync("/bin/ps", ["-ax", "-o", "pid=,ppid="], { encoding: "utf8" });
-  if (result.status !== 0) return;
-  const children = new Map();
-  for (const line of result.stdout.split("\n")) {
-    const [pidText, parentText] = line.trim().split(/\s+/);
-    const pid = Number(pidText), parent = Number(parentText);
-    if (!pid || !parent) continue;
-    const row = children.get(parent) ?? [];
-    row.push(pid);
-    children.set(parent, row);
-  }
-  const descendants = [], pending = [process.pid];
-  for (const parent of pending) for (const pid of children.get(parent) ?? []) {
-    descendants.push(pid);
-    pending.push(pid);
-  }
-  for (const pid of descendants.reverse()) {
-    try { process.kill(pid, "SIGTERM"); } catch { /* already stopped */ }
-  }
-  if (descendants.length) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-  for (const pid of descendants) {
-    try { process.kill(pid, 0); process.kill(pid, "SIGKILL"); } catch { /* stopped */ }
-  }
+export function markFailed() {
+  failed = true;
 }
 
-function finish(code, signal = false) {
+const waitBuffer = new Int32Array(new SharedArrayBuffer(4));
+
+function signalTarget(pid, signal) {
+  try { process.kill(pid, signal); return true; }
+  catch (error) { if (error.code === "ESRCH") return false; throw error; }
+}
+
+function childPids() {
+  const pids = new Set();
+  for (const collect of cleanup) {
+    for (const pid of collect()) {
+      if (Number.isSafeInteger(pid) && pid > 1 && pid !== process.pid) pids.add(pid);
+    }
+  }
+  const ps = spawnSync("/bin/ps", ["-ax", "-o", "pid=,ppid="], { encoding: "utf8" });
+  if (ps.status !== 0) throw new Error(`/bin/ps failed: ${ps.error?.message || ps.stderr || ps.status}`);
+  const children = new Map();
+  for (const line of ps.stdout.trim().split("\n")) {
+    const [pid, parent] = line.trim().split(/\s+/).map(Number);
+    if (pid === ps.pid) continue;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(pid);
+  }
+  for (const pid of children.get(process.pid) ?? []) pids.add(pid);
+  for (const parent of pids) {
+    for (const pid of children.get(parent) ?? []) pids.add(pid);
+  }
+  return [...pids];
+}
+
+function* stopping(pids) {
+  if (pids.some(pid => !Number.isSafeInteger(pid) || pid <= 1 || pid === process.pid)) {
+    throw new Error("Invalid child PID");
+  }
+  // A detached leader has a process group with its PID. Ordinary children
+  // have no such group, so also signal and check their individual PIDs.
+  let live = [...pids].reverse().flatMap(pid => [-pid, pid]);
+  for (const [signal, milliseconds] of [["SIGTERM", 1000], ["SIGKILL", 1000]]) {
+    live = live.filter(pid => signalTarget(pid, signal));
+    const until = Date.now() + milliseconds;
+    while (live.length && Date.now() < until) {
+      yield;
+      live = live.filter(pid => signalTarget(pid, 0));
+    }
+  }
+  if (live.length) throw new Error(`child processes still present: ${live.join(", ")}`);
+}
+
+export async function stopProcessGroups(pids) {
+  for (const _ of stopping(pids)) await new Promise(done => setTimeout(done, 25));
+}
+
+function warnAndKeep(error) {
+  markFailed();
+  console.error(`Warning: E2E cleanup kept the folders: ${error.message}`);
+}
+
+function finishFolders(code) {
   if (finished) return;
   finished = true;
-  for (const stop of cleanup.toReversed()) stop();
-  stopDescendants();
-  const keep = process.env.GCONTEXT_E2E_KEEP === "1" || (!signal && (failed || code !== 0));
   for (const run of runs.toReversed()) {
-    if (!existsSync(run.path)) continue;
-    if (keep) {
-      process.stderr.write(`kept: ${run.path}\n`);
-      continue;
+    try {
+      if (run.keep || process.env.GCONTEXT_E2E_KEEP === "1" || failed || code !== 0) {
+        console.error(`kept: ${run.path}`);
+        continue;
+      }
+      if (!existsSync(run.path)) continue;
+      const actual = realpathSync(run.path);
+      if (actual !== run.path || !inside(actual, run.tmp) || !basename(actual).startsWith(run.prefix)) {
+        throw new Error("unsafe E2E temp folder");
+      }
+      rmSync(run.path, { recursive: true, force: true, maxRetries: 3 });
+    } catch (error) {
+      console.error(`Could not remove ${run.path}: ${error.message}`);
     }
-    const actual = realpathSync(run.path);
-    if (!inside(actual, run.tmp) || basename(run.path).startsWith(run.prefix) === false) {
-      throw new Error(`Refused to remove unsafe E2E temp folder: ${run.path}`);
-    }
-    rmSync(run.path, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
-function handleSignal(signal) {
-  finish(0, true);
+let pending;
+function finish(code) {
+  return pending ??= (async () => {
+    try { await stopProcessGroups(childPids()); }
+    catch (error) { warnAndKeep(error); }
+    finishFolders(code);
+  })();
+}
+
+export async function exitTempRun(code) {
+  await finish(code);
+  process.exit(code);
+}
+
+async function handleSignal(signal) {
+  markFailed();
+  await finish(1);
   process.removeAllListeners(signal);
   process.kill(process.pid, signal);
 }
 
-process.on("uncaughtExceptionMonitor", () => { failed = true; });
-process.on("exit", code => finish(code));
+process.on("uncaughtExceptionMonitor", markFailed);
+process.once("beforeExit", code => { void finish(code); });
+process.once("exit", code => {
+  // Explicit process.exit and uncaught errors can skip beforeExit.
+  if (finished) return;
+  try {
+    for (const _ of stopping(childPids())) Atomics.wait(waitBuffer, 0, 0, 25);
+  } catch (error) { warnAndKeep(error); }
+  finishFolders(code);
+});
 process.on("SIGINT", () => handleSignal("SIGINT"));
 process.on("SIGTERM", () => handleSignal("SIGTERM"));
 
-export function makeTempRun(prefix) {
+export function makeTempRun(prefix, { keep = false } = {}) {
   if (!prefix.startsWith("gcontext-") || !prefix.endsWith("-") || basename(prefix) !== prefix) {
     throw new Error(`Invalid E2E temp prefix: ${prefix}`);
   }
@@ -84,12 +143,12 @@ export function makeTempRun(prefix) {
   if (!inside(path, tmp) || !basename(path).startsWith(prefix)) {
     throw new Error(`Unsafe E2E temp folder: ${path}`);
   }
-  runs.push({ path, prefix, tmp });
+  runs.push({ path, prefix, tmp, keep });
   return path;
 }
 
-export function onTempCleanup(stop) {
-  cleanup.push(stop);
+export function onTempCleanup(collectPids) {
+  cleanup.push(collectPids);
 }
 
 // A child benchmark can leave files for its caller to read. KEEP applies only

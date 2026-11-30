@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of the steps capture: the capture of the Tides
 // session of the quickstart, through the real gcontext command (node bin/gcontext.js capture and accept), which calls
 // captureSession and acceptCapture of src/gateway/capture-flow.ts, the same functions as the Capture and Accept
@@ -229,4 +229,4 @@ const artifact = [
 mkdirSync(dirname(ARTIFACT), { recursive: true });
 writeFileSync(ARTIFACT, `${artifact}\n`);
 process.stdout.write(`${checks.length - failed.length} of ${checks.length} checks pass. Artifact: ${relative(REPO, ARTIFACT)}. Run folder: ${ROOT}\n`);
-process.exit(failed.length ? 1 : 0);
+await exitTempRun(failed.length ? 1 : 0);

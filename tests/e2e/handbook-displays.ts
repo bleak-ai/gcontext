@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of the displays of the Handbook page. Two fixture
 // handbooks in a temporary data folder, the workspace route of the viewer on a free port, and the display code of the
 // viewer loaded through its own Vite config. No browser, no model call, no network call outside 127.0.0.1.
@@ -195,4 +195,4 @@ const lines = ["# Handbook displays proof", "", "Repeat:", "", "```text", "npm r
 mkdirSync(join(repo, "tests/e2e/artifacts"), { recursive: true });
 writeFileSync(join(repo, "tests/e2e/artifacts/handbook-displays.md"), lines.join("\n"));
 process.stdout.write(`${passed} of ${checks.length} checks pass. Artifact: tests/e2e/artifacts/handbook-displays.md\n`);
-process.exit(passed === checks.length ? 0 : 1);
+await exitTempRun(passed === checks.length ? 0 : 1);

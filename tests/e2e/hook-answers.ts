@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun, markFailed } from "./tmp-run.mjs";
 // The answers of the addresses of a Claude Code agent of gcontext connect, as the live projects gtasks and gymsite call
 // them every day ("a hook call with the old body of gtasks gives the
 // same answer as before the move"). The calls are the curl lines that gcontext connect writes into
@@ -82,10 +82,11 @@ form.set("record", new Blob([record]), `${S1}.jsonl`);
 const encoded = new Response(form);
 await call("Stop record", "POST", `/records/${name}/${agent}`, Buffer.from(await encoded.arrayBuffer()), { "content-type": encoded.headers.get("content-type")! });
 const kept = readFileSync(join(data, name, "records/projects", project.replace(/[^a-zA-Z0-9]/g, "-"), `${S1}.jsonl`), "utf8");
+if (kept !== record) markFailed();
 answers.push({ call: "the record on the server", status: 0, type: "", body: kept === record ? "the same bytes as the record" : `other bytes: ${kept.slice(0, 200)}` });
 
 server.close();
 write(out, `${JSON.stringify(answers, null, 2)}\n`);
 console.log(`${answers.length} answers in ${out}. Run files: ${run}`);
 // The seen log keeps a timer; the process ends here.
-process.exit(0);
+await exitTempRun(0);

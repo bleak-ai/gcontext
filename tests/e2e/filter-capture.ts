@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of the filter capture (src/gateway/steps/filter.ts):
 // "capture": "filter" in settings.json runs the Jev filter on the session, then the two-call capture on what it kept.
 // The captures run through the real gcontext command (node bin/gcontext.js capture), as in steps-capture.ts; the request
@@ -340,4 +340,4 @@ const artifact = [
 mkdirSync(dirname(ARTIFACT), { recursive: true });
 writeFileSync(ARTIFACT, `${artifact}\n`);
 process.stdout.write(`${checks.length - failed.length} of ${checks.length} checks pass. Artifact: ${relative(REPO, ARTIFACT)}. Run folder: ${ROOT}\n`);
-process.exit(failed.length ? 1 : 0);
+await exitTempRun(failed.length ? 1 : 0);

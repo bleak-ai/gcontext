@@ -16,6 +16,7 @@
 // command gets an empty answers folder, so a model call there fails with the missing-answer error. The preanalyse steps
 // run in replay only when tests/e2e/answers/ holds a recorded answer of a preanalyse call.
 import "./on-path.js";
+import { markFailed } from "./tmp-run.mjs";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -577,6 +578,7 @@ function record(): number {
   }
   process.stdout.write(`Recording: claude -p answers each call, and ${relative(REPO, ANSWERS)}/ keeps each answer. These are model calls.\n`);
   const live = flow("record");
+  if (!ok(live)) markFailed();
   writeFileSync(join(live.paths.run, "quickstart.md"), artifact(live, "The quickstart proof (the recording run)", "record"));
   report(live);
   process.stdout.write(`${answerFiles().length} answers recorded. Now the replay of them, in a new run folder.\n\n`);

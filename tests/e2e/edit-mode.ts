@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // The proof of direct changes ("no edit mode, direct changes"): an agent
 // with the switch Change files on changes the handbook files at once through the write tools of its MCP door, each
 // change has a record with the files before and after, and Undo of one change puts it back.
@@ -540,4 +540,4 @@ ${transcript.join("\n").replaceAll(run, "<run>")}
 mkdirSync(join(repo, "tests/e2e/artifacts"), { recursive: true });
 writeFileSync(join(repo, "tests/e2e/artifacts/edit-mode.md"), artifact);
 console.log(`\n${failed ? `${failed} checks failed` : "All checks pass"}. Artifact: tests/e2e/artifacts/edit-mode.md`);
-process.exit(failed ? 1 : 0);
+await exitTempRun(failed ? 1 : 0);

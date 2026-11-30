@@ -1,4 +1,4 @@
-import { makeTempRun } from "./tmp-run.mjs";
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 import { tmpdir } from "node:os";
 // The proof of the first fact index: the first build is a step
 // that the person starts, a capture waits for it, a file with no fact is fine, and each group that passes is saved, so a
@@ -293,4 +293,4 @@ const artifact = [
 ].join("\n");
 writeFileSync(join(repo, "tests/e2e/artifacts/first-index.md"), artifact);
 console.log(`\n${failed ? `${failed} checks failed` : "Every check passed"}. Artifact: tests/e2e/artifacts/first-index.md`);
-process.exit(failed || missing.length ? 1 : 0);
+await exitTempRun(failed || missing.length ? 1 : 0);
