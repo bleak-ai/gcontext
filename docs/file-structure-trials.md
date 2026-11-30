@@ -139,6 +139,18 @@ This is the trial that step 2 of the goal asks for: the questions do not come fr
 - What it taught: questions from a newer version are the one source that fails at the start, because their answers ask for facts brought together or corrected later. The method then shows what a refactor fixes and what only new content can fix.
 - Cost: $2.00 for the start run and $1.62 for the run after. The subagent used 257k tokens.
 
+## The grading changes of this goal, and their checks
+
+Three changes touched the grading or the verdict. For each one, the failure list and the case went into [e2e-file-structure.test.mjs](../test/e2e-file-structure.test.mjs) first, the check ran and failed, and then the code changed. No other change to the grading, the judge or the verdict rule was made.
+
+| Change | Failures in the E2E check | How the check failed before the code | Code | Commit |
+| --- | --- | --- | --- | --- |
+| The noise in the verdict rule (tokens at most 68%) | 28 to 32 | "The verdict shows the noise it used (failure 31)": the verdict had no `noise` | `NOISE` and `CHEAPER` in `structure-verdict.mjs` | `b944e5b` |
+| The judge text keeps the quoted line | 33 | The helper port question was "missed", expected "found (judged)": the cut of a file with long lines ended before the quoted line | `quoteExcerpt` in `map-find.mjs` | `5305e83` |
+| The line of missed or slow questions | 34 to 39 | `problems` was undefined in the verdict | `problems` and `heldOutProblems` in `structure-verdict.mjs` | `ad4a40c` |
+
+Each commit holds the check and the code together, so git does not show the order. The order is in the log of the session that did the work. No change turned a result into "better": the token rule became stricter, the judge fix did not change the grade of any saved result of trial 2, and the new line decides nothing.
+
 ## Running cost of this goal
 
 Model cost of the trials on this page from "Noise" on, as the sessions report it: $6.20 and $6.68 (noise), $3.66 (session questions for bjjgym), $6.14 (control), $11.08 (gcontext-framework), $5.95 (trial 6), $3.62 (trial 7), and about $8 of judge calls that were not measured. About $51 in all. The three refactor subagents (218k, 236k and 257k tokens) and the session that drove the trials are not in this number. The owner lifted the $40 limit at the start of the work.
