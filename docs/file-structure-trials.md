@@ -68,3 +68,28 @@ When a file is long, the judge gets a cut of it around the quote of the agent. T
 
 - What it taught: the verdict is right, but the signal is small. A structure with no working link and no file name with meaning still lets the agent find all 78 answers by search, for 30% more tokens. The token noise is up to 16%, and the held-out questions alone do not show the damage (104% and 92%). So the method can show a large loss or gain in tokens, and it cannot show a failure to find.
 - Cost: $6.14.
+
+## Trial 5: the full flow on gcontext-framework (2026-11-30)
+
+- Project: gcontext-framework had uncommitted work on `main`, so the trial did not touch its folder. It ran in a git worktree, `/Users/bsampera/Documents/bleak-dev/gcontext-framework-trial`, on the new branch `trial/context-health-flow` made from commit `0dfa8632` (a clean tree). The worktree is its own project in the dashboard (`gcontext-framework-trial-c10df9`). The questions used the report of the real project (`--report`).
+- Step 1, the version: "Start (main 0dfa8632)", 495 context files, 3 entry files (`CLAUDE.md`, `docs/product/vision.md`, `AGENTS.md`).
+- Step 1b, the questions: 25 usable questions of a generator run (`2026-11-30T00-31-11-632Z`, $1.92, no set problems) and 29 from the 30 files that the most sessions read (`2026-11-30T00-31-13-671Z`, $0.83). 54 in all, 18 held out.
+- Steps 2 and 3, the start: 54 of 54 passed (26 found, 28 found in another file), 0 missed. 2.14M tokens and 352 tool calls. 46 questions took more than 4 tool calls. The session questions point at decision records in `dev/history/`, and the agent cited the current guide in `docs/` for 25 of the 29. That is two homes for a fact, by the design of the project.
+- Step 4, the refactor: a Fable subagent got the refactor prompt of the dashboard with the evidence of 34 questions. I approved its plan in advance. One commit, `71495f12`, 28 Markdown files: the task table moved from `docs/index.md` into `AGENTS.md` with 13 new rows, 10 results that a history record and a guide both held now live only in the guide (the record links to it), `others.md` became `other-jobs.md`, and 2 guides got links to product files. No code changed.
+- Step 5: saved through the API as "Task table and one home (trial)".
+- Step 6, the verdict: not better. Both versions pass 36 of 36, held out 18 of 18. Tokens 1.41M to 1.46M (104%), tool calls 230 to 210. On the held-out questions the tokens went from 0.74M to 0.88M (120%), tool calls 122 to 126. No question got worse in the grading. 8 questions went from "found in another file" to "found", which is the one home at work, but it did not make the search shorter.
+- Limits of this trial: the subagent read the reference quotes of the 36 questions of the verdict in the saved state file, to keep the exact words when it moved text. It did not read the held-out ones. So the main line could be biased toward these questions, and it still shows no gain. The larger `AGENTS.md` is read at the start of each session, which costs tokens on every question. The checks of the project (`npm run e2e:public`) did not run, because the worktree has no `node_modules`.
+- What it taught: the flow works end to end on a second project, with a project copy when the tree is not clean. The learnings of bjjgym hold: every question passes at the start and after, so only tokens can decide, and a refactor of 28 files with a larger entry file moves the tokens less than the noise. A fact with two homes shows as "found in another file", not as a failure.
+- Cost: $2.75 for the questions and $8.33 for the three find runs. The refactor subagent used 218k tokens.
+
+## Running cost of this goal
+
+Model cost of the trials on this page from "Noise" on, as the sessions report it: $6.20 and $6.68 (noise), $3.66 (session questions for bjjgym), $6.14 (control), $11.08 (gcontext-framework), and about $7 of judge calls that were not measured. About $41 in all. The refactor subagent and the session that drove the trials are not in this number.
+
+## Open decision
+
+Step 2 of the goal asks for a trial where some questions fail at the start, to show how many failures a refactor fixes. No honest source gave such failures: not the generator, not the files of real sessions, not a structure that is bad on purpose, on two projects (212 find sessions on starting versions, 0 missed). Three ways forward need a decision about the product:
+
+1. Count a slow question as a failure. In the saved data, with "more than 4 tool calls" as slow: trial 2 goes from 8 slow to 3 (run 1) and from 10 to 2 (run 2) of 19, held out 5 to 4. The control goes from 10 to 14 and from 11 to 18. Two runs of the same version differ by 1 to 4 in this count.
+2. Give the find agent a limit, such as a few tool calls or no search, so that a bad structure makes it fail.
+3. Keep the found count as it is, and say that the method measures the cost of finding (tokens), not failures.
