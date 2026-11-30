@@ -45,6 +45,16 @@
 // 30. A token cut that is larger than the noise is "not better", so the rule can never say better on tokens.
 // 31. The verdict does not show the noise that it used, so a reader cannot check the rule.
 // 32. The noise rule changes the held-out line, or hides a question that got worse.
+// The problem questions (a real agent with a question finds the text in any structure, so the found count
+// alone shows no structure problem; docs/file-structure-trials.md, trials 3 and 4):
+// 34. The verdict shows only the found count, so a refactor that makes slow questions fast shows nothing.
+// 35. A question that was missed, or passed with more than 4 tool calls, is not counted as a problem, or a
+//     question that passed with few tool calls is counted as one.
+// 36. A problem of the old version that the new version solves is not counted as fixed, or a question that
+//     becomes a problem only in the new version is not counted as new.
+// 37. Held-out questions are mixed into the main line of the problems.
+// 38. The line of the problems changes the verdict. Only the found count and the tokens decide.
+// 39. The verdict does not show the noise of the problem count.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
@@ -283,6 +293,13 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   assert.deepEqual(badVerdict.passed, { from: 3, to: 2, total: 4 });
   assert.deepEqual(badVerdict.regressions, [id(0)], 'A question that was found before and is missed now is shown (failure 10)');
   for (const verdict of [goodVerdict, badVerdict]) assert.equal(verdict.method, METHOD, 'Only find results are compared (failure 12)');
+  // The problem questions of the starting structure, without the held-out ones: the sessions question passed
+  // with 9 tool calls (slow), and the timeout question was missed. Held out: the deploy and the helper port, both missed.
+  assert.ok(before['How long are sessions kept?'].steps.length > 4 && before['Which branch do we publish from?'].steps.length <= 4);
+  assert.deepEqual(goodVerdict.problems, { from: 2, to: 0, fixed: 2, added: 0, total: 4 }, 'Missed and slow questions are the problems, and the good refactor fixes both (failures 34, 35, 36)');
+  assert.deepEqual(goodVerdict.heldOutProblems, { from: 2, to: 0, fixed: 2, added: 0, total: 2 }, 'The held-out problems have their own line (failure 37)');
+  assert.deepEqual(badVerdict.problems, { from: 2, to: 3, fixed: 0, added: 1, total: 4 }, 'A question that becomes a problem is counted as new (failure 36)');
+  assert.ok(Number.isInteger(goodVerdict.noise.problems) && goodVerdict.noise.problems > 0, 'The verdict shows the noise of the problem count (failure 39)');
 
   // A refactor that rewrites the reference text in its own words. No file holds the quote of these questions any more:
   // - the helper port: rewritten, and the cited text answers it (the fake judge passes it)
@@ -389,7 +406,7 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   // - one makes the rows of the long limits file a little shorter, so the token cut is inside the noise
   // - one makes them much shorter, so the token cut is larger than the noise
   const rows = make => Array.from({ length: 2100 }, (_, i) => make(i + 1)).join('\n') + '\nThe capture timeout is 90 seconds.\n';
-  const sameAsStart = async (name, change) => {
+  const sameAsStart = async (name, change, expected = {}) => {
     const opened = await refactor('start', start);
     const open = opened.refactor ? opened : await refactor('start', { ...start, acceptRevision: opened.workingRevision });
     edit('CLAUDE.md', startEntry.join('\n') + '\n');
@@ -399,7 +416,7 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
     const review = await refactor('review', { refactorId: open.refactor.id });
     const version = (await refactor('save', { refactorId: open.refactor.id, workingRevision: review.workingRevision, name })).versions.find(v => v.name === name);
     const results = await runAll(version.id);
-    assert.deepEqual(Object.fromEntries(Object.entries(results).map(([question, result]) => [question, result.status])), expectBefore,
+    assert.deepEqual(Object.fromEntries(Object.entries(results).map(([question, result]) => [question, result.status])), { ...expectBefore, ...expected },
       name + ' keeps every question as on the starting structure');
     return (await state()).comparisons.find(c => c.fromId === parent.id && c.toId === version.id);
   };
@@ -420,6 +437,12 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
       'The noise rule leaves the counts and the worse questions as they are (failure 32)');
   }
   assert.deepEqual(badVerdict.regressions, [id(0)], 'A question that got worse is still shown (failure 32)');
+  assert.deepEqual([unread.problems, little.problems, little.verdict], [{ from: 2, to: 2, fixed: 0, added: 0, total: 4 }, { from: 2, to: 2, fixed: 0, added: 0, total: 4 }, 'not-better']);
+  // A refactor that only makes the slow sessions question fast: a link with the word of the task in the entry file.
+  const faster = await sameAsStart('Sessions link', () => edit('CLAUDE.md', [...startEntry, '- [Sessions](docs/misc/notes-nov.md)'].join('\n') + '\n'), { 'How long are sessions kept?': 'found' });
+  assert.deepEqual(faster.problems, { from: 2, to: 1, fixed: 1, added: 0, total: 4 }, 'A slow question that becomes fast is a fixed problem (failures 34, 36)');
+  assert.deepEqual(faster.passed, { from: 3, to: 3, total: 4 });
+  assert.equal(faster.verdict, faster.tokens.to <= faster.cheaperAt * faster.tokens.from ? 'better' : 'not-better', 'Only the found count and the tokens decide (failure 38)');
 
   // Grade saved results again, with no agent session.
   const sessionsBefore = agentRuns().length;
@@ -465,6 +488,6 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   writeFileSync(path.join(artifact, 'verdict.json'), JSON.stringify({
     source: 'Temporary project with known structure problems and the fake structure agent in find mode',
     versions: { parent, good, bad, rewritten }, questions, results: { parent: before, good: after, bad: worse, rewritten: reworded },
-    evidence, judgeCalls: judgeCalls(), comparisons: { good: goodVerdict, bad: badVerdict, rewritten: rewordVerdict, split: splitVerdict, unread, shorterRows: little, muchShorterRows: large }
+    evidence, judgeCalls: judgeCalls(), comparisons: { good: goodVerdict, bad: badVerdict, rewritten: rewordVerdict, split: splitVerdict, unread, shorterRows: little, muchShorterRows: large, sessionsLink: faster }
   }, null, 2));
 });

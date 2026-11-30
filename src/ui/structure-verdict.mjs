@@ -11,7 +11,9 @@ const SLOW_CALLS = 4;
 // The noise of the agent, measured on bjjgym (docs/file-structure-trials.md, "Noise"): two runs of the same
 // version with the same questions. No question changed between passed and not passed (0 of 107), and the
 // token total of a set changed by up to 16%. A difference inside the noise is "not better".
-export const NOISE = { passed: 0, tokens: 0.16 };
+// The count of problem questions (missed, or passed with more than SLOW_CALLS tool calls) changed by 1 to 4
+// between two runs of the same version, on sets of 19 to 33 questions.
+export const NOISE = { passed: 0, tokens: 0.16, problems: 4 };
 // The same number of passed questions is better only with a token cut of more than two times the token noise,
 // because the noise comes from only 3 pairs of runs. It is never less strict than the old rule (80%).
 const CHEAPER = Math.min(0.8, 1 - 2 * NOISE.tokens);
@@ -89,12 +91,21 @@ export function compareVersions(state) {
     const tokens = (side) => main.reduce((sum, pair) => sum + tokensOf(pair[side]), 0);
     const passedFrom = count(main, 'a');
     const passedTo = count(main, 'b');
+    // A problem question was missed, or passed with many tool calls. A real agent finds the text in almost any
+    // structure, so the found count alone seldom shows a structure problem. This line is shown and decides nothing.
+    const problem = (result) => !passed(result) || slow(result);
+    const problems = (list) => ({
+      from: list.filter(({ a }) => problem(a)).length, to: list.filter(({ b }) => problem(b)).length,
+      fixed: list.filter(({ a, b }) => problem(a) && !problem(b)).length,
+      added: list.filter(({ a, b }) => !problem(a) && problem(b)).length, total: list.length
+    });
     const better = passedTo - passedFrom > NOISE.passed
       || (passedTo >= passedFrom && main.length > 0 && tokens('b') <= CHEAPER * tokens('a'));
     comparisons.push({
       fromId: to.parentId, toId: to.id, method: FIND_METHOD, verdict: better ? 'better' : 'not-better',
       passed: { from: passedFrom, to: passedTo, total: main.length },
       heldOut: { from: count(held, 'a'), to: count(held, 'b'), total: held.length },
+      problems: problems(main), heldOutProblems: problems(held),
       tokens: { from: tokens('a'), to: tokens('b') },
       // What the rule used, so a reader can check it: the noise, and the share of the tokens that counts as cheaper.
       noise: NOISE, cheaperAt: CHEAPER,

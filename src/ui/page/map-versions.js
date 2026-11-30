@@ -1264,6 +1264,8 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
         + ' (found ' + pair.passed.from + ' → ' + pair.passed.to + ' of ' + pair.passed.total
         + (pair.heldOut.total ? ', held out ' + pair.heldOut.from + ' → ' + pair.heldOut.to + ' of ' + pair.heldOut.total : '')
         + ', tokens ' + pair.tokens.from.toLocaleString() + ' → ' + pair.tokens.to.toLocaleString() + ')'
+        + (pair.problems ? ' · missed or slow ' + pair.problems.from + ' → ' + pair.problems.to + ' of ' + pair.problems.total
+          + (pair.heldOutProblems?.total ? ', held out ' + pair.heldOutProblems.from + ' → ' + pair.heldOutProblems.to + ' of ' + pair.heldOutProblems.total : '') : '')
         + (pair.regressions.length ? ' · worse on ' + plural(pair.regressions.length, 'question') : '')
         + (pair.ungraded.length ? ' · ' + plural(pair.ungraded.length, 'question') + ' not compared' : '')
         + (pair.review?.length ? ' (' + pair.review.length + ' need' + (pair.review.length === 1 ? 's' : '') + ' a review)' : '')
