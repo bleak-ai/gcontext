@@ -22,4 +22,7 @@
 ## Design prototypes
 
 - [Context exploration](context-exploration-prototype.html) shows where an agent looked and what it opened directly on a map of the project folders.
+- [Intent benchmarks](prototype-a.html) lets you review struggles, apply selected fixes to a new map version, and compare versions using shared questions you write or generate from intents.
+- [Version journal](prototype-b.html) pairs a score history with a shared question editor where you can review a batch before running it.
+- [Side by side](prototype-c.html) compares both versions on each question and lets you generate missing questions directly from the intent cards.
 - [Earlier workspace prototype](context-workspace-prototype.html) shows the first version of the workspace design.
