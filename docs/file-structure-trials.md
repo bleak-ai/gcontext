@@ -256,3 +256,87 @@ The plan, written before the runs.
 - "Better": the verdict of `compareVersions` on the 25 questions, against the results of "Original map" that the dashboard held at the start (`state-reliability-start.json`). The goal asks for "better" in both runs for at least 2 of the 3 versions.
 - "Worse on the 78 questions by more than the noise", fixed here before the runs. A version is worse when one of these is true in a run: it passes fewer of the questions that are graded on both versions, in the verdict line (52 questions) or in the held-out line (26), because the noise of the found count is 0. Or its 78 questions use more than 116% of the tokens of "Original map", because the token noise is 16%. Or its count of problem questions in the verdict line rises by more than 4, the noise of that count.
 - The held-out questions are shown apart for each version and each run.
+
+### The refactors
+
+Each subagent wrote its plan, took the approval that the brief gave in advance, and made one commit of Markdown files only. I read the tool calls of the three subagents in their saved transcripts: no call read the data folder of context-health, another branch, a later commit or the main folder of bjjgym. The worktrees are removed, the branches stay, and bjjgym is on `docs/context-health-trial`.
+
+| Version | Branch and commit | Files | New guides | `CLAUDE.md` (5,453 bytes at the start) | Subagent tokens |
+| --- | --- | --- | --- | --- | --- |
+| Prompt v2 refactor A | `trial/prompt-v2-a`, `49816e3b` | 21 | `docs/seo/waves-overview.md` (68 lines), `docs/seo/cap-fix.md` (46), `docs/plans/README.md` (53) | 5,416 | 228k |
+| Prompt v2 refactor B | `trial/prompt-v2-b`, `99df2ff6` | 18 | `docs/seo/waves-work-and-recurring-jobs.md` (96), `docs/seo/city-cap-fix.md` (63), `docs/plans/README.md` (28) | 5,414 | 238k |
+| Prompt v2 refactor C | `trial/prompt-v2-c`, `afda6ea9` | 17 | `docs/seo/README.md` (64), `docs/seo/cap-fix.md` (50), `docs/seo/city-audit.md` (42), `docs/plans/README.md` (42) | 5,450 | 257k |
+
+The three agents followed the new prompt in the same way. Each wrote 3 or 4 guides of under 100 lines for the same tasks, gave each guide one line in `CLAUDE.md`, took other lines out so that the file did not grow, renamed and moved no file, and listed the missing content (the cap fix commands, the state of the results hub, the rule of the design folder). With the first prompt, the trial 7 agent changed 31 files and made `CLAUDE.md` 1,049 bytes longer.
+
+### The verdict on the 25 questions of trial 7
+
+`node test/structure-real-trial.mjs sets --state trial-8/state-<a|b|c>-run<1|2>.json --version "Prompt v2 refactor <A|B|C>" --trial 2026-11-29T15-15-19-062Z`. Passed counts the questions that are graded on both versions.
+
+| Version | Run | Verdict | Passed, in the verdict | Tokens | Problems (fixed, new) | Got worse |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | 1 | better | 9 to 10 of 14 | 903k to 551k (61%) | 6 to 5 (1, 0) | none |
+| A | 2 | better | 9 to 10 of 14 | 903k to 537k (59%) | 6 to 5 (1, 0) | none |
+| B | 1 | better | 9 to 9 of 14 | 903k to 468k (52%) | 6 to 7 (1, 2) | the city table |
+| B | 2 | not better | 9 to 8 of 14 | 903k to 518k (57%) | 6 to 8 (1, 3) | the city table, the old gyms on a city page |
+| C | 1 | better | 9 to 11 of 13 | 743k to 534k (72%) | 5 to 4 (2, 1) | none |
+| C | 2 | better | 8 to 10 of 12 | 663k to 395k (60%) | 4 to 4 (2, 2) | none |
+
+The held-out questions of this set, apart (8 questions, 6 of them graded on both versions):
+
+| Version | Run | Passed, held out | Problems, held out (fixed, new) | Tokens of the 8 | Tool calls |
+| --- | --- | --- | --- | --- | --- |
+| A | 1 | 5 to 5 of 6 | 1 to 2 (0, 1) | 294k to 294k (100%) | 28 to 28 |
+| A | 2 | 5 to 5 of 6 | 1 to 2 (0, 1) | 294k to 302k (103%) | 28 to 30 |
+| B | 1 | 5 to 5 of 6 | 1 to 3 (0, 2) | 294k to 304k (104%) | 28 to 33 |
+| B | 2 | 5 to 4 of 6 | 1 to 2 (0, 1) | 294k to 262k (89%) | 28 to 28 |
+| C | 1 | 5 to 5 of 6 | 1 to 3 (0, 2) | 294k to 308k (105%) | 28 to 32 |
+| C | 2 | 5 to 5 of 6 | 1 to 1 (0, 0) | 294k to 296k (101%) | 28 to 30 |
+
+So A and C are "better" in both runs, and B is "better" in one run of two. The held-out line shows no gain in any version, as in trial 7: the one held-out failure (the steps to ship a title change) is still missed in all 6 runs.
+
+### The check for losses on the 78 questions
+
+The same command with `--trial 2026-11-29T17-29-03-943Z,2026-11-29T23-58-47-222Z`. No refactor agent saw these questions.
+
+| Version | Run | Passed, in the verdict | Passed, held out | Tokens, verdict line (52) | Tokens, held out (26) | Tokens, all 78 | Problems, verdict line (fixed, new) | Problems, held out |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 1 | 52 to 52 | 26 to 26 | 103% | 89% | 98% | 21 to 20 (8, 7) | 11 to 9 |
+| A | 2 | 52 to 52 | 26 to 26 | 100% | 96% | 98% | 21 to 25 (5, 9) | 11 to 10 |
+| B | 1 | 52 to 52 | 26 to 26 | 102% | 95% | 99% | 21 to 17 (9, 5) | 11 to 10 |
+| B | 2 | 52 to 52 | 26 to 26 | 109% | 87% | 102% | 21 to 22 (7, 8) | 11 to 8 |
+| C | 1 | 52 to 52 | 26 to 26 | 99% | 98% | 99% | 21 to 21 (7, 7) | 11 to 9 |
+| C | 2 | 52 to 52 | 26 to 26 | 103% | 90% | 99% | 21 to 23 (6, 8) | 11 to 8 |
+
+No version is worse by the rule that was fixed before the runs: no question was lost in 468 sessions, the tokens of the 78 questions are at 98% to 102% (the limit is 116%), and the problem count rises by 4 at most (run 2 of A, which is at the limit of that noise and not above it). The entry file part of the tokens stayed flat (418k at the start, 399k to 421k after), because `CLAUDE.md` did not grow. The first prompt gave 110% on these questions in trial 6.
+
+### What the refactors fixed, and what they did not
+
+| Question of the 25 (in the verdict) | Start | A | B | C | Why |
+| --- | --- | --- | --- | --- | --- |
+| How do we get the gyms that the city cap left out extracted? | missed, 13 calls | found, 3 and 3 | found, 2 and 3 | found, 3 and 3 | The cap fix guide. Fixed in all 6 runs |
+| Can Barcelona join the wave 1 cap fix batch? | missed, 6 calls | missed, 3 and 4 | missed, 3 and 3 | found, 4 and 4 | The agent finds the guide. The judge wants the point "Bernat approves the city list per batch". Guides A and B say that a run needs the OK of Bernat, and the judge does not take that |
+| What are the main pieces of the waves work? | missed, 5 calls | missed, 2 and 3 | missed, 3 and 3 | missed, 3 and 2 | The agent finds the guide in 2 or 3 calls. The judge wants a decisions file named as its own piece, and no guide names one. The trial 7 guide did |
+| Which plans are open or stopped? | missed, 15 calls | missed, 3 and 3 | missed, 3 and 3 | needs a review, 4 and 5 | Missing content: the old documents give no state for two plans. All three agents said so |
+| What kind of files are in the design folder? | missed, 4 calls | missed | missed | missed | Missing content, as in trial 7 |
+| What is the city table for, and how is it read? | found in another file | found | missed, both runs | found | B moved the reading rules into its guide and left "read only" in `ops/README.md`. The agent cites the guide, and the point is not there. This is a loss that the refactor made |
+| Why do old gyms still appear on a switched city page? | found in another file | the same | found, then missed | the same | The judge passed the text of B in run 1 and failed it in run 2 for the point "not on the map" |
+
+Each version cut the tool calls of the missed questions (15 to 3, 13 to 3, 6 to 3, 5 to 2), also where the judge still fails the answer. That is why the tokens fall to 52% to 72% in every run.
+
+### What it taught
+
+- Criterion 4 of the goal holds: 2 of the 3 refactors are "better" in both runs (A and C), and none is worse on the 78 questions by more than the noise. With the first prompt, 2 of 4 refactors were better.
+- What is now steady: the shape of the refactor (3 or 4 short guides, the same tasks, no longer entry file, no moved file), the cut of the tokens on the questions it saw (52% to 61% in 5 runs and 72% in one, where 68% is the limit of the token rule), and no loss on other questions (468 of 468 passed, tokens 98% to 102%).
+- What is not steady: the number of fixed failures. A fixed 1, B fixed 1 and broke 1, C fixed 2, and trial 7 fixed 3. The agent reaches the new guide in 2 or 3 calls every time. The pass then depends on one point of the reference being in the guide in clear words, and these references come from a newer version that the refactor never sees. So this part measures content as much as structure.
+- The noise of the found count is not 0 when the judge grades. In the 3 pairs of runs on the 25 questions, 2 of 75 results went from passed to missed with no change in the files (the old gyms question in B, and a held-out question about the button colour in B, whose file `docs/decisions/design-system.md` no refactor touched), and 3 more went between a grade and "needs a review". On the 78 questions, which code grades, 0 of 234 pairs changed. A margin of one question, as in A and B, is inside that noise. The token cut is not.
+- "Move the text with its own words" kept code grading alive: of the 78 questions, none needed the judge in A and C, and one did in B. It also has a cost. A guide made of moved text holds what the old files said and not more, so a point such as "Bernat approves the city list per batch" is there only if the agent took the right sentence.
+- The held-out questions show no gain in any of the 7 runs of trials 7 and 8. The method proves the refactor for the questions that it saw.
+
+### Cost
+
+The find sessions (Sonnet, as in all trials): $21.70 for the three first runs and $21.58 for the three second runs, $43.28 in all (618 sessions). The judge ran for 14 to 17 questions in each run, 92 calls in all, which the dashboard does not price. The three Fable subagents used 228k, 238k and 257k tokens.
+
+## Running cost of the reliability goal
+
+Model cost of this goal, as the sessions report it: $43.28 for the find runs of trial 8, plus 92 judge calls that are not priced. The analysis and the prompt change made no model call from the dashboard. The three refactor subagents (723k tokens together) and the session that drove the work are not in this number.
