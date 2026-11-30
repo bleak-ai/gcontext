@@ -134,7 +134,7 @@ export function SidePanel({ open, title, onClose, children, actions, heading, wi
       onClick={(event) => { if (downOnScrim.current && event.target === event.currentTarget) onClose(); downOnScrim.current = false; }}>
       <div ref={card} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} data-side-panel style={{ width }}
         className={cn("modal-in max-h-[86vh] max-w-[92vw] rounded-xl border border-line-strong bg-popover shadow-[0_24px_64px_rgba(31,29,26,.18)] outline-none",
-          bare ? "overflow-y-auto" : "flex flex-col")}>
+          bare ? "flex flex-col overflow-y-auto" : "flex flex-col")}>
         {bare ? children : (
           <>
             <div className="flex items-center gap-3 px-7 pt-6 pb-2">
