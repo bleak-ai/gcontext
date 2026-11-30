@@ -88,7 +88,7 @@ Model cost of the trials on this page from "Noise" on, as the sessions report it
 
 ## Open decision
 
-Step 2 of the goal asks for a trial where some questions fail at the start, to show how many failures a refactor fixes. No honest source gave such failures: not the generator, not the files of real sessions, not a structure that is bad on purpose, on two projects (212 find sessions on starting versions, 0 missed). Three ways forward need a decision about the product:
+Step 2 of the goal asks for a trial where some questions fail at the start, to show how many failures a refactor fixes. No honest source gave such failures: not the generator, not the files of real sessions, not a structure that is bad on purpose, on two projects (288 find sessions on the starting versions and the control, 0 missed). Three ways forward need a decision about the product:
 
 1. Count a slow question as a failure. In the saved data, with "more than 4 tool calls" as slow: trial 2 goes from 8 slow to 3 (run 1) and from 10 to 2 (run 2) of 19, held out 5 to 4. The control goes from 10 to 14 and from 11 to 18. Two runs of the same version differ by 1 to 4 in this count.
 2. Give the find agent a limit, such as a few tool calls or no search, so that a bad structure makes it fail.
