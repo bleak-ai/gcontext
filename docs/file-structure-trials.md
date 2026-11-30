@@ -190,7 +190,7 @@ Trial 7 has all 17 questions in this table. Its verdict counts only the 14 that 
 | Trial 7: what are the main pieces of the waves work? | 5 calls, 65k, missed | 2 calls, 21k, found | `CLAUDE.md`, then `docs/seo/README.md` |
 | Trial 7: which plans are open or stopped? | 15 calls, 160k | 2 calls, 19k | `CLAUDE.md`, then `docs/plans/README.md` (still missed: two plans have no state in the old documents) |
 
-**The gain comes from a few questions.** In trial 2, the 5 questions with the largest cut saved 328k tokens, and all 19 together saved 366k. In trial 7 the 5 largest cuts saved 398k, and all 17 together saved 362k, because 7 other questions cost a little more. These questions were missed at the start or took 8 to 15 tool calls, and each one asked about a task whose facts were in 3 or more files. The "Original map" had such questions in the sets of trials 2 and 7: 5 and 3 questions with 8 or more calls, and 5 missed ones in trial 7.
+**The gain comes from a few questions.** In trial 2, the 5 questions with the largest cut saved 328k tokens, and all 19 together saved 366k. In trial 7 the 5 largest cuts saved 398k, and all 17 together saved 362k, because 7 other questions cost a little more. These questions were missed at the start or took 8 to 15 tool calls, and each one asked about a task whose facts were in 3 or more files. The "Original map" had such questions in the sets of trials 2 and 7: 4 and 3 questions with 8 or more calls, and 5 missed ones in trial 7.
 
 ### The changes that cost tokens
 
@@ -225,3 +225,34 @@ On the 33 questions the searches fell from 466k to 286k tokens, and the other re
 7. Name missing content, and do not invent it (learning 26). The old prompt did not say this. The trial 7 agent did it because its brief said so.
 
 The old prompt also asked to "design the file tree you would choose if you were writing the guidance today". No trial showed a gain from a new tree, and the control showed that even a tree with no working link costs only 30% more. So the new prompt asks for a small number of guides, not for a new tree.
+
+## The new refactor prompt (2026-11-30)
+
+The prompt of the dashboard changed from the analysis above. The failure cases 40 to 43 went into the E2E checks first, both checks failed, and then the text and the code changed.
+
+| Part | Before | Now |
+| --- | --- | --- |
+| The order of the evidence | The order in which the questions were added | The missed questions first, then the questions with the most tool calls |
+| What the trials showed | Not in the prompt | 8 lines after the causes (`LESSONS` in [structure-verdict.mjs](../src/ui/structure-verdict.mjs)): the gain is in a few questions, one short guide for a task, one line for it in an entry file, no longer entry file, leave the fast questions alone, one home where a value differs, move text with its own words, list missing content |
+| The entry files | Not in the prompt | Each entry file of the version with its size, and "Keep each one at this size or smaller" |
+| The file tree (page text) | "Design the file tree you would choose for those readers if you were writing the guidance today" | "Plan a small number of guides for them" and "Leave the rest of the file tree in place" |
+| Moved text (page text) | "rewrite them as one coherent explanation" | "Move the text with its own words", and the guide must hold the instructions themselves |
+| Missing content (page text) | Not in the prompt | "list it as missing content for the owner and do not write it from a guess" |
+| The entry files (page text) | "keep only project-wide essentials and the main starting points" | The same, and one line for each new guide in place of the lines it covers, "so that the entry file does not grow", and no line that points at a long file with many topics |
+| The last reply (page text) | The tree before and after, and one task traced | The same, and the size of each entry file before and after, and the list of missing content |
+
+The approval of the plan, the principles and the causes did not change. The grading, the judge and the verdict rule did not change.
+
+A known flaw that stays: a question that the judge passed shows as "but slow" in the evidence also when it took 4 tool calls or fewer. It is one row of the 9 below.
+
+## Trial 8: three refactors with the new prompt (2026-11-30)
+
+The plan, written before the runs.
+
+- Start: "Original map", bjjgym commit `60d1bc33`. Three refactors, each by a new Fable subagent in its own git worktree, on the new branches `trial/prompt-v2-a`, `trial/prompt-v2-b` and `trial/prompt-v2-c`. Never merged. The folder of bjjgym goes to a trial branch only to save the version in the dashboard, and then back to `docs/context-health-trial`.
+- The prompt: `node test/structure-real-trial.mjs prompt --version "Original map" --trial 2026-11-29T15-15-19-062Z`. It is the page text of the dashboard and the evidence of its API for the 25 questions of trial 7: 9 questions (5 missed, 2 found in another file, 2 passed by the judge), with the 8 held-out ones left out by the code. The evidence of the 78 other questions is taken out, as in trial 7, so that those questions are a check that the refactor never saw.
+- The brief of each subagent: the prompt, my approval of its plan in advance, the branch rules, and three limits. It works only from the files in its worktree. It does not read the data folder of context-health. It does not read another branch or a later commit of bjjgym, because the newer version of the documents is there.
+- The test: each new version runs the 25 questions and the 78 questions two times, through the API of three dashboards on the same data (one for each version, so the runs go side by side). The state of the dashboard is saved after each run.
+- "Better": the verdict of `compareVersions` on the 25 questions, against the results of "Original map" that the dashboard held at the start (`state-reliability-start.json`). The goal asks for "better" in both runs for at least 2 of the 3 versions.
+- "Worse on the 78 questions by more than the noise", fixed here before the runs. A version is worse when one of these is true in a run: it passes fewer of the questions that are graded on both versions, in the verdict line (52 questions) or in the held-out line (26), because the noise of the found count is 0. Or its 78 questions use more than 116% of the tokens of "Original map", because the token noise is 16%. Or its count of problem questions in the verdict line rises by more than 4, the noise of that count.
+- The held-out questions are shown apart for each version and each run.

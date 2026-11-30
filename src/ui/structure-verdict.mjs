@@ -31,6 +31,19 @@ export const CAUSES = `Possible causes, as a guide. Decide the cause of each que
 - Conflicting: the agent read an old or different value first, or cited another file.
 - Buried: the agent opened the right file, but the fact is far down in it.`;
 
+// What the real trials showed about a refactor that comes out better (docs/file-structure-trials.md, "Why two
+// refactors were better and two were not"). The two better refactors wrote short guides for tasks whose facts
+// were in several files. The two others added routing text to entry files and long files, and paid for it.
+export const LESSONS = `What the trials of this method showed. Follow it unless the evidence of this project says something else.
+- The gain is in a few questions: the missed ones, and the ones with the most tool calls. They are first in the list below. Work on them first.
+- Fix such a question with one short guide for its task. The guide holds the answer itself: the facts of the task that are now in several files, in the order that the work needs them. About 100 lines or fewer. Its file name has the words of the task. A list of links or one more index is not a guide.
+- Give the guide one line in an entry file: the task in the words of a person who starts it, then the path. Do not point from an entry file at a long file with many topics. The agent reads that file and then searches as before.
+- Do not make an entry file longer. Every session reads it in full, and its text is paid again on every later turn. For each line that you add, take out a line that the guide now covers.
+- The questions that are not in the list were found with 4 tool calls or fewer. Their files work. Do not move, rename or rewrite a file only to tidy the tree. A question that was found in another file with few tool calls needs no new guide.
+- Give a fact one home where the other file holds an old or different value. One home stops "found in another file". It does not make the search shorter.
+- Move text with its own words. Keep the sentences, numbers, names and commands as they are written. A fact in new words can change its meaning.
+- A question can need a fact that no file holds. That is missing content, not a structure problem. List it for the owner and do not write it from a guess.`;
+
 const isFind = (result) => result?.method === FIND_METHOD;
 const passed = (result) => PASSED.has(result?.status);
 const slow = (result) => (result?.steps?.length ?? 0) > SLOW_CALLS;
@@ -49,28 +62,34 @@ function pathLine(result) {
   return steps.map((step) => (step.tool === 'Read' ? 'read ' + (step.path ?? '?') : step.tool.toLowerCase() + ' "' + (step.query ?? '') + '"' + (step.path && step.path !== '.' ? ' in ' + step.path : ''))).join(', then ');
 }
 
-// The text that Copy refactor prompt adds: the principles, the causes, and the evidence of each failed or slow
-// question that the refactor may see. Held-out questions stay out, so the verdict can check them apart.
-export function refactorEvidence(state, versionId) {
+// The text that Copy refactor prompt adds: the principles, the causes, what the trials showed, the size of the
+// entry files, and the evidence of each failed or slow question that the refactor may see. The missed questions
+// are first, then the questions with the most tool calls. Held-out questions stay out, so the verdict can check
+// them apart. entries: the entry files of the version, each with its path and its size in characters.
+export function refactorEvidence(state, versionId, entries = []) {
   const results = new Map(state.results.filter((r) => r.versionId === versionId && isFind(r)).map((r) => [r.questionId, r]));
   const rows = [];
   for (const q of findQuestions(state)) {
     const result = results.get(q.id);
     if (q.heldOut || !result || !GRADED.has(result.status)) continue;
     if (result.status === 'found' && !slow(result)) continue;
-    rows.push([
+    rows.push({ missed: result.status === 'missed', calls: result.steps?.length ?? 0, text: [
       '- Question: ' + q.question,
       '  Result: ' + { found: 'found, but slow', 'found-elsewhere': 'found in another file', 'found-judged': 'found (the reference text was rewritten, a judge checked the cited text), but slow', missed: 'missed' }[result.status]
         + ', ' + (result.steps?.length ?? 0) + ' tool calls, ' + tokensOf(result) + ' tokens',
       '  The right files (they hold the reference text): ' + (result.right?.length ? result.right.join(', ') : 'none'),
       '  The agent cited: ' + (result.source || 'nothing'),
       '  The path of the agent: ' + pathLine(result)
-    ].join('\n'));
+    ].join('\n') });
   }
+  rows.sort((a, b) => b.missed - a.missed || b.calls - a.calls);
+  const sizes = entries.length
+    ? 'The entry files of this version, which every session reads in full: ' + entries.map((e) => e.path + ' (' + e.chars + ' characters)').join(', ') + '. Keep each one at this size or smaller.'
+    : null;
   const heading = rows.length
-    ? 'Evidence from the benchmark of this version. Each question below failed, was found in another file, or took many tool calls. Fix the structure for these questions. Do not write the answers into the entry files.'
+    ? 'Evidence from the benchmark of this version. Each question below failed, was found in another file, or took many tool calls. The missed questions are first, then the questions with the most tool calls. Fix the structure for these questions. Do not write the answers into the entry files. Work from this evidence and the project files only: do not look for the benchmark questions or their reference answers in another place.'
     : 'Evidence from the benchmark of this version: no question failed or was slow.';
-  return [PRINCIPLES, CAUSES, heading, ...rows].join('\n\n');
+  return [PRINCIPLES, CAUSES, LESSONS, sizes, heading, ...rows.map((row) => row.text)].filter(Boolean).join('\n\n');
 }
 
 // Compare each version that has a parent with that parent, on the find questions that have a graded result on

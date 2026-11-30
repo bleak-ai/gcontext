@@ -55,6 +55,17 @@
 // 37. Held-out questions are mixed into the main line of the problems.
 // 38. The line of the problems changes the verdict. Only the found count and the tokens decide.
 // 39. The verdict does not show the noise of the problem count.
+// The refactor prompt after the analysis of the trials (docs/file-structure-trials.md, "Why two refactors were
+// better and two were not"). Written before the prompt changed:
+// 40. The evidence lists the questions in the order they were added, so the missed questions and the questions
+//     with the most tool calls, where the trials found the gain, are not first.
+// 41. The evidence leaves out what the trials showed: one short guide for a task, the entry file that must not
+//     get longer, text that moves with its own words, and missing content that must not be written from a guess.
+// 42. The evidence does not give the size of the entry files of the version, so the refactor cannot keep them
+//     from growing. Or it gives the size of the entry file of another version, or of a file that is no entry file.
+// 43. The page text of the prompt still asks for a rewrite in new words or for a new file tree, or it does not
+//     ask to list missing content and to keep the entry file from growing, or it loses the approval of the plan.
+//     Checked in e2e-dashboard-workflow.test.mjs, where the page builds the prompt.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
@@ -239,12 +250,21 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   for (const question of ['Which branch do we publish from?', 'How do we deploy a build?', 'Which port does the helper use?']) {
     assert.ok(!evidence.includes(question), 'The evidence leaves out ' + question + ' (failure 7)');
   }
+  // The prompt after the analysis of the trials.
+  const at = question => evidence.indexOf('- Question: ' + question);
+  assert.ok(at('What is the capture timeout?') < at('How long are sessions kept?') && at('How long are sessions kept?') < at('Where is the data folder?'),
+    'The missed question is first, then the question with the most tool calls (failure 40)');
+  for (const lesson of [/one short guide for its task/, /Do not make an entry file longer/, /Move text with its own words/, /missing content[^\n]*do not write it from a guess/i])
+    assert.match(evidence, lesson, 'The evidence has what the trials showed (failure 41)');
+  assert.ok(evidence.includes('CLAUDE.md (' + (startEntry.join('\n') + '\n').length + ' characters)'), 'The size of the entry file of this version (failure 42)');
+  assert.doesNotMatch(evidence, /docs\/[\w\/.-]+ \(\d+ characters\)/, 'No size for a file that is not an entry file (failure 42)');
 
   // A good refactor: the owner's agent applies the principles.
   const start = { versionId: parent.id, revision: parent.revision };
   const goodStart = await refactor('start', start);
-  edit('CLAUDE.md', ['# Project', '- [Release](docs/release.md)', '- [Data folder](docs/data.md)', '- [Deploy](docs/deploy.md)',
-    '- [Sessions](docs/sessions.md)', '- [Limits and timeouts](docs/limits.md)', '- [Helper port](docs/helper.md)'].join('\n') + '\n');
+  const goodEntry = ['# Project', '- [Release](docs/release.md)', '- [Data folder](docs/data.md)', '- [Deploy](docs/deploy.md)',
+    '- [Sessions](docs/sessions.md)', '- [Limits and timeouts](docs/limits.md)', '- [Helper port](docs/helper.md)'].join('\n') + '\n';
+  edit('CLAUDE.md', goodEntry);
   move('docs/data-old.md', path.join(archive, 'data-old.md'));
   edit('docs/deploy.md', 'Build with npm run build. Upload the build with rsync.\n');
   move('docs/deploy/build.md', path.join(archive, 'build.md'));
@@ -263,6 +283,8 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   assert.deepEqual(after['How do we deploy a build?'].right, ['docs/deploy.md'], 'The right files come from the files of the version');
   const goodEvidence = (await refactor('evidence', { versionId: good.id })).evidence;
   assert.match(goodEvidence, /no question failed or was slow/);
+  assert.ok(goodEvidence.includes('CLAUDE.md (' + goodEntry.length + ' characters)') && goodEntry.length !== (startEntry.join('\n') + '\n').length,
+    'Each version gives the size of its own entry file (failure 42)');
 
   // A bad refactor: the link to the release guide goes, and the guide gets a name that no search finds.
   const badStart = await refactor('start', start);

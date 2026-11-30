@@ -262,7 +262,11 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
     'POST /projects/:key/map-refactor/evidence': (item, body) => {
       const state = versionState(item);
       if (!state.versions.some(v => v.id === body.versionId)) throw new HttpError(400, 'Choose a saved version.');
-      return { evidence: refactorEvidence(state, body.versionId) };
+      // The size of each entry file of the version, so the refactor can keep them from growing.
+      const snapshot = bad(() => readSnapshot({ ...storage(item), versionId: body.versionId }));
+      const sizes = new Map(snapshot.files.map(f => [f.path, f.text.length]));
+      const entries = (snapshot.entries ?? []).filter(p => sizes.has(p)).map(p => ({ path: p, chars: sizes.get(p) }));
+      return { evidence: refactorEvidence(state, body.versionId, entries) };
     },
     'POST /projects/:key/map-refactor/review': (item, body) =>
       localMapJob(item, 'refactor-review', { ...storage(item), refactorId: body.refactorId }),

@@ -26,7 +26,7 @@ Every third question, in the order that they were added, is held out. It stays o
 | 1b. Load the questions | **Import generated questions** adds the kept questions of a generator trial (`map-versions/question-trials/` in the data folder of the project). It skips gap questions, questions that failed their checks, and questions that are already there. | `importQuestions` in [map-versions.mjs](../src/ui/map-versions.mjs), `questionTrials` in [server.mjs](../src/ui/server.mjs) |
 | 2. Run the questions | Find mode runs one short Claude Code session for each question, in a folder with the saved files of the version, with Read, Grep and Glob only. The agent gives the file and an exact quote. Code grades it: found, found in another file, or missed. | [map-find.mjs](../src/ui/map-find.mjs), `runFind` in [server.mjs](../src/ui/server.mjs) |
 | 3. Keep the path | The session runs with the stream output. The result keeps each tool call in order, with its file or search, and the turns and tokens of the session. | `parseFindStream` and `stepsOf` in [map-find.mjs](../src/ui/map-find.mjs) |
-| 4. Refactor with evidence | **Copy refactor prompt** adds the four principles, a guide to the causes, and the evidence of each failed or slow question. | `refactorEvidence` in [structure-verdict.mjs](../src/ui/structure-verdict.mjs) |
+| 4. Refactor with evidence | **Copy refactor prompt** adds the four principles, a guide to the causes, what the trials showed, the size of the entry files, and the evidence of each failed or slow question. | `refactorEvidence` in [structure-verdict.mjs](../src/ui/structure-verdict.mjs), `refactorPrompt` in [map-versions.js](../src/ui/page/map-versions.js) |
 | 5. Save the new version | The agent of the owner edits the project. The owner reviews the files and saves a child version. | [map-versions.mjs](../src/ui/map-versions.mjs) |
 | 6. Compare | Run the questions on the child. The side-by-side view shows the verdict. | `compareVersions` in [structure-verdict.mjs](../src/ui/structure-verdict.mjs) |
 
@@ -38,6 +38,8 @@ For each question that is not held out, and that was missed, found in another fi
 - the right files (the files that hold the reference text in this version),
 - the file that the agent cited,
 - the path of the agent: each file it read and each search, in order.
+
+The missed questions are first, then the questions with the most tool calls, because the trials found the gain there. The prompt also gives the size of each entry file of the version in characters, and asks to keep each one at that size or smaller.
 
 No code gives a question a cause. The AI of the refactor reads the evidence and decides. The prompt has this guide:
 
@@ -59,6 +61,21 @@ Each principle comes from how an agent finds information. The refactor uses them
 4. **Put the important text first.** The agent reads the index of a folder and the start of a file. It can miss a fact far down in a long file.
 
 The AI decides all other things: the number of folders, the depth, and the names.
+
+## What the trials add to the principles
+
+Four refactors ran with the first prompt. Two came out better and two did not ([file-structure-trials.md](file-structure-trials.md), "Why two refactors were better and two were not"). The prompt now gives the refactor what they showed (`LESSONS` in [structure-verdict.mjs](../src/ui/structure-verdict.mjs)), and the page text of the prompt asks for the same:
+
+1. The gain is in a few questions: the missed ones and the ones with the most tool calls. Work on them first.
+2. Fix such a question with one short guide for its task. The guide holds the answer itself, and its name has the words of the task. A list of links is not a guide.
+3. Give the guide one line in an entry file, and do not point from an entry file at a long file with many topics.
+4. Do not make an entry file longer. Every session reads it in full, and its text is paid again on every later turn.
+5. Leave the files of the fast questions in place.
+6. One home for a fact matters where the other file holds an old or different value. It does not make the search shorter.
+7. Move text with its own words, so that a fact does not change and code can still check it.
+8. List missing content for the owner. Do not write it from a guess.
+
+The prompt no longer asks to design a new file tree, or to rewrite the moved text as one new explanation.
 
 ## The verdict
 
@@ -85,7 +102,7 @@ The noise is what two runs of the same version differ by. It is measured on bjjg
 
 ## The checks
 
-- [e2e-file-structure.test.mjs](../test/e2e-file-structure.test.mjs) lists 39 ways that this can fail. It makes a project with one known problem for each question: an old value, a long chain of links, a fact far down a long file, and a file without a link. It runs the questions, reads the evidence, saves a good and a bad refactor, and checks both verdicts. It also saves three versions that keep every result and change only the tokens, to check the noise rule. Then it imports a generator trial. It writes `out/e2e-file-structure/verdict.json`.
+- [e2e-file-structure.test.mjs](../test/e2e-file-structure.test.mjs) lists 43 ways that this can fail. It makes a project with one known problem for each question: an old value, a long chain of links, a fact far down a long file, and a file without a link. It runs the questions, reads the evidence, saves a good and a bad refactor, and checks both verdicts. It also saves three versions that keep every result and change only the tokens, to check the noise rule. Then it imports a generator trial. It writes `out/e2e-file-structure/verdict.json`.
 - [fake-structure-agent.mjs](../test/fake-structure-agent.mjs) acts as Claude Code in that check. It makes no model call, and its results change with the structure: it follows the links from the entry files, it prefers a link with a word of its task, Read gives it at most 2000 lines, it searches one time with Grep, and it stops after 10 tool calls.
-- The real trials are in [file-structure-trials.md](file-structure-trials.md). [structure-real-trial.mjs](../test/structure-real-trial.mjs) runs them through the API of the dashboard.
+- The real trials are in [file-structure-trials.md](file-structure-trials.md). [structure-real-trial.mjs](../test/structure-real-trial.mjs) runs them through the API of the dashboard. Its `prompt` step saves the refactor prompt as the dashboard gives it, and its `sets` step prints the verdict for one set of questions, with the held-out questions apart and with the split of the tokens.
 - A real find session on the bjjgym trial files (2026-11-29) found the right file in 5 turns, 7 seconds and 0.06 dollars, with its 4 tool calls in the result.

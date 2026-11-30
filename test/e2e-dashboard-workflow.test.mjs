@@ -214,6 +214,11 @@ test(
     assert.ok(prompt.includes(root));
     assert.match(prompt, /read.only[\s\S]+wait for my explicit approval[\s\S]+after i approve/i);
     assert.doesNotMatch(prompt, /stable branch|which branch do we publish from/i);
+    // Failure 43 of e2e-file-structure.test.mjs: the page text follows the analysis of the trials.
+    assert.doesNotMatch(prompt, /rewrite them as one coherent explanation|file tree you would choose/i);
+    assert.match(prompt, /move the text with its own words/i);
+    assert.match(prompt, /missing content[\s\S]{0,80}do not write it from a guess/i);
+    assert.match(prompt, /so that the entry file does not grow/i);
     let copied;
     Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async text => { copied = text; } } });
     await press('Copy refactor prompt', details);
