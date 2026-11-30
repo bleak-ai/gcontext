@@ -82,10 +82,6 @@ When a file is long, the judge gets a cut of it around the quote of the agent. T
 - What it taught: the flow works end to end on a second project, with a project copy when the tree is not clean. The learnings of bjjgym hold: every question passes at the start and after, so only tokens can decide, and a refactor of 28 files with a larger entry file moves the tokens less than the noise. A fact with two homes shows as "found in another file", not as a failure.
 - Cost: $2.75 for the questions and $8.33 for the three find runs. The refactor subagent used 218k tokens.
 
-## Running cost of this goal
-
-Model cost of the trials on this page from "Noise" on, as the sessions report it: $6.20 and $6.68 (noise), $3.66 (session questions for bjjgym), $6.14 (control), $11.08 (gcontext-framework), and about $7 of judge calls that were not measured. About $41 in all. The refactor subagent and the session that drove the trials are not in this number.
-
 ## The decision on step 2: show the problem questions
 
 Step 2 of the goal asks for a trial where some questions fail at the start, to show how many failures a refactor fixes. No honest source gave such failures: not the generator, not the files of real sessions, not a structure that is bad on purpose, on two projects (288 find sessions on the starting versions and the control, 0 missed). The options were: count a slow question as a problem, limit the find agent (a few tool calls, or no search), or accept that the method measures only the cost of finding.
@@ -102,3 +98,25 @@ The line on the trials above, from the saved results:
 | Trial 5, gcontext-framework | 29 to 28 of 36 | 6 fixed, 5 new | 17 to 15 of 18 |
 
 Two runs of the same version differ by 1 to 4 in this count (8 and 10 of 19, 3 and 2 of 19, 15 and 11 of 33). So the control is clearly worse, trial 2 is clearly better, and trial 5 shows no change.
+
+## Trial 6: a refactor from the session questions (2026-11-30)
+
+- Questions: the 49 questions of trial 3. They come from the files that real sessions read, not from an agent that explores the version. 33 are in the verdict and 16 are held out. The 29 questions of trial 2 ran too, as a second check: this refactor never saw them.
+- Starting version: "Original map". All 49 passed, and 11 of the 33 were problem questions (passed with more than 4 tool calls). No question was missed, so the problems are the failures of this trial.
+- Refactor: a Fable subagent got the refactor prompt of the dashboard with the evidence of 15 session questions (the slow ones and the ones found in another file), and no access to the data folder of context-health. I approved its plan in advance. bjjgym branch `trial/session-needs` from `60d1bc33`, commit `f826b4dd`, 23 Markdown files: a task list in `CLAUDE.md` (5,453 to 6,780 bytes), the scope section first in the SEO strategy, one home for the gear approval rule, the city rows and the gear teaser, the open mat decisions in one list, an index of plans, a task table and a topic index in the data v2 files, and stale lines about the language rerun replaced by a pointer. Never merged, and bjjgym is back on `docs/context-health-trial`. Version "Task routing from session questions".
+- Verdict: not better. Both versions pass every question. In the dashboard, with both sets together: found 52 to 52 of 52, held out 26 to 26, tokens 2.44M to 2.69M (110%), problems 21 to 22.
+
+| Questions | Problems at the start | After | Fixed | New | Tokens | Tool calls |
+| --- | --- | --- | --- | --- | --- | --- |
+| Session questions, in the verdict (33) | 11 | 13 | 6 | 8 | 1.37M to 1.45M (106%) | 147 to 142 |
+| Session questions, held out (16) | 6 | 5 | 3 | 2 | 0.75M to 0.82M (110%) | 68 to 67 |
+| Trial 2 questions, never seen (29) | 15 | 12 | 4 | 1 | 1.52M to 1.67M (110%) | 140 to 140 |
+
+- How many failures the refactor fixed: 6 of the 11 problem questions it saw became fast, but 8 other questions became slow, so the count went from 11 to 13. Held out: 3 of 6 fixed and 2 new, 6 to 5. Two runs of the same version already change 8 of these 33 questions between slow and fast (15 and 11 problems in the two runs of trial 3). So the fixed and the new questions here are inside the noise, and the refactor shows no gain.
+- All 4 session questions that were found in another file are now found in the reference file, which is the one home at work. As on gcontext-framework, it did not make the search shorter.
+- What it taught: the method does not flatter a refactor. Of four refactors by an agent, it calls one better (trial 2, 49% to 67% of the tokens, problems 8 to 3), two not better (trials 5 and 6, tokens 104% and 110%), and the bad one clearly worse (trial 4, 130%, problems 21 to 32). A larger entry file and more index text cost tokens on every question, and an agent with a question searches first in any case.
+- Cost: $5.95 for the find runs. The subagent used 236k tokens.
+
+## Running cost of this goal
+
+Model cost of the trials on this page from "Noise" on, as the sessions report it: $6.20 and $6.68 (noise), $3.66 (session questions for bjjgym), $6.14 (control), $11.08 (gcontext-framework), $5.95 (trial 6), and about $8 of judge calls that were not measured. About $48 in all. The two refactor subagents (218k and 236k tokens) and the session that drove the trials are not in this number. The owner lifted the $40 limit at the start of the work.
