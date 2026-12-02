@@ -45,6 +45,10 @@ import type { StartView } from "./contract.js";
 import { addAgent } from "./agent-add.js";
 import { handbookFiles } from "./handbook-files.js";
 import { hasHome, homeFile, homeStamp, homeUndo, homeView } from "./home.js";
+import { companionsMissing, healthAuto, healthCheck, healthEstimate, healthProjects, healthRoot, healthView, sessionRead } from "./health.js";
+import { healthHistory, healthMap } from "./health-context.js";
+import { sessionView } from "./session-data.js";
+import { hasDashboard, hasHealthTool } from "../../src/local/health-tool.js";
 import { DisplayRemove, DisplaySave, listDisplays, removeDisplay, requestOf, saveDisplay } from "./displays.js";
 import { createRequest } from "./request.js";
 import { VisualGenerate, VisualsRead, generateVisual, listVisuals } from "./visuals.js";
@@ -342,7 +346,7 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
       }
       catch (error) { instances.push({ name, traces: resolve(root, name, "traces"), handbook: "", inputs: [], problem: message(error) }); }
     }
-    return { adapters: Object.keys(adapters), instances, provider: process.env.GCONTEXT_MODEL_PROVIDER === "replay" ? "Recorded answers" : "Calls", home: homedir() } satisfies Workspace;
+    return { adapters: Object.keys(adapters), instances, provider: process.env.GCONTEXT_MODEL_PROVIDER === "replay" ? "Recorded answers" : "Calls", home: homedir(), ...(hasDashboard() && { dashboard: true as const, missing: companionsMissing() }), ...(hasHealthTool() && { health: true as const }) } satisfies Workspace;
   }
   // The first screen of a handbook of the local version (home.ts). Reads, but home-undo: gcontext undo of the newest change.
   if (action === "home") return homeView(body);
@@ -356,6 +360,17 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
     return homeStamp(body);
   }
   if (action === "home-undo") return homeUndo(body);
+  // The Dashboard of a project (health.ts). Reads of the report that context-health saved.
+  if (action === "health") return healthView(body);
+  if (action === "health-projects") return healthProjects();
+  if (action === "health-auto") return healthAuto(body);
+  if (action === "health-map") return healthMap(body);
+  if (action === "health-history") return healthHistory(body);
+  if (action === "session-view") return sessionView(body);
+  if (action === "health-estimate") return healthEstimate(body);
+  if (action === "health-check") return healthCheck(body);
+  if (action === "health-root") return healthRoot(body);
+  if (action === "session-read") return sessionRead(body);
   if (action === "handbook-texts") {
     // The page This handbook: the texts of one handbook with their files (texts.ts). Read only.
     const request = z.object({ instance: z.string().min(1) }).parse(body);

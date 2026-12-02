@@ -1,6 +1,6 @@
 | State | Word |
 | --- | --- |
-| open | Open |
+| open | Not ended yet |
 | capturing | Capturing |
 | added | Added to {{file}} |
 | more | Added to {{file}} and {{n}} more |

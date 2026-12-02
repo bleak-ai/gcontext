@@ -240,7 +240,7 @@ added to {{path}}: “{{sentence}}”
 
 ## captures-address
 
-Your captures: {{url}}
+Your project in gcontext: {{url}}
 
 ## captures-failed
 

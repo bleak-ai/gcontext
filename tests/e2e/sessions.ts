@@ -152,9 +152,9 @@ await proof("sessions", async scope => {
       return res.json();
     }
     const keys = new Map<string, string>();
-    const expected = new Map([[old, "Open"], [setup, "Open"], [fresh, "Open"], [codex, "Open"],
-      [captured, "Added to product/decisions.md"], [command, "Open"], [earlyEnd, "Nothing added"], [stale, "Nothing added"],
-      [cleared, "Open"], [pasted, "Open"], [skill, "Open"]]);
+    const expected = new Map([[old, "Not ended yet"], [setup, "Not ended yet"], [fresh, "Not ended yet"], [codex, "Not ended yet"],
+      [captured, "Added to product/decisions.md"], [command, "Not ended yet"], [earlyEnd, "Nothing added"], [stale, "Nothing added"],
+      [cleared, "Not ended yet"], [pasted, "Not ended yet"], [skill, "Not ended yet"]]);
     async function printRows(stage: string, list: RecordItem[]) {
       const todo = list.filter(pendingRow).length;
       assert.equal(todo, list.filter(row => sessionStatus(row) === "Not captured").length);
@@ -201,7 +201,7 @@ await proof("sessions", async scope => {
       for (const [chat, word] of expected) {
         const row = byChat.get(chat);
         assert(row && sessionStatus(row) === word, stage + ": expected " + word + " for " + chat);
-        if (word === "Open") assert((row.parts ?? 0) > 0);
+        if (word === "Not ended yet") assert((row.parts ?? 0) > 0);
       }
       return byChat;
     }
@@ -396,7 +396,7 @@ await proof("sessions", async scope => {
     const reopened = read(startFile(earlyEnd)!);
     assert(reopened.found && !reopened.ended && reopened.id !== earlyId);
     assert.equal(sessionStatus(reviewed.find(row => row.name === earlyId)), "Nothing added");
-    assert.equal(sessionStatus(reviewed.find(row => row.name === reopened.id)), "Open");
+    assert.equal(sessionStatus(reviewed.find(row => row.name === reopened.id)), "Not ended yet");
     const resumed = await preview(reviewed.find(row => row.name === reopened.id)!);
     assert(resumed?.source.paragraphs.some(part => part.text === "The review date moved to Friday."));
     assert.equal(reviewed.filter(row => row.name === earlyId || row.name === reopened.id).length, 2);
@@ -408,7 +408,7 @@ await proof("sessions", async scope => {
     reviewed = await post<RecordItem[]>("records");
     const placeholder = read(startFile(broken)!);
     const pending = reviewed.find(row => row.name === placeholder.id)!;
-    assert.equal(sessionStatus(pending), "Open");
+    assert.equal(sessionStatus(pending), "Not ended yet");
     assert.equal(await preview(pending), null);
     put(claudeFile(broken), JSON.stringify({ type: "file-history-snapshot", cwd: project, sessionId: broken }) + "\n");
     await post("records");

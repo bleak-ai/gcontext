@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
 import type { BlockAction } from "../server/contract.ts";
 import { answerJson } from "./workspace.tsx";
 
@@ -67,6 +67,10 @@ function StepNote({ action, round }: { action: BlockAction; round: number }) {
   return <span className="note" data-info={info === null ? undefined : ""}>{[action.note, info].filter(Boolean).join(" ")}</span>;
 }
 
+// The name of the page with the sessions of a handbook, in a sentence of the Agents page. A handbook of the local
+// version has it as the tab Review of its top bar (inspection-workspace.tsx sets it). On gcontext serve it is Sessions.
+export const SessionsName = createContext("Sessions");
+
 // automatic: the agent has Automatic capture on. sessions: the address of Sessions of the handbook.
 export function ClientActions({ actions, evidence, sent, automatic = false, sessions }: { actions: BlockAction[]; evidence?: boolean; sent: () => void; automatic?: boolean; sessions?: string }) {
   const [done, setDone] = useState<Set<number>>(new Set());
@@ -74,10 +78,10 @@ export function ClientActions({ actions, evidence, sent, automatic = false, sess
   const [manual, setManual] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [texts, setTexts] = useState<Record<number, string>>({});
-  const statusId = useId();
+  const statusId = useId(), page = useContext(SessionsName);
   // The status line sits next to the button of the paste step, as in the mockup; with no paste step, under the steps.
   const pasting = !evidence && actions.some((action) => action.paste);
-  const statusLine = <span className={`conn-status${status?.tone === "warn" ? " warn" : ""}`} role="status" id={statusId}>{status?.text ?? ""}{status?.sessions && <> Open it in {sessions ? <a href={sessions} data-sessions-link="">Sessions</a> : "Sessions"} to capture it.</>}</span>;
+  const statusLine = <span className={`conn-status${status?.tone === "warn" ? " warn" : ""}`} role="status" id={statusId}>{status?.text ?? ""}{status?.sessions && <> Open it in {sessions ? <a href={sessions} data-sessions-link="">{page}</a> : page} to capture it.</>}</span>;
   // The answer of a copy shows next to its Copy button, not under the paste step (the viewer review, 2026-11-15, bugs).
   const [copied, setCopied] = useState<(NonNullable<Status> & { at: number }) | null>(null);
   const mark = (index: number) => setDone((now) => new Set(now).add(index));

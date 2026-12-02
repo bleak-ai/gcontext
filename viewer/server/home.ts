@@ -18,6 +18,7 @@ import { additionLink, captureDir, captureId, titleOfCapture } from "../../src/g
 import { changedFileTexts, doneChanges, REMEMBER, undoable, undoLast, UNDO_BUSY, type DoneChange } from "../../src/gateway/edit/changes.js";
 import { lineCounts } from "../../src/gateway/edit/line-counts.js";
 import { included } from "../../src/gateway/state/handbook.js";
+import { hasDashboard, hasHealthTool } from "../../src/local/health-tool.js";
 import { projects, registration } from "../../src/local/registry.js";
 import { localCapture } from "../../src/gateway/state/local.js";
 import { lockHolder } from "../../src/gateway/state/lock.js";
@@ -187,7 +188,7 @@ export async function homeView(body: unknown): Promise<HomeView> {
   return {
     name: instance, traces: existingInstance(instance).traces, handbook: settings.handbook, path: homePath(settings.handbook), home: homedir(), git: await inGit(settings.handbook),
     running: reads(instance, root), reader: settings.reader.name, files, marks: marksOf(instance), changes: shown, older: changes.length - shown.length,
-    quiet: [...quiet.values()].map(({ after, time, sessions }) => ({ after, time, sessions: sessions.size })), waits, ...(secretWait && { secretWait: true as const }), stamp: stamp.stamp, ...(problem && { problem }),
+    quiet: [...quiet.values()].map(({ after, time, sessions }) => ({ after, time, sessions: sessions.size })), waits, ...(secretWait && { secretWait: true as const }), stamp: stamp.stamp, ...(hasDashboard() && { dashboard: true as const }), ...(hasHealthTool() && { health: true as const }), ...(problem && { problem }),
   };
 }
 

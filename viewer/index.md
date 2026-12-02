@@ -21,6 +21,29 @@ The local viewer uses the focus design. Select a session. Each session shows thr
 - [server/actions.ts](server/actions.ts): the viewer actions and their validation. `review-prompt` reads the default prompt and the fixed part of the next Ask why or rule change, with no model call.
 - [../src/gateway/review/requests.ts](../src/gateway/review/requests.ts): Ask why and the rule proposal. The default instructions are `explain.md` and `propose.md`. The fixed parts are `explain-fixed.md` and `propose-fixed.md`. The server refuses an empty prompt or a prompt over 8000 characters before the call, and a rule change on a locked review.
 - [server/route.ts](server/route.ts): local HTTP requests, model-call approval, and jobs. An action needs no Origin, or the http or https address of the same host.
+- [src/app.tsx](src/app.tsx) routes both local Dashboard bookmarks to the gcontext project workspace.
+- [src/project-screen.tsx](src/project-screen.tsx) keeps the project navigation and mounts local Dashboard, map, and transcript content.
+- [src/project-health.tsx](src/project-health.tsx) loads project health data and presents scores for the project list.
+- [src/dashboard.tsx](src/dashboard.tsx) contains the former dashboard renderer used by the dashboard proof.
+- [src/dashboard-benchmarks.tsx](src/dashboard-benchmarks.tsx): the version comparison, question list, benchmark forms, and run controls.
+- [src/dashboard-generation.tsx](src/dashboard-generation.tsx): confirmation, progress, and selection of questions generated from a saved version.
+- [src/dashboard-requests.tsx](src/dashboard-requests.tsx): the on-demand preview and recorded prompt and input for Dashboard actions.
+- [src/dashboard.css](src/dashboard.css): the Dashboard layout on wide and narrow screens.
+- [src/dashboard-fix.md](src/dashboard-fix.md): the prompt that gives the project errors to an agent.
+- [server/dashboard-bench.ts](server/dashboard-bench.ts): local benchmark actions, saved run records, review of generated drafts, and read-only inspection of model requests.
+- [server/dashboard-data.ts](server/dashboard-data.ts): the score, errors and benchmark types shared with the Dashboard.
+- [src/page-kit.tsx](src/page-kit.tsx) contains the layout, controls, and formats shared by project pages.
+- [src/agent-lines.md](src/agent-lines.md) contains the commands and setup lines a user can copy for their agent.
+- [src/keep-place.ts](src/keep-place.ts) saves the open sections and scroll position of a project page.
+- [src/context-pages.tsx](src/context-pages.tsx) displays the project map and report history.
+- [src/context-pages.css](src/context-pages.css) styles the Context map and History pages.
+- [src/context-copy.md](src/context-copy.md) contains the words for the Context map and History pages.
+- [src/session-page.tsx](src/session-page.tsx) shows a project session and opens recorded evidence.
+- [src/session-page.css](src/session-page.css) styles the session page.
+- [server/health.ts](server/health.ts) reads context reports and handles analysis actions.
+- [server/health-context.ts](server/health-context.ts) loads the saved map and report history for a project.
+- [server/session-data.ts](server/session-data.ts) loads project session data and resolves transcript evidence.
+- [../src/local/health-tool.ts](../src/local/health-tool.ts) locates the companion tools and starts local analyses.
 - [vite.config.ts](vite.config.ts): the dev server: /fs and /workspace, the host names of GCONTEXT_HOSTS, and, for gcontext serve only, the routes of the connected agents ([../src/gateway/server/](../src/gateway/server/)).
 - [../src/models/records.ts](../src/models/records.ts): exact runner records saved before each call and after each answer or failure.
 - [../tests/e2e/viewer-inspection.ts](../tests/e2e/viewer-inspection.ts): the HTTP and production-component render proof of each step, without a browser.

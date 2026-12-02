@@ -204,7 +204,7 @@ export function FileView({ path, text, error = null, raw, onRaw, traces, pending
         {word && <span className="text-[12.5px] text-faint" data-file-word="">{word}</span>}
         {text !== null && !onClose && <span className="text-[12px] text-faint tabular-nums">{plural(text.split("\n").length, "line", "lines")}</span>}
         <ReadRaw raw={raw} onRaw={onRaw} />
-        {onClose && <button type="button" className="home-act" onClick={onClose} data-file-close="">Close</button>}
+        {onClose && <button type="button" className="page-act" onClick={onClose} data-file-close="">Close</button>}
       </div>
       {pending.length > 0 && (
         <div className="mx-7 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground" data-file-pending>

@@ -12,7 +12,7 @@ await proof("view-idle", async scope => {
   const stream = new AbortController();
   try {
     const h = dailyProject(scope);
-    const home = scope.run("captures").match(/Your captures: (\S+)/)![1]!;
+    const home = scope.run("captures").match(/Your project in gcontext: (\S+)/)![1]!;
     const pid = v.trackViewer()!;
     assert.equal(new URL(home).hash, "#/instance?instance=" + h.p.name);
     const response = await fetch(new URL("/workspace/events?instance=" + h.p.name, home), { signal: stream.signal });

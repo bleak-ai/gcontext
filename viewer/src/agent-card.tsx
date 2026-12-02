@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Client, ConnectionBlock, ConnectionCall, ConnectionCheck, ConnectionFlow, ConnectionRow, ConnectionView, SeenTime } from "../server/contract.ts";
-import { ClientActions } from "./client-actions.tsx";
+import { ClientActions, SessionsName } from "./client-actions.tsx";
 import { ClientSteps, Coded, Command, StepsList } from "./client-steps.tsx";
+import { reportTime } from "./page-kit.tsx";
 import { answerJson, workspace } from "./workspace.tsx";
 
 // The card of one agent on the Agents tab. The top line: the icon of its kind, the name, and one sentence of
@@ -12,11 +13,9 @@ import { answerJson, workspace } from "./workspace.tsx";
 // (viewer/server/connection.ts). The card never checks a client by its name.
 
 const two = (n: number) => String(n).padStart(2, "0");
-// A time as the cards write it: 11 Nov, 12:40. The time of the Test: 10:42.
-export function when(iso: string): string {
-  const date = new Date(iso);
-  return `${date.getDate()} ${date.toLocaleString("en", { month: "short" })}, ${two(date.getHours())}:${two(date.getMinutes())}`;
-}
+// A time as every page of a project writes it (reportTime of page-kit.tsx): 11 Nov, 12:40, or today, 12:40. The time
+// of the Test: 10:42.
+export const when = (iso: string): string => reportTime(iso);
 export const clock = (iso: string) => { const date = new Date(iso); return `${two(date.getHours())}:${two(date.getMinutes())}`; };
 // A path in a home folder starts with ~, also a path on the machine of an agent.
 export const short = (path: string) => path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
@@ -314,7 +313,7 @@ export function TestPanel({ block, test, server, connected, close }: { block: Co
 export function RemoveAgent({ instance, block, done, cancel }: { instance: string; block: ConnectionBlock; done: () => void; cancel: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const agent = agentOf(block);
+  const agent = agentOf(block), page = useContext(SessionsName);
   const remove = async () => {
     setBusy(true);
     setError(null);
@@ -324,7 +323,7 @@ export function RemoveAgent({ instance, block, done, cancel }: { instance: strin
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); setBusy(false); }
   };
   return <div className="conn-confirm" role="group" aria-label={`Remove ${block.title}`} data-remove-confirm={agent}>
-    <span>Remove the agent {block.title}? The sessions it sent stay in Sessions.</span>
+    <span>Remove the agent {block.title}? The sessions it sent stay in {page}.</span>
     <button type="button" className="conn-act main" disabled={busy} onClick={() => void remove()}>Remove</button>
     <button type="button" className="conn-act" disabled={busy} onClick={cancel}>Cancel</button>
     {error && <span className="conn-status warn" role="alert">{error}</span>}

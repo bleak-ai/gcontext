@@ -6,7 +6,7 @@ import { cn } from "./lib/utils.ts";
 
 // The routes live in the hash: #/instances, #/new (Start a handbook), #/instance?instance=&mode=&display=&file=&capture=,
 // #/capture?instance=&dir=&step=&piece=. #/home/<name> is the first screen of a handbook of the local version (home.tsx),
-// and #/home/<name>/rules its Rules.
+// #/home/<name>/rules its Rules, and #/home/<name>/dashboard opens Context Health. #/project/<report folder> also opens Context Health.
 // instance is the traces folder of the handbook (the URL key keeps its old name). step is the step the capture page
 // shows; no step is the overview, and step=rules is the rules. An old link to the discards step (step=dropped) opens 1.2
 // with its Discarded filter: filter is that filter, for the first render only. The address never holds it.
@@ -20,7 +20,8 @@ const MODES: InstanceMode[] = ["sessions", "handbook", "history", "rules", "gcon
 export type Route =
   | { screen: "instances" }
   | { screen: "new" }
-  | { screen: "home"; name: string; tab?: "rules" }
+  | { screen: "home"; name: string; tab?: "rules" | "dashboard" }
+  | { screen: "project"; key: string; view?: "map" | "history" | "session"; id?: string; transcript?: boolean; invalidLocator?: boolean; readId?: string; message?: number; version?: string; file?: string; files?: boolean; mapSession?: string; fullReport?: boolean }
   | { screen: "instance"; instance: string; mode?: InstanceMode; session?: string; display?: string; file?: string; editCapture?: string; input?: string; path?: string; agent?: string; start?: boolean }
   | { screen: "capture"; instance: string; dir: string; piece: string | null; step: string | null; filter?: string };
 
@@ -53,15 +54,60 @@ export function parseRoute(hash: string): Route {
   if (path === "/new") return { screen: "new" };
   const recent = /^\/captures\/([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(path);
   if (recent) return { screen: "instance", instance: recent[1]! };
-  const home = /^\/home\/([A-Za-z0-9][A-Za-z0-9._-]*)(\/rules)?$/.exec(path);
-  if (home) return { screen: "home", name: home[1]!, ...(home[2] && { tab: "rules" as const }) };
+  const home = /^\/home\/([A-Za-z0-9][A-Za-z0-9._-]*)(?:\/(rules|dashboard))?$/.exec(path);
+  if (home) return { screen: "home", name: home[1]!, ...(home[2] && { tab: home[2] as "rules" | "dashboard" }) };
+  // The pages of a project: its Dashboard, its context map, its history, and one session.
+  // The key is the name of the folder and a hash, so it can hold a space or another sign: it is encoded in the address,
+  // as one part with no slash. The id of a session keeps its strict form.
+  const project = /^\/project\/([^/]+)(?:\/(map|history)|\/session\/([A-Za-z0-9][A-Za-z0-9._-]*))?$/.exec(path);
+  const key = project ? decoded(project[1]!) : null;
+  if (project && key) {
+    const readId = params.get("read") ?? "";
+    const message = Number(params.get("message"));
+    const validRead = /^[a-f0-9]{64}$/.test(readId);
+    const validMessage = Number.isSafeInteger(message) && message > 0;
+    const invalidLocator = params.has("read") && (!validRead || params.has("message")) || params.has("message") && !validMessage;
+    const version = params.get("version") ?? "";
+    const file = params.get("file");
+    const mapSession = params.get("session") ?? "";
+    return { screen: "project", key, ...(project[2] && { view: project[2] as "map" | "history" }),
+      ...(project[2] === "map" && params.get("report") === "full" && { fullReport: true }),
+      ...(project[2] === "map" && /^[a-f0-9][a-f0-9-]{7,63}$/.test(mapSession) && { mapSession }),
+      ...(project[2] === "map" && params.get("files") === "1" && { files: true }),
+      ...(project[2] === "map" && /^[A-Za-z0-9._-]{1,128}$/.test(version) && { version, ...(file && file.length <= 2048 && { file }) }),
+      ...(project[3] && { view: "session" as const, id: project[3], ...(params.get("transcript") === "1" && { transcript: true,
+        ...(invalidLocator ? { invalidLocator: true } : validRead ? { readId } : validMessage ? { message } : {}) }) }) };
+  }
   return { screen: "instances" };
+}
+
+// A part of the address, decoded. null: a broken escape, or a part that would be a slash or "." or "..".
+function decoded(part: string): string | null {
+  let value: string;
+  try { value = decodeURIComponent(part); } catch { return null; }
+  return value && !/[/\\\0]/.test(value) && value !== "." && value !== ".." ? value : null;
 }
 
 export function routeHash(route: Route): string {
   if (route.screen === "instances") return "#/instances";
   if (route.screen === "new") return "#/new";
   if (route.screen === "home") return `#/home/${route.name}${route.tab ? `/${route.tab}` : ""}`;
+  if (route.screen === "project") {
+    const scope = new URLSearchParams();
+    if (route.view === "session" && route.transcript) {
+      scope.set("transcript", "1");
+      if (route.readId) scope.set("read", route.readId);
+      else if (route.message) scope.set("message", String(route.message));
+    }
+    if (route.view === "map" && route.fullReport) scope.set("report", "full");
+    if (route.view === "map" && route.mapSession) scope.set("session", route.mapSession);
+    if (route.view === "map" && route.files) scope.set("files", "1");
+    if (route.view === "map" && route.version) {
+      scope.set("version", route.version);
+      if (route.file) scope.set("file", route.file);
+    }
+    return `#/project/${encodeURIComponent(route.key)}${route.view === "session" && route.id ? `/session/${route.id}` : route.view === "map" || route.view === "history" ? `/${route.view}` : ""}${scope.size ? `?${scope}` : ""}`;
+  }
   const params = new URLSearchParams({ instance: route.instance });
   if (route.screen === "instance") {
     const mode = route.mode ?? "sessions";

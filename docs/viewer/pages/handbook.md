@@ -1,5 +1,7 @@
 # The Handbook page
 
+In a project with a handbook on this machine, the Handbook tab opens the first screen of the handbook ([home.md](home.md)), and **Find and change** in the line under its title opens this page.
+
 The page shows the handbook in one display, in the full width. **Find a file** filters by name and title. A click on a file opens it in the side panel, as a page (Read) or as text (Raw). The header has:
 
 - **Change**: a dialog with one text, Cancel, and Ask. Ask makes a request for a change, with one model call, and goes to Sessions ([capture/ask-the-handbook.md](../../capture/ask-the-handbook.md)). Its link **Edit with an agent** shows the agents with the switch Change files directly and the prompt to copy.

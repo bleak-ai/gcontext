@@ -9,3 +9,4 @@ In this folder:
 - [placement.md](placement.md): the place of a control, its code, and its styles
 - [choices/](choices/index.md): what he approved and rejected, by part of the app
 - [code.md](code.md): the color tokens, the fonts, and the style files
+- [Project navigation plan](../../../.design/project-navigation/INFORMATION_ARCHITECTURE.md) describes how Dashboard, Context map and session transcripts fit under one project header.

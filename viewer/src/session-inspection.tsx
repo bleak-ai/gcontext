@@ -20,6 +20,7 @@ import { MarksProvider } from "./review-marks.tsx";
 import { ProposalDecision } from "./capture-page.tsx";
 import { ReadState, sessionTitle } from "./inspection-workspace.tsx";
 import { FirstIndexGate } from "./fact-index.tsx";
+import { NOT_ENDED } from "./page-kit.tsx";
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const openCapture = (instance: WorkspaceInstance, dir: string) => go({ screen: "capture", instance: instance.traces, dir, piece: null, step: null });
@@ -291,6 +292,8 @@ export function SessionInspection({ row, instance, settings, version, refresh, r
 }
 
 // The session page without its data reads, so that the proof can render it from saved data.
+// The line of the dock of a local handbook where the person decides on a session.
+export const DECIDE = "Capture reads this session and uses your handbook rules to propose changes for review. Discard leaves the session out.";
 export function SessionScreen({ row, instance, settings, preview, map, mapError, loading, readError, job, jobStarted, running, busy, error, edit, onEdit, actions }: {
   row: RecordItem; instance: WorkspaceInstance; settings: Settings | null; preview: Preview | null; map: RecordMap | null; mapError: string | null; loading: boolean; readError: string | null;
   job: Job | null; jobStarted: number | null; running: InstanceState | null; busy: string | null; error: string | null; edit: SourceEdit | null; onEdit: (edit: SourceEdit | null) => void; actions: SessionActions; next?: NextSession;
@@ -303,7 +306,6 @@ export function SessionScreen({ row, instance, settings, preview, map, mapError,
   const decided = ["accepted", "proposed"].includes(preview?.addition?.status ?? "");
   // The handbook has no finished first fact index (preview.firstIndex): the screen shows only the build, no Capture.
   const gate = !!preview?.firstIndex && phase !== "capturing";
-  // No word of model calls on Capture (the maintainer, 2026-11-15: "Only on the switch").
   const note = waiting ? "The session is still open. Capture waits for its end." : edit ? "Save or cancel the source edit first." : null;
   // The last automatic capture of the session failed or was refused: the dock says it, with the reason and the message
   // of the server, and Capture stays for a capture by hand.
@@ -313,6 +315,8 @@ export function SessionScreen({ row, instance, settings, preview, map, mapError,
   const status = busy ?? (job?.state === "running" && job.maps ? "Preanalyse is running." : null);
   // The reason next to a Capture that is off. The tooltip says when the capture opens.
   const noteSpan = note && <span className="dock-note" data-dock-note="" title={waiting ? opensWhen(preview?.adapter) : undefined}>{waiting && <Clock size={16} aria-hidden="true" />}{note}</span>;
+  // On a local handbook, explain what Capture and Discard do where the person chooses between them.
+  const explain = instance.local && !note && !decided && !autoFailed && !gate ? <span className="dock-note dock-explain" data-dock-explain="">{DECIDE}</span> : null;
   const discard = <button type="button" className="dock-button dock-ghost" disabled={working || !!edit || !preview} onClick={actions.discard}><Archive size={17} aria-hidden="true" />Discard</button>;
   const dock = gate ? <div className="dock-row" data-dock="first-index">{discard}<DockStatus status={status} error={error} /><span className="inspect-spacer" /></div>
     : phase === "capturing"
@@ -336,20 +340,20 @@ export function SessionScreen({ row, instance, settings, preview, map, mapError,
       {discard}
       <DockStatus status={status} error={error} />
       <span className="inspect-spacer" />
-      {noteSpan}
+      {noteSpan}{explain}
       {decided && preview?.previous
         ? <button type="button" className="dock-button dock-primary dock-large" onClick={() => actions.openCapture(preview.previous!.dir)}>Open capture<ArrowRight size={17} aria-hidden="true" /></button>
         : <button type="button" className="dock-button dock-primary dock-large" data-capture disabled={working || !preview || waiting || !!edit || decided} onClick={actions.capture}>Capture<ArrowRight size={17} aria-hidden="true" /></button>}
     </div>;
   return <InspectionLayout title={sessionTitle(row)} instance={instance} phase={phase} calls={preanalyseCalls(map)}
-    meta={<SessionMeta time={row.started ?? row.time} messages={preview?.source.paragraphs.length ?? row.parts} reader={preview?.adapter} agent={row.agent} traces={instance.traces} last={openSince(row)} />}
-    actions={<>{preview?.previous && !decided && <button type="button" onClick={() => actions.openCapture(preview.previous!.dir)}>Open previous capture</button>}<a href={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })}><History size={15} aria-hidden="true" />History</a></>}
+    meta={<SessionMeta time={row.started ?? row.time} messages={preview?.source.paragraphs.length ?? row.parts} reader={preview?.adapter} agent={row.agent} traces={instance.traces} last={openSince(row)} local={instance.local} />}
+    actions={<>{preview?.previous && !decided && <button type="button" onClick={() => actions.openCapture(preview.previous!.dir)}>Open previous capture</button>}<a href={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })}><History size={15} aria-hidden="true" />{instance.local ? "Capture history" : "History"}</a></>}
     sourceCount={preview?.source.paragraphs.length}
     sourceTools={preview && <button type="button" className="inspect-icon" disabled={working} title={edit ? "Cancel edit" : "Edit source"} aria-label={edit ? "Cancel edit" : "Edit source"} onClick={() => onEdit(edit ? null : { revision: preview.revision, texts: preview.source.paragraphs.map(part => part.text), parts: preview.source.paragraphs })}>{edit ? <PencilOff size={16} /> : <Pencil size={16} />}</button>}
     source={inspect => <><ReadState loading={loading} error={readError} retry={actions.reload} />{preview && <>
       <SourceDetails source={preview.source} reader={preview.adapter} settings={settings} path={row.path} edited={preview.edited} agent={row.agent} />
       {mapError && <ReadState error={`Preanalyse could not load: ${mapError}`} retry={actions.reload} />}
-      <PreanalyseSection map={map} run={actions.preanalyse} disabled={working || !!edit} inspect={inspect} running={job?.state === "running" && !!job.maps} />
+      <PreanalyseSection local={!!instance.local} map={map} run={actions.preanalyse} disabled={working || !!edit} inspect={inspect} running={job?.state === "running" && !!job.maps} />
       {preview.source.context?.length ? <details className="earlier-context"><summary>Earlier context</summary><Messages parts={preview.source.context} /></details> : null}
       {edit ? <div className="source-editor">{edit.parts.map((part, index) => <label key={part.index}><span>{part.kind ?? `Message ${part.index + 1}`}</span><textarea rows={7} value={edit.texts[index] ?? ""} onChange={event => onEdit({ ...edit, texts: edit.texts.map((text, at) => at === index ? event.target.value : text) })} /></label>)}<div className="source-editor-actions"><button type="button" className="inspect-primary" disabled={working || edit.texts.some(text => !text.trim())} onClick={() => actions.saveEdit(edit)}>Save source</button><button type="button" className="inspect-secondary-button" disabled={working} onClick={() => onEdit(null)} data-cancel-edit="">Cancel</button></div></div> : <Messages parts={preview.source.paragraphs} />}
     </>}</>}
@@ -455,7 +459,7 @@ export function CaptureScreen({ dir, instance, data, loading, readError, running
     proposalSub={rerun}
     source={inspect => <><ReadState loading={loading} error={readError} retry={actions.reload} />{data && <>
       {source && <SourceDetails source={source} reader={data.capture.adapter ?? "Not saved"} settings={null} path={source.paragraphs?.[0]?.origin ?? dir} capture={dir} agent={row?.agent} />}
-      <PreanalyseSection map={data.inspection.preanalyse} inspect={inspect} missingSnapshot={!data.inspection.preanalyseSaved} />
+      <PreanalyseSection local={!!instance.local} map={data.inspection.preanalyse} inspect={inspect} missingSnapshot={!data.inspection.preanalyseSaved} />
       {source?.context?.length ? <details className="earlier-context"><summary>Earlier context</summary><Messages parts={source.context} /></details> : null}
       <Messages parts={source?.paragraphs ?? []} marks />
     </>}</>}
@@ -516,7 +520,7 @@ function CaptureHistoryMenu({ session, dir, instance, row = null }: { session: S
   const parts = row?.captures && row.captures.length > 1 ? row.captures : null;
   const href = (target: string) => routeHash({ screen: "capture", instance: instance.traces, dir: target, step: null, piece: null });
   const when = (time: string | null | undefined) => time && !Number.isNaN(Date.parse(time)) ? new Date(time).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
-  return <details className="capture-history-menu"><summary title="Capture history of this session"><History size={15} aria-hidden="true" />History</summary><div>{parts
+  return <details className="capture-history-menu"><summary title="Capture history of this session"><History size={15} aria-hidden="true" />{instance.local ? "Capture history" : "History"}</summary><div>{parts
     ? parts.map((part, index) => <a key={part.dir} aria-current={sameDir(part.dir, dir) ? "true" : undefined} href={href(part.dir)} data-history-part={index + 1}>{`Part ${index + 1}`}{when(part.time) && <span className="history-part-time">{`, ${when(part.time)}`}</span>}<small>{partWords(part)}</small></a>)
     : session.captures.map(capture => <a key={capture.dir} aria-current={capture.dir === dir ? "true" : undefined} href={href(capture.dir)}>{capture.startedAt ? new Date(capture.startedAt).toLocaleString() : capture.name}<small>{capture.automatic ? `Automatic. ${capitalize(resultWords(capture).word)}.` : capitalize(resultWords(capture).word)}</small></a>)}</div></details>;
 }
@@ -580,15 +584,15 @@ export function InspectionLayout({ title, meta, instance, phase, outcome = null,
     onWidth={value => setWidth(name, value)} onDrag={setDragging}>{content}</Pane>;
   return <ReviewDockContext.Provider value={dockContext}><div className="inspection-content" data-phase={phase}>
     <header className="session-heading">
-      <div className="session-heading-text"><h1 title={title}>{title}</h1>{meta && <div className="session-meta">{meta}</div>}</div>
+      <div className="session-heading-text">{instance.local ? <h2 title={title}>{title}</h2> : <h1 title={title}>{title}</h1>}{meta && <div className="session-meta">{meta}</div>}</div>
       {showSteps && <StepTrack phase={phase} outcome={outcome} />}
-      <div className="session-heading-actions">{actions ?? <a href={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })}><History size={15} aria-hidden="true" />History</a>}</div>
+      <div className="session-heading-actions">{actions ?? <a href={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })}><History size={15} aria-hidden="true" />{instance.local ? "Capture history" : "History"}</a>}</div>
     </header>
     <div className="inspection-panes" ref={panes}>
       {pane("source", "Source", <MessageSquare size={17} aria-hidden="true" />, source(inspect), { count: sourceCount, tools: sourceTools })}
       {pane("why", why === "rule" ? "Rule change" : "Why", why === "rule" ? <ListChecks size={17} aria-hidden="true" /> : <MessageCircleQuestion size={17} aria-hidden="true" />, <div className="review-dock" ref={setTarget} />, { collapse: false, end: <span className="why-head-tools" ref={setHead} /> })}
       {pane("proposal", "Proposal", <FileText size={17} aria-hidden="true" />, proposal, { tools: proposalTools, sub: proposalSub })}
-      {pane("calls", "AI calls", <SquareTerminal size={17} aria-hidden="true" />, callsError ? <ReadState error={callsError} /> : <CallInspector calls={calls} selected={selected} onSelect={setSelected} />, { count: calls.length })}
+      {pane("calls", instance.local ? "Model calls" : "AI calls", <SquareTerminal size={17} aria-hidden="true" />, callsError ? <ReadState error={callsError} /> : <CallInspector calls={calls} selected={selected} onSelect={setSelected} />, { count: calls.length })}
     </div>
     <footer className="action-dock" aria-label="Actions" data-dim={why ? "" : undefined}>{dock}</footer>
   </div></ReviewDockContext.Provider>;
@@ -632,7 +636,7 @@ function Pane({ name, label, icon, mode, edge, width, count, tools, end, sub, sw
   name: PaneName; label: string; icon: ReactNode; mode: PaneMode; edge: "left" | "right"; width: number; count?: number; tools?: ReactNode; end?: ReactNode; sub?: ReactNode;
   swap?: { label: string; go: () => void }; onOpen: () => void; onCollapse?: () => void; onExpand: () => void; onWidth: (value: number | null) => void; onDrag: (value: boolean) => void; children: ReactNode;
 }) {
-  const lower = label === "AI calls" ? "AI calls" : label.toLowerCase();
+  const lower = label === "AI calls" ? "AI calls" : label === "Model calls" ? "model calls" : label.toLowerCase();
   return <section className={`inspection-pane pane-${name}`} data-pane={name} data-mode={mode} data-edge={edge} aria-label={label} hidden={mode === "hidden"} style={{ "--pane-width": `${width}px` } as CSSProperties} {...(name === "why" ? { "data-why-pane": "" } : {})}>
     {mode === "side" && <ResizeHandle label={lower} width={width} edge={edge} onWidth={onWidth} onDrag={onDrag} />}
     {mode === "rail" && <button type="button" className="pane-strip" title={`Show ${lower}`} aria-label={`Show ${lower}`} onClick={onOpen}>{icon}{count !== undefined && <span className="inspect-count">{count}</span>}<span className="pane-strip-label">{label}</span></button>}
@@ -696,12 +700,13 @@ export function openSince(row: Pick<RecordItem, "state" | "ended" | "time">, now
 const hhmm = (time: string) => new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 // The meta line of a session header (item 6 of the viewer review): the start, "open, last message HH:MM" while the
 // session still gets sends, the messages, the agent with a link to its card in the Agents tab (else the reader word),
-// and the part of a conversation.
-export function SessionMeta({ time, messages, reader, part = null, agent, traces, last = null }: { time?: string | null; messages?: number; reader?: string; part?: { at: number; of: number } | null; agent?: SessionAgent; traces?: string; last?: string | null }) {
+// and the part of a conversation. local: Review of a local handbook, where the list says "Not ended yet" for this
+// state, so the meta line says the same word. gcontext serve keeps "open".
+export function SessionMeta({ time, messages, reader, part = null, agent, traces, last = null, local = false }: { time?: string | null; messages?: number; reader?: string; part?: { at: number; of: number } | null; agent?: SessionAgent; traces?: string; last?: string | null; local?: boolean }) {
   const date = time && !Number.isNaN(Date.parse(time)) ? new Date(time).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   const who = agent ? (agent.id && traces ? <a className="session-agent" href={routeHash({ screen: "instance", instance: traces, mode: "connection", agent: agent.id })} title={`The card of ${agent.label} in Agents`} data-session-agent="">{agent.label}</a>
     : <span data-session-agent="">{agent.label}</span>) : reader ? <span>{reader.replace(/\/\d+$/, "")}</span> : null;
-  return <>{date && <span><Clock size={13} aria-hidden="true" />{date}</span>}{last && <span className="session-open" data-session-open="">{`open, last message ${hhmm(last)}`}</span>}{messages !== undefined && <span><MessageSquare size={13} aria-hidden="true" />{messages}<span className="visually-hidden"> messages</span></span>}{who}{part && <span data-part-place="">{`part ${part.at} of ${part.of}`}</span>}</>;
+  return <>{date && <span><Clock size={13} aria-hidden="true" />{date}</span>}{last && <span className="session-open" data-session-open="">{`${local ? NOT_ENDED : "open"}, last message ${hhmm(last)}`}</span>}{messages !== undefined && <span><MessageSquare size={13} aria-hidden="true" />{messages}<span className="visually-hidden"> messages</span></span>}{who}{part && <span data-part-place="">{`part ${part.at} of ${part.of}`}</span>}</>;
 }
 
 // ---------- the action dock ----------
@@ -762,7 +767,10 @@ function PreLine({ kind, label, items, open, onToggle }: { kind: "research" | "c
 // with the labels in one column. A list with no item has no line. The block has no Status line and no end state.
 // The block does not say when the session changed after the Preanalyse (the maintainer, 2026-11-08: "it shouldn't display
 // that it's older, it's just confusing"). The full answer stays in the AI call.
-export function PreanalyseSection({ map, run, disabled, inspect, missingSnapshot, running }: { map: RecordMap | null; run?: () => void; disabled?: boolean; inspect: () => void; missingSnapshot?: boolean; running?: boolean }) {
+// local: a local handbook, which names Preanalyse the summary of the session. gcontext serve keeps its words.
+export function PreanalyseSection({ map, run, disabled, inspect, missingSnapshot, running, local = false }: { map: RecordMap | null; run?: () => void; disabled?: boolean; inspect: () => void; missingSnapshot?: boolean; running?: boolean; local?: boolean }) {
+  const words = local ? { run: "Summarize the session", head: "Summary", again: "Summarize the session again", running: "Reading the session to summarize its topic, changes, and findings." }
+    : { run: "Run Preanalyse", head: "Preanalyse", again: "Run Preanalyse again", running: "Reading the session to summarize its topic, changes, and findings." };
   const [open, setOpen] = useState<{ kind: string; top: number } | null>(null);
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -772,19 +780,19 @@ export function PreanalyseSection({ map, run, disabled, inspect, missingSnapshot
     return () => document.removeEventListener("pointerdown", down);
   }, [open]);
   // While a Preanalyse runs, the block says so in its own place, not only the dock (the maintainer, 2026-11-13).
-  const runningLine = running && <p className="inspect-note pre-running" role="status" data-pre-running=""><span className="dock-spinner pre-spinner" aria-hidden="true" />Preanalyse is running. It reads the session and writes what happened.</p>;
+  const runningLine = running && <p className="inspect-note pre-running" role="status" data-pre-running=""><span className="dock-spinner pre-spinner" aria-hidden="true" />{words.running}</p>;
   if (!map && runningLine) return <div className="pre-empty" data-pre-empty="">{runningLine}</div>;
-  if (!map) return run ? <div className="pre-empty" data-pre-empty=""><button type="button" className="inspect-text-button" disabled={disabled} onClick={run}>Run Preanalyse</button></div>
+  if (!map) return run ? <div className="pre-empty" data-pre-empty=""><button type="button" className="inspect-text-button" disabled={disabled} onClick={run}>{words.run}</button></div>
     : <p className="inspect-note pre-none">{missingSnapshot ? "No Preanalyse snapshot was saved with this capture." : "No Preanalyse result yet."}</p>;
   const answer = map.answer;
   const listed = (items: PreItem[] | undefined) => (items ?? []).filter(item => item.text?.trim());
   const research = listed(answer?.research), changes = listed(answer?.changes);
   const line = (kind: "research" | "changes", label: string, items: PreItem[]) => items.length > 0 && <PreLine kind={kind} label={label} items={items} open={open?.kind === kind ? open.top : null} onToggle={top => setOpen(top === null ? null : { kind, top })} />;
-  return <section className="preanalyse-section" ref={root} aria-label="Preanalyse" data-preanalyse=""
+  return <section className="preanalyse-section" ref={root} aria-label={words.head} data-preanalyse=""
     onKeyDown={event => { if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(null); } }}>
-    <div className="pre-head"><ScanText size={15} aria-hidden="true" /><h3>Preanalyse</h3><span className="inspect-spacer" />
+    <div className="pre-head"><ScanText size={15} aria-hidden="true" /><h3>{words.head}</h3><span className="inspect-spacer" />
       {map.calls > 0 && <button type="button" className="inspect-icon" title="Inspect AI call" aria-label="Inspect the AI call of Preanalyse" onClick={inspect}><SquareTerminal size={15} /></button>}
-      {run && <button type="button" className="inspect-icon" title="Run Preanalyse again" aria-label="Run Preanalyse again" disabled={disabled} onClick={run}><RefreshCw size={14} strokeWidth={2.25} /></button>}</div>
+      {run && <button type="button" className="inspect-icon" title={words.again} aria-label={words.again} disabled={disabled} onClick={run}><RefreshCw size={14} strokeWidth={2.25} /></button>}</div>
     {runningLine || (map.state === "pending" && <p className="inspect-note" role="status">Preanalyse has no saved answer yet.</p>)}
     {map.error && <p className="inspect-error" role="alert">{map.error}</p>}
     {answer && <>
@@ -866,7 +874,7 @@ function Message({ part, quotes, current }: { part: Source["paragraphs"][number]
   const [unfolded, setUnfolded] = useState(false);
   const head = <header><strong>{part.kind ?? "Message"}</strong><span>{part.at && !Number.isNaN(Date.parse(part.at)) ? new Date(part.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : part.index + 1}</span></header>;
   if (fold) return <article className="source-message" data-part={part.index}>{head}
-    <button type="button" className="command-fold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)} data-command-fold=""><ChevronRight size={13} aria-hidden="true" className={unfolded ? "rotate-90" : undefined} />{fold.line}</button>
+    <button type="button" className="command-fold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)} data-command-fold=""><ChevronRight size={13} aria-hidden="true" className={unfolded ? "rotate-90" : undefined} /><span>{fold.line}{fold.detail && <> <code className="command-detail">{fold.detail}</code></>}</span></button>
     {unfolded && <pre className="command-raw" data-command-raw="">{fold.raw}</pre>}
     {fold.rest && <p className="source-text">{fold.rest}</p>}</article>;
   return <article className="source-message" data-part={part.index} data-lit={lit ? "" : undefined}>{head}<p className={!expanded && long ? "source-text source-text-short" : "source-text"}>{ranges.length ? markQuotes(part.text, ranges, current) : part.text}</p>{long && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Show less" : "Show full message"}</button>}</article>;

@@ -1,0 +1,71 @@
+# Proof of the Context map and the History
+
+No model call. A report, a history file, and a SQLite file of saved versions in the form of context-health, in a temporary folder.
+
+- ok: The start: its tokens, each file with why it loads, and the files that load later
+- ok: The context files by distance: at the start, 1 link, 2 links, 3 or more, no link (start:1 one:2 two:1 far:1 none:2)
+- ok: A group counts its tokens and lists its files, largest first
+- ok: A file 2 or more links away has the files between the start and it
+- ok: A file that is not a context file is not on the map
+- ok: The files that no link reaches, with the only file that links one of them
+- ok: The broken links, with their file and line
+- ok: The largest files come first
+- ok: The needed files count each piece of work one time, and a file that is gone does not count (docs/backlog.md:2 docs/plans/results-hub.md:1)
+- ok: The files never needed, and the start files never needed
+- ok: The files of the lists as they are now: the listed file that is gone, the broken link whose file is there now, and the files that changed after the report ({"gone":["docs/plans/results-hub.md"],"found":["dist/preview.html"],"changed":1})
+- ok: The check of the files never looks outside the folder of the project
+- ok: A map whose files are all there says nothing is gone
+- ok: The page gets no session event of the report
+- ok: The reports of history.json, oldest first, with the way of scoring from the headline (-:v1 -:v2 58:v2 61:v3)
+- ok: The saved versions in their order, with the parent, the changes, and the applied fix
+- ok: A version with no session has no score, and keeps the reason
+- ok: A benchmark counts only the graded results, as context-health does (needs-review and not-in-context wait for a verdict), without failed runs and old revisions ([{"passed":1,"run":2,"waiting":2,"lookups":6,"seconds":17},{"passed":1,"run":1,"waiting":0,"lookups":3,"seconds":8}])
+- ok: The page gets no saved snapshot of the files
+- ok: The sessions by week, with the middle session of each week (2026-11-09:1:231685 2026-11-23:2:13096)
+- ok: Found directly is the count of the Dashboard (health.v1.grades.served), not routes.metrics.directReach
+- ok: A report with no analyzed session has no needs, and no history nor saved version
+- ok: A report folder that does not exist is refused (No report of this project.)
+- ok: health-context.ts has no static import of node:sqlite, so the actions of every worker do not load it
+- ok: The ExperimentalWarning of node:sqlite is dropped, so it can not become an error text of the route
+- ok: With no node:sqlite the history answers with no saved version, and the rest of the page
+- ok: The map: the start with its tokens and why, and the five groups as buttons
+- ok: The files of a group are closed until a click
+- ok: The lists that an agent can act on each have Copy for your agent
+- ok: The number column of a list says its unit over it, as the page of a session does, and a list with no numbers has none
+- ok: The text for the agent says what to do and names each file
+- ok: Paths are in mono
+- ok: What the work needed, with the distance, and the files never needed
+- ok: The map says at the top that the files changed after the report, with Check the files again as a quiet action
+- ok: A gone file and a broken link that works now are marked calmly, and Copy for your agent leaves them out
+- ok: After the check, each head has the count of the files now beside the count of the report, and the lists stay the ones of the report
+- ok: With no change in the files there is no line at the top and no mark
+- ok: With no analyzed session the map says so in one sentence, and the clean state says so too
+- ok: No report has one calm sentence, and no context analysis has the words of the Dashboard with the sentence for the agent
+- ok: The history: the chart of the scored reports with their sessions
+- ok: Each move of the score says why under the chart, and a new way of scoring says that it is not the work of the person
+- ok: The reports say what changed, newest first
+- ok: The versions, newest first, with the score, the benchmark, and the changes
+- ok: The sessions by week and the numbers of now
+- ok: With no score, no version, and no session the history says so without empty frames
+- ok: No page names a tool: the words are the ones of the Dashboard (the context analysis)
+- ok: Both pages say the time of the report as the Dashboard does
+- ok: A version with no score has an empty place with the reason on hover, and one sentence says how many have none (data-ctx-noscore="1"> 1 version has no score yet.</span>)
+- ok: The open group of the map comes back with the page
+- ok: An open version of the History comes back with the page
+- ok: The lists are the one list with hairlines of the pages
+- ok: The map uses the panel, the numbers, and the bar of the Dashboard, with no boxed tiles
+- ok: Copy for your agent uses the one useCopy of the pages, which says when the browser refuses
+- ok: The texts for the agent are in context-copy.md, not in the code
+- ok: A long list copies the first 300 and says so, in the text and on the button
+- ok: More counts what it opens, and names the total of the report
+- ok: Close reports: the chart keeps the first and the last labels, thins the rest, and shows them on hover or focus (2)
+- ok: Week charts have one height and real pixels for 1, 2, 3, 6, and 14 weeks, and show the last 12 (1:118:true 2:118:true 3:118:true 6:118:true 12:118:true)
+- ok: West of UTC the week of Monday 23 Nov is still labeled 23 Nov
+- ok: An error has the form of the Dashboard, and a wrong project has no Try again
+- ok: The pages use no hex color in their styles
+- ok: The route answers the map and the history of a project (200 200)
+- ok: The answers are small: the page gets only what it draws (4142 characters)
+- ok: A project name that is not a report folder is refused (400)
+- ok: gcontext serve has none of these actions (404,404)
+
+All checks pass.

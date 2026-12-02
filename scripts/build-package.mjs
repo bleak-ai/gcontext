@@ -54,7 +54,7 @@ const sources = {
 };
 await build({
   absWorkingDir: root, outdir: dist, bundle: true, splitting: true, format: "esm", platform: "node", target: "node22", minifySyntax: true, logLevel: "warning",
-  entryPoints: { cli: "src/cli/gcontext.ts", hook: "src/readers/claude-code/load/run.ts", "api-child": "src/models/api-child.ts", actions: "viewer/server/actions.ts", command: "viewer/server/command.ts", "vite.config": "viewer/vite.config.ts" },
+  entryPoints: { cli: "src/cli/gcontext.ts", hook: "src/readers/claude-code/load/run.ts", "api-child": "src/models/api-child.ts", actions: "viewer/server/actions.ts", command: "viewer/server/command.ts", "vite.config": "viewer/vite.config.ts", "health-tools": "src/local/health-tool.ts" },
   external: ["vite"], define: { GCONTEXT_BUILD: JSON.stringify(`${version}-${hash.digest("hex").slice(0, 16)}`) }, plugins: [sources],
   // The CommonJS packages in the bundle call require for the modules of Node.
   banner: { js: 'import { createRequire as packageRequire } from "node:module"; const require = packageRequire(import.meta.url);' },

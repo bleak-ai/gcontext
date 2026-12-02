@@ -2,7 +2,11 @@
 
 | Page or part | Code | Proof |
 | --- | --- | --- |
-| Frame, home, sidebar, top bar | `viewer/src/inspection-workspace.tsx` | `e2e:automatic`, `e2e:speed` |
+| Frame, home, sidebar, top bar | `viewer/src/inspection-workspace.tsx`, the one top bar of a local handbook `HomeTop` in `viewer/src/home.tsx` | `e2e:automatic`, `e2e:speed`, `e2e:dashboard` (the bar) |
+| The pieces that the pages of a project share (buttons, lists, the panel, the error, the copy line, numbers and dates) | `viewer/src/page-kit.tsx`, the `page-*` rules of `viewer/src/inspection.css` ([design/code.md](../design/code.md)) | `e2e:dashboard`, `e2e:context-pages`, `e2e:session-page` |
+| Dashboard launch and project scores | `viewer/src/app.tsx`, `viewer/server/route.ts`, `src/local/health-tool.ts`, `viewer/src/project-health.tsx` | `e2e:dashboard` |
+| Context map, History | `viewer/src/context-pages.tsx`, `viewer/server/health-context.ts` | `e2e:context-pages` |
+| Session | `viewer/src/session-page.tsx`, `viewer/server/session-data.ts` | `e2e:session-page` |
 | Session and review page, keys, panes | `viewer/src/session-inspection.tsx`, `handbook-review.tsx`, `capture-page.tsx` (its `ProposalDecision`) | `tests/e2e/viewer-inspection.ts` |
 | Marks, Why, rule change | `viewer/src/review-marks.tsx`, `review-loop.tsx` | `e2e:review-marks`, `tests/e2e/review-loop.ts` |
 | Handbook page, Change, Changes | `viewer/src/handbook-mode.tsx`, `direct-changes.tsx` | `e2e:ask`, `e2e:edit` |

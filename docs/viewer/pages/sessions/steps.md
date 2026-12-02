@@ -5,7 +5,8 @@ A session has three steps in one page: Session, Capture, Review. The pane of the
 | State | What the dock or the page offers |
 | --- | --- |
 | New | Run Preanalyse, Capture, Discard, Edit source |
-| Open | A package that is not closed: Capture is off, with the reason next to it. Else "open, last message HH:MM" is display only, and Capture works |
+| Decide (local) | On a local handbook the dock of a session that waits for a decision has one line before Capture: "Capture reads this session and uses your handbook rules to propose changes for review. Discard leaves the session out." In a window of 720 px or less the dock of Review stays at the bottom of the window, so Capture and Discard are in the first screen of a phone. While the list of sessions is open there, the dock stays in its place under the session |
+| Open | A package that is not closed: Capture is off, with the reason next to it. Else "open, last message HH:MM" is display only, and Capture works. Review of a local handbook says "Not ended yet, last message HH:MM", the word of its list |
 | Capturing | The progress and Stop. In the phase that writes the proposal, Stop is hidden |
 | Review | The change stepper, Reject with a reason, Accept |
 | Locked (accepted, rejected, no change) | Who decided and when, for an automatic capture also why, and Next |

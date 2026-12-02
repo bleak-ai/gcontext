@@ -24,6 +24,8 @@ In Claude Code or Codex, open the repo and paste this sentence:
 Set up gcontext in this repo using https://gcontext.ai/setup
 ```
 
+The viewer opens each project on its Dashboard: a score of how well the agent finds what it needs, and the changes that help it. The Dashboard needs two companion tools, context-health and show-context. When they are not on your Mac, the Dashboard says so and gives one sentence for your agent, with a button to copy it. The agent installs them, and the numbers show without a restart.
+
 ## Every day
 
 Work as usual. When a session ends, the helper captures what `handbook/rules.md` says to keep. It writes the result directly into `handbook/`. It does not stage or commit anything.

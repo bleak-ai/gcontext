@@ -15,6 +15,7 @@ import { takeLock } from "../gateway/state/lock.js";
 import { dataDirectory, rawSettings } from "../gateway/state/paths.js";
 import { askAlive, readViewerFile, type Alive } from "../gateway/state/viewer-file.js";
 import { handbooksHere } from "./handbook-here.js";
+import { hasDashboard } from "../local/health-tool.js";
 
 // Not the port of gcontext viewer and gcontext serve.
 const PORT = 4321, STARTS = 40000;
@@ -30,7 +31,9 @@ export async function openHandbook(names: string[], repo: string, screen="home")
   const door = await respondingDoor(), base = address(door ?? await viewerPort(repo));
   const name = encodeURIComponent(names[0] ?? "");
   const page = screen === "captures"
-    ? base + (door ? "/p/" + name : "/#/instance?instance=" + name)
+    // With no door, the link goes to the page that the door would open (projectDestination of door.ts): the Dashboard of
+    // the handbook on a local viewer.
+    ? base + (door ? "/p/" + name : hasDashboard() ? "/#/home/" + name + "/dashboard" : "/#/instance?instance=" + name)
     : base + "/#/" + (names.length === 1 ? "home/" + name : "instances");
   if (hasBrowser()) browser(page);
   if (screen === "captures" && names.length === 1) {

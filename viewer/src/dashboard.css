@@ -1,0 +1,301 @@
+/* The Dashboard of a project (dashboard.tsx): one panel with the score, one sentence of meaning, the picture of where
+   the needs went, and under them the next step and the update by itself. Then the suggested changes with what the
+   report found beside them, the context files, and the sessions. The four results keep one color each: found directly
+   is ok, found through extra links is a softer ok, found by search is warn, missed is bad. */
+.dash-stale { margin: -12px 0 16px; }
+.dash-hero { display: grid; grid-template-columns: 252px minmax(0, 1fr); }
+.dash-score { display: flex; flex-direction: column; min-width: 0; padding: 24px 24px 20px; border-right: 1px solid var(--line); }
+.dash-level { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 15px; font-weight: 550; }
+.dash-level i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.dash-level[data-level=good] { color: var(--ok); }
+.dash-level[data-level=mixed] { color: var(--warn); }
+.dash-level[data-level=poor] { color: var(--bad); }
+.dash-noscore { margin: 18px 0 0; font-size: 26px; line-height: 1.2; font-weight: 550; letter-spacing: -.02em; }
+.inspection-app .dash-how { margin-top: auto; padding-top: 22px; }
+/* The words of How this is scored open across the panel, in full lines, under the score and the routes. */
+.dash-how-words { grid-column: 1 / -1; padding: 14px 24px 16px; border-top: 1px solid var(--line); }
+.dash-how-words[hidden] { display: none; }
+.dash-how-words p { max-width: 110ch; margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
+.dash-how-words p + p { margin-top: 8px; }
+.dash-side { min-width: 0; padding: 24px 28px 26px; }
+.dash-verdict { margin: 0 0 24px; max-width: 44ch; font-size: 20px; line-height: 1.35; font-weight: 550; letter-spacing: -.012em; text-wrap: balance; }
+.dash-gives { margin: -14px 0 24px; max-width: 64ch; font-size: 14px; line-height: 1.55; color: var(--muted-foreground); }
+.page-bar i[data-grade=served], .page-grades li[data-grade=served] i { background: var(--ok); }
+.page-bar i[data-grade=slow], .page-grades li[data-grade=slow] i { background: var(--ok-soft); }
+.page-bar i[data-grade=searched], .page-grades li[data-grade=searched] i { background: var(--warn); }
+.page-bar i[data-grade=missed], .page-grades li[data-grade=missed] i { background: var(--bad); }
+/* The next step, and under it the update by itself with what waits for an analysis. */
+.dash-next { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-height: 66px; padding: 14px 24px; border-top: 1px solid var(--line); }
+.dash-next > p { flex: 1 1 320px; margin: 0; font-size: 14.5px; font-weight: 500; }
+.dash-next > .dash-run { font-weight: 400; }
+.dash-next > .page-problem { font-size: 13.5px; font-weight: 400; }
+.dash-run { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--muted-foreground); }
+.dash-run span { color: var(--faint); }
+.dash-run i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); animation: home-beat 1.3s ease-in-out infinite; }
+.dash-calls { font-weight: 400; color: var(--muted-foreground); }
+/* The question of an analysis reads from the top: the question on its own lines, then the choice at the left and Start
+   at the right, where the button of the next step was. */
+.dash-next[data-dash-ask] > p:first-child, .dash-next[data-dash-ask] > .dash-run { flex-basis: 100%; max-width: 104ch; }
+.dash-next[data-dash-ask] > .dash-also { flex: 1 1 320px; }
+.dash-next[data-dash-ask] > .page-main-act { margin-left: auto; }
+.dash-also { display: inline-flex; align-items: flex-start; gap: 8px; font-size: 13.5px; cursor: pointer; }
+.dash-also > span { display: grid; gap: 2px; }
+.dash-also small { font-size: 12.5px; color: var(--muted-foreground); }
+.dash-also input { flex: none; width: 15px; height: 15px; margin: 3px 0 0; accent-color: var(--muted-foreground); cursor: pointer; }
+.dash-check { grid-column: 1 / -1; padding: 14px 24px 16px; border-top: 1px solid var(--line); }
+.dash-check > p { margin: 0; font-size: 13px; color: var(--muted-foreground); }
+.dash-check > .page-problem { color: var(--bad); }
+.dash-check .dash-numbers em { display: block; font-style: normal; color: var(--faint); }
+.dash-auto { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px; padding: 12px 24px; border-top: 1px solid var(--line); }
+.dash-switch { flex: 1 1 380px; display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.dash-switch .conn-switch { flex: none; align-self: flex-start; margin-top: 1px; }
+.dash-switch p { margin: 0; max-width: 86ch; font-size: 12.5px; line-height: 1.55; color: var(--muted-foreground); }
+.dash-switch b { margin-right: 10px; font-size: 13px; font-weight: 550; color: var(--foreground); white-space: nowrap; }
+.dash-switch b em { margin-left: 4px; font-style: normal; font-size: 12px; font-weight: 400; color: var(--faint); }
+.dash-switch .page-problem { display: block; margin: 2px 0 0; }
+.dash-auto-note { display: block; margin: 2px 0 0; font-size: 12.5px; color: var(--muted-foreground); }
+.dash-waits { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.dash-waits p { margin: 0; font-size: 13px; color: var(--muted-foreground); }
+/* The suggested changes, and what the report found. */
+.dash-changes { min-width: 0; }
+.dash-change { padding: 16px 0 12px; }
+.dash-change-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 18px; align-items: start; }
+.dash-change-top b { font-size: 14px; font-weight: 550; overflow-wrap: anywhere; }
+.dash-change-top b code { font-size: 13px; }
+.dash-why { margin: 3px 0 0; color: var(--muted-foreground); overflow-wrap: anywhere; }
+/* A stale change is dim: it may be done, so it does not look like the next thing to do. Its Copy stays. */
+.dash-change[data-stale] { opacity: 0.62; }
+.dash-change[data-stale]:hover, .dash-change[data-stale]:focus-within { opacity: 1; }
+.dash-joined { margin: 2px 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }
+.dash-weight { padding-top: 7px; font-size: 12.5px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dash-change .page-act { min-width: 70px; }
+.dash-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; margin-top: 4px; font-size: 12.5px; color: var(--faint); }
+.dash-toggle:hover { color: var(--foreground); }
+.dash-toggle svg, .dash-questions .page-list > li > button svg { transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
+.dash-toggle[data-open] svg { transform: rotate(180deg); }
+/* The edit of a change is the text that the agent gets. A long one scrolls in its place, so the next change stays near. */
+/* A soft fade at its bottom says that more is below, while more is below. */
+.dash-edit-box { position: relative; max-width: 84ch; margin: 4px 0 6px; }
+.dash-edit-box[data-more]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 44px; border-radius: 0 0 8px 8px; background: linear-gradient(to bottom, transparent, var(--card)); pointer-events: none; }
+.dash-edit { max-width: 84ch; max-height: 264px; margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--card); font-size: 13px; line-height: 1.6; color: var(--muted-foreground); overflow: hidden auto; overflow-wrap: anywhere; }
+.dash-change > .page-problem { margin: 6px 0 4px; }
+/* A change of the report that may no longer fit the files: one calm line under its reason. */
+.dash-stale-mark { margin: 3px 0 0; line-height: 1.4; }
+/* The saved changes that a check found gone: a closed part, its titles inside. */
+.inspection-app .dash-gone { margin-top: 12px; }
+.dash-gone ul { list-style: none; display: grid; gap: 6px; margin: 10px 0 0; padding: 0 0 0 16px; font-size: 13px; color: var(--muted-foreground); }
+.dash-gone b { font-weight: 400; }
+.dash-gone code { font-size: 12px; }
+.dash-gone > p { margin: 10px 0 0; padding: 0 0 0 16px; font-size: 13px; }
+.dash-questions ol .page-quiet { justify-self: start; }
+.dash-changes > .page-quiet { margin-top: 6px; }
+.dash-smaller { margin: 12px 0 0; }
+.dash-smaller-head { margin: 26px 0 0; font-size: 13px; font-weight: 550; color: var(--muted-foreground); }
+.dash-questions .page-list > li > button { width: 100%; display: grid; grid-template-columns: 8px minmax(0, 1fr) 15px; gap: 12px; align-items: start; padding: 14px 2px; text-align: left; }
+.dash-questions .page-list > li > button > span { display: grid; gap: 2px; }
+.dash-questions .page-list > li > button b { font-size: 13.5px; font-weight: 550; }
+.dash-questions .page-list > li > button small { font-size: 12.5px; color: var(--muted-foreground); }
+.dash-questions .page-list > li > button svg { margin-top: 3px; color: var(--faint); }
+.dash-questions .page-list > li > button:hover svg { color: var(--foreground); }
+.dash-questions .page-list > li[data-open] > button svg { transform: rotate(180deg); }
+.dash-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--warn); }
+.dash-dot[data-calm] { background: var(--ok); }
+.dash-questions ol { list-style: none; margin: 0; padding: 0 0 16px 22px; display: grid; gap: 12px; }
+.dash-questions ol li { display: grid; gap: 2px; }
+.dash-questions .page-list > li > .page-empty { margin: 0; padding: 0 0 16px 22px; }
+.dash-fact { font-size: 13.5px; overflow-wrap: anywhere; }
+.dash-questions ol small { font-size: 12.5px; line-height: 1.55; color: var(--muted-foreground); overflow-wrap: anywhere; }
+/* The context files, the sessions, and the start of a handbook. */
+.dash-band, .dash-sessions { margin-top: var(--page-gap); }
+.inspection-app .dash-more { margin-top: 18px; }
+.dash-numbers { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 24px; margin: 12px 0 0; padding: 0; }
+.dash-numbers b { display: block; font-size: 18px; line-height: 1.2; font-weight: 550; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.dash-numbers span { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.45; color: var(--muted-foreground); }
+.dash-sort { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; }
+.dash-sort button { min-height: 24px; padding: 2px 10px; border: 0; border-radius: 5px; background: none; font-size: 12px; color: var(--muted-foreground); cursor: pointer; }
+.dash-sort button:hover { color: var(--foreground); }
+.dash-sort button[aria-pressed=true] { background: var(--popover); color: var(--foreground); }
+.dash-rule { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted-foreground); }
+.dash-rule .page-mark { margin-left: 4px; }
+.dash-sessions li > a { display: grid; grid-template-columns: minmax(0, 1fr) 130px 270px 15px; gap: 16px; align-items: center; min-height: 46px; padding: 8px 2px; color: inherit; text-decoration: none; }
+.dash-sessions li > a:hover b > span { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+/* The title of a row: the dot of the score, the title on one line, and the word of a session that is not ended yet. */
+.dash-sessions b { display: flex; align-items: baseline; min-width: 0; font-weight: 450; }
+.dash-sessions b > .page-mark { align-self: center; }
+.dash-sessions b > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-sessions b > .page-word { flex: none; margin-left: 10px; }
+.dash-sessions time, .dash-sessions li > a > span { color: var(--muted-foreground); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.dash-sessions li > a > span { text-align: right; }
+.dash-sessions li > a > span[data-heavy] { color: var(--foreground); }
+/* A heavy session says so in a word, in warn, not with a dot like the one of the score. */
+.dash-sessions li > a > span > .page-word[data-tone=warn] { margin-right: 8px; }
+.dash-sessions svg { color: var(--faint); transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
+.dash-sessions li > a:hover svg { color: var(--foreground); transform: translateX(2px); }
+.dash-sessions > .page-quiet { margin-top: 6px; }
+.dash-handbook { margin-top: var(--page-gap); padding-top: 28px; border-top: 1px solid var(--line); }
+.dash-handbook p { margin: 6px 0 0; max-width: 72ch; color: var(--muted-foreground); }
+@media (max-width: 900px) {
+  .dash-hero { grid-template-columns: minmax(0, 1fr); }
+  .dash-score { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 20px 20px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .dash-score h2 { flex-basis: 100%; }
+  .dash-score .page-number, .dash-noscore { margin-top: 10px; }
+  .dash-level { margin: 0; }
+  .inspection-app .dash-how { flex-basis: 100%; margin-top: 0; padding-top: 12px; }
+  /* The next step comes right after the score and its sentence, before the picture of the routes: the first screen
+     says what the page is, how good the context is, and what to do. The words of How this is scored open right under
+     their button. The parts of the side are parts of the panel here (display: contents), and no part between the
+     button of How and the switch has a control, so the keys go down the page in the order of the eye. */
+  .dash-side { display: contents; }
+  .dash-score { order: 1; }
+  .dash-how-words { order: 2; border-top: 0; border-bottom: 1px solid var(--line); }
+  .dash-side > .dash-verdict, .dash-side > .page-tool { order: 3; max-width: none; margin: 0; padding: 18px 20px; }
+  .dash-side > .dash-verdict { font-size: 18px; }
+  .dash-side > .dash-gives { order: 3; max-width: none; margin: -8px 0 0; padding: 0 20px 18px; }
+  .dash-next { order: 4; }
+  .dash-check { order: 5; }
+  .dash-auto { order: 6; }
+  .dash-side > [data-dash-routes], .dash-side > [data-dash-context] { order: 7; min-width: 0; padding: 18px 20px 22px; border-top: 1px solid var(--line); }
+  .dash-next, .dash-auto, .dash-check, .dash-how-words { padding-left: 20px; padding-right: 20px; }
+  .dash-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-change-top { grid-template-columns: minmax(0, 1fr) auto; }
+  .dash-change-top > div { grid-column: 1 / -1; }
+  .dash-weight { padding-top: 6px; }
+  .dash-sessions li > a { grid-template-columns: minmax(0, 1fr) 15px; gap: 2px 12px; padding: 10px 2px; }
+  /* The title wraps beside its dot, and the lines under it start where the title starts. */
+  .dash-sessions b { display: grid; grid-template-columns: 16px minmax(0, 1fr); }
+  .dash-sessions b > .page-mark { align-self: start; margin-top: .55em; }
+  /* A long title, the first message of a session with no title, keeps two lines. */
+  .dash-sessions b > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+  .dash-sessions b > .page-word { grid-column: 2; margin-left: 0; }
+  .dash-sessions time, .dash-sessions li > a > span { grid-column: 1; padding-left: 16px; text-align: left; }
+  .dash-sessions li > a > span:empty { display: none; }
+  .dash-sessions svg { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 560px) {
+  .dash-switch p > span { display: block; }
+  .dash-next > .page-main-act, .dash-waits > .page-act { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .dash-toggle svg, .dash-questions .page-list > li > button svg, .dash-sessions svg { transition: none; } .dash-run i { animation: none; } }
+
+.dash-page > .dash-summary, .dash-page > .dash-actions { margin-top: 20px; }
+.dash-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dash-summary > div { min-width: 0; padding: 21px 24px; overflow-wrap: anywhere; }
+.dash-summary .page-number { margin-top: 13px; }
+.dash-summary .page-number b { font-size: 54px; }
+.dash-score-dot { align-self: center; width: 8px; height: 8px; margin-left: 4px; background: var(--faint); border-radius: 50%; }
+.dash-score-dot[data-level="good"] { background: var(--ok); }
+.dash-score-dot[data-level="mixed"] { background: var(--warn); }
+.dash-score-dot[data-level="poor"] { background: var(--bad); }
+.dash-summary-value { margin: 11px 0 0; font-size: 14px; }
+.dash-summary-value strong { font-size: 29px; font-weight: 600; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.dash-score-reason { margin: 4px 0 0; color: var(--muted-foreground); }
+.dash-summary-score .dash-score-how { margin-top: 12px; }
+.dash-explanation { max-width: 76ch; color: var(--muted-foreground); }
+.dash-explanation p, .dash-explanation ul { margin: 8px 0 0; }
+.dash-explanation ul { padding-left: 18px; }
+
+.dash-actions { align-items: start; gap: 20px 30px; }
+.dash-action { display: grid; justify-items: start; gap: 7px; }
+.dash-action > p, .dash-bench-actions > p { margin: 0; }
+.dash-action > p:not(.page-problem), .dash-confirm > p { color: var(--muted-foreground); }
+.dash-action > p { max-width: 60ch; }
+.dash-action > .page-act { min-height: 36px; }
+.dash-active, .dash-auto-on, .dash-bench-actions, .dash-form-line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
+.dash-auto-on { color: var(--muted-foreground); font-size: 12.5px; gap: 0 8px; }
+.dash-auto-on button { min-height: 28px; }
+.dash-confirm { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 6px; }
+.dash-confirm p { margin: 0 0 7px; }
+.dash-confirm .page-quiet { margin-left: 12px; }
+.dash-confirm .page-quiet:first-child { margin-left: 0; }
+.dash-confirm .dash-also { display: flex; margin: 12px 0; }
+
+.dash-block { margin-top: var(--page-gap); }
+.dash-error-group { margin-top: 14px; }
+.dash-error-group h3 { margin: 0; font-size: 13px; font-weight: 550; color: var(--muted-foreground); }
+.dash-error-group .page-list { margin-top: 4px; }
+.dash-error-group li { padding: 8px 0; overflow-wrap: anywhere; }
+.dash-error-group .page-quiet { min-height: 29px; }
+.inspection-app .dash-finding > summary { width: 100%; min-height: 28px; color: var(--foreground); font-size: inherit; }
+.dash-finding > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.dash-evidence { display: grid; gap: 12px; margin: 8px 0 2px 15px; padding-left: 12px; border-left: 1px solid var(--line); }
+.dash-evidence-session ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.dash-evidence-session li { padding: 6px 0; }
+.dash-evidence-title { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+.dash-evidence-title strong { font-weight: 550; }
+.dash-evidence-title time { color: var(--muted-foreground); font-size: 12.5px; }
+.dash-evidence p { margin: 0 0 2px; }
+.dash-evidence .page-quiet { text-align: left; }
+@media (pointer: coarse) {
+  .inspection-app .dash-finding > summary, .dash-evidence .page-quiet { min-height: 44px; }
+}
+.dash-failed strong { font-weight: 550; }
+.dash-failed p { margin: 3px 0 0; color: var(--muted-foreground); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+.dash-version, .dash-bench-note, .dash-bench-form, .dash-bench-actions { margin: 9px 0 0; }
+.dash-version, .dash-bench-note, .dash-bench-form > p, .dash-bench-actions > p { color: var(--muted-foreground); }
+.dash-version p { margin: 2px 0; overflow-wrap: anywhere; }
+.dash-version .dash-bench-count, .dash-version strong { color: var(--foreground); font-weight: 550; }
+.dash-bench-form > p { margin: 0 0 7px; }
+.dash-bench-form :is(input, textarea) { width: min(100%, 30rem); padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 7px; color: var(--foreground); background: var(--card); font: inherit; }
+.dash-bench-form input { width: min(100%, 17rem); }
+.dash-add-question label { display: grid; gap: 4px; margin-bottom: 8px; }
+.dash-add-question textarea { min-height: 54px; resize: vertical; }
+.dash-generation { margin-top: 12px; }
+.dash-generation .dash-active p { margin: 0; }
+.dash-generated-list { margin: 0 0 12px; }
+.dash-generated-list li { padding: 8px 0; overflow-wrap: anywhere; }
+.dash-generated-question { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; padding: 4px 0; }
+.dash-generated-question input { margin-top: 3px; }
+.dash-generated-list :is(.dash-answer, .page-more, .dash-generated-gap) { margin: 4px 0 0 23px; }
+.dash-generated-list blockquote { margin: 6px 0; color: var(--muted-foreground); }
+.dash-generated-gap { color: var(--muted-foreground); }
+.dash-requests { min-width: 0; max-width: 100%; margin-top: 9px; }
+.dash-request-panel, .dash-request-controls { margin: 8px 0; min-width: 0; }
+.dash-request-controls label { display: grid; gap: 4px; max-width: 100%; }
+.dash-request-controls select { max-width: 100%; color: var(--foreground); background: var(--card); border: 1px solid var(--line); padding: 4px; font: inherit; }
+.dash-request-panel pre { max-width: 100%; max-height: 24rem; overflow: auto; margin: 6px 0 12px; padding: 8px; border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.dash-request-panel :is(p, li) { overflow-wrap: anywhere; }
+.dash-bench-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 16%) 15px; gap: 5px 12px; padding: 8px 2px; align-items: start; text-align: left; }
+[data-comparison] .dash-bench-row, .dash-bench-row[data-comparison] { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(90px, 16%)) 15px; }
+.dash-bench-row svg { color: var(--faint); margin-top: 3px; }
+.dash-bench-row[aria-expanded="true"] svg, .dash-session-row[aria-expanded="true"] svg { transform: rotate(180deg); }
+.dash-bench-row:hover svg, .dash-session-row:hover svg { color: var(--foreground); }
+.dash-bench-question, .dash-answer dd { overflow-wrap: anywhere; }
+.dash-bench-head { margin: 12px 0 0; color: var(--muted-foreground); font-size: 12px; overflow-wrap: anywhere; }
+.dash-bench-list { margin-top: 0; }
+.dash-bench-verdict { color: var(--muted-foreground); font-size: 12.5px; }
+.dash-verdict-version { display: none; }
+.dash-bench-verdict[data-verdict="missed"] { color: var(--bad); }
+.dash-bench-verdict[data-verdict="found"] { color: var(--ok); }
+.dash-answer { margin: 2px 0 12px; display: grid; gap: 6px; }
+.dash-answer > div { display: grid; gap: 2px; }
+.dash-answer dt { color: var(--muted-foreground); font-size: 12px; }
+.dash-answer dd { margin: 0; white-space: pre-wrap; }
+
+.dash-session-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 115px minmax(145px, 28%) 15px; gap: 4px 12px; align-items: center; min-height: 44px; padding: 7px 2px; text-align: left; }
+.dash-session-row > time, .dash-session-row > span { color: var(--muted-foreground); font-size: 12.5px; }
+.dash-session-row > span { text-align: right; }
+.dash-session-row > span .page-word[data-tone="warn"] { margin-right: 7px; }
+.dash-session-detail { margin: 0 0 10px 18px; color: var(--muted-foreground); }
+.dash-session-detail ul { margin: 0 0 8px; padding: 0; list-style: none; }
+.dash-session-detail li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.dash-session-detail li span { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+.dash-page .dash-handbook-quiet { margin-top: var(--page-gap); }
+
+@media (max-width: 560px) {
+  .dash-summary, .dash-actions { grid-template-columns: minmax(0, 1fr); }
+  .dash-summary > div { padding: 14px 16px; }
+  .dash-summary .page-number b { font-size: 43px; }
+  .dash-summary-value strong { font-size: 23px; }
+  .dash-summary .page-number, .dash-summary-value { margin-top: 7px; }
+  .dash-actions { gap: 14px; }
+  .dash-bench-row, [data-comparison] .dash-bench-row, .dash-bench-row[data-comparison] { grid-template-columns: repeat(2, minmax(0, 1fr)) 15px; }
+  .dash-bench-question { grid-column: 1 / -1; }
+  .dash-bench-row.dash-bench-head { display: none; }
+  .dash-bench-list { margin-top: 10px; }
+  .dash-verdict-version { display: block; color: var(--muted-foreground); font-size: 11px; overflow-wrap: anywhere; }
+  .dash-bench-row svg { grid-column: 3; grid-row: 2; }
+  .dash-session-row { grid-template-columns: minmax(0, 1fr) 15px; }
+  .dash-session-row > time, .dash-session-row > span { grid-column: 1; text-align: left; padding-left: 16px; }
+  .dash-session-row > svg { grid-column: 2; grid-row: 1; }
+}

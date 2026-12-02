@@ -356,7 +356,7 @@ import { makeTempRun } from "./tmp-run.mjs";
 //
 // The screen as markup (no browser), and the texts.
 // 153. The markup uses the words capture, proposal, or Accept, or an uppercase label. A part of the design is missing: the
-//      tabs, Advanced, the path, the changes, the empty state, the marks, Undone, the status.
+//      tabs Handbook, Review, Rules, Agents, the path, the changes, the empty state, the marks, Undone, the status.
 // 154. The map puts folders or files in another order when a file grows, folds the new file away, shows the settings row
 //      open, or the panel of the visuals.
 // 155. The start line does not end with "See it: gcontext" when it names a change, or does in another line. init, the
@@ -3098,7 +3098,7 @@ await check(153, async (note) => {
   const page = (more: object, props: object = {}) => renderToStaticMarkup(React.createElement(HomePage, { view: sample(more), now, onFile: none, onOpen: none, onUndo: none, onOlder: none, ...props }));
   const top = (props: object) => renderToStaticMarkup(React.createElement(HomeTop, { name: "tides", traces: "/d/tides/traces", running: false, ...props }));
   const head = top({}), rules = top({ tab: "rules" }), busy = top({ running: true });
-  ensure(/aria-current="page"[^>]*>Handbook</.test(head) && /aria-current="page"[^>]*>Rules</.test(rules) && head.includes(">Advanced<") && head.includes('href="#/home/tides/rules"') && head.includes('href="#/instance?instance=%2Fd%2Ftides%2Ftraces"') && head.includes("tides"), head);
+  ensure(/aria-current="page"[^>]*>Handbook</.test(head) && /aria-current="page"[^>]*>Rules</.test(rules) && !head.includes(">Advanced<") && head.includes(">Agents<") && head.includes('href="#/home/tides/rules"') && head.includes('data-review-link="">Review<') && head.includes('href="#/instance?instance=%2Fd%2Ftides%2Ftraces"') && head.includes("tides"), head);
   ensure(busy.includes('role="status"><i aria-hidden="true"></i>Reading your last session') && !head.includes("Reading your last"), busy);
   const empty = page({}), full = page({ older: 3, waits: 2, quiet: [{ after: "", time: "", sessions: 1 }, { after: "b", time: "", sessions: 3 }], marks: { "architecture/cache.md": "new", "architecture/": "changed" },
     changes: [entry({ undo: true, time: new Date("2026-11-25T22:18:00").toISOString() }), entry({ id: "b", undone: "x", title: "Undone one", time: new Date("2026-11-24T09:05:00").toISOString() }), entry({ id: "c", kind: "failed", title: "Broken", files: [], reason: "Not logged in.", again: "gcontext tries again at the next start of Claude Code.", dir: "/d/tides/traces/s/capture-1" }), entry({ id: "d", files: [{ path: "a.md", added: 0, removed: 2, state: "changed" }, { path: "b.md", to: "c.md", added: 0, removed: 0, state: "changed" }] })] }, { problem: { id: "20261125T100000000Z-01", text: "This file changed after." } });
@@ -3122,7 +3122,7 @@ await check(153, async (note) => {
   const marked = (added: number[]) => [...renderToStaticMarkup(React.createElement(Markdown, { text: md, added })).matchAll(/<(div|li|tr|pre) class="(?:md-front )?md-added"[^>]*>(.*?)<\/\1>/gs)].map((match) => match[2]!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 14).trim()).join("|");
   for (const [lines, want] of [[[5], "Title"], [[7], "First."], [[10], "Second, still"], [[12], "one"], [[13], "two deep a"], [[15], "deep b"], [[16], "three"], [[20], "1 2"], [[21], "3 4"], [[24], "code"], [[2], "kind: x"], [[12, 16], "one|three"], [[], ""]] as Array<[number[], string]>) ensure(marked(lines) === want, `${lines}: ${marked(lines)} is not ${want}`);
   ensure(renderToStaticMarkup(React.createElement(Markdown, { text: md })) === renderToStaticMarkup(React.createElement(Markdown, { text: md, added: [] })), "no added line");
-  note("Rendered with no browser: the top bar with both tabs, Advanced, and the status; the path, in your git, Copy; the empty state; the entries with time, files, counts, Undo, Undone, a failure, a refusal; the quiet lines; the marks; the file window; the marked lines of 12 kinds of block. The words capture, proposal, and Accept are not there.");
+  note("Rendered with no browser: the top bar with Handbook, Review, Rules, Agents, and the status; the path, in your git, Copy; the empty state; the entries with time, files, counts, Undo, Undone, a failure, a refusal; the quiet lines; the marks; the file window; the marked lines of 12 kinds of block. The words capture, proposal, and Accept are not there.");
 });
 await check(154, async (note) => {
   const { branches } = await pages!.ssrLoadModule("/src/displays/branches.tsx"), { keptView } = await pages!.ssrLoadModule("/src/home.tsx"), { keepOrder } = await pages!.ssrLoadModule("/src/displays/branches.tsx");

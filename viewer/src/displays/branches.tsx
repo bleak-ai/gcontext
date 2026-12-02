@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent,
 import type { FolderVisual, FolderVisuals, HandbookFile } from "../../server/contract.js";
 import { VISUAL_DEPTH, captionOf } from "../../server/visual-catalogue.js";
 import { cn } from "../lib/utils.ts";
+import { shortName } from "../page-kit.tsx";
 import { workspace } from "../workspace.tsx";
 import { PALETTES, bigVisual, hasAddition, hasBase, ownPart, type Composed } from "./visual-parts.ts";
 import { PendingDot, size } from "./shared.tsx";
@@ -163,12 +164,14 @@ function BranchesDisplay({ files, all, filter, clearFilter, shown, openFile, nam
   const [more, setMore] = useState<Set<string>>(new Set());
   const [hover, setHover] = useState<{ path: string; file?: string } | null>(null);
   const filtering = !!filter.trim();
-  const rootName = name || "Handbook";
+  // name is the handbook for the requests and for a copied reference. The tree shows the short name: the long name of
+  // a handbook of the local version (local-<folder>-<12 hex>) is an ID, and no page shows it as a name.
+  const rootName = name || "Handbook", shownName = shortName(rootName);
   const deepest = useMemo(() => Math.max(1, ...all.map(segs)), [all]);
   const level = settings.level === "all" ? Infinity : settings.level >= deepest ? Infinity : settings.level;
   const tops = useMemo(() => steady("tops", [...new Set(all.filter((file) => file.path.includes("/")).map((file) => file.path.split("/")[0]!))].sort(), (top) => top), [all]);
   const hueOf = (path: string) => HUES[Math.max(0, tops.indexOf(path.split("/")[0]!)) % HUES.length]!;
-  const { root, byPath } = useMemo(() => build(files, rootName), [files, rootName]);
+  const { root, byPath } = useMemo(() => build(files, shownName), [files, shownName]);
 
   // The saved folder visuals of the handbook (viewer/server/visuals.ts). A read only: opening the handbook makes no call.
   const [visuals, setVisuals] = useState<Record<string, FolderVisual>>({});
@@ -265,7 +268,7 @@ function BranchesDisplay({ files, all, filter, clearFilter, shown, openFile, nam
     if ("level" in next || "files" in next) { setOpen(new Set()); setClosed(new Set()); setMore(new Set()); setSpot(null); }
   };
 
-  const nameOf = (folder: Folder) => folder.depth === 0 ? rootName : settings.names === "title" ? folder.title : human(folder.name);
+  const nameOf = (folder: Folder) => folder.depth === 0 ? shownName : settings.names === "title" ? folder.title : human(folder.name);
   const fileLabel = (file: HandbookFile) => settings.names === "title" && file.title ? file.title : human(file.path.split("/").pop() ?? file.path);
 
   // What each folder shows. A closed folder: nothing. A folder opened by hand, or any folder while Find a file filters:
@@ -468,7 +471,7 @@ function BranchesDisplay({ files, all, filter, clearFilter, shown, openFile, nam
       setClosed((now) => { const next = new Set(now); next.delete(kid.path); return next; });
       setOpen((now) => new Set(now).add(folder.path).add(kid.path)); setSpot(kid.path);
     };
-    return <VisualPanel key={folder.path} folder={folder} label={nameOf(folder)} crumbs={[rootName, ...chain.map(nameOf)]} composed={composed} own={ownOf(folder)}
+    return <VisualPanel key={folder.path} folder={folder} label={nameOf(folder)} crumbs={[shownName, ...chain.map(nameOf)]} composed={composed} own={ownOf(folder)}
       picture={composed ? bigVisual(composed, paletteOf(folder.path)) : ""} missing={missing ? nameOf(missing) : null}
       kids={folder.folders.map((kid) => ({ folder: kid, label: nameOf(kid), part: partOf(kid, 26) }))}
       busy={busy === folder.path} problem={problem?.path === folder.path ? problem.text : null}

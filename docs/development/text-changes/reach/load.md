@@ -19,4 +19,5 @@ Scope: **g** is gcontext (each handbook), **c** one client. A `.md` file here is
 | `src/gateway/server/oauth-error.md`, `oauth-refused.md` | g. The login pages of the public listener | The next login of a chat app |
 | `src/gateway/edit/edit-prompt.md`, `change-off.md`, `change-no-agent.md` | g. The prompt that a person copies for an edit session, and the refusals of a direct change | The next copy, the next refused change |
 | `skills/gcontext-seed/SKILL.md` | g. How an agent fills a new handbook | The next seed |
+| `viewer/src/dashboard-fix.md` | g. The prompt that copies every context error and failed benchmark question from the Dashboard | The next Dashboard fix prompt copy |
 | `viewer/server/visual-base.md`, `visual-addition.md`, `visual-catalogue.ts` | g. The Jev questions and the parts of Generate visual representation | Every handbook, at its next Generate. Saved visuals keep their parts |

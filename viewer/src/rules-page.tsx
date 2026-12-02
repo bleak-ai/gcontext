@@ -13,6 +13,7 @@ import { useInspectionData } from "./inspection-data.ts";
 import { ReadState } from "./inspection-workspace.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/ui/tooltip.tsx";
 import { MarkdownInline } from "./markdown.tsx";
+import { shortName } from "./page-kit.tsx";
 import { workspace } from "./workspace.tsx";
 
 // The Rules page. This handbook (Phase 2): the Flow layout. The
@@ -272,7 +273,7 @@ function Purpose({ name, parts, ...shared }: Shared & { name: string; parts: Rul
   return <section className="rules-purpose" aria-label="Purpose" data-rules-purpose="">
     {ui.open === "purpose:" ? <div className="rules-purpose-edit"><LineBox label="the purpose" items={[]} removable={false} {...shared} /></div>
       : <button type="button" className="rules-purpose-text rules-purpose-button" title="Click to change the purpose" onClick={() => act.open("purpose:")} data-purpose-open="">
-        <span className="rules-name">{name}</span>{parts.purpose ? <>{words.joint}<MarkdownInline text={words.text.replace(/\.$/, "")} links={false} />.</> : ". rules.md has no Purpose line. Click to add one."}
+        <span className="rules-name" title={name}>{shortName(name)}</span>{parts.purpose ? <>{words.joint}<MarkdownInline text={words.text.replace(/\.$/, "")} links={false} />.</> : ". rules.md has no Purpose line. Click to add one."}
         <Pencil className="rules-line-hint" size={14} aria-hidden="true" /></button>}
     {parts.agents && <p className="rules-purpose-for"><Users size={15} aria-hidden="true" /><span>{"For "}<MarkdownInline text={forAgents(parts.agents)} /></span></p>}
   </section>;

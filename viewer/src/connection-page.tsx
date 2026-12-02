@@ -56,9 +56,13 @@ export function removedLine(reply: HandbookRemoveReply): string {
     : `The handbook ${reply.removed} is removed. Its handbook folder stays in its place: ${reply.handbookPath}`;
 }
 
+// folder: the handbook folder of a handbook of the local version. Remove there deletes the state folder of the project
+// (its sessions, captures, proposals, and settings) and keeps the handbook folder, which is in the project
+// (src/gateway/server/handbook-remove.ts), so the words say that. gcontext serve keeps its words.
+const localGone = (folder: string) => <>gcontext forgets this project on this Mac: its sessions, captures, proposals, and settings. The handbook folder stays in your project: <code>{folder}</code>. There is no way back.</>;
 // The dialog: what goes, the connected agents with their project folders, and the name field. agents: the agent blocks
 // of the Connection view.
-export function RemoveHandbookForm({ instance, agents, removed, cancel }: { instance: string; agents: ConnectionBlock[]; removed: (reply: HandbookRemoveReply) => void; cancel: () => void }) {
+export function RemoveHandbookForm({ instance, agents, removed, cancel, folder }: { instance: string; agents: ConnectionBlock[]; removed: (reply: HandbookRemoveReply) => void; cancel: () => void; folder?: string }) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,8 +76,10 @@ export function RemoveHandbookForm({ instance, agents, removed, cancel }: { inst
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); setBusy(false); }
   };
   return <form className="conn-remove-form" data-remove-handbook-form={instance} onSubmit={(event) => { event.preventDefault(); if (typed.trim() === instance) void remove(); }}>
-    <p>The handbook {instance} leaves this server. Its agents stop working: each call gets "No handbook {instance} on this server."</p>
-    <p className="gone">Its files are deleted. There is no way back.</p>
+    {folder ? <p className="gone">{localGone(folder)}</p> : <>
+      <p>The handbook {instance} leaves this server. Its agents stop working: each call gets "No handbook {instance} on this server."</p>
+      <p className="gone">Its files are deleted. There is no way back.</p>
+    </>}
     {agents.length ? <>
       <p>Remove does not change a project or a chat app. Turn off these agents there:</p>
       <ul data-remove-agents="">{agents.map((block) => <li key={block.key} title={block.where}><b>{block.title}</b> <small>{block.client.name}{block.where ? ` · ${short(block.where)}` : ""}</small>
@@ -89,17 +95,19 @@ export function RemoveHandbookForm({ instance, agents, removed, cancel }: { inst
   </form>;
 }
 
-export function RemoveHandbook({ instance, agents, removed }: { instance: string; agents: ConnectionBlock[]; removed: (reply: HandbookRemoveReply) => void }) {
+export function RemoveHandbook({ instance, agents, removed, folder }: { instance: string; agents: ConnectionBlock[]; removed: (reply: HandbookRemoveReply) => void; folder?: string }) {
   const [open, setOpen] = useState(false);
   return <section className="conn-remove" data-remove-handbook={instance}>
     <h2>Remove handbook</h2>
-    <p>The handbook leaves this server. Its agents stop working.</p>
-    <p>Its files are deleted. There is no way back.</p>
+    {folder ? <p>{localGone(folder)}</p> : <>
+      <p>The handbook leaves this server. Its agents stop working.</p>
+      <p>Its files are deleted. There is no way back.</p>
+    </>}
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild><button type="button" className="conn-act" data-remove-handbook-open="">Remove handbook…</button></Dialog.Trigger>
       <Dialog.Portal><Dialog.Overlay className="inspect-overlay" /><Dialog.Content className="inspect-dialog" aria-describedby={undefined}>
         <header><Dialog.Title>Remove {instance}</Dialog.Title><Dialog.Close className="inspect-icon" aria-label="Close"><X size={18} /></Dialog.Close></header>
-        <RemoveHandbookForm instance={instance} agents={agents} removed={removed} cancel={() => setOpen(false)} />
+        <RemoveHandbookForm instance={instance} agents={agents} removed={removed} cancel={() => setOpen(false)} folder={folder} />
       </Dialog.Content></Dialog.Portal>
     </Dialog.Root>
   </section>;
@@ -155,7 +163,9 @@ export const setupHint = (client: string) => `The setup of ${client} is now in t
 // removed: after Remove handbook, the page goes to the list of handbooks with one line. sessions: the address of
 // Sessions of the handbook, for the line after a send.
 // agent: the agent of the address (a link from the header of a session): its card scrolls into view once.
-export function ConnectionPage({ instance, version, removed, sessions, agent }: { instance: string; version: number; removed: (reply: HandbookRemoveReply) => void; sessions?: string; agent?: string }) {
+// folder: the handbook folder of a handbook of the local version, for its own words (Remove, the inbox card).
+// inbox: on a local handbook, the folder where gcontext keeps the sessions of the agents, for the card that says so.
+export function ConnectionPage({ instance, version, removed, sessions, agent, folder, inbox }: { instance: string; version: number; removed: (reply: HandbookRemoveReply) => void; sessions?: string; agent?: string; folder?: string; inbox?: string }) {
   // A closed Test reads the view again, so the tab shows the calls of the test.
   const [round, setRound] = useState(0);
   const state = useInspectionData(`connection:${instance}`, `${version}:${round}`, () => workspace<ConnectionView>("connection", { instance }));
@@ -216,6 +226,13 @@ export function ConnectionPage({ instance, version, removed, sessions, agent }: 
             if (client) return <PlainCard key={block.key} block={block} line="No agent yet. Set it up here.">
               <SetupFor instance={instance} client={client} view={view} server={server} added={added} connect={connect} taken={taken} />
             </PlainCard>;
+            // On a local handbook the inbox of packages is where gcontext keeps the sessions of the project.
+            // The card says where the sessions are, and the time at its right says what it is.
+            if (folder && block.client.id === "package-inbox") return <PlainCard key={block.key} block={{ ...block, title: "Sessions on this Mac" }} line="gcontext saves each session of your agents in this project in its own folder on this Mac, not in your project. Each one shows in Review."
+              right={block.newest || block.calls[0]?.seen ? <span data-newest="">Newest session <Seen seen={block.calls[0]?.seen ?? { last: block.newest!, from: "file" }} /></span> : undefined}>
+              {inbox && <p className="conn-inbox" data-inbox=""><code>{short(inbox)}</code></p>}
+              {block.actions && <ClientActions key={block.key} actions={block.actions} evidence={block.evidence} sent={again} sessions={sessions} />}
+            </PlainCard>;
             return <PlainCard key={block.key} block={block} line={block.where ? short(block.where) : block.client.sentences}
               right={block.newest || block.calls[0]?.seen ? <Seen seen={block.calls[0]?.seen ?? { last: block.newest!, from: "file" }} /> : undefined}>
               {block.actions && <ClientActions key={block.key} actions={block.actions} evidence={block.evidence} sent={again} sessions={sessions} />}
@@ -223,7 +240,7 @@ export function ConnectionPage({ instance, version, removed, sessions, agent }: 
           })}
         </div>
         {view.left.map((item) => <p key={item.file} className="conn-line" data-left={item.file}>{item.file} is left out: {item.reason}.</p>)}
-        <RemoveHandbook instance={instance} agents={view.blocks.filter((block) => block.state === "agent")} removed={removed} />
+        <RemoveHandbook instance={instance} agents={view.blocks.filter((block) => block.state === "agent")} removed={removed} folder={folder} />
       </>}
   </section>;
 }

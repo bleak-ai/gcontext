@@ -1,21 +1,22 @@
 import { useLive } from "./lib/live.ts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { HomeChange, HomeFile, HomeText, HomeView, WorkspaceInstance } from "../server/contract.js";
 import { plural, routeHash } from "./common.tsx";
 import { branches } from "./displays/branches.tsx";
+import { tree } from "./displays/tree.tsx";
+import { SETUP, useHealthRows } from "./project-health.tsx";
 import { FileView } from "./handbook-mode.tsx";
-import { ReadState } from "./inspection-workspace.tsx";
+import { ArrowLink, CopyLine, Empty, PageError, PageLoading, agentLine, message, reportTime, shortName, useHandbookTodo } from "./page-kit.tsx";
 import { RulesPage } from "./rules-page.tsx";
 import { SidePanel } from "./shell.tsx";
 import { workspace } from "./workspace.tsx";
 
 // The first screen of a handbook of the local version (option B): where
 // the handbook is, the map on the left (the Branches display), and the changes on the right, each with its files and Undo.
-// It is live: the server sends an event when something changed (server/events.ts), and the screen reads again. The other
-// screens of the viewer are behind Advanced.
+// It is live: the server sends an event when something changed (server/events.ts), and the screen reads again. Every
+// page of the project has the one top bar HomeTop: Dashboard, Context map, History, Handbook, Review, Rules, Agents.
 
 const PAGE = 10;
-const message = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
 
 // ---------- the data ----------
 
@@ -50,15 +51,9 @@ function useHome(name: string) {
 
 // ---------- the list of changes ----------
 
-const two = (value: number) => String(value).padStart(2, "0");
-// The local time, with the day when it is not today.
-export function whenLabel(time: string, now = new Date()): string {
-  const at = new Date(time);
-  if (Number.isNaN(at.getTime())) return "";
-  const clock = `${two(at.getHours())}:${two(at.getMinutes())}`;
-  return at.toDateString() === now.toDateString() ? clock
-    : `${at.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(at.getFullYear() !== now.getFullYear() && { year: "numeric" }) })}, ${clock}`;
-}
+// The time of a change, in the form of every page of a project (reportTime of page-kit.tsx): "today, 21:03",
+// "24 Nov, 09:05", and the year when it is not this one.
+export const whenLabel = (time: string, now = new Date()): string => reportTime(time, now);
 const quietText = (sessions: number) => `${plural(sessions, "session", "sessions")}, nothing new to keep`;
 
 function FileRow({ file, onOpen }: { file: HomeFile; onOpen: () => void }) {
@@ -70,10 +65,10 @@ export function ChangeEntry({ change, now, busy = false, problem, advanced, onOp
   return <li className={`home-entry${change.undone ? " gone" : ""}`} data-home-change={change.kind} data-change-id={change.id}>
     <div className="home-entry-top"><b>{change.title}</b><time dateTime={change.time}>{whenLabel(change.time, now)}</time></div>
     {change.kind === "failed" && <p className="home-failed">gcontext could not read it.{change.reason ? ` ${change.reason}` : ""}{change.again ? ` ${change.again}` : ""}{advanced && <> <a href={advanced}>Details</a></>}</p>}
-    {change.undone && <div className="home-dim" data-undone="">Undone</div>}
+    {change.undone && <div className="page-dim" data-undone="">Undone</div>}
     {change.files.length > 0 && <ul>{change.files.map((file) => <FileRow key={file.path} file={file} onOpen={() => onOpen(file.path)} />)}</ul>}
-    {change.undo && <button type="button" className="home-act" disabled={busy} onClick={onUndo} data-undo="">Undo</button>}
-    {problem && <p className="home-problem" role="alert">{problem}</p>}
+    {change.undo && <button type="button" className="page-act" disabled={busy} onClick={onUndo} data-undo="">Undo</button>}
+    {problem && <p className="page-problem" role="alert">{problem}</p>}
   </li>;
 }
 
@@ -82,10 +77,10 @@ export function ChangeList({ view, now, busy = null, problem, onOpen, onUndo, on
   return <section className="home-changes" aria-labelledby="home-changes">
     <h2 id="home-changes" tabIndex={-1}>Changes</h2>
     {view.waits > 0 && <p className="home-waits"><a href={routeHash({ screen: "instance", instance: view.traces })} data-home-waits="">{view.secretWait ? `${view.waits} ${view.waits === 1 ? "change waits" : "changes wait"}, one looks like it holds a secret` : view.waits === 1 ? "1 change waits for your review" : `${view.waits} changes wait for your review`}</a></p>}
-    {!view.changes.length && <p className="home-dim" data-home-empty="">The first change comes when a Claude Code session ends.</p>}
+    {!view.changes.length && <Empty data-home-empty="">The first change comes when a Claude Code session ends.</Empty>}
     <ol>{quiet("")}{view.changes.flatMap((change) => [<ChangeEntry key={change.id} change={change} now={now} busy={busy !== null} problem={problem?.id === change.id ? problem.text : undefined}
         advanced={change.dir && routeHash({ screen: "capture", instance: view.traces, dir: change.dir, piece: null, step: null })} onOpen={(path) => onOpen(change, path)} onUndo={() => onUndo(change)} />, ...quiet(change.id)])}</ol>
-    {view.older > 0 && <button type="button" className="home-older" onClick={onOlder} data-older="">Older</button>}
+    {view.older > 0 && <button type="button" className="page-quiet" onClick={onOlder} data-older="">Older</button>}
   </section>;
 }
 
@@ -118,30 +113,107 @@ function CopyPath({ path }: { path: string }) {
   return <button type="button" onClick={() => void copy()} aria-label={copied ? "Copied" : "Copy the path"} data-copy-path={path}>{copied ? "Copied" : "Copy"}</button>;
 }
 
-export function HomeTop({ name, traces, tab, running }: { name: string; traces?: string; tab?: "rules"; running: boolean }) {
+// The short name of a handbook and its count of To do are pieces of every page of a project (page-kit.tsx).
+export { shortName, useHandbookTodo };
+
+// The tabs of a project with a handbook, in one order on each of its pages (home.tsx, project-screen.tsx, and the review
+// pages of inspection-workspace.tsx). No tab: Handbook.
+export type ProjectTab = "dashboard" | "map" | "history" | "review" | "rules" | "agents";
+
+// The one top bar of a project that has a handbook. title: the name of the folder of the project, when the Dashboard
+// knows it. project: the report folder of the project, for the ways to its context map and its history. dashboard: the
+// Dashboard pages exist (a local viewer), with or without context-health on this machine. todo: the count
+// on Review; with no todo the bar reads it. The bar has the same parts in the same place on each page, so nothing moves
+// when the person goes from one tab to the next.
+export function HomeTop({ name, title, traces, tab, running, dashboard = false, project, todo, stamp }: { name: string; title?: string; traces?: string; tab?: ProjectTab; running: boolean; dashboard?: boolean; project?: string; todo?: number | null; stamp?: string }) {
+  const read = useHandbookTodo(todo === undefined && traces ? name : null, stamp);
+  const count = todo === undefined ? read : todo;
+  const link = (label: ReactNode, href: string, on: boolean, data: Record<`data-${string}`, string> = {}) => <a href={href} aria-current={on ? "page" : undefined} {...data}>{label}</a>;
+  // In a narrow window the tabs scroll sideways: the current tab is in view, and a fade shows at each side that has
+  // more tabs, from the first view on (a scroll timeline of CSS shows nothing in a browser that does not know it).
+  const tabs = useRef<HTMLElement>(null);
+  const edges = useTabEdges(tabs, `${tab} ${dashboard} ${project} ${traces} ${count}`);
+  useEffect(() => {
+    const nav = tabs.current, on = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (nav && on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+  }, [tab, dashboard, project]);
   return <header className="home-top">
     <a className="inspect-brand" href={routeHash({ screen: "instances" })}>gcontext</a>
-    <span className="home-name">{name}</span>
-    <nav aria-label="Main navigation">
-      <a href={routeHash({ screen: "home", name })} aria-current={tab ? undefined : "page"}>Handbook</a>
-      {traces && <a href={routeHash({ screen: "instance", instance: traces, mode: "sessions" })} data-sessions-link="">Sessions</a>}
-      <a href={routeHash({ screen: "home", name, tab: "rules" })} aria-current={tab ? "page" : undefined}>Rules</a>
+    <span className="home-where"><ProjectsLink /><a className="home-name" href={routeHash(dashboard && project ? { screen: "project", key: project } : { screen: "home", name, ...(dashboard && { tab: "dashboard" as const }) })} title={name} data-project-name="">{title ?? shortName(name)}</a></span>
+    <nav aria-label="Main navigation" ref={tabs} data-more-left={edges.left ? "" : undefined} data-more-right={edges.right ? "" : undefined}>
+      {dashboard && link("Dashboard", routeHash(project ? { screen: "project", key: project } : { screen: "home", name, tab: "dashboard" }), tab === "dashboard", { "data-dashboard-link": "" })}
+      {dashboard && project && link("Context map", routeHash({ screen: "project", key: project, view: "map" }), tab === "map", { "data-map-link": "" })}
+      {dashboard && project && link("History", routeHash({ screen: "project", key: project, view: "history" }), tab === "history", { "data-history-link": "" })}
+      {link("Handbook", routeHash({ screen: "home", name }), !tab, { "data-handbook-link": "" })}
+      {traces && link(<>Review{count ? <span className="inspect-count" data-todo-count=""><span className="visually-hidden">, </span>{count}<span className="visually-hidden"> to do</span></span> : null}</>,
+        routeHash({ screen: "instance", instance: traces }), tab === "review", { "data-review-link": "" })}
+      {link("Rules", routeHash({ screen: "home", name, tab: "rules" }), tab === "rules", { "data-rules-link": "" })}
+      {traces && link("Agents", routeHash({ screen: "instance", instance: traces, mode: "connection" }), tab === "agents", { "data-agents-link": "" })}
     </nav>
-    {traces && <a className="home-advanced" href={routeHash({ screen: "instance", instance: traces })}>Advanced</a>}
     <span className="inspect-spacer" />
     <span className="home-now" role="status">{running && <><i aria-hidden="true" />Reading your last session</>}</span>
   </header>;
 }
 
+// The way back to the list of projects, on every page of a project: the word Projects before the name of the project,
+// with a slash after it. The brand leads there too, but a first person does not know that.
+export const ProjectsLink = () => <><a className="home-crumb" href={routeHash({ screen: "instances" })} data-projects="">Projects</a><span className="home-slash" aria-hidden="true">/</span></>;
+// Which sides of the tabs have more tabs out of view: the nav then fades at that side (inspection.css). shown: a value
+// that changes when the nav comes into the page or gets other tabs, so the sides are measured again then (the box of
+// the nav keeps its size, so the watch of its size does not see new tabs).
+export function useTabEdges(tabs: { current: HTMLElement | null }, shown: unknown = true) {
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const nav = tabs.current;
+    if (!nav) return;
+    const update = () => {
+      const left = nav.scrollLeft > 2, right = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2;
+      setEdges((before) => before.left === left && before.right === right ? before : { left, right });
+    };
+    update();
+    // The web font changes the width of the tabs when it arrives.
+    void document.fonts?.ready.then(update);
+    nav.addEventListener("scroll", update, { passive: true });
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    watch?.observe(nav);
+    return () => { nav.removeEventListener("scroll", update); watch?.disconnect(); };
+  }, [tabs, shown]);
+  return edges;
+}
+
+// The top bar with the brand only: while a project loads, and for a project or a handbook that did not open. It has
+// the way back to the list of projects too.
+export const BrandBar = ({ loading = false }: { loading?: boolean }) => <header className="home-top" data-top-loading={loading ? "" : undefined}><a className="inspect-brand" href={routeHash({ screen: "instances" })}>gcontext</a><span className="home-where"><a className="home-crumb" href={routeHash({ screen: "instances" })} data-projects="">Projects</a></span><span className="inspect-spacer" /></header>;
+
+// A sentence for the agent with its copy button, in place of a command for the person.
+export const AgentLine = ({ text }: { text: string }) => <CopyLine text={text} data-agent-line="" button={{ "data-agent-copy": "" }} />;
+
+const NARROW_MAP = "(max-width: 600px)";
+function useNarrow(query: string) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(query), update = () => setNarrow(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [query]);
+  return narrow;
+}
+
 export function HomePage({ view, now, busy, problem, shown, onFile, onOpen, onUndo, onOlder }: { view: HomeView; now?: Date; busy?: string | null; problem?: { id: string; text: string } | null; shown?: string | null; onFile: (path: string) => void; onOpen: (change: HomeChange, path: string) => void; onUndo: (change: HomeChange) => void; onOlder: () => void }) {
-  const Tree = branches.Component;
-  return <main className="home-main" data-home="">
+  // On a phone the map is the outline (Tree): the Branches map is wider than the screen.
+  const narrow = useNarrow(NARROW_MAP);
+  const Tree = narrow ? tree.Component : branches.Component;
+  return <main className="page-main" data-home="">
     <h1>Handbook</h1>
-    <div className="home-where"><code>{view.path}</code><span className="home-dim" data-home-git="">{view.git ? "in your git" : "not in git"}</span><CopyPath path={view.handbook} /></div>
+    <div className="page-where"><code>{view.path}</code><span className="page-dim" data-home-git="">{view.git ? "in your git" : "not in git"}</span><CopyPath path={view.handbook} />
+      {/* The older Handbook page has no tab of its own: its search, its other displays of the files, Change, and the fact index are one click from here. */}
+      <ArrowLink href={routeHash({ screen: "instance", instance: view.traces, mode: "handbook" })} data-home-tools="">Find and change</ArrowLink></div>
     <div className="home-two">
-      <div className="home-map">{view.problem ? <p role="alert" className="home-problem">{view.problem}</p>
+      <div className="home-map">{view.problem ? <p role="alert" className="page-problem">{view.problem}</p>
         : view.files.length ? <Tree files={view.files} all={view.files} filter="" clearFilter={() => undefined} shown={shown ?? null} openFile={onFile} name={view.name} marks={view.marks} calm />
-        : <p className="home-dim">No page yet.</p>}</div>
+        : <Empty>No page yet.</Empty>}</div>
       <ChangeList view={view} now={now} busy={busy} problem={problem} onOpen={onOpen} onUndo={onUndo} onOlder={onOlder} />
     </div>
   </main>;
@@ -158,17 +230,20 @@ export function HomeScreen({ name, tab }: { name: string; tab?: "rules" }) {
   const undo = async (change: HomeChange) => {
     setBusy(change.id); setProblem(null);
     try { await workspace("home-undo", { instance: name, id: change.id }); document.getElementById("home-changes")?.focus({ preventScroll: true }); }
-    catch (failure) { setProblem({ id: change.id, text: failure instanceof TypeError ? STOPPED : message(failure) }); }
+    catch (failure) { setProblem({ id: change.id, text: failure instanceof TypeError ? "The page lost its connection to gcontext." : message(failure) }); }
     finally { setBusy(null); void load(); }
   };
   useEffect(() => { setOpened(null); }, [tab]);
   // A refusal goes when the list changes.
   useEffect(() => { setProblem(null); }, [view?.changes]);
   const instance: WorkspaceInstance | null = view && { name, traces: view.traces, handbook: view.handbook, inputs: [], local: true };
+  // The folder of the project and its report folder, for the name in the top bar and the ways to the context pages.
+  const mine = useHealthRows(!!view?.dashboard).handbooks[name];
   return <div className="inspection-app home-app">
-    <HomeTop name={name} traces={view?.traces} tab={tab} running={!!view?.running && !lost} />
-    {(lost || error && view) && <p className="home-lost" role="alert">{lost ? STOPPED : error}</p>}
-    {!view || !instance ? <main className="home-main">{error ? <div role="alert" className="inspect-error-block"><p>{error}</p><a href={routeHash({ screen: "instances" })}>All handbooks</a></div> : !lost && <ReadState loading />}</main>
+    {/* A handbook that did not open has no name and no tabs to show: the bar has the brand only, as while a project loads. */}
+    {!view && error ? <BrandBar /> : <HomeTop name={name} title={mine?.project} project={mine?.key} traces={view?.traces} tab={tab} running={!!view?.running && !lost} dashboard={!!view?.dashboard} stamp={view?.stamp} />}
+    {view && (lost ? <div className="home-lost" role="alert"><p>{STOPPED}</p><AgentLine text={REOPEN} /></div> : error && <p className="home-lost" role="alert">{error}</p>)}
+    {!view || !instance ? <main className="page-main"><h1>{tab === "rules" ? "Rules" : "Handbook"}</h1>{error ? <Missing error={error} /> : lost ? <div className="home-lost-first" role="alert"><p>{STOPPED}</p><AgentLine text={REOPEN} /></div> : <PageLoading />}</main>
       : tab === "rules" ? <main className="inspect-secondary"><RulesPage instance={instance} version={0} capturing={view.running} shared={false} reader={view.reader} home={view.home} handbook={routeHash({ screen: "home", name })} /></main>
       : <HomePage view={view} busy={busy} problem={problem} shown={opened?.path} onFile={(path) => show({ path })} onOpen={(change, path) => show({ path, change: change.id })} onUndo={(change) => void undo(change)} onOlder={older} />}
     <SidePanel open={!!opened && !!view} title={opened?.path ?? ""} onClose={close} width={760} bare>
@@ -176,4 +251,13 @@ export function HomeScreen({ name, tab }: { name: string; tab?: "rules" }) {
     </SidePanel>
   </div>;
 }
-const STOPPED = "The page is not connected. Run gcontext in the project to open it again.";
+// The words when the server of the page does not answer, and the sentence that the agent gets to open it again.
+const STOPPED = "The page lost its connection to gcontext. To open it again, give this sentence to your agent in the folder of the project.";
+const REOPEN = agentLine("reopen");
+// A handbook that does not open: the name is not on this machine, or its settings are gone. The words of the server name a
+// command, so the page says what to give the agent. Another failure shows its own words.
+const MISSING = /^No handbook|has no settings\.json/;
+export function Missing({ error }: { error: string }) {
+  return MISSING.test(error) ? <PageError data-home-missing="" more={<AgentLine text={SETUP} />}>This handbook is not on this machine. To set one up, give this sentence to your agent in the folder of the project.</PageError>
+    : <PageError data-home-missing="">{error}</PageError>;
+}

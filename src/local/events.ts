@@ -112,6 +112,19 @@ export async function event(host: Host, kind: string) {
   ) {
     return "";
   }
+  try {
+    return await capture(host, kind, e);
+  } finally {
+    // The Dashboard keeps itself up to date: the analysis of the project starts by itself, when it is on
+    // (health-tool.ts). It comes after the capture work, and it waits for its locks about 1 s in all.
+    if (kind === "SessionEnd" && host === "claude") {
+      try { await (await import("./health-tool.js")).autoAnalyze(e.cwd, AUTO_WAIT_MS); } catch { /* never in the way of the capture */ }
+    }
+  }
+}
+const AUTO_WAIT_MS = 1000;
+// The capture work of a start or an end of a session.
+async function capture(host: Host, kind: string, e: { cwd: string; session_id: string; transcript_path?: unknown; source?: string }) {
   let root: string;
   try {
     root = projectRoot(e.cwd);

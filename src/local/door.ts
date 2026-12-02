@@ -1,3 +1,4 @@
+import { hasDashboard } from "./health-tool.js";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
@@ -31,10 +32,13 @@ function destination(code: string) {
   query.set(dir ? "dir" : "session", dir ?? r.id);
   return "/#/" + (dir ? "capture" : "instance") + "?" + query;
 }
-function projectDestination(segment: string) {
+export function projectDestination(segment: string) {
   let name: string;
   try { name = decodeURIComponent(segment); } catch { return "/"; }
-  return projects().some(p => p.name === name) ? "/#/instance?instance=" + encodeURIComponent(name) : "/";
+  // The first page of a project is its Dashboard (viewer/src/dashboard.tsx). Without the context analysis on this machine
+  // the Dashboard says so and gives the sentence that installs it.
+  if (!projects().some(p => p.name === name)) return "/";
+  return hasDashboard() ? "/#/home/" + encodeURIComponent(name) + "/dashboard" : "/#/instance?instance=" + encodeURIComponent(name);
 }
 
 function forward(req: IncomingMessage, res: ServerResponse, port: number) {

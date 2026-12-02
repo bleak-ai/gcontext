@@ -1,0 +1,74 @@
+/* The page of one session (session-page.tsx): the head with the totals in one panel, then the heaviest reads and what
+   loaded at the start at the right, and the messages with their reads at the left. The frame, the panel, the numbers,
+   the lists with hairlines, the buttons, and the error are the shared pieces of inspection.css (page-*). These rules
+   only add what this page has alone. Tokens are tabular. A heavy read has its tokens in warn (page-heavy), and the
+   marks context file and project file are the calm word of the kit (page-word). */
+.sess-main .sess-where > code { color: var(--faint); }
+.sess-tool { display: inline-flex; align-items: center; gap: 4px; }
+/* The state of the session in the report: its calm word, after the dot of the score when the session is in the score. */
+.sess-state { display: inline-flex; align-items: center; }
+.sess-state .page-mark { margin-right: 7px; }
+.sess-main section > .page-quiet { margin-top: 6px; }
+.sess-hero { padding: 6px 24px 22px; }
+/* How these are counted: a closed part under the numbers, as How this is scored is on the Dashboard. */
+.inspection-app .sess-how-counted { margin-top: 18px; }
+.sess-how-counted > div { max-width: 110ch; margin-top: 8px; font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
+.sess-how-counted p { margin: 0; }
+.sess-how-counted p + p { margin-top: 6px; }
+.sess-two { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--page-gap) 56px; align-items: start; margin-top: var(--page-gap); }
+.sess-aside { grid-column: 2; grid-row: 1; display: grid; gap: var(--page-gap); min-width: 0; }
+.sess-turns { grid-column: 1; grid-row: 1; min-width: 0; }
+.sess-turn { padding: 14px 0 12px; }
+.sess-compact { margin: 0 0 12px; padding: 6px 10px; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); font-size: 12px; }
+.sess-ask-top { display: flex; align-items: baseline; gap: 10px; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.sess-n { min-width: 18px; color: var(--muted-foreground); }
+.sess-sum { margin-left: auto; text-align: right; color: var(--muted-foreground); }
+.sess-text { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--foreground); font-size: 13.5px; line-height: 1.55; }
+.sess-text[data-clamp] { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.sess-text code { color: var(--foreground); }
+.sess-cut { margin: 6px 0 0; font-size: 12.5px; }
+.sess-toggle, .sess-more { display: block; min-height: 28px; margin-top: 2px; font-size: 12.5px; }
+/* The reads of a message stand in from its words, under a thin line. */
+.sess-reads { list-style: none; margin: 10px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--line); display: grid; gap: 2px; }
+.sess-read { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 3px 0; }
+.sess-how { font-size: 12px; color: var(--faint); }
+.sess-what { min-width: 0; display: grid; gap: 1px; overflow-wrap: anywhere; }
+.sess-what > span { color: var(--muted-foreground); }
+.sess-what > code { color: var(--foreground); }
+.sess-what small { font-size: 12px; color: var(--faint); }
+.sess-what small code { font-size: 11.5px; color: var(--faint); }
+/* The command of a search shows on two lines at most. */
+.sess-read .sess-what small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sess-tok { font-size: 12.5px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.sess-tok[data-unmeasured] { color: var(--faint); font-size: 12px; }
+.sess-more { margin: 4px 0 0 14px; }
+.sess-later { margin-top: 16px; }
+.sess-heavy > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 9px 0 10px; }
+.sess-bar { grid-column: 1 / -1; display: block; height: 4px; border-radius: 2px; background: var(--muted); overflow: hidden; }
+.sess-bar b { display: block; height: 100%; border-radius: 2px; background: var(--ok-soft); }
+.sess-load > li { padding: 9px 0; }
+.sess-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; }
+.sess-part .sess-what > span { color: var(--foreground); }
+.sess-files { list-style: none; margin: 6px 0 2px; padding: 0 0 0 12px; border-left: 2px solid var(--line); display: grid; gap: 4px; }
+.sess-files li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; }
+.sess-files code { color: var(--muted-foreground); }
+.sess-files .sess-what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+/* The output of a command that the person ran. */
+.sess-out { margin: 4px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--muted); font: 12px var(--font-mono); color: var(--muted-foreground); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sess-out[data-clamp] { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.sess-failed .page-error { padding-top: 4px; }
+@media (max-width: 900px) {
+  /* On a narrow screen the messages come right after the heaviest reads, and the start load comes last. */
+  .sess-two { display: flex; flex-direction: column; }
+  .sess-aside { display: contents; }
+  .sess-aside > :first-child { order: 1; }
+  .sess-turns { order: 2; }
+  .sess-aside > :last-child { order: 3; }
+  .sess-hero { padding: 2px 20px 20px; }
+}
+@media (max-width: 560px) {
+  .sess-read { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; }
+  .sess-reads { padding-left: 10px; }
+  .sess-ask-top { flex-wrap: wrap; }
+  .sess-where .inspect-spacer { display: none; }
+}

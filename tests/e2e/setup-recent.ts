@@ -9,6 +9,10 @@ import { ViewFixture, closeServer, freeRange, occupy, read, until } from "./view
 import type { RecordItem } from "../../viewer/server/contract.js";
 
 await proof("view", async scope => {
+  // This proof runs with no context analysis on the machine. A project of a local viewer still opens on its Dashboard,
+  // which then says that the tool is missing and gives the sentence that installs it. The pages of the Dashboard have
+  // their own proof (e2e:dashboard).
+  scope.env.GCONTEXT_HEALTH_TOOL = "/no-context-health-here";
   const v = new ViewFixture(scope), { env, run, put, project, check, output } = scope;
   const first = await freeRange(), base = (port: number) => "http://127.0.0.1:" + port;
   env.GCONTEXT_DOOR_PORT = String(first);
@@ -70,8 +74,8 @@ await proof("view", async scope => {
     assert.equal(foreign, 403);
     const captures = run("captures");
     output("gcontext captures", captures);
-    assert(captures.includes("Your captures: " + origin + "/p/" + h.p.name));
-    assert.equal((await fetch(origin + "/p/" + h.p.name, { redirect: "manual" })).headers.get("location"), "/#/instance?instance=" + h.p.name);
+    assert(captures.includes("Your project in gcontext: " + origin + "/p/" + h.p.name));
+    assert.equal((await fetch(origin + "/p/" + h.p.name, { redirect: "manual" })).headers.get("location"), "/#/home/" + h.p.name + "/dashboard");
     assert.equal((await fetch(origin + "/c/00000000", { redirect: "manual" })).headers.get("location"), "/");
     for (const segment of ["unregistered", "%ZZ", h.p.name + "%26session%3Dother"]) {
       assert.equal((await fetch(origin + "/p/" + segment, { redirect: "manual" })).headers.get("location"), "/");
@@ -177,8 +181,8 @@ await proof("view", async scope => {
     event("SessionEnd", "codex-news", "codex");
     const noLink = start("without-door");
     assert(noLink.includes("Campaign tracking") && !noLink.includes("http://"));
-    const fallback = run("captures").match(/Your captures: (\S+)/)![1]!;
-    assert(fallback.endsWith("/#/instance?instance=" + h.p.name) && (await fetch(fallback)).ok);
+    const fallback = run("captures").match(/Your project in gcontext: (\S+)/)![1]!;
+    assert(fallback.endsWith("/#/home/" + h.p.name + "/dashboard") && (await fetch(fallback)).ok);
     check("All ten ports taken leaves working captures and a reachable fallback page", true);
   } finally {
     try { await v.finish(); check("All worker and viewer PIDs stopped: " + [...v.pids].join(", "), true); }

@@ -61,13 +61,22 @@ export type HomeView = {
   name: string; traces: string; handbook: string; path: string; home: string; git: boolean; running: boolean; reader: string;
   files: HandbookFile[]; marks: Record<string, "new" | "changed">; changes: HomeChange[]; older: number;
   quiet: Array<{ after: string; time: string; sessions: number }>; waits: number; secretWait?: true; stamp: string; problem?: string;
+  // dashboard: a local viewer, so the top bar has the tabs Dashboard, Context map, and History, and the Dashboard is the
+  // first destination (the local Context Health app). health: context-health is on this machine too, so these pages have numbers.
+  dashboard?: true; health?: true;
 };
 // One file of a change: its text, the lines that the change added (1 is the first line), and a word when the text is the
 // saved one: Undone, Removed, or Removed later.
 export type HomeText = { path: string; text: string; added: number[]; word?: string };
 // adapters: the readers of the reader list.
 // home: the home folder of the server, so the page can write a path with ~.
-export type Workspace = { adapters: string[]; instances: WorkspaceInstance[]; provider: string; home?: string };
+// dashboard: a local viewer, so the list is the list of projects and a project opens on its Dashboard. health:
+// context-health is on this machine too, so the rows have a score. missing: the companion tools of a local viewer that
+// are not on this machine (viewer/server/health.ts, companionsMissing).
+export type Workspace = { adapters: string[]; instances: WorkspaceInstance[]; provider: string; home?: string; dashboard?: true; health?: true; missing?: Companion[] };
+// The two companion tools of a local viewer. context-health gives the numbers of the Dashboard, the Context map, and
+// History. show-context gives the page of one session. Each installs with npm install -g and needs Node.js 22 or later.
+export type Companion = "context-health" | "show-context";
 // The two texts pages (viewer/server/texts.ts): This handbook (handbook-texts) and gcontext (gcontext-texts). A group is
 // one step of the process. step is its short name. One entry is one text with its file. path is absolute, or empty for a
 // part of rules.md whose parent shows the path. parent puts a supporting text under its main entry.
@@ -318,3 +327,104 @@ export type StartCheck = { label: string; done: boolean };
 export type StartView = { prompt: string | null; checks: StartCheck[] };
 // The answer of Remove handbook, DELETE /handbooks/<name> (src/gateway/server/handbook-remove.ts).
 export type { HandbookRemoveReply } from "../../src/gateway/server/handbook-remove.js";
+
+// The Dashboard of a project (viewer/server/health.ts, viewer/src/dashboard.tsx): how well the agent finds what it
+// needs, from the report that context-health saved for the folder of the project. No model call reads it.
+// state: tool-missing (context-health is not on this machine), none (no report yet), no-data (a report with no analyzed
+// session), thin (too few needs for a score), not-proven (context-health holds the score back), score.
+// at: when the report was written. analysed: the sessions in the score. parts: the recorded needs by the way the agent
+// got them. A need is one file or one fact that a piece of work needed. files: what the report counts with no
+// analysis. recent: the sessions that are open now and the sessions of the report, newest first.
+export type HealthGrade = "served" | "slow" | "searched" | "missed";
+export type HealthItem = { kind: "file" | "fact"; label: string; count: string; text: string };
+// more: the items past the first five. rest: up to 45 of them, for More.
+export type HealthQuestion = { key: string; title: string; answer: string; items: HealthItem[]; more: number; rest?: HealthItem[] };
+// needs: the recorded needs that the change covers. text: the edit as the report words it, for the page: a long list of
+// files ends with "and N more". copy: the same edit with every file named, for the agent. stale: a change of the saved
+// report that may no longer fit: a file that it names is gone, or one of them changed after the report.
+export type HealthFix = { id: string; title: string; why: string; text: string; copy: string; path?: string; needs?: number; stale?: "gone" | "changed" };
+export type HealthNumber = { value: string; text: string };
+// One session of the project: the ID of the agent, the title, the start, and what the agent read. open: it is open now.
+// scored: the session is in the score (context-health analyzed it, and it is one of the newest that the score reads).
+// fresh: a session of the folder of the project that the report does not have yet (newer than the report).
+export type HealthSession = { id: string; title: string; start: string; reads: number; readTokens: number; open?: true; scored?: true; fresh?: true };
+// What the files alone decide, with no analysis: the counts of the context map of context-health. A free check of the
+// files compares a new count with the one of the saved report.
+export type HealthFiles = { count: number; tokens: number; start: number; startTokens: number; unreachable: number; broken: number };
+// The price of past runs of the project, as Claude Code reported it to context-health, in dollars: the lowest and the
+// highest for the analysis of one session (from runs: the analyzed sessions with a price), and the checks of the last
+// run in all. null: fewer than 3 sessions with a price, so the page gives no size.
+export type HealthPrice = { low: number; high: number; checks: number; runs: number };
+export type HealthView = {
+  key: string; name: string; path: string; handbook: string | null;
+  // The update by itself: on, off, or not chosen yet (null). last: when the last run by itself began.
+  auto: { on: boolean | null; last: string | null };
+  state: "tool-missing" | "none" | "no-data" | "thin" | "not-proven" | "score";
+  // With tool-missing: the companion tools that are not on this machine, for the sentence that installs them.
+  missing?: Companion[];
+  score: number | null; label: "good" | "mixed" | "poor" | null;
+  // sessions: the sessions of the project in the report. reports: the reports that the history of the project holds.
+  at: string | null; analysed: number; sessions: number; reports: number;
+  needs: number; parts: Array<{ grade: HealthGrade; count: number }>;
+  // smaller: the changes past the first ten, which the report keeps apart.
+  // stale: the changes of fixes that may no longer fit the files (see HealthFix).
+  questions: HealthQuestion[]; fixes: HealthFix[]; fixTotal: number; smaller: HealthFix[]; stale: number;
+  // limit: the newest sessions that the score reads (a setting of context-health, 20 by default). Only sessions with
+  // two or more messages from the person count. analysed is the number of them in the score now.
+  limit: number; price: HealthPrice | null;
+  // needed: the context files that an analyzed session needed (null with no analyzed session). start: the files that
+  // load at the start of a session.
+  files: HealthFiles & { needed: number | null };
+  numbers: HealthNumber[];
+  recent: HealthSession[];
+};
+// The address of the page of show-context for one session (a local page that show-context serves).
+export type SessionRead = { url: string };
+// The run of an analysis that the route keeps for a project: none, running with its words, or how the last one ended.
+export type HealthRun = { state: "none" | "running" | "done" | "failed" | "stopped"; calls?: boolean; sessions?: number; error?: string };
+// What an analysis of the project would run now: the sessions that wait, and the model calls at least, with the model.
+// others: with no price of past runs of this project, the lowest and the highest price of one session on the other
+// projects of this Mac (from their reports), and how many projects tell it.
+// ids: the sessions that an analysis reads now. skipped: up to 30 other sessions that it leaves out, newest first, each
+// with its reason (one-message, over-limit, too-long, not-a-person, no-message, fix-session), and skippedTotal all of
+// them. An older context-health gives none of the three.
+export type HealthSkip = { id: string; reason: string };
+// cost: the price in dollars of the run that Start makes now, from the lowest to the highest that it can cost, with the
+// follow-up calls in both ends (health.ts, costOf). basis: own (past runs of this project), others (other projects of
+// this Mac), none (no price known: low and high are null). projects: how many other projects tell it (basis others).
+// runCost: the same for one run by itself, after one ended session. firstRunSessions: the sessions that wait now. When
+// the update by itself is turned on while they wait, its first run analyzes all of them, at the price of cost.
+export type HealthCost = { low: number | null; high: number | null; basis: "own" | "others" | "none"; projects?: number };
+export type HealthEstimate = { sessions: number; total: number; model: string; others?: { low: number; high: number; projects: number } | null; ids?: string[]; skipped?: HealthSkip[]; skippedTotal?: number;
+  cost?: HealthCost; runCost?: HealthCost & { firstRunSessions: number } };
+// The mark of one session by the estimate: waits (an analysis reads it now), the reason why an analysis leaves it out
+// (a reason of HealthSkip), or null when the estimate does not name it (or there is none). The row of the Dashboard and
+// the head of the page of a session (session-data.ts) both take it from here, so they say the same.
+export type AnalysisMark = { waits: true } | { reason: string } | null;
+export function analysisMark(id: string, estimate: Pick<HealthEstimate, "ids" | "skipped"> | null | undefined): AnalysisMark {
+  if (estimate?.ids?.includes(id)) return { waits: true };
+  const reason = estimate?.skipped?.find((item) => item.id === id)?.reason;
+  return reason ? { reason } : null;
+}
+// A free check of the files (health-check): the counts of the files now, by context-health with no model call and no
+// save, and the counts of the saved report (null: no report). The score and the report stay as they are.
+// fresh: with a context-health that knows --read-only, the changes that fit the files now (no file that they name is
+// gone), the saved changes that went away, and how many fresh changes were left out because they name a file that is gone.
+// kept: the ids in the saved report of the changes that still fit. added: the changes that fit and that the saved
+// report did not have. A saved change that does not fit is in gone, so the report had kept + gone changes. Both are
+// missing when the tool does not say which saved change each one is.
+// unchecked: the saved changes that rest on a session that the check could not read again (readOnly.droppedSessions of
+// context-health): they are neither done nor still open for sure. counts: the finished numbers of the count line, with
+// had === done + fit + unchecked, and had the number of changes of the saved report (list and smaller). Only when the
+// tool says which saved change each one is.
+export type HealthCounts = { had: number; done: number; fit: number; added: number; unchecked: number };
+export type HealthCheck = { at: string; now: HealthFiles; was: HealthFiles | null; fresh?: { fixes: HealthFix[]; smaller: HealthFix[]; gone: HealthFix[]; unfit: number; kept?: string[]; added?: number;
+  unchecked?: HealthFix[]; counts?: HealthCounts } };
+// The score of a project for a row of the home page. No score: the report shows none, or there is no report.
+// fixes: the suggested changes of the report. waits: the sessions that are not analyzed yet, as the report counted them.
+export type HealthScore = { score: number | null; scoreEstimate?: number; label: string | null; at: string | null; fixes: number; waits: number };
+// One row of the home page for a project that has a report and no handbook on this machine.
+export type HealthProject = { key: string; name: string; path: string } & HealthScore;
+// The project of a handbook of the local version, for its row of the home page and its top bar: the report folder, and
+// the name and the path of the folder of the project.
+export type HealthHandbook = { key: string; project: string; path: string } & HealthScore;

@@ -2,16 +2,20 @@ import { sessionRowKey } from "./contract.js";
 import { GuidedQueues, QueueConflict } from "./guided-queue.js";
 import { AutomaticCaptures } from "./automatic.js";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { liveRun, openHealthDashboard, setAuto, startOnce } from "../../src/local/health-tool.js";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { BUILD, importSource, nodeArgs } from "../../src/built.js";
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { USER_STOP } from "../../src/gateway/extraction/trace.js";
-import type { CaptureControl, CaptureReply, CaptureStop, Job, MapJobItem, RowItem } from "./contract.js";
+import type { CaptureControl, CaptureReply, CaptureStop, HealthRun, Job, MapJobItem, RowItem } from "./contract.js";
 import { stopDeadBuilds } from "./fact-index.js";
 import { HomeEvents, type Stamp } from "./events.js";
+import { benchActions, benchBusy, benchFailure, dashboardBench } from "./dashboard-bench.js";
+import { HealthRequest, rootOf } from "./health.js";
+import { z } from "zod";
 import { dataDirectory } from "../../src/gateway/state/paths.js";
 
 const actions = new Set(["index-retry", "review-context", "review-prompt", "review-explain", "review-propose", "review-save", "review-retry", "review-compare", "catalog", "handbook-texts", "gcontext-texts", "discard", "close", "records", "preview", "edit", "capture", "queue", "resolve-editor", "map", "maps", "delete", "stop", "capture-job", "addition-accept", "addition-reject", "handbook-files", "handbook-file", "addition-review", "queue-current", "queue-control", "queue-decide", "review-marks", "accept-preview"]);
@@ -101,6 +105,38 @@ actions.add("handbook-changes"); IN_PROCESS.add("handbook-changes");
 // refuses while a capture runs, so it takes no gate. gcontext serve has none of them.
 const HOME = new Set(["home", "home-file", "home-stamp", "home-undo"]);
 for (const action of HOME) { actions.add(action); if (action !== "home-undo") IN_PROCESS.add(action); }
+// The Dashboard of a project (health.ts): health and health-projects read the report of context-health, in process.
+for (const action of ["health", "health-projects", "health-auto", "health-map", "health-history", "session-view"]) { actions.add(action); IN_PROCESS.add(action); }
+// health-root reads where a run of a project goes, in process. health-estimate asks the context-health command what an
+// analysis would run, in process: it only waits for the command, and it keeps the answer for a minute. session-read
+// starts the page of show-context for one session, in a worker. None makes a model call. health-run, health-job, and
+// health-stop are the run itself, which this route keeps (see below).
+// gcontext serve has none of the Dashboard actions: it has no sign-in, and they read the projects of the machine.
+for (const action of ["health-root", "health-estimate"]) { actions.add(action); IN_PROCESS.add(action); }
+// health-check counts the files of a project again with the context-health command, with no model call and no save,
+// in a folder of the temp folder (health.ts). In process: it waits for the command, one check of a project at a time.
+actions.add("health-check"); IN_PROCESS.add("health-check");
+const HEALTH_RUN = new Set(["health-run", "health-job", "health-stop"]);
+for (const action of ["health-estimate", "session-read", ...HEALTH_RUN]) actions.add(action);
+for (const action of benchActions) actions.add(action);
+const BENCH = new Set<string>(benchActions);
+function acceptsInspectHost(header: string | undefined) {
+  const host = header?.match(/^(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::\d+)?$/i)?.[1]?.toLowerCase();
+  if (!host) return false;
+  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]") return true;
+  return (process.env.GCONTEXT_HOSTS ?? "").toLowerCase().split(",").some((entry) => {
+    const allowed = entry.trim();
+    return host === allowed || allowed.startsWith(".") && (host === allowed.slice(1) || host.endsWith(allowed));
+  });
+}
+actions.add("dashboard-open");
+const HEALTH = new Set(["dashboard-open", "health", "health-projects", "health-auto", "health-map", "health-history", "session-view", "health-root", "health-estimate", "health-check", "session-read", ...HEALTH_RUN]);
+const otherRun = liveRun;
+// The end of a run: its whole process group, so the model calls that it started end too. Else the process alone.
+function endGroup(pid: number | undefined) {
+  if (!pid || pid <= 1) return;
+  try { process.kill(-pid, "SIGTERM"); } catch { try { process.kill(pid, "SIGTERM"); } catch { /* it ended */ } }
+}
 type Action = (action: string, body: unknown) => Promise<unknown>;
 // The action code, loaded once for the process with the same TypeScript runner as the worker. The Vite config of the
 // viewer does not bundle it, and the package has it as a built file (src/built.ts). A load that fails is tried again at the next action, and that action runs in a worker.
@@ -130,6 +166,7 @@ export function workspaceRoute(repoRoot: string, options: {
   const owners = new Map<string, string>();
   const reviewJobs = new Map<string, Job>();
   let mapping = false;
+  const healthRuns = new Map<string, { child: ReturnType<typeof spawn>; view: HealthRun }>();
   // The gate of each handbook (the viewer review, item 5).
   // One job at a time for each handbook that writes handbook files or starts a capture: a capture (of the page, of the
   // queue, or automatic), a build of the fact index, an Accept, a save of the rules, an Undo of a direct change. A job of
@@ -320,7 +357,11 @@ export function workspaceRoute(repoRoot: string, options: {
       const refusal = await events.open(url.searchParams.get("instance") ?? "", res);
       return refusal === undefined ? undefined : send(404, { error: refusal });
     }
-    if (!actions.has(action) || served && HOME.has(action)) return send(404, { error: "Unknown workspace action." });
+    if (!actions.has(action) || served && (HOME.has(action) || HEALTH.has(action) || BENCH.has(action))) return send(404, { error: "Unknown workspace action." });
+    // The workspace middleware can run before Vite checks Host.
+    if (action === "health-bench-inspect-requests" && !acceptsInspectHost(req.headers.host)) {
+      return send(403, { error: "Open the Dashboard on this machine to inspect model requests." });
+    }
     if (req.method !== "POST") return send(405, { error: "POST only." });
     if (!req.headers["content-type"]?.startsWith("application/json")) return send(415, { error: "Send JSON." });
     let body: unknown;
@@ -332,6 +373,44 @@ export function workspaceRoute(repoRoot: string, options: {
       }
       body = JSON.parse(text || "{}");
     } catch { return send(400, { error: "The request is not valid JSON." }); }
+    const localAddress = req.headers.origin ?? `http://${req.headers.host}`;
+    const localParent = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(req.headers.host ?? "") && URL.canParse(localAddress)
+      ? new URL(localAddress).origin : null;
+    if (action === "dashboard-open") {
+      if (!localParent) {
+        return send(403, { error: "Open gcontext on this machine to use the Dashboard." });
+      }
+      const target = HealthRequest.extend({ content: z.boolean().optional() }).strict().safeParse(body);
+      if (!target.success || Number(!!target.data.instance) + Number(!!target.data.project) !== 1) {
+        return send(400, { error: "Choose one project." });
+      }
+      let destination: ReturnType<typeof rootOf>;
+      try { destination = rootOf(target.data); }
+      catch { return send(404, { error: "This project is not registered on this machine." }); }
+      try {
+        const url = await openHealthDashboard(destination.root, target.data.content ? localParent : undefined);
+        const back = destination.handbook ? "#/home/" + encodeURIComponent(destination.handbook)
+          : "#/project/" + encodeURIComponent(target.data.project!) + "/history";
+        return send(200, { url, back });
+      }
+      catch (error) { return send(503, { error: error instanceof Error ? error.message : "Context Health could not open." }); }
+    }
+    if (action === "session-read") {
+      const input = body as { content?: unknown } | null;
+      if (input?.content) {
+        if (!localParent) return send(403, { error: "Open gcontext on this machine to view sessions." });
+        body = { ...input, workspaceParent: localParent };
+      } else if (input && Object.hasOwn(input, "workspaceParent")) return send(400, { error: "Invalid session request." });
+    }
+    const bench = benchActions.find((name) => name === action);
+    if (bench) {
+      try {
+        return send(bench === "health-bench-start" || bench === "health-bench-generate-start" ? 202 : 200, await dashboardBench(bench, body));
+      } catch (error) {
+        const failure = benchFailure(error);
+        return send(failure.status, { error: failure.message });
+      }
+    }
     if (action === "queue-current" || action === "queue-control" || action === "queue-decide") {
       try {
         const request = body as { instance?: unknown };
@@ -376,6 +455,80 @@ export function workspaceRoute(repoRoot: string, options: {
         job.state = "failed";
       }).finally(() => { release(instance, hold); singles.delete(job.id); job.storing = false; endCapture(instance, job); });
       return send(202, job);
+    }
+    if (HEALTH_RUN.has(action)) {
+      // The run of the context analysis for one project. health-run starts the context-health command: with calls it
+      // analyzes the sessions that wait, with model calls, only after a confirmed click. With no calls it reads a
+      // project that has no report yet. One run for each project. The run is also a small file beside the reports
+      // (.runs/<report folder>.json: the process, the calls, the sessions), so a viewer that starts later finds a run
+      // that still goes on and does not start a second one. health-job says how the run stands. health-stop ends it.
+      const target = await execute("health-root", body) as { key?: string; root?: string; command?: string; mark?: string; report?: boolean; error?: string };
+      if (!target.key || !target.root || !target.command || !target.mark) return send(400, { error: target.error ?? "No report of this project." });
+      const mark = target.mark;
+      const current = healthRuns.get(target.key);
+      const mine = current?.view.state === "running" ? current : undefined;
+      const other = mine ? undefined : otherRun(mark, target.root);
+      const view: HealthRun = mine?.view ?? (other ? { state: "running", calls: other.calls, ...(other.sessions !== undefined && { sessions: other.sessions }) } : current?.view ?? { state: "none" });
+      if (action === "health-job") return send(200, view);
+      if (action === "health-stop") {
+        if (mine) { mine.view = { ...mine.view, state: "stopped" }; endGroup(mine.child.pid); try { unlinkSync(mark); } catch { /* gone */ } return send(200, mine.view); }
+        if (other) { endGroup(other.pid); try { unlinkSync(mark); } catch { /* gone */ } return send(200, { ...view, state: "stopped" }); }
+        return send(200, view);
+      }
+      const request = (body && typeof body === "object" ? body : {}) as { calls?: unknown; confirmed?: unknown; sessions?: unknown };
+      const calls = request.calls === true;
+      if (calls && request.confirmed !== true) return send(400, { error: "Confirm the analysis before it makes model calls." });
+      if (!calls && target.report) return send(400, { error: "This project has a report. Analyze its sessions to update it." });
+      if (view.state === "running") return send(409, { error: "An analysis of this project runs. Wait for it to end, or stop it." });
+      // The first analysis that the user starts sets the update by itself, by the choice in its question: on only when the
+      // request says auto: true, else off. A choice stays. It is saved only after the run started, so a start that fails
+      // leaves no choice.
+      // Its own process group, so Stop also ends the model calls that it started.
+      // The start is one step with the start of a run by the hook (startOnce): a run that began this instant is seen.
+      // A write that fails (a full disk, a lock that stays busy) is an answer with the reason, never a request with none.
+      const sessions = typeof request.sessions === "number" ? request.sessions : undefined;
+      // The file of the run is there before the command starts: an empty file is a run that starts this instant
+      // (liveRun), so a Start or a hook in the same instant starts no second one. The process number follows. A start
+      // that throws after the spawn (the write of the number, the release of the lock) ends the command, so no paid
+      // run goes on that the page calls "could not start".
+      let made: ReturnType<typeof spawn> | undefined;
+      const begin = async () => {
+        return startOnce(mark, () => {
+          if (otherRun(mark, target.root!)) return null;
+          writeFileSync(mark, "");
+          made = spawn(process.execPath, [target.command!, target.root!, calls ? "--yes" : "--no-calls", "--no-open"], { stdio: ["ignore", "ignore", "pipe"], detached: true, env: { ...process.env, GCONTEXT_BACKGROUND: "1" } });
+          // A start that fails says so as an event. This listener is there at once, so it never stops the viewer.
+          made.on("error", () => { /* the listener below sets the state */ });
+          writeFileSync(mark, JSON.stringify({ pid: made.pid, calls, sessions }));
+          return made;
+        });
+      };
+      let child: Awaited<ReturnType<typeof begin>>;
+      try { child = await begin(); }
+      catch (error) {
+        if (made) { endGroup(made.pid); try { made.kill(); } catch { /* gone */ } }
+        try { if (!readFileSync(mark, "utf8").trim() || (JSON.parse(readFileSync(mark, "utf8")) as { pid?: number } | null)?.pid === made?.pid) unlinkSync(mark); } catch { /* gone, or not a file */ }
+        return send(500, { error: `gcontext could not start the analysis: ${(error instanceof Error ? error.message : String(error)).replace(/[.\s]+$/, "")}.` });
+      }
+      if (!child) return send(409, { error: "An analysis of this project runs. Wait for it to end, or stop it." });
+      // The listeners come first: a command that ends while the choice below waits for its lock is still seen.
+      const entry: { child: typeof child; view: HealthRun } = { child, view: { state: "running", calls, ...(sessions !== undefined && { sessions }) } };
+      healthRuns.set(target.key, entry);
+      let errors = "";
+      child.stderr?.on("data", (chunk) => { errors = (errors + String(chunk)).slice(-4000); });
+      // The file goes only when it is still the file of this run: a newer run of the project may have written it again.
+      const end = (next: HealthRun) => {
+        try { if ((JSON.parse(readFileSync(mark, "utf8")) as { pid?: number } | null)?.pid === child.pid) unlinkSync(mark); } catch { /* gone */ }
+        if (entry.view.state === "running") entry.view = next;
+      };
+      child.on("error", (error) => end({ ...entry.view, state: "failed", error: error.message }));
+      child.on("close", (code) => {
+        const line = errors.trim().split("\n").map((text) => text.trim()).filter((text) => text && !/^(Node\.js v|at |\^|node:)/.test(text)).at(-1);
+        end(code === 0 ? { ...entry.view, state: "done" } : { ...entry.view, state: "failed", error: line || "The analysis did not finish." });
+      });
+      // A write of the choice that fails does not stop the run: the choice stays unset, and the next first run asks again.
+      if (calls && child.pid !== undefined) { try { await setAuto(target.key!, { on: (body as { auto?: unknown }).auto === true }, true); } catch { /* unset */ } }
+      return send(202, entry.view);
     }
     if (action === "index-build") {
       // One confirmed click starts the build: one model call for each group of files. The page follows its progress with
@@ -494,5 +647,5 @@ export function workspaceRoute(repoRoot: string, options: {
   // startAutomatic: the preview server of gcontext serve starts the worker of automatic capture. automatic: the worker,
   // for a proof.
   // Streams can stay open while the viewer is idle. Only active jobs keep it busy.
-  return Object.assign(handler, { startAutomatic: (every?: number) => automatic.start(every), automatic, events, busy: () => holds.size > 0 || mapping });
+  return Object.assign(handler, { startAutomatic: (every?: number) => automatic.start(every), automatic, events, busy: () => holds.size > 0 || mapping || benchBusy() || [...healthRuns.values()].some((run) => run.view.state === "running") });
 }
