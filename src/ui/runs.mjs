@@ -13,18 +13,20 @@ export class Runs {
   // The process group: Stop must reach claude too, which is a child of the child.
   spawn(args, extraEnv = {}, track = false) {
     const stdio = track ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'];
-    return spawn(process.execPath, [this.binPath, ...args, '--no-open'], { detached: true, stdio,
+    const cliArgs = args[0] === 'bench' ? args : [...args, '--no-open'];
+    return spawn(process.execPath, [this.binPath, ...cliArgs], { detached: true, stdio,
       env: { ...process.env, CONTEXT_HEALTH_HOME: this.dataRoot, CONTEXT_HEALTH_ASK: '', ...extraEnv } });
   }
 
   get(key) { return this.runs.get(key) ?? null; }
   busy(key) { return this.children.has(key); }
+  pid(key) { return this.children.get(key)?.pid; }
 
   // kind: refresh, analyse, fix, apply. total: the model calls that the run makes, or 0.
-  start(key, kind, args, total = 0, model = null) {
+  start(key, kind, args, total = 0, model = null, extraEnv = {}) {
     const run = { id: randomUUID(), kind, status: 'running', done: 0, total, error: null, model,
       activeCalls: 0, completedCalls: 0, startedAt: new Date().toISOString(), finishedAt: null };
-    const child = this.spawn(args, { CONTEXT_HEALTH_PROGRESS: '1' }, true);
+    const child = this.spawn(args, { CONTEXT_HEALTH_PROGRESS: '1', ...extraEnv }, true);
     this.runs.set(key, run);
     this.children.set(key, child);
     let errors = '';
@@ -83,9 +85,13 @@ export class Runs {
   stopAll() { for (const key of this.children.keys()) this.stop(key); }
 
   // A command that prints JSON on its last line.
-  json(args) {
+  json(args, { onModel } = {}) {
     return new Promise((resolve, reject) => {
-      const child = this.spawn(args);
+      const child = this.spawn(args, {}, Boolean(onModel));
+      if (onModel) child.on('message', message => {
+        if (message?.type === 'modelStart') onModel(true);
+        else if (message?.type === 'modelEnd') onModel(false);
+      });
       let out = '';
       let errors = '';
       child.stdout.on('data', chunk => { out += chunk; });
@@ -93,7 +99,13 @@ export class Runs {
       child.on('error', reject);
       child.on('close', code => {
         try {
-          if (code !== 0) throw new Error(errors.trim().split('\n').at(-1) || `The command ended with code ${code}.`);
+          if (code !== 0) {
+            let detail;
+            if (args[0] === 'bench') {
+              try { detail = JSON.parse(out).error; } catch {}
+            }
+            throw new Error(detail || errors.trim().split('\n').at(-1) || `The command ended with code ${code}.`);
+          }
           resolve(JSON.parse(out.trim().split('\n').at(-1)));
         } catch (error) { reject(error); }
       });

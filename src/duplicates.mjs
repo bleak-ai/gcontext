@@ -340,7 +340,7 @@ export function savedDuplicateFacts(files, previous) {
 
 // options: { allowCalls, model, cacheDir }
 export async function findDuplicates({ model, options }) {
-  const { allowCalls = false, call = runClaude, model: modelName = 'sonnet', cacheDir } = options;
+  const { allowCalls = false, call = runClaude, model: modelName = 'sonnet', cacheDir, inspect, intentsPending } = options;
   const prompt = readFileSync(PROMPT_FILE, 'utf8');
   const files = contextTexts(model);
   const isNeeded = file => file.uses > 0;
@@ -357,6 +357,8 @@ export async function findDuplicates({ model, options }) {
     needed, neededChecked: read.filter(isNeeded).length });
 
   if (files.length < 2) return done(check('not-needed', null, null, files), []);
+  if (inspect && intentsPending) inspect({ label: 'Duplicate check', systemPrompt: prompt, input: null,
+    note: 'Session analysis can change which context files take priority. The duplicate check uses those files if the cache has no matching answer.' });
   const { input, checked } = modelInput(files);
   const counts = `${checked.length} of ${files.length} files, ${checked.filter(isNeeded).length} of ${needed} needed files`;
   // Only when the model check ran: a run with no check read no file.
@@ -368,6 +370,7 @@ export async function findDuplicates({ model, options }) {
   const folder = path.join(cacheDir, 'duplicates');
   const file = path.join(folder, `${key}.json`);
   const parse = text => checkAnswer(jsonOf(text), known);
+  const request = { label: 'Duplicate check', model: modelName, systemPrompt: prompt, input, parse, files: [...known] };
   const cached = readCache(file);
   let saved = null;
   if (cached) {
@@ -379,11 +382,12 @@ export async function findDuplicates({ model, options }) {
     return done(check('ok', null, cached.costUsd ?? null, checked), verify(saved, texts, notes));
   }
   if (!allowCalls) {
+    if (!intentsPending) inspect?.(request);
     console.log(`duplicates: exact copies only. Run with --intents to check facts with different words or values (1 model call, ${counts}).`);
     return done(check('not-analysed', 'not analysed: run with --intents', null, []), []);
   }
   console.log(`duplicates: 1 model call (${modelName}) for ${counts}`);
-  const result = await call({ model: modelName, systemPrompt: prompt, input, parse });
+  const result = await call(request);
   if (!result.ok) {
     console.log(`duplicates: failed (${result.reason}). Exact copies only.`);
     return done(check('failed', result.reason, null, []), []);

@@ -335,11 +335,11 @@ test('V11: the old parts are gone', () => {
   }
 });
 
-test('V12: light only: no dark rule outside the Copy markdown snippet', () => {
+test('V12: dark only, like the gcontext viewer: no color scheme switch outside the Copy markdown snippet', () => {
   for (const r of [r1, r4]) {
     const page = r.html.replace(snippet, '');
-    assert.ok(!page.includes('prefers-color-scheme'), 'no dark rule');
-    assert.ok(page.includes('color-scheme: light'));
+    assert.ok(!page.includes('prefers-color-scheme'), 'no color scheme switch');
+    assert.ok(page.includes('color-scheme: dark'));
     assert.ok(page.includes('<meta name="viewport" content="width=device-width,initial-scale=1">'));
     assert.match(page, /@media \(max-width:\s*600px\)/);
   }

@@ -4,6 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { jsonOf } from '../intents.mjs';
+import { MODEL_REQUEST_LOCATION } from '../request-inspection.mjs';
 import { normalized, requestMapModel } from './map-benchmark.mjs';
 
 export const GENERATOR_METHOD = 'context-health-map-questions-v2';
@@ -158,7 +159,8 @@ export function checkQuestions(candidates, snapshot, summary) {
   const entries = new Set(snapshot.entries);
   const owner = summary.corrections.map(c => plain(`${c.said} ${c.meaning}`));
   const seen = new Set();
-  return candidates.map(q => {
+  return candidates.map(value => {
+    const q = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
     const problems = [];
     const key = normalized(String(q.question ?? '')).replace(/[?.!]+$/u, '');
     if (!key) problems.push('no question');
@@ -244,24 +246,44 @@ export function checkSet(questions, summary, overviews, outcomes = []) {
   return problems;
 }
 
+const generatorTools = ['Read', 'Grep', 'Glob'];
+const initialLabel = 'Explore the saved project and draft questions';
+const repairLabel = 'Repair gaps in question coverage';
+const snapshotNote = 'The runner prepares a temporary copy of the saved version. It sends entry and overview paths, a folder summary and a session summary. The agent can read the saved files as needed.';
+const generatorInput = (snapshot, report) => ({
+  task: GENERATOR_METHOD, entryFiles: snapshot.entries, overviews: overviewFiles(snapshot),
+  folders: folderList(snapshot), sessions: sessionSummary(report)
+});
+
+export function previewGeneration({ snapshot, report }) {
+  const files = snapshot?.files.map(file => file.path);
+  const step = { cwd: null, location: MODEL_REQUEST_LOCATION, tools: generatorTools, files };
+  return [
+    { ...step, label: initialLabel, prompt: GENERATOR_INSTRUCTIONS,
+      input: snapshot && report ? JSON.stringify(generatorInput(snapshot, report)) : null, note: snapshotNote },
+    { ...step, label: repairLabel, prompt: REPAIR_INSTRUCTIONS, input: null,
+      note: 'This request runs only if the set checks flag gaps. Its input also includes the draft questions and the problems found by those checks.' }
+  ];
+}
+
 export async function generateAgentQuestions({ snapshot, report, model, folder, budgetUsd = 15, signal, onModel }) {
-  const summary = sessionSummary(report);
   const cwd = writeSnapshotFolder(snapshot, folder);
-  const overviews = overviewFiles(snapshot);
-  const input = { task: GENERATOR_METHOD, entryFiles: snapshot.entries, overviews, folders: folderList(snapshot), sessions: summary };
+  const input = generatorInput(snapshot, report);
+  const { sessions: summary, overviews } = input;
   const deadline = AbortSignal.timeout(TIME_LIMIT_MS);
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  const call = (instructions, callInput) => requestMapModel({ model, input: callInput, signal: stop, onModel, instructions,
-    tools: ['Read,Grep,Glob'], cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(budgetUsd)], parse: parseAgentReply });
-  const first = await call(GENERATOR_INSTRUCTIONS, input);
+  const call = (instructions, callInput, label) => requestMapModel({ model, input: callInput, signal: stop, onModel, instructions,
+    tools: [generatorTools.join(',')], cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(budgetUsd)], parse: parseAgentReply,
+    inspect: { label, files: snapshot.files.map(file => file.path), note: snapshotNote } });
+  const first = await call(GENERATOR_INSTRUCTIONS, input, initialLabel);
   const firstQuestions = checkQuestions(Array.isArray(first.action.questions) ? first.action.questions : [], snapshot, summary);
   let outcomes = Array.isArray(first.action.corrections) ? first.action.corrections : [];
   const runs = [{ step: 'generate', ...first.run, setProblems: checkSet(firstQuestions, summary, overviews, outcomes) }];
   let questions = firstQuestions;
   if (runs[0].setProblems.length) {
     const shown = firstQuestions.map(({ check, ...q }) => q);
-    const repair = await call(REPAIR_INSTRUCTIONS, { ...input, questions: shown, problems: runs[0].setProblems });
-    const drop = new Set((repair.action.drop ?? []).filter(Number.isInteger));
+    const repair = await call(REPAIR_INSTRUCTIONS, { ...input, questions: shown, problems: runs[0].setProblems }, repairLabel);
+    const drop = new Set((Array.isArray(repair.action.drop) ? repair.action.drop : []).filter(Number.isInteger));
     const added = Array.isArray(repair.action.add) ? repair.action.add.map(q => ({ ...q, addedBy: 'repair' })) : [];
     const merged = [...shown.map((q, i) => ({ q, i })).filter(({ i }) => !drop.has(i)).map(({ q }) => q), ...added];
     questions = checkQuestions(merged, snapshot, summary);

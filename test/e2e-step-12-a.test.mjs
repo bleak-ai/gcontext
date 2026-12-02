@@ -239,9 +239,9 @@ S.s16 = session(HM, at(10, 15), 'Read the note c in a worktree', [lost('c')], { 
 const HT = makeHome('thin');
 session(HT, at(6), 'Read the near notes', [near('n1'), near('n2'), near('n3')]);
 session(HT, at(7), 'Find the note c', [{ grep: lost('c') }]);
-// ----- HF: enough data for a score, not enough for the proof (P7). 5 sessions with 4 Served needs each. -----
+// ----- HF: enough data for a score, not enough for the proof (P7). 4 sessions with 5 Served needs each. -----
 const HF = makeHome('few');
-for (let k = 0; k < 5; k += 1) session(HF, at(6 + k), `Read the near notes, time ${k + 1}`, [near('n1'), near('n2'), near('n3'), INDEX]);
+for (let k = 0; k < 4; k += 1) session(HF, at(6 + k), `Read the near notes, time ${k + 1}`, [near('n1'), near('n2'), near('n3'), INDEX, 'docs/rules.md']);
 // ----- HX: the proof fails (P8). 4 sessions search for the 3 near notes (Served on the map of commit 1): 12 Served needs,
 // 12 searched. 5 sessions read index, p and q by links: 5 Served needs and 10 Slow needs, 0 searched. -----
 const HX = makeHome('fail');
@@ -433,7 +433,7 @@ test('S9, S13, S15: the penalty edges, the clamp, and thin data', () => {
   // docs/rules.md (42 characters = 11 tokens) = 5,023 tokens, 2 points. The score 86 (85.5) stays in report.json, and no number shows.
   assert.deepEqual(thin.v1.grades, { served: 3, slow: 0, searched: 1, missed: 0, total: 4 });
   assert.deepEqual([thin.v1.penalty.unusedTokens, thin.v1.penalty.points, thin.v1.score, thin.v1.shown], [5023, 2, 86, 'thin']);
-  assert.equal(thin.v1.reason, 'Only 2 analysed sessions and 4 needs (5 sessions and 20 needs are necessary).');
+  assert.equal(thin.v1.reason, 'Only 4 needs. At least 20 are needed for a score.');
   assert.equal(thin.v1.headline, `Early findings from 2 sessions (method v3). ${thin.v1.reason}`);
   assert.match(thin.stdout, /^Health: Early findings from 2 sessions \(method v3\)\. /m);
 });
@@ -531,15 +531,15 @@ test('P4, P14: a project with no git gives the same score, and the score is not 
   assert.equal(v1.headline, `Score not proven (method v3). ${v1.reason}`);
 });
 
-// 5 sessions, each with n1, n2, n3 and the index: 20 Served needs on the map of commit 1, and no other need.
-// Today: 20 Served needs, raw 100, 2 points off (the same 5,023 unused tokens as the thin run), score 98.
+// 4 sessions with 20 Served needs on the map of commit 1, and no other need.
+// Today: 20 Served needs, raw 100, 2 points off, score 98.
 test('P7, P9: not enough needs for the proof gives "not-enough", with the numbers', () => {
   const v1 = few.v1;
   assert.deepEqual([v1.score, v1.label, v1.shown], [98, 'good', 'not-proven']);
   assert.equal(v1.proof.status, 'not-enough');
   assert.deepEqual(v1.proof.checks, { enough: false, searchRate: null, typedFactRate: null });
   assert.deepEqual([v1.proof.grades.served.needs, v1.proof.grades.other.needs, v1.proof.grades.other.searchRate, v1.proof.grades.missed.typedFactRate], [20, 0, null, null]);
-  assert.equal(v1.reason, '5 sessions with a commit give 20 Served needs and 0 Slow and Missed needs (10 of each are necessary).');
+  assert.equal(v1.reason, '4 sessions with a commit give 20 Served needs and 0 Slow and Missed needs (10 of each are necessary).');
   assert.equal(v1.proof.text, `Score not proven: ${v1.reason}`);
   assert.equal(v1.headline, `Score not proven (method v3). ${v1.reason}`);
 });

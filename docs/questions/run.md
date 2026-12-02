@@ -2,6 +2,8 @@
 
 All commands run from the root of context-health, on a project that has a saved map version and a report (`out/<project>/report.json`). Each step except the check makes model calls with your Claude login. The output goes to `out/<project>/map-versions/question-trials/<time>/`.
 
+For drafts you can review and save to the shared library, use **Generate from project** in the gcontext Dashboard or the [bench command](../../README.md#benchmarks-from-another-tool). The steps below write separate trial files.
+
 1. Check that the agent is confined. One small Sonnet call, about $0.01. It must print three `true` values.
 
    ```text

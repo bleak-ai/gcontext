@@ -1,5 +1,6 @@
 // The score belongs to the selected map. Every version answers the project's shared questions.
 const lastSelection = new Map();
+const CURRENT_FILES = 'current-project-files';
 const seconds = ms => (ms / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' s';
 const changeLabels = { added: 'Added', edited: 'Edited', removed: 'Removed' };
 
@@ -61,15 +62,23 @@ function changedHunks(before, after) {
   return ranges.map(({ start, end }) => rows.slice(start, end));
 }
 
-export async function openWorkspace({ panel, item, api, h, button, openDialog, dialog, plural, projectUrl, toast, showReport, jumpToExplorer, reviewSessions, checkFolders }) {
+export async function openWorkspace({ panel, item, api, h, button, openDialog, dialog, plural, projectUrl, toast, showReport, jumpToExplorer, reviewSessions, checkFolders, requestInspector, reportScore, workedScore, benchmarkFailures, openSavedFiles }) {
   const endpoint = name => projectUrl(item) + '/' + name;
   const read = () => api('GET', endpoint('map-versions'));
   const mapUrl = id => '/p/' + encodeURIComponent(item.key) + '/maps/' + encodeURIComponent(id);
+  const savedLink = (version, file, label) => openSavedFiles
+    ? button(label, () => openSavedFiles(version, file), { kind: 'quiet' })
+    : h('a', { href: mapUrl(version) + (file ? '?' + new URLSearchParams({ file }) : ''), target: '_blank', rel: 'noopener' }, label);
   let state = await read();
   if (!panel.isConnected) return;
   const previousSelection = history.state?.mapSelection;
   let activeId = (previousSelection?.project === item.key && previousSelection.versionId)
     || lastSelection.get(item.key) || state.refactor?.versionId;
+  if (activeId !== CURRENT_FILES && !state.versions.some(version => version.id === activeId) && state.versions.length > 1) {
+    try { activeId = (await api('GET', endpoint('working-version'))).working?.versionId; }
+    catch { /* Saved versions are still usable while the live map is unavailable. */ }
+    if (!panel.isConnected) return;
+  }
   let compareId = null,
     comparing = false,
     picking = false;
@@ -79,6 +88,19 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
     stopRequested = false;
   const selectedIntents = new Set();
   let stateRead = 0;
+  const versionScores = new Map();
+  const versionScoreKey = v => [v.id, v.revision, v.reportKey].join(':');
+  function loadVersionScore(v) {
+    const key = versionScoreKey(v);
+    if (versionScores.has(key)) return;
+    if (Number.isFinite(v.score) && Number.isFinite(v.scorePenalty) || v.shown === 'no-sessions') return;
+    versionScores.set(key, null);
+    api('POST', endpoint('version-score'), { versionId: v.id, revision: v.revision }).then(({ score }) => {
+      if (!score) return;
+      versionScores.set(key, score);
+      if (active() && key === versionScoreKey(active())) refreshScorePanel();
+    }).catch(() => { /* Keep the saved score if its details are unavailable. */ });
+  }
   const activityKey = job => job && [job.id, job.status].join(':');
   let lastActivityId = activityKey(state.activity ?? item.activity);
   function scopeKey(node) {
@@ -100,7 +122,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
   let modalReturn = '';
   const active = () => state.versions.find(v => v.id === activeId);
   const intentList = () => state.intents || [];
-  const shown = () => [comparing && state.versions.find(v => v.id === compareId), active()].filter(Boolean);
+  const shown = () => active() ? [comparing && state.versions.find(v => v.id === compareId), active()].filter(Boolean) : [];
   const resultOf = (v, q) => state.results.find(r => r.versionId === v.id && r.questionId === q.id);
   const activeJob = () => ['running', 'stopping'].includes(state.activity?.status) ? state.activity : null;
   const running = () => Boolean(working || state.running || activeJob());
@@ -133,6 +155,8 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
     return node;
   };
   function accept(next) {
+    stateRead++;
+    if ('activity' in next) lastActivityId = activityKey(next.activity);
     state = { ...state, ...next, running: next.running ?? null };
   }
   function choose(id) {
@@ -142,7 +166,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
       history.replaceState({ ...history.state, mapSelection: { project: item.key, versionId: id } }, '');
     }
     compareId = active()?.parentId || state.versions.find(v => v.id !== id)?.id;
-    comparing = comparing && Boolean(compareId);
+    comparing = comparing && Boolean(active() && compareId);
     picking = false;
     selectedIntents.clear();
   }
@@ -190,7 +214,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
       [textField('Version name', first ? 'Original map' : '', 80)],
       'Save version',
       async name => {
-        const next = await api('POST', endpoint('map-versions'), { name });
+        const next = await api('POST', endpoint('map-versions'), { name, matchWorking: true });
         const added = next.versions.find(v => v.name === name);
         accept(next);
         if (added) choose(added.id);
@@ -200,7 +224,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
     );
   }
 
-  function confirmAction({ title, detail, label, task, kind = 'primary' }) {
+  function confirmAction({ title, detail, label, task, inspect, kind = 'primary' }) {
     const error = h('p', { class: 'work-error', role: 'alert' });
     const yes = button(
       label,
@@ -217,7 +241,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
       },
       { kind }
     );
-    modal(title, note(detail), error, foot(cancel(), yes));
+    modal(title, note(detail), inspect, error, foot(cancel(), yes));
   }
   function updateFiles(v) {
     confirmAction({
@@ -456,6 +480,122 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
       q ? 'Changing the question or expected answer clears its previous results.' : ''
     );
   }
+  function generateFromProject() {
+    const versionId = activeId;
+    const route = 'map-questions/project-generation/';
+    const send = (name, body) => api('POST', endpoint(route + name), body);
+    const content = h('div', { class: 'work-generation' });
+    const live = () => panel.isConnected && dialog.open && dialog.contains(content);
+    let pending = false;
+    let estimate;
+    let batch;
+    let ready = false;
+    let showConfirmation = false;
+    let saved = '';
+    const chosen = new Set();
+    const error = h('p', { class: 'work-error', role: 'alert' });
+    const status = text => h('p', { role: 'status' }, text);
+    const inspect = () => requestInspector({ operation: 'generate', versionId });
+    const done = () => button('Done', close);
+    const inputScope = () => ({ versionId, revision: estimate.revision, reportKey: estimate.reportKey });
+
+    async function readDraft() {
+      const current = await send('estimate', { versionId });
+      const draft = current.batch ?? (current.recentBatchId
+        ? (await send('batch', { batchId: current.recentBatchId })).batch : null);
+      estimate = current;
+      batch = draft;
+      chosen.clear();
+      ready = true;
+    }
+
+    async function run(label, task) {
+      if (pending) return;
+      pending = true;
+      error.textContent = '';
+      content.replaceChildren(status(label), foot(button('Close', close)));
+      try {
+        await task();
+      } catch (failure) {
+        ready = false;
+        error.textContent = failure.message;
+      } finally {
+        pending = false;
+        if (live()) render();
+      }
+    }
+
+    function render() {
+      if (!ready) {
+        content.replaceChildren(error, foot(done(), button('Reload', () => run('Loading draft', readDraft))));
+        return;
+      }
+      const canStart = estimate.available && !estimate.batch;
+      if (batch && (!showConfirmation || !canStart)) {
+        const stale = batch.stale || batch.versionId !== versionId || batch.revision !== estimate.revision
+          || batch.reportKey !== estimate.reportKey;
+        const candidates = batch.candidates.filter(q => q.selectable || (stale && q.status === 'stale' && q.check.kept));
+        const save = button('Save selected questions', () => run('Saving questions', async () => {
+          const next = await send('save', { ...inputScope(), batchId: batch.id, candidateIds: [...chosen] });
+          chosen.clear();
+          batch = next.batch;
+          saved = next.imported.added ? 'Saved ' + plural(next.imported.added, 'question') + '.' : 'No new questions to save.';
+          accept(next);
+          if (panel.isConnected) draw();
+        }), { kind: 'primary', disabled: !chosen.size });
+        const rows = candidates.map(q => {
+          const choice = h('input', { type: 'checkbox', disabled: stale, checked: chosen.has(q.id), onchange: event => {
+            if (event.target.checked) chosen.add(q.id);
+            else chosen.delete(q.id);
+            save.disabled = !chosen.size;
+          } });
+          return h('li', null,
+            h('label', null, choice, q.question),
+            h('dl', null, h('dt', null, 'Expected answer'), h('dd', null, q.answer)),
+            !q.inContext && note('The saved context files did not contain this answer.'),
+            h('details', null,
+              h('summary', null, q.inContext ? h('code', null, q.source) : 'From your corrections'),
+              h('blockquote', null, q.quote)
+            )
+          );
+        });
+        content.replaceChildren(
+          ...[
+            saved && status(saved),
+            stale && status('This draft uses an earlier report or a different saved version.'),
+            stale && !estimate.available && estimate.reason && note(estimate.reason),
+            rows.length ? h('ul', { class: 'work-generated-list' }, rows) :
+              !saved && note(batch.candidates.some(q => q.status === 'saved') ?
+                'All available questions from this draft are saved.' : 'This draft has no questions to save.'),
+            batch.setProblems.length && h('details', null, h('summary', null, 'Gaps in the draft'),
+              h('ul', null, batch.setProblems.map(problem => h('li', null, problem)))),
+            inspect(),
+            foot(done(), canStart && button('Generate a new draft', () => { showConfirmation = true; render(); }),
+              !stale && candidates.length ? save : null)
+          ].filter(Boolean)
+        );
+        return;
+      }
+      const start = () => run('Generating questions', async () => {
+        await send('start', { ...inputScope(), confirmed: true });
+        chosen.clear();
+        showConfirmation = false;
+        if (live()) await readDraft();
+      });
+      content.replaceChildren(
+        note(canStart
+          ? 'An agent reads the saved context files and a summary of your tasks and corrections, then drafts questions. Review the checked quotes and choose which questions to save.'
+          : estimate.reason ?? 'Question generation is unavailable.'),
+        inspect(),
+        foot(batch ? button('Back to draft', () => { showConfirmation = false; render(); }) : cancel(),
+          canStart && button('Start', start, { kind: 'primary' }))
+      );
+    }
+
+    modal('Generate from project', content);
+    run('Loading draft', readDraft);
+  }
+
   // Load the questions of a question generator trial (docs/questions/run.md). They run in find mode.
   async function importTrials() {
     let trials;
@@ -512,11 +652,15 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
   function scorePanel() {
     const v = active();
     const report = item.summary || {};
-    const score = v ? v.score : report.shown === 'score' ? report.score : null;
-    const grades = v ? v.grades : report.grades;
+    const savedScore = v ? versionScores.get(versionScoreKey(v)) : reportScore?.();
+    const estimate = savedScore?.estimate;
+    const estimated = estimate != null;
+    const score = v ? v.score ?? savedScore?.score ?? estimate : savedScore?.score ?? estimate ?? (report.shown === 'score' ? report.score : null);
+    const grades = v ? v.grades ?? savedScore?.grades : savedScore?.grades ?? report.grades;
     const rating = score >= 80 ? 'Good' : score >= 50 ? 'Mixed' : 'Poor';
     const evidenceAt = v ? v.scoreEvidenceAt : report.at;
-    const reason = v?.scoreReason || (v ? 'This version has no recorded score.' : 'Analyze project sessions to score the current map.');
+    const reason = savedScore?.reason || v?.scoreReason || (v ? 'This version has no recorded score.' :
+      'Analyze project sessions to score the current map.');
     const metricNames = [
       ['served', 'Found directly'],
       ['slow', 'Found through extra links'],
@@ -529,12 +673,12 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
     const lockedParent = v && (pending?.versionId === v.id || state.versions.some(saved => saved.source === 'refactor' && saved.parentId === v.id));
     const total = grades ? metricNames.reduce((sum, [id]) => sum + (grades[id] || 0), 0) : 0;
     const versionSelect =
-      v &&
+      state.versions.length > 0 &&
       h(
         'label',
         { class: 'work-version' },
         'Map version',
-        select('Map version', state.versions, v.id, id => {
+        select('Map version', [{ id: CURRENT_FILES, name: 'Current project files' }, ...state.versions], v?.id || CURRENT_FILES, id => {
           choose(id);
           message = '';
           problem = '';
@@ -550,7 +694,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
         h(
           'div',
           { class: 'work-management' },
-          h('a', { href: mapUrl(v.id), target: '_blank', rel: 'noopener' }, 'Explore saved files'),
+          savedLink(v.id, null, 'Explore saved files'),
           action('Save current project as a version', saveVersion, 'quiet'),
           !v.parentId && !lockedParent && action('Update saved files', () => updateFiles(v), 'quiet')
         )
@@ -587,8 +731,10 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
         )
       : h('div', { class: 'work-no-grades' }, note(reason));
     const measured = Number.isFinite(score) && v?.shown !== 'no-sessions';
+    const penalty = v?.scorePenalty ?? savedScore?.penalty;
+    const math = workedScore?.(grades, penalty);
     const scoreInfo =
-      measured &&
+      (measured || total > 0) &&
       h(
         'details',
         { class: 'work-details work-score-help', 'data-disclosure': 'score-' + (v?.id || 'current') },
@@ -596,6 +742,8 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
         note(
           'A direct route earns full credit. Extra links and searches earn half. Missed information earns none. Unused context loaded at startup can lower the score.'
         ),
+        math && note(math),
+        (estimated || !measured) && note(reason),
         evidenceAt &&
           note('Project report · ' + new Date(evidenceAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }))
       );
@@ -609,7 +757,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
         Number.isFinite(score)
           ? h('div', { class: 'work-number' }, String(score), h('small', null, '/100'))
           : h('p', { class: 'work-unscored' }, 'Not scored yet'),
-        measured && h('span', { class: 'work-rating ' + rating.toLowerCase() }, rating),
+        measured && h('span', { class: 'work-rating ' + (estimated ? '' : rating.toLowerCase()) }, estimated ? 'Estimate' : rating),
         scoreInfo
       ),
       h(
@@ -627,7 +775,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
         h(
           'div',
           { class: 'work-next' },
-          !v && action('Save first version', saveVersion, 'primary'),
+          !v && action(state.versions.length ? 'Save current project as a version' : 'Save first version', saveVersion, 'primary'),
           v && !pending && action('Refactor context', () => reviewRefactor(v), 'primary', { 'data-focus': 'start-refactor' }),
           v && action('Review struggles', () => reviewStruggles(v), '', { 'data-focus': 'review-struggles' }),
           (v || item.hasReport) && button('View context map', jumpToExplorer, {kind:'quiet'}),
@@ -653,7 +801,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
       h('p', null, h('strong', null, 'Verdict'), ' · ', verdictLabel(r)),
       h('p', null, 'Right files · ', r.right?.length ? r.right.join(', ') : 'none in this version'),
       r.source
-        ? h('p', null, 'Cited file · ', h('a', { href: mapUrl(v.id) + '?' + new URLSearchParams({ file: r.source }), target: '_blank', rel: 'noopener' }, r.source))
+        ? h('p', null, 'Cited file · ', savedLink(v.id, r.source, r.source))
         : h('p', null, 'Cited file · none'),
       r.finding?.quote ? h('blockquote', null, r.finding.quote) : null,
       steps.length
@@ -700,7 +848,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
             null,
             'Cited file · ',
             r.status === 'correct' || proof?.sourceRead
-              ? h('a', { href: mapUrl(v.id) + '?' + new URLSearchParams({ file: r.source }), target: '_blank', rel: 'noopener' }, r.source)
+              ? savedLink(v.id, r.source, r.source)
               : r.source
           )
         : null,
@@ -855,6 +1003,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
   function picker() {
     const intents = intentList();
     const count = selectedIntents.size;
+    const inspection = requestInspector(() => ({ operation: 'intents', versionId: activeId, intentIds: [...selectedIntents] }));
     const generate = h(
       'button',
       { type: 'button', class: 'btn ai', disabled: !count || running(), onclick: generateQuestions },
@@ -892,13 +1041,15 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
                 generate.disabled = !selectedIntents.size;
                 generate.textContent = selectedIntents.size ? 'Generate for ' + plural(selectedIntents.size, 'intent') : 'Generate questions';
                 all.textContent = selectedIntents.size === intents.length ? 'Clear selection' : 'Select all intents';
+                inspection.dispatchEvent(new Event('requestscopechange'));
               }
             }),
             i.label
           )
         )
       ),
-      note('Claude (' + (item.settings?.intentsModel || 'sonnet') + ') will use the selected intents and excerpts from ' + active().name + ' to draft shared questions.'),
+      note('AI uses the selected intents, excerpts from ' + active().name + ', and existing questions. It adds new questions to shared benchmarks when the excerpts support their answers.'),
+      inspection,
       foot(
         action('Cancel', () => {
           picking = false;
@@ -1159,14 +1310,25 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
 
   function confirmChecks(pairs, rerun = false) {
     if (!pairs.length || running()) return;
+    const hasFind = pairs.some(({ q }) => q.grading === 'find');
+    const hasAnswers = pairs.some(({ q }) => q.grading !== 'find');
+    const task = hasFind && hasAnswers
+      ? 'An agent reads the saved project files to answer questions or locate supporting quotes, depending on the check.'
+      : hasFind
+        ? 'An agent searches the saved project files for a supporting quote for each question.'
+        : 'An agent reads the saved project files to answer each question and cite its source.';
     confirmAction({
       title: rerun ? 'Run these questions again?' : 'Run benchmark questions?',
       detail:
-        'Claude Sonnet will read the selected map files using your Claude account. Each question can use up to seven calls per version.' +
+        task +
+        ' The benchmark saves the result and supporting evidence for each version.' +
         (pairs.length > 1 ? ' Keep this project open to finish the whole set.' : '') +
-        (rerun ? ' New results replace the previous times and answers.' : ' Completed answers are reused.'),
+        (rerun ? ' Successful reruns replace the previous results.' : ' Completed checks are skipped.'),
       label: (rerun ? 'Rerun ' : 'Run ') + plural(pairs.length, 'check'),
       kind: 'ai',
+      inspect: requestInspector({
+        operation: 'benchmark', versionId: activeId, pairs: pairs.map(({ v, q }) => ({ versionId: v.id, questionId: q.id }))
+      }),
       task: () => {
         close();
         runChecks(pairs, rerun);
@@ -1221,17 +1383,18 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
     }
   }
   function runStatus() {
-    if (!working && !state.running) return null;
+    if (!working && !state.running && activeJob()?.kind !== 'project-generate') return null;
     const q = state.questions.find(q => q.id === state.running?.questionId);
-    const v = state.versions.find(v => v.id === state.running?.versionId);
     const job = activeJob();
+    const v = state.versions.find(v => v.id === (state.running?.versionId ?? job?.versionId));
     const stopping = stopRequested || job?.status === 'stopping';
-    const label = working || (state.running?.kind === 'generate' ? 'Generating benchmark questions' : 'Running benchmark question');
+    const projectGeneration = job?.kind === 'project-generate';
+    const label = working || (state.running?.kind === 'generate' || projectGeneration ? 'Generating benchmark questions' : 'Running benchmark question');
     return h(
       'div',
       { class: 'work-notice', role: 'status' },
       h('div', null, h('strong', null, label), v ? h('p', null, q ? v.name + ' · ' + q.question : v.name) : null),
-      button(stopping ? 'Stopping...' : 'Stop', stopRun, { disabled: stopping || job?.canStop === false })
+      !projectGeneration && button(stopping ? 'Stopping...' : 'Stop', stopRun, { disabled: stopping || job?.canStop === false })
     );
   }
   function benchmarks() {
@@ -1289,6 +1452,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
           { class: 'work-actions' },
           action('Add question', () => editQuestion(), 'add-question'),
           action('Import generated questions', importTrials, 'quiet'),
+          action('Generate from project', generateFromProject, 'ai', { disabled: running() || !active() }),
           action(
             'Generate from intents',
             () => {
@@ -1300,26 +1464,27 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
             {
               'aria-expanded': String(picking),
               'aria-controls': 'work-picker',
-              'aria-label': 'Generate benchmark questions from intents with AI',
+              'aria-label': 'Generate benchmark questions from intents',
               disabled: running() || !canGenerate,
               title: !active()
                 ? 'Save a map version first.'
                 : !intentList().length
                   ? 'Analyze sessions to find intents.'
-                  : 'Draft questions with Claude'
+                  : 'Draft questions from selected intents and saved guides'
             }
           ),
           action('Copy prompt', copyPrompt, 'quiet')
         )
       ),
-      picking ? picker() : null,
+      picking ? picker() : active() && requestInspector({ operation: 'benchmark', versionId: activeId },
+        { actions: ['benchmark', 'intents', 'generate'], versions: state.versions }),
       !canGenerate && !picking
         ? active()
           ? h('div', {class:'work-prerequisite'}, note(item.summary?.sessions ? 'Generate questions once the sessions have recorded intents.' : 'No session intents are available yet.'),
-              item.summary?.sessions ? action('Review AI analysis', reviewSessions, 'quiet') : action('Check project folders', checkFolders, 'quiet'))
+              item.summary?.sessions ? action('Review analysis', reviewSessions, 'quiet') : action('Check project folders', checkFolders, 'quiet'))
           : note('Save a map version to generate or run questions.')
         : null,
-      summary || state.versions.length > 1
+      summary || (active() && state.versions.length > 1)
         ? h(
             'div',
             { class: 'work-run-toolbar' },
@@ -1363,8 +1528,15 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
   function draw() {
     if (!panel.isConnected) return;
     if (!running()) stopRequested = false;
-    if (!active() && state.versions.length) choose(state.versions.at(-1).id);
-    showReport(item, active());
+    if (activeId !== CURRENT_FILES && !active() && state.versions.length) choose(state.versions.at(-1).id);
+    showReport(item, active(), state.versions);
+    const selected = active();
+    if (selected) loadVersionScore(selected);
+    benchmarkFailures?.(selected ? state.questions.flatMap(q => {
+      const result = resultOf(selected, q);
+      if (!result || !['missed', 'incorrect', 'claims-found'].includes(result.status)) return [];
+      return [{ question: q.question, expected: q.expected, answer: result.answer || result.finding?.quote || null, source: result.source }];
+    }) : []);
     if (!compareId || compareId === activeId || !state.versions.some(v => v.id === compareId)) {
       compareId = active()?.parentId || state.versions.find(v => v.id !== activeId)?.id;
       if (!compareId) comparing = false;
@@ -1375,10 +1547,22 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
     panel.querySelectorAll('details[data-disclosure]').forEach(el => { el.open = disclosures.has(el.dataset.disclosure); });
     restoreFocus(key);
   }
+  function refreshScorePanel() {
+    const currentScore = panel.querySelector('.work-overview');
+    if (!panel.isConnected || !currentScore) return;
+    const focus = scopeKey(panel.ownerDocument.activeElement);
+    const open = new Set([...currentScore.querySelectorAll('details[open][data-disclosure]')].map(el => el.dataset.disclosure));
+    const next = scorePanel();
+    next.querySelectorAll('details[data-disclosure]').forEach(el => { el.open = open.has(el.dataset.disclosure); });
+    const restore = currentScore.contains(panel.ownerDocument.activeElement);
+    currentScore.replaceWith(next);
+    if (restore) restoreFocus(focus);
+  }
   panel.addEventListener('workspace-report', event => {
     item = event.detail;
     if (panel.isConnected) draw();
   });
+  panel.addEventListener('workspace-score', refreshScorePanel);
   panel.addEventListener('workspace-stop', () => {
     stopRequested = true;
     draw();
@@ -1409,6 +1593,6 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
       }
     }
   });
-  if (active()) choose(activeId);
+  if (active() || activeId === CURRENT_FILES) choose(activeId);
   draw();
 }

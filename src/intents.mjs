@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { MODEL_REQUEST_LOCATION, recordRequest } from './request-inspection.mjs';
 
 export const PROMPT_VERSION = 'intents-v2';
 export const INPUT_LIMIT = 240000; // characters of model input for one session
@@ -43,7 +44,12 @@ export function trackModelProcess(child) {
   });
 }
 
-function callOnce({ bin, args, input }) {
+export function describeAnalysisRequest({ label, systemPrompt, input, files, note }, cwd = null) {
+  return { label, prompt: systemPrompt, input, cwd, tools: [], location: MODEL_REQUEST_LOCATION,
+    ...(files && { files }), ...(!cwd && { note: [note, 'Runs in a new empty temporary folder outside the project.'].filter(Boolean).join(' ') }) };
+}
+
+function callOnce({ bin, args, request }) {
   return new Promise(resolve => {
     // A new empty folder outside the project for each call, so the call loads no project context.
     const cwd = mkdtempSync(path.join(os.tmpdir(), 'context-health-call-'));
@@ -51,6 +57,7 @@ function callOnce({ bin, args, input }) {
     for (const key of PARENT_ENV) delete env[key];
     const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     trackModelProcess(child);
+    child.once('spawn', () => recordRequest(describeAnalysisRequest(request, cwd)));
     let stdout = '';
     let done = false;
     const finish = result => {
@@ -75,20 +82,20 @@ function callOnce({ bin, args, input }) {
       finish({ ok: true, text: envelope.result, costUsd });
     });
     child.stdin.on('error', () => {});
-    child.stdin.end(input);
+    child.stdin.end(request.input);
   });
 }
 
 // One model call, with one more try on a bad answer. `parse(text)` throws an Error on a bad answer.
 // Returns { ok: true, text, value, costUsd } or { ok: false, reason }.
-export async function runClaude({ model, systemPrompt, input, parse = text => text }) {
+export async function runClaude({ model, systemPrompt, input, parse = text => text, label = 'Analysis', files }) {
   const bin = claudeBin();
   const args = ['-p', '--model', model, '--output-format', 'json', '--tools', '', '--no-session-persistence',
     '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config', '--system-prompt', systemPrompt];
   let cost = 0;
   let last = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const result = await callOnce({ bin, args, input });
+    const result = await callOnce({ bin, args, request: { systemPrompt, input, files, label: attempt ? label + ' (retry)' : label } });
     // The dashboard counts these lines for its progress bar.
     if (process.env.CONTEXT_HEALTH_PROGRESS && (result.ok || attempt === 1 || !result.retry)) console.log('progress: call done');
     cost += result.costUsd || 0;
@@ -253,10 +260,15 @@ export function planIntents({ sessions, memory, options }) {
 }
 
 export async function findIntents(args) {
-  const { allowCalls = false, call = runClaude, model = 'sonnet', limit = 20 } = args.options;
+  const { allowCalls = false, call = runClaude, model = 'sonnet', limit = 20, inspect } = args.options;
   const { entries, pending, parse, folder, prompt } = planIntents(args);
+  const request = item => ({ label: 'Session analysis: ' + item.entry.sessionId,
+    model, systemPrompt: prompt, input: item.input, parse: parse(item.entry.messages) });
   if (!allowCalls) {
-    for (const item of pending) Object.assign(item, { status: 'not-analysed', reason: 'not analysed: run with --intents' });
+    for (const item of pending) {
+      inspect?.(request(item));
+      Object.assign(item, { status: 'not-analysed', reason: 'not analysed: run with --intents' });
+    }
   }
 
   let calls = 0;
@@ -264,7 +276,7 @@ export async function findIntents(args) {
     mkdirSync(folder, { recursive: true });
     console.log(`intents: ${pending.length} model calls (${model}), up to ${PARALLEL} at a time`);
     await mapLimit(pending, PARALLEL, async item => {
-      const result = await call({ model, systemPrompt: prompt, input: item.input, parse: parse(item.entry.messages) });
+      const result = await call(request(item));
       calls += 1;
       if (!result.ok) { Object.assign(item, { status: 'failed', reason: result.reason }); return; }
       writeFileSync(item.file, `${JSON.stringify({ promptVersion: PROMPT_VERSION, model, sessionId: item.entry.sessionId,

@@ -80,8 +80,10 @@ function buildList(list, groups, order) {
 
 // options: { allowCalls, model, cacheDir }
 export async function findGroups({ model, options }) {
-  const { allowCalls = false, call = runClaude, model: modelName = 'sonnet', cacheDir } = options;
+  const { allowCalls = false, call = runClaude, model: modelName = 'sonnet', cacheDir, inspect, intentsPending } = options;
   const prompt = readFileSync(PROMPT_FILE, 'utf8');
+  if (inspect && intentsPending) inspect({ label: 'Intent grouping', systemPrompt: prompt, input: null,
+    note: 'The input uses the goals returned by session analysis. Grouping runs only when there are at least two goals and the cache has no matching answer.' });
   const order = new Map(model.sessions.list.map((session, k) => [session.sessionId, k]));
   const list = sortedIntents(model.intents);
   const alone = () => list.map(item => ({ label: item.goal || `Intent ${item.intentId}`, members: [list.indexOf(item)] }));
@@ -95,6 +97,7 @@ export async function findGroups({ model, options }) {
   const folder = path.join(cacheDir, 'groups');
   const file = path.join(folder, `${key}.json`);
   const parse = text => checkAnswer(jsonOf(text), list.length);
+  const request = { label: 'Intent grouping', model: modelName, systemPrompt: prompt, input, parse };
   const cached = readCache(file);
   if (cached) {
     try {
@@ -103,11 +106,12 @@ export async function findGroups({ model, options }) {
     } catch { /* a bad cache file counts as a miss */ }
   }
   if (!allowCalls) {
+    if (!intentsPending) inspect?.(request);
     console.log('groups: not analysed. Run with --intents to group the intents.');
     return done('not-analysed', 'not analysed: run with --intents', null, alone());
   }
   console.log(`groups: 1 model call (${modelName}) for ${list.length} intents`);
-  const result = await call({ model: modelName, systemPrompt: prompt, input, parse });
+  const result = await call(request);
   if (!result.ok) {
     console.log(`groups: failed (${result.reason}). Each intent is its own group.`);
     return done('failed', result.reason, null, alone());

@@ -58,8 +58,11 @@ const isProjectPath = rel => !rel.startsWith('/') && !rel.startsWith('~/');
 
 // The paths whose text is in the context of every thread from the start: the session start load, plus the
 // top-level start load items that put text into the context. Step 6 uses it for Cheap.
+// An item of a hook (the start page of a gcontext handbook) counts only for a session whose record holds the text of
+// that hook: a session before the registration, or in a worktree where the hook did not run, did not get it.
+export const topStartOf = model => model.startLoad.filter(item => START_WHAT.has(item.what) && !item.hook).map(item => item.path);
 export function startPathsOf(model, session) {
-  const topStart = model.startLoad.filter(item => START_WHAT.has(item.what)).map(item => item.path);
+  const topStart = topStartOf(model);
   return new Set([...topStart, ...session.startLoad.map(item => item.path)]);
 }
 
@@ -390,8 +393,10 @@ function readCache(file) {
 // options: { allowCalls, model, cacheDir }
 // `keep`: a Map that gets the check of each session. `given`: such a Map. With it, the checks are not made again.
 export async function findNeeds({ model, memory, options, keep = null, given = null }) {
-  const { allowCalls = false, call = runClaude, model: modelName = 'sonnet', cacheDir } = options;
+  const { allowCalls = false, call = runClaude, model: modelName = 'sonnet', cacheDir, inspect, intentsPending } = options;
   const prompt = readFileSync(PROMPT_FILE, 'utf8');
+  const request = item => ({ label: 'Correction check: ' + item.entry.sessionId, model: modelName,
+    systemPrompt: prompt, input: item.input, parse: text => parseChecks(text, item.corrections, item.now) });
   const folder = path.join(cacheDir, 'needs');
   const mapFiles = new Map((model.map?.files || []).map(file => [file.path, file]));
   const test = needTest(model);
@@ -441,15 +446,21 @@ export async function findNeeds({ model, memory, options, keep = null, given = n
       item.check = { status: 'failed', reason: `the model input has ${num(item.input.length)} characters, the limit is ${num(INPUT_LIMIT)}`, costUsd: null };
       continue;
     }
-    if (!allowCalls) { item.check = { status: 'not-analysed', reason: 'not analysed: run with --intents', costUsd: null }; continue; }
+    if (!allowCalls) {
+      inspect?.(request(item));
+      item.check = { status: 'not-analysed', reason: 'not analysed: run with --intents', costUsd: null };
+      continue;
+    }
     pending.push(item);
   }
+  if (inspect && intentsPending) inspect({ label: 'Correction checks for new session analyses', systemPrompt: prompt, input: null,
+    note: 'If a session analysis finds a correction about missing context, the check uses that answer and the relevant context files.' });
 
   if (pending.length) {
     mkdirSync(folder, { recursive: true });
     console.log(`needs: ${pending.length} check calls (${modelName}), up to ${PARALLEL} at a time`);
     await mapLimit(pending, PARALLEL, async item => {
-      const result = await call({ model: modelName, systemPrompt: prompt, input: item.input, parse: text => parseChecks(text, item.corrections, item.now) });
+      const result = await call(request(item));
       if (!result.ok) { item.check = { status: 'failed', reason: result.reason, costUsd: null }; return; }
       writeFileSync(item.file, `${JSON.stringify({ promptVersion: PROMPT_VERSION, model: modelName, sessionId: item.entry.sessionId,
         key: item.key, costUsd: result.costUsd, result: result.text, checked: result.value }, null, 2)}\n`);

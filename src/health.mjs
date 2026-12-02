@@ -17,16 +17,12 @@
 import { START_WHAT } from './collect.mjs';
 import { isNamed } from './context-files.mjs';
 import { foundFiles } from './found.mjs';
-import { buildV1 } from './score-v1.mjs';
+import { buildV1, THIN_NEEDS } from './score-v1.mjs';
 
 export const WEIGHTS = { found: 50, close: 30, oneSource: 20 };
 export const METHOD = 'Total = 50% Found + 30% Close + 20% One source. Found = needs with a route from the start load, of all needs (a fact you had to type counts as a need with no route, until a file with a route holds it). ' +
   'Close = mean of 1 at 0 or 1 step, 0.5 at 2 steps, 0.25 at 3 steps (half for each more step), 0 with no route. ' +
   'One source = mean of 1 for a needed file with no copied fact, 0.5 for a file with a copy, 0 for a file whose fact has a different value in another file.';
-// Thin data: fewer analysed sessions or fewer counted needs than these limits.
-export const THIN_SESSIONS = 5;
-export const THIN_NEEDS = 20;
-
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const closeValue = steps => (steps == null ? 0 : steps <= 1 ? 1 : 0.5 ** (steps - 1));
 const pct = (sum, n) => (n ? (100 * sum) / n : null);
@@ -324,7 +320,7 @@ function oneSource(needs, duplicates, mapFiles) {
 function dataOf(model, score, needs) {
   const sessions = model.sessions.list.length;
   const analysed = model.intents.sessions.filter(entry => entry.status === 'ok').length;
-  const thin = score != null && (analysed < THIN_SESSIONS || needs < THIN_NEEDS);
+  const thin = score != null && needs < THIN_NEEDS;
   const reasons = model.sessions.skipped.map(item => item.reason);
   const skipped = { total: reasons.length, headless: reasons.filter(reason => reason === 'headless').length,
     noUserMessage: reasons.filter(reason => reason === 'no-user-message').length };
@@ -334,7 +330,7 @@ function dataOf(model, score, needs) {
     fixSessions ? `${num(fixSessions)} from context-health fix` : null].filter(Boolean);
   return {
     sessions, analysed, needs, thin,
-    limits: { sessions: THIN_SESSIONS, needs: THIN_NEEDS },
+    limits: { needs: THIN_NEEDS },
     skipped,
     note: thin ? `Thin data: ${count(analysed, 'analysed session')}${sessions > analysed ? ` of ${num(sessions)} read` : ''} and ${count(needs, 'need')}. The counts can change a lot with more sessions.` : null,
     skippedNote: skipped.total ? `${skipped.total === 1 ? '1 session file was' : `${num(skipped.total)} session files were`} not read${parts.length ? `: ${parts.join(', ')}` : ''}.` : null

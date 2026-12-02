@@ -15,10 +15,10 @@ for await (const chunk of process.stdin) stdin += chunk;
 if (process.env.CONTEXT_HEALTH_FAKE_LOG) {
   appendFileSync(process.env.CONTEXT_HEALTH_FAKE_LOG, `${JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), stdin })}\n`);
 }
+const controlFile = process.env.CONTEXT_HEALTH_FAKE_CONTROL;
+const control = controlFile && existsSync(controlFile) ? JSON.parse(readFileSync(controlFile, 'utf8')) : {};
 if (stdin.startsWith('{')) {
   const task = JSON.parse(stdin);
-  const controlFile = process.env.CONTEXT_HEALTH_FAKE_CONTROL;
-  const control = controlFile && existsSync(controlFile) ? JSON.parse(readFileSync(controlFile, 'utf8')) : {};
   if (task.task === 'context-health-map-questions-v1') {
     if (task.intents.some(intent => intent.id === control.pauseIntent)) await new Promise(resolve => setTimeout(resolve, 15000));
     const intent = task.intents.find(item => item.label === 'Ship a release') ?? task.intents[0];
@@ -117,6 +117,7 @@ if (stdin.startsWith('{')) {
     process.exit(0);
   }
   if (task.task === 'context-health-map-benchmark-v1') {
+    if (control.pauseBenchmark) await new Promise(resolve => setTimeout(resolve, 15000));
     if (control.failBenchmark) process.exit(1);
     const file = 'docs/publishing.md';
     const seen = [...task.startFiles, ...task.history.map(step => step.observation)];
@@ -132,6 +133,8 @@ if (stdin.startsWith('{')) {
   }
 }
 const head = stdin.split('\n', 1)[0].match(/^context-health (\S+) \S+ session (\S+)$/);
+if (head?.[1] === 'intents' && control.pauseAnalysis) await new Promise(resolve => setTimeout(resolve, 15000));
+if (head?.[1] === 'intents' && control.failAnalysisSession === head[2]) process.exit(1);
 const file = head && path.join(answers, `${head[2]}.${head[1]}.json`);
 if (!file || !existsSync(file)) {
   process.stderr.write(`fake claude: no answer for "${stdin.split('\n', 1)[0]}"\n`);

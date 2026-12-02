@@ -551,7 +551,7 @@ test('PG8, PG9: the Copy markdown snippet, no network, no dash', () => {
     assert.ok(!/(src|href)\s*=\s*["']?(https?:)?\/\//.test(html), `${name}: no http source`);
     assert.ok(!/@import|url\(\s*["']?http/.test(html), name);
     assert.ok(!/[\u2013\u2014]/.test(html), `${name}: no en dash and no em dash`);
-    assert.ok(html.includes('color-scheme: light'), name);
+    assert.ok(html.includes('color-scheme: dark'), name);
   }
 });
 

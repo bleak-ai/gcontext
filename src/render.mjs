@@ -9,8 +9,13 @@ import { plain } from './prompt.mjs';
 import { SKILL_LIST } from './routes.mjs';
 import { METHOD, scoreTitle } from './score-v1.mjs';
 import { explorationCoverage, explorationEvents } from './sessions.mjs';
+import { fontFaces } from './fonts.mjs';
 
 export const EXPLORER_MARKER = '<meta name="context-health-explorer" content="folder-map-v2">';
+// The number of the look of the report (the styles in src/page/page.css and the fonts). The dashboard gives a saved
+// report the current styles only when its number is missing or lower. Raise it when the look of the report changes.
+export const LOOK = 2;
+export const LOOK_META = /<meta name="context-health-look" content="(\d+)">/;
 
 const read = name => readFileSync(new URL(`./page/${name}`, import.meta.url), 'utf8');
 const copyMarkdown = read('copy-markdown.html');
@@ -546,11 +551,12 @@ export function render(model, run = null) {
 <meta charset="utf-8">
 <meta name="context-health-layout" content="versions">
 ${EXPLORER_MARKER}
+<meta name="context-health-look" content="${LOOK}">
 ${run?.version ? `<meta name="context-health-version" content="${esc(run.version.id)}"><meta name="context-health-revision" content="${esc(run.version.revision)}">` : ''}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>context-health: ${esc(model.project.name)}${run?.version ? ' · ' + esc(run.version.name) : ''}</title>
 <style>
-${css}</style>
+${fontFaces()}${css}</style>
 </head>
 <body>
 <div class="wrap">

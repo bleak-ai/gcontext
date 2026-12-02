@@ -248,7 +248,7 @@ function thinHome(name, reads) {
 }
 const HT20 = thinHome('thin-5-20', [4, 4, 4, 4, 4]);      // 5 sessions, 20 needs: not thin
 const HT19 = thinHome('thin-5-19', [4, 4, 4, 4, 3]);      // 5 sessions, 19 needs: thin
-const HT4 = thinHome('thin-4-20', [5, 5, 5, 5]);          // 4 sessions, 20 needs: thin
+const HT4 = thinHome('thin-4-20', [5, 5, 5, 5]);          // 4 sessions, 20 needs: not thin
 // T3: HT19 also has 2 headless files and 1 file with no user message.
 writeSession(HT19, '89000091-0000-0000-0000-000000000000', day(10), mStart, [{ user: 'A headless run.' }, { agent: 'Done.' }], 'sdk-cli');
 writeSession(HT19, '89000092-0000-0000-0000-000000000000', day(9), mStart, [{ user: 'A second headless run.' }, { agent: 'Done.' }], 'sdk-cli');
@@ -449,7 +449,7 @@ test('G4: the keys of health, in their order', () => {
     assert.deepEqual(Object.keys(h.parts.oneSource.coverage), ['checked', 'total', 'needed', 'neededChecked']);
     assert.deepEqual(Object.keys(h.data), ['sessions', 'analysed', 'needs', 'thin', 'limits', 'skipped', 'note', 'skippedNote']);
     assert.deepEqual(Object.keys(h.data.skipped), ['total', 'headless', 'noUserMessage']);
-    assert.deepEqual(h.data.limits, { sessions: 5, needs: 20 });
+    assert.deepEqual(h.data.limits, { needs: 20 });
     for (const item of h.parts.found.lost) assert.deepEqual(Object.keys(item), ['path', 'uses', 'cost', 'why', 'fix', 'gap', 'underRoot']);
     for (const item of h.parts.found.told) assert.deepEqual(Object.keys(item), ['text', 'quote', 'uses', 'cost', 'fix', 'savedPath']);
     for (const item of h.parts.found.saved) assert.deepEqual(Object.keys(item), ['text', 'quote', 'uses', 'path', 'steps', 'savedQuote']);
@@ -789,16 +789,16 @@ test('C1, C2, C3, C4, C5, C6: the Close answer counts the far files and the need
 test('T1, T2, T3, T4, T5, T6, D17: the thin data line and the skipped files line', () => {
   const dataOf = r => r.report.health.data;
   const short = r => { const d = dataOf(r); return [d.sessions, d.analysed, d.needs, d.thin]; };
-  // T2: thin below 5 analysed sessions or below 20 counted needs. T5: 5 sessions and 20 needs are not thin.
+  // T2, T5: thin only below 20 counted needs.
   assert.deepEqual(short(thin20), [5, 5, 20, false]);
   assert.deepEqual(short(thin19), [5, 5, 19, true]);
-  assert.deepEqual(short(thin4), [4, 4, 20, true]);
+  assert.deepEqual(short(thin4), [4, 4, 20, false]);
   assert.deepEqual(short(main), [5, 5, 23, false]);
   // T1, T6: --sessions 2 analyses 2 of the 5 sessions that were read. The line gives both numbers.
   assert.deepEqual(short(thin2of5), [5, 2, 8, true]);
   assert.equal(dataOf(thin2of5).note, 'Thin data: 2 analysed sessions of 5 read and 8 needs. The counts can change a lot with more sessions.');
   assert.equal(dataOf(thin19).note, 'Thin data: 5 analysed sessions and 19 needs. The counts can change a lot with more sessions.');
-  assert.equal(dataOf(thin4).note, 'Thin data: 4 analysed sessions and 20 needs. The counts can change a lot with more sessions.');
+  assert.equal(dataOf(thin4).note, null);
   // T3: 2 headless files and 1 file with no user message.
   assert.deepEqual(dataOf(thin19).skipped, { total: 3, headless: 2, noUserMessage: 1 });
   assert.deepEqual(thin19.report.sessions.skipped.map(item => item.reason), ['headless', 'headless', 'no-user-message']);

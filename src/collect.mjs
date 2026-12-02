@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { contextRule } from './context-files.mjs';
+import { gcontextStart } from './gcontext.mjs';
 import { readMemory } from './memory.mjs';
 
 export const TOKEN_METHOD = 'characters / 4, rounded up (estimate)';
@@ -246,8 +247,9 @@ function mcpServers(root) {
 // Step 11: the context files need the links of the map. So `contextFiles`, `contextRules` and their 2 totals are
 // empty here, and the command fills them from the result of buildMap.
 // Step 12 (the proof): `listing` replaces the file list of git, and `realRoot` is the project folder of today when
-// `root` is a copy of an old commit. The parent folders and the auto memory then come from the real project.
-export function collect({ root, home, claudeSettingsHome = path.join(home, '.claude'), config = null, listing = null, realRoot = null }) {
+// `root` is a copy of an old commit. The parent folders and the auto memory then come from the real project. `at`: the
+// time of that commit (the start hook of gcontext counts only after its registration).
+export function collect({ root, home, claudeSettingsHome = path.join(home, '.claude'), config = null, listing = null, realRoot = null, at = null }) {
   root = path.resolve(root);
   realRoot = path.resolve(realRoot ?? root);
   home = path.resolve(home);
@@ -280,6 +282,18 @@ export function collect({ root, home, claudeSettingsHome = path.join(home, '.cla
   }
   for (const file of filesIn(root, CLAUDE_FILES, ctx)) addInstructionFile(start, file, ctx, 'project', 'project instructions', 0, instructionSeen);
   if (agentsLoad) for (const file of filesIn(root, AGENTS_FILES, ctx)) addAgentsFile(start, file, ctx, 'project', agentsVia, instructionSeen);
+  // The handbook of gcontext: its start hook loads its rules text and the start page of the handbook at the start of
+  // each session (src/gcontext.mjs). The item is the start page, so the map starts there, with the tokens of all the text.
+  // In the proof (`root` is a copy of an old commit), the registration is of today's folder, and the page is the page of
+  // that commit. `hook` marks the item: only a session that got the text of the hook has it at its start (src/needs.mjs).
+  const handbookStart = gcontextStart({ root, realRoot, home, claudeSettingsHome, at });
+  if (handbookStart) {
+    const rel = display(handbookStart.page, ctx);
+    const same = instructionSeen.has(handbookStart.page) ? start.find(item => item.path === rel) : null;
+    // The page is an instruction file too (an import of CLAUDE.md): it loads twice, so its item counts the text of the hook too.
+    if (same) Object.assign(same, { tokens: (same.tokens || 0) + tokens(handbookStart.text), via: `${same.via}; ${handbookStart.via}` });
+    else start.push({ scope: 'project', what: 'instructions', path: rel, tokens: tokens(handbookStart.text), via: handbookStart.via, hook: 'gcontext' });
+  }
   // The auto memory index (step 10): Claude Code loads its first part at the start. The other memory files load on a read.
   const memory = readMemory({ root: realRoot, claudeSettingsHome });
   if (memory.index) {

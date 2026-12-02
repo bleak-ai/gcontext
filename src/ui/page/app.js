@@ -2,8 +2,16 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const token = document.querySelector('meta[name="token"]').content;
+const reportTicket = document.querySelector('meta[name="workspace-report"]')?.content;
+const workspaceQuery = new URLSearchParams(location.search);
+const embedded = reportTicket ? { parent: workspaceQuery.get('parent'), key: workspaceQuery.get('project') } : null;
+if (embedded) document.body.classList.add('embedded-workspace');
+const notifyHost = (type, fields = {}) => {
+  if (embedded) window.parent.postMessage({ type, ...fields }, embedded.parent);
+};
 const view = $('view');
 const dialog = $('dialog');
+const activityToggle = $('activity-toggle');
 let projects = [];
 let home = '';
 let current = { key: null, page: 'all' };
@@ -86,10 +94,16 @@ const timeText = value =>
 const projectUrl = item => '/projects/' + encodeURIComponent(item.key);
 const projectHref = (key, page = '') => (key ? '#/p/' + encodeURIComponent(key) + page : '#/');
 const go = (key, page = '') => {
-  location.hash = projectHref(key, page);
+  if (embedded) {
+    if (key !== embedded.key) return;
+    history.replaceState(history.state, '', projectHref(key, page));
+    if (page === '/fix' && document.body.dataset.workspaceView === 'map') notifyHost('context-health-dashboard');
+    void start();
+  } else location.hash = projectHref(key, page);
 };
 function route() {
   const match = location.hash.match(/^#\/p\/([^/]+)(?:\/(fix|versions))?$/);
+  if (embedded) return { key: embedded.key, page: match?.[2] === 'fix' ? 'fix' : 'project' };
   if (!match) return { key: null, page: 'all' };
   try {
     return { key: decodeURIComponent(match[1]), page: match[2] === 'fix' ? 'fix' : 'project' };
@@ -113,7 +127,8 @@ async function api(method, url, body) {
   try {
     response = await fetch('/api' + url, {
       method,
-      headers: { 'x-context-health-token': token, 'content-type': 'application/json' },
+      headers: { 'x-context-health-token': token, 'content-type': 'application/json',
+        ...(embedded && { 'x-context-health-parent': embedded.parent, 'x-context-health-project': embedded.key }) },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
   } catch {
@@ -122,6 +137,97 @@ async function api(method, url, body) {
   const answer = await response.json().catch(() => ({}));
   if (!response.ok) throw Object.assign(new Error(answer.error || 'The request failed.'), { answer, status: response.status });
   return answer;
+}
+const INSPECT_ACTION = {
+  analysis: 'Analyze sessions', benchmark: 'Run benchmark questions', intents: 'Generate from intents',
+  generate: 'Generate from project', fix: 'Draft edits'
+};
+const ACTIVITY_REQUEST = { analyse: 'analysis', benchmark: 'benchmark', generate: 'intents', 'project-generate': 'generate', fix: 'fix' };
+const requestDate = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString() : '';
+
+function requestInspector(item, options, { actions, versions, preferRecorded = false, open = false } = {}) {
+  const scope = typeof options === 'function' ? options : () => options;
+  const panel = h('div', { class: 'request-panel' });
+  const disclosure = h('details', { class: 'request-inspector', 'data-request-inspector': '', open },
+    h('summary', null, 'Inspect requests'), panel);
+  let action = scope().operation;
+  let version = scope().versionId;
+  let runId = '';
+  let sequence = 0;
+  let preferLatest = preferRecorded;
+  const choose = (label, items, selected, change) => {
+    const select = h('select', { onchange: event => change(event.currentTarget.value) },
+      items.map(([id, name]) => h('option', { value: id }, name)));
+    select.value = selected;
+    return h('label', null, label, select);
+  };
+  const reset = () => { runId = ''; preferLatest = preferRecorded; return load(); };
+  function controls() {
+    return h('div', { class: 'request-controls' },
+      actions && choose('Action', actions.map(id => [id, INSPECT_ACTION[id]]), action, value => { action = value; reset(); }),
+      versions?.length && choose('Saved version', versions.map(({ id, name }) => [id, name]), version, value => { version = value; reset(); }));
+  }
+  async function load() {
+    const turn = ++sequence;
+    if (!disclosure.isConnected || !disclosure.open) return;
+    const live = () => sequence === turn && disclosure.open && disclosure.isConnected && disclosure.closest('dialog')?.open !== false;
+    panel.replaceChildren(controls(), h('p', { role: 'status' }, 'Loading requests'));
+    try {
+      const read = selected => api('POST', projectUrl(item) + '/inspect-requests', {
+        ...scope(), operation: action, versionId: version, runId: selected || undefined
+      });
+      let reply = await read(runId);
+      if (!live()) return;
+      if (preferLatest && !runId && reply.runs.length) {
+        preferLatest = false;
+        runId = reply.runs[0].id;
+        reply = await read(runId);
+        if (!live()) return;
+      }
+      const recorded = Boolean(runId);
+      const steps = (recorded ? reply.recorded?.steps : reply.preview.steps) || [];
+      const view = h('div', { 'data-request-view': recorded ? 'recorded' : 'preview' });
+      const show = index => view.replaceChildren(...[
+        !recorded && reply.preview.note ? h('p', null, reply.preview.note) : null,
+        !recorded && !reply.runs.length ? h('p', null, 'No recorded requests are available.') : null,
+        steps.length > 1 ? choose('Request', steps.map(({ label, requestedAt }, i) => [
+          String(i), [label, requestDate(requestedAt)].filter(Boolean).join(' · ')
+        ]), String(index), next => { show(Number(next)); view.querySelector('select')?.focus(); }) : null,
+        steps[index] ? requestContents(steps[index], recorded) :
+          recorded ? h('p', null, 'The exact requests were unavailable for this run.') :
+            !reply.preview.note ? h('p', null, 'There are no requests to preview.') : null
+      ].filter(Boolean));
+      show(0);
+      panel.replaceChildren(controls(), h('div', { class: 'request-controls' }, choose('Run', [
+        ['', 'What would run'], ...reply.runs.map(({ id, startedAt }) => [id, 'Recorded ' + requestDate(startedAt)])
+      ], runId, value => { runId = value; preferLatest = false; load(); }), button('Reload', load, { kind: 'quiet' })), view);
+    } catch (error) {
+      if (live()) panel.replaceChildren(controls(), h('p', { class: 'error-text', role: 'alert' }, error.message),
+        button('Try again', load, { kind: 'quiet' }), runId ? button('Back to preview', () => { runId = ''; preferLatest = false; load(); }, { kind: 'quiet' }) : null);
+    }
+  }
+  disclosure.addEventListener('toggle', load);
+  disclosure.addEventListener('requestscopechange', reset);
+  return disclosure;
+}
+
+function requestContents(step, recorded) {
+  const field = (label, value) => h('div', null, h('dt', null, label), h('dd', null, value));
+  const literal = (label, value) => h('div', null, h('p', null, label),
+    h('pre', { tabindex: 0, 'aria-label': label }, h('code', null, value)));
+  return h('div', { class: 'request-contents' },
+    h('p', null, h('strong', null, step.label)), step.note ? h('p', null, step.note) : null,
+    h('dl', { class: 'detail-list' },
+      field(recorded ? 'Ran in' : 'Runs in', step.location),
+      field('Working folder', step.cwd ? h('code', null, step.cwd) :
+        recorded ? 'The working folder was not recorded.' : 'The working folder is set when the request runs.'),
+      step.tools.length ? field('Tools available', step.tools.join(', ')) : null),
+    step.files?.length ? h('details', null, h('summary', null, 'Files available to the request'),
+      h('ul', null, step.files.map(file => h('li', null, h('code', null, file))))) : null,
+    step.prompt ? literal('Prompt', step.prompt) :
+      h('p', null, recorded ? 'The prompt was not recorded.' : 'The exact prompt is unavailable before the run.'),
+    step.input != null ? literal('Input passed to the runner', step.input) :
+      h('p', null, recorded ? 'No input was recorded for this request.' : 'No exact input is available before the run.'));
 }
 function showError(error) {
   if (!dialog.open) {
@@ -181,7 +287,7 @@ async function loadProject(key) {
   remember(item);
   return item;
 }
-function confirmRun({ title, detail, rows = [], label, task, ai = false, danger = false }) {
+function confirmRun({ title, detail, rows = [], label, task, inspect, ai = false, danger = false }) {
   const confirm = button(
     label,
     act(async () => {
@@ -202,7 +308,8 @@ function confirmRun({ title, detail, rows = [], label, task, ai = false, danger 
             { class: 'detail-list' },
             rows.map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))
           )
-        : null
+        : null,
+      inspect
     ),
     footer(cancel(), confirm)
   );
@@ -269,6 +376,20 @@ async function openAdd() {
 }
 function openSettings(item, focusPaths = false) {
   const settings = item.settings;
+  const auto = item.autoAnalysis && h('input', { type: 'checkbox', checked: item.autoAnalysis.on === true,
+    onchange: async event => {
+      const input = event.currentTarget;
+      input.disabled = true;
+      try {
+        item.autoAnalysis = await api('PUT', projectUrl(item) + '/automatic-analysis', { on: input.checked });
+      } catch (error) {
+        input.checked = item.autoAnalysis.on === true;
+        if (input.isConnected && dialog.open) showError(error);
+      } finally {
+        input.disabled = false;
+      }
+    }
+  });
   const limit = h('input', { type: 'number', min: 1, max: 500, step: 1, required: true, value: settings.sessions });
   const model = h(
     'select',
@@ -294,6 +415,9 @@ function openSettings(item, focusPaths = false) {
       h('div', { class: 'field-pair' }, field('Session limit', limit), field('AI analysis model', model)),
       field('Previous project folders', paths),
       h('p', { class: 'caption' }, 'One absolute folder path per line.'),
+      auto && h('div', null,
+        h('label', { class: 'check' }, auto, 'Analyze when a Claude Code session ends'),
+        h('p', { class: 'caption' }, 'Automatic analysis uses the AI analysis model.')),
       h(
         'fieldset',
         { class: 'form-field' },
@@ -338,7 +462,10 @@ const KIND = {
   fix: 'Draft changes',
   apply: 'Apply changes',
   benchmark: 'Benchmark run',
+  regrade: 'Review benchmark finding',
   generate: 'Question generation',
+  'project-generate': 'Question generation from project',
+  'project-generate-save': 'Save draft questions',
   capture: 'Save version',
   update: 'Update version',
   investigate: 'Review map',
@@ -348,11 +475,17 @@ const KIND = {
   'refactor-save': 'Save refactored version',
   'refactor-cancel': 'End refactor'
 };
-const MODEL_PHASE = {
-  analyse: 'Analyzing sessions',
-  fix: 'Drafting edits',
-  benchmark: 'Answering a question',
-  generate: 'Generating questions'
+const RUN_PHASE = {
+  analyse: 'Checking what agents needed',
+  fix: 'Drafting edits for review',
+  benchmark: 'Checking a question against the saved files',
+  regrade: 'Checking the saved finding',
+  generate: 'Drafting questions from selected intents',
+  'project-generate': 'Drafting questions from saved project files and sessions'
+};
+const SAVE_PHASE = {
+  benchmark: 'Saving the benchmark result',
+  generate: 'Adding verified questions to shared benchmarks'
 };
 const statusText = {
   done: 'Completed',
@@ -365,10 +498,9 @@ function jobLabel(job) {
   const what = KIND[job.kind] || 'Project task';
   if (job.status === 'stopping') return 'Stopping ' + what.toLowerCase();
   if (!active(job)) return what + ' · ' + (statusText[job.status] || job.status);
-  if (job.stage === 'model') return (MODEL_PHASE[job.kind] || what) + ' with AI';
-  if (job.stage === 'saving')
-    return 'Saving ' + (job.kind === 'benchmark' ? 'the answer' : job.kind === 'generate' ? 'questions' : 'changes') + ' locally';
-  if (job.stage === 'preparing' && MODEL_PHASE[job.kind]) return 'Preparing ' + what.toLowerCase();
+  if (job.stage === 'model') return RUN_PHASE[job.kind] || what;
+  if (job.stage === 'saving') return SAVE_PHASE[job.kind] || 'Saving changes';
+  if (job.stage === 'preparing' && RUN_PHASE[job.kind]) return 'Preparing ' + what.toLowerCase();
   return (
     {
       refresh: 'Refreshing the local report',
@@ -376,6 +508,8 @@ function jobLabel(job) {
       investigate: 'Reading the saved map',
       capture: 'Saving the current map',
       update: 'Updating the saved map',
+      'project-generate': 'Preparing the draft from saved files and sessions',
+      'project-generate-save': 'Saving selected draft questions',
       child: 'Creating a new map version',
       'refactor-start': 'Checking the project against the starting version',
       'refactor-review': 'Comparing project files with the starting version',
@@ -395,9 +529,6 @@ function jobScope(job) {
   const scope = [job.versionName, job.question || null].filter(Boolean);
   if (job.unit === 'intents' && Number.isInteger(job.total))
     scope.push((job.done ?? 0) + ' of ' + plural(job.total, 'intent') + ' reviewed');
-  if (job.unit === 'calls' && job.done > 0) scope.push(plural(job.done, 'completed call'));
-  if (job.model && (job.stage === 'model' || !active(job)))
-    scope.push(/^claude/i.test(job.model) ? job.model : 'Claude ' + job.model);
   return scope.join(' · ');
 }
 function updateIndicator() {
@@ -417,14 +548,14 @@ function updateIndicator() {
     : !connected || !haveActivity
       ? 'Checking activity'
       : ai
-        ? 'AI running'
+        ? 'Work in progress'
         : jobs.length
           ? 'Working locally'
-          : 'AI idle';
-  const toggle = $('activity-toggle');
+          : 'No active tasks';
+  const toggle = activityToggle;
   toggle.dataset.mode = mode;
-  $('activity-text').textContent = label;
-  const task = $('activity-task');
+  toggle.querySelector('#activity-text').textContent = label;
+  const task = toggle.querySelector('#activity-task');
   let detail = '';
   if (connected && haveActivity && jobs.length) {
     const currentJob = activities[current.key];
@@ -432,19 +563,20 @@ function updateIndicator() {
     detail =
       jobs.length === 1
         ? job.stage === 'model'
-          ? MODEL_PHASE[job.kind] || KIND[job.kind]
+          ? RUN_PHASE[job.kind] || KIND[job.kind]
           : KIND[job.kind]
         : plural(jobs.length, 'active project');
   }
   task.hidden = !detail;
   task.textContent = detail || '';
   toggle.setAttribute('aria-label', 'Activity. ' + [label, detail].filter(Boolean).join('. ') + '. View task details');
-  toggle.title = 'View activity across projects';
+  toggle.title = embedded ? 'View project activity' : 'View activity across projects';
 }
 function addActivityEntry(key, job) {
   const isCurrent = current.key === key;
   const projectName = projectByKey(key)?.name || job.projectName || key.replace(/-[a-f0-9]{6}$/, '');
   const description = jobScope(job);
+  const operation = ACTIVITY_REQUEST[job.kind];
   return h(
     'section',
     { class: 'activity-entry' },
@@ -460,6 +592,11 @@ function addActivityEntry(key, job) {
     h(
       'div',
       { class: 'action-row' },
+      operation ? button('Inspect requests', () => {
+        openDialog('Request history',
+          h('div', { class: 'dialog-body' }, requestInspector({ key }, { operation, versionId: job.versionId || undefined }, { preferRecorded: true, open: true })),
+          footer(button('Back to Activity', drawActivity)));
+      }, { kind: 'quiet', 'data-job-control': 'inspect-' + key }) : null,
       active(job) && job.canStop
         ? button(
             'Stop',
@@ -517,7 +654,7 @@ function drawActivity() {
   openDialog('Activity', list);
   modalKind = 'activity';
 }
-$('activity-toggle').addEventListener('click', () => {
+activityToggle.addEventListener('click', () => {
   drawActivity();
   syncActivity().catch(showError);
 });
@@ -541,7 +678,7 @@ function renderProjectActivity(item) {
   }
   if (
     !job ||
-    (active(job) && ['benchmark', 'generate'].includes(job.kind)) ||
+    (active(job) && ['benchmark', 'generate', 'project-generate'].includes(job.kind)) ||
     (!active(job) && !['failed', 'partial', 'stopped'].includes(job.status))
   )
     return;
@@ -632,7 +769,7 @@ function scoreCell(item) {
   const grade = { good: 'Good', mixed: 'Mixed', poor: 'Poor' }[s.label];
   return h(
     'span',
-    { class: 'row-score' },
+    { class: 'row-score', 'data-level': s.label || null },
     h('b', null, String(s.score)),
     h('small', null, grade || '/ 100'),
     item.delta
@@ -714,8 +851,8 @@ function drawAll() {
   );
 }
 async function analyse(item) {
-  const pending = h('p', { class: 'dbody', role: 'status' }, 'Reading the local report to estimate the AI calls.');
-  openDialog('Checking the estimate', pending, footer(cancel()));
+  const pending = h('p', { class: 'dbody', role: 'status' }, 'Checking which sessions and findings still need analysis.');
+  openDialog('Check for pending analysis', pending, footer(cancel()));
   let estimate;
   try {
     estimate = await api('GET', projectUrl(item) + '/estimate');
@@ -733,30 +870,27 @@ async function analyse(item) {
     return;
   }
   confirmRun({
-    title: 'Analyze sessions with AI?',
+    title: 'Analyze session evidence?',
     ai: true,
     detail:
-      'Claude reads selected session messages, tool counts, file paths and relevant excerpts. This can include personal instructions or skills excluded from your score.',
-    rows: [
-      ['Model', estimate.model],
-      ['AI calls', 'At least ' + estimate.total],
-      ['Scope', estimate.sessions ? plural(estimate.sessions, 'session') : 'Pending checks']
-    ],
-    label: 'Start AI analysis',
+      'AI reviews selected session messages, tool counts, file paths and relevant excerpts to see what agents needed and where they struggled. This can include personal instructions or skills excluded from your score. The project report is updated with the findings.',
+    rows: estimate.sessions ? [['Sessions to analyze', String(estimate.sessions)]] : [],
+    inspect: requestInspector(item, { operation: 'analysis' }),
+    label: 'Start analysis',
     task: () => api('POST', projectUrl(item) + '/run', { calls: true, total: estimate.total })
   });
 }
 function startFix(item, finding, fingerprint) {
   confirmRun({
-    title: 'Draft edits with AI?',
-    detail: 'Claude receives the finding and project context, then edits a temporary copy for you to review.',
+    title: 'Draft edits for this finding?',
+    detail: 'AI uses the finding and project context to edit a temporary copy. You review the changed files and choose which edits to apply.',
     ai: true,
-    label: 'Create AI draft',
+    inspect: requestInspector(item, { operation: 'fix', finding, fingerprint }),
+    label: 'Create draft',
     task: () => api('POST', projectUrl(item) + '/fix', { finding, fingerprint })
   });
 }
 function reportControls(item) {
-  const pending = item.newSessions || item.summary?.pending?.total || 0;
   const option = (title, detail, actButton) =>
     h('section', { class: 'report-option' }, h('h3', null, title), h('p', null, detail), actButton);
   const local = button(
@@ -775,17 +909,19 @@ function reportControls(item) {
       option('Refresh files and sessions', 'Read the current project folder and reuse saved session analysis.', local),
       option(
         'Analyze session evidence',
-        pending
-          ? plural(pending, 'pending check') + ' in this project. Review the call estimate before starting.'
-          : 'Check whether any sessions or findings need AI analysis.',
+        'Update the report with what agents needed and where they struggled.',
         button(
-          [icon('ai'), 'Review AI analysis'],
+          'Review analysis',
           act(() => analyse(item)),
           { kind: 'ai' }
-        )
+        ),
       )
     ),
-    footer(h('a', {
+    h('div', { class: 'dialog-body' }, requestInspector(item, { operation: 'analysis' }, { actions: ['analysis', 'fix'] })),
+    footer(embedded ? button('Open current project report', () => {
+      dialog.close();
+      notifyHost('context-health-map', { version: 'current-project-files', fullReport: true });
+    }, { kind: 'quiet' }) : h('a', {
       class: 'btn quiet', href: '/p/' + encodeURIComponent(item.key) + '/report.html?view=standalone',
       target: '_blank', rel: 'noopener'
     }, 'Open current project report'))
@@ -813,7 +949,8 @@ function drawProjectTools(item) {
         'Apply selected files',
         act(() => applyFix(item)),
         { kind: 'primary', count: fix.checked.size, disabled: !fix.checked.size || isBusy(item) }
-      )
+      ),
+      ...(embedded ? [activityToggle] : [])
     );
     return;
   }
@@ -826,11 +963,25 @@ function drawProjectTools(item) {
     ),
     button([icon('settings'), 'Settings'], () => openSettings(item), {
       kind: 'quiet', 'aria-label': 'Project settings', disabled: isBusy(item)
-    })
+    }),
+    ...(embedded ? [activityToggle] : [])
   );
 }
 function pageHeader(item, title) {
+  if (embedded && !title) return h('div', { class: 'page-heading' }, h('div', { class: 'project-tools', id: 'project-tools' }));
   $('breadcrumb').replaceChildren(h('a', { href: '#/' }, 'Projects'));
+  const query = new URLSearchParams(location.search);
+  const target = query.get('gcontext');
+  if (query.get('project') === encodeURIComponent(item.key) && target && URL.canParse(target)) {
+    const url = new URL(target);
+    const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+    const handbook = /^#\/home\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(url.hash);
+    const history = url.hash === '#/project/' + encodeURIComponent(item.key) + '/history';
+    if (local && ['http:', 'https:'].includes(url.protocol) && url.pathname === '/' && !url.search &&
+        !url.username && !url.password && (handbook || history)) {
+      $('breadcrumb').append(h('a', { href: url.href, rel: 'noreferrer' }, handbook ? 'Handbook' : 'History'));
+    }
+  }
   return h(
     'div',
     { class: 'page-heading' },
@@ -843,20 +994,52 @@ function pageHeader(item, title) {
     h('div', { class: 'project-tools', id: 'project-tools' })
   );
 }
+let dashboardScroll = 0;
+let dashboardFocus;
+let savedScope;
+function showSavedFiles({ version, file, files }) {
+  const box = $('workspace-saved-files');
+  if (!box) return;
+  if (!files || !version) { box.replaceChildren(); return; }
+  const params = new URLSearchParams({ parent: embedded.parent, project: embedded.key, ticket: reportTicket });
+  if (file) params.set('file', file);
+  const src = '/p/' + encodeURIComponent(embedded.key) + '/maps/' + encodeURIComponent(version) + '?' + params;
+  if (box.querySelector('iframe')?.getAttribute('src') === src) return;
+  box.replaceChildren(h('iframe', { title: 'Saved files', class: 'report', src, sandbox: 'allow-scripts allow-forms' }));
+}
 function createExplorer(box) {
-  let project, version, showingFullReport = false, loadedUrl = '';
+  let project, version, showingFullReport = false, loadedUrl = '', currentReport = false, versions = [];
   const heading = h('h2', { class: 'section-title', id: 'explorer-title' });
   const toggle = button('View full report', () => {
     showingFullReport = !showingFullReport;
     display();
   }, { kind: 'quiet' });
   const status = h('p', { class: 'muted', role: 'status' });
+  const versionSelect = embedded && h('select', {
+    'aria-label': 'Context map version',
+    onchange: event => notifyHost('context-health-map', { version: event.target.value })
+  });
   const content = h('div');
-  box.replaceChildren(h('div', { class: 'explorer-head' }, heading, toggle), status, content);
+  box.replaceChildren(h('div', { class: 'explorer-head' }, heading, versionSelect || null, toggle), status, content);
   box.hidden = true;
 
   function display() {
-    box.hidden = !version && !project.hasReport;
+    if (!project || embedded && document.body.dataset.workspaceView !== 'map') return;
+    const scope = embedded && savedScope?.version;
+    const selected = currentReport || scope === 'current-project-files' ? null :
+      scope ? versions.find(row => row.id === scope) : version;
+    if (scope && scope !== 'current-project-files' && !selected) {
+      box.hidden = false;
+      loadedUrl = '';
+      content.replaceChildren();
+      heading.textContent = 'Context map';
+      status.textContent = 'This saved version is unavailable.';
+      status.hidden = false;
+      toggle.hidden = true;
+      return;
+    }
+    toggle.hidden = false;
+    box.hidden = !selected && !project.hasReport;
     if (box.hidden) {
       loadedUrl = '';
       content.replaceChildren();
@@ -865,12 +1048,19 @@ function createExplorer(box) {
     const view = showingFullReport ? 'full' : 'explorer';
     const base = '/p/' + encodeURIComponent(project.key);
     const params = new URLSearchParams({ view });
+    if (embedded) Object.entries({ parent: embedded.parent, project: embedded.key, ticket: reportTicket }).forEach(([key, value]) => params.set(key, value));
+    if (embedded && savedScope?.file) params.set('file', savedScope.file);
+    if (embedded && savedScope?.session) params.set('session', savedScope.session);
     let url;
-    if (version) {
-      params.set('revision', version.revision);
-      if (version.reportKey) params.set('reportKey', version.reportKey);
-      url = base + '/maps/' + encodeURIComponent(version.id) + '/report.html?' + params;
-      heading.textContent = (showingFullReport ? 'Full report' : 'Context map') + ' · ' + version.name;
+    if (versionSelect) {
+      versionSelect.value = selected?.id || 'current-project-files';
+      versionSelect.hidden = versions.length === 0;
+    }
+    if (selected) {
+      params.set('revision', selected.revision);
+      if (selected.reportKey) params.set('reportKey', selected.reportKey);
+      url = base + '/maps/' + encodeURIComponent(selected.id) + '/report.html?' + params;
+      heading.textContent = (showingFullReport ? 'Full report' : 'Context map') + ' · ' + selected.name;
     } else {
       if (project.summary?.at) params.set('at', project.summary.at);
       url = base + '/report.html?' + params;
@@ -884,19 +1074,30 @@ function createExplorer(box) {
     const frame = h('iframe', {
       class: 'report', title: heading.textContent + ' for ' + project.name,
       sandbox: 'allow-scripts', allow: 'clipboard-write *; fullscreen *',
-      'data-view': view, 'data-version-id': version?.id,
+      'data-view': view, 'data-version-id': selected?.id,
       onload: () => { if (content.contains(frame)) status.hidden = true; },
       src: url
     });
     content.replaceChildren(frame);
   }
   return {
-    select(item, selectedVersion) {
+    select(item, selectedVersion, allVersions) {
       project = item;
       version = selectedVersion;
+      if (versionSelect && allVersions) {
+        versions = allVersions;
+        versionSelect.replaceChildren(h('option', { value: 'current-project-files' }, 'Current project files'),
+          ...versions.map(row => h('option', { value: row.id }, row.name)));
+      }
+      display();
+    },
+    setView(fullReport) {
+      currentReport = fullReport;
+      showingFullReport = fullReport;
       display();
     },
     focusMap() {
+      if (embedded) { notifyHost('context-health-map', { version: version?.id || 'current-project-files' }); return; }
       showingFullReport = false;
       display();
       box.scrollIntoView({ block: 'start' });
@@ -913,6 +1114,9 @@ async function drawProject(item) {
   );
   const explorer = h('section', { class: 'project-explorer', id: 'map-explorer', 'aria-labelledby': 'explorer-title' });
   const report = createExplorer(explorer);
+  const evidenceBox = h('div', { class: 'project-evidence-box' });
+  explorer.addEventListener('workspace-view', event => report.setView(event.detail));
+  let latestFailures;
   view.replaceChildren(
     h(
       'div',
@@ -920,11 +1124,40 @@ async function drawProject(item) {
       header,
       h('div', { class: 'inline-alert', id: 'project-activity', role: 'status' }),
       panel,
-      explorer
+      explorer,
+      embedded && h('section', { id: 'workspace-saved-files' }),
+      evidenceBox
     )
   );
+  if (embedded && savedScope) showSavedFiles(savedScope);
   drawProjectTools(item);
   renderProjectActivity(item);
+  report.setView(Boolean(savedScope?.fullReport));
+  let workedScore, reportScore, evidence;
+  import('/project-evidence.js').then(module => {
+    if (!panel.isConnected) return;
+    workedScore = module.workedScore;
+    evidence = module.createProjectEvidence({
+      box: evidenceBox, h, button, api, endpoint: projectUrl(item), toast,
+      openSession: embedded ? (session, locator) => notifyHost('context-health-session', { session, ...locator }) : null,
+      copyFallback(prompt) {
+        const area = h('textarea', { rows: 12, readOnly: true, 'aria-label': 'Fix prompt' }, prompt);
+        openDialog('Copy the fix prompt', h('div', { class: 'dialog-body form-field' }, area),
+          footer(button('Close', () => dialog.close())));
+        area.focus();
+        area.select();
+      },
+      scoreChanged(score) {
+        reportScore = score;
+        panel.dispatchEvent(new Event('workspace-score'));
+      }
+    });
+    if (latestFailures) evidence.benchmarkFailures(latestFailures);
+    panel.addEventListener('workspace-report', () => void evidence.refresh());
+    void evidence.refresh();
+  }).catch(error => {
+    if (evidenceBox.isConnected) evidenceBox.replaceChildren(h('p', { class: 'error-text', role: 'alert' }, error.message));
+  });
   try {
     const { openWorkspace } = await import('/map-versions.js');
     if (!panel.isConnected) return;
@@ -942,8 +1175,16 @@ async function drawProject(item) {
       toast,
       reviewSessions: () => analyse(projectByKey(item.key) || item),
       checkFolders: () => openSettings(projectByKey(item.key) || item, true),
+      requestInspector: (options, controls) => requestInspector(item, options, controls),
       showReport: report.select,
-      jumpToExplorer: report.focusMap
+      reportScore: () => reportScore,
+      workedScore: (grades, penalty) => workedScore?.(grades, penalty),
+      benchmarkFailures(rows) {
+        latestFailures = rows;
+        evidence?.benchmarkFailures(rows);
+      },
+      jumpToExplorer: report.focusMap,
+      openSavedFiles: embedded ? (version, file) => notifyHost('context-health-map', { version, file, files: true }) : null
     });
   } catch (error) {
     if (panel.isConnected)
@@ -955,6 +1196,32 @@ async function drawProject(item) {
 }
 
 window.addEventListener('message', event => {
+  if (embedded && event.origin === embedded.parent && event.source === window.parent &&
+    event.data?.type === 'gcontext-workspace-view' && ['dashboard', 'map', 'hidden'].includes(event.data.view)) {
+    const before = document.body.dataset.workspaceView;
+    if (before !== event.data.view) {
+      if (before === 'dashboard') dashboardFocus = document.activeElement;
+      if (dialog.open) dialog.close();
+      document.body.dataset.workspaceView = event.data.view;
+    }
+    const explorer = $('map-explorer');
+    if (event.data.view === 'map') {
+      if (current.page === 'fix') go(embedded.key);
+      const { version, file, files, session, fullReport } = event.data;
+      const changed = before !== 'map' || savedScope?.version !== version ||
+        savedScope?.file !== file || savedScope?.session !== session || savedScope?.fullReport !== (fullReport === true);
+      savedScope = { version, file, files, session, fullReport: fullReport === true };
+      if (changed) explorer?.dispatchEvent(new CustomEvent('workspace-view', { detail: savedScope.fullReport }));
+      showSavedFiles(savedScope);
+    }
+    if (before !== event.data.view && event.data.view !== 'hidden')
+      requestAnimationFrame(() => {
+        if (document.body.dataset.workspaceView !== event.data.view) return;
+        window.scrollTo({ top: event.data.view === 'dashboard' ? dashboardScroll : 0, behavior: 'instant' });
+        if (event.data.view === 'dashboard') dashboardFocus?.focus({ preventScroll: true });
+      });
+    return;
+  }
   const frame = view.querySelector('iframe.report');
   if (!frame || event.source !== frame.contentWindow || event.origin !== 'null' || current?.page !== 'project') return;
   if (event.data?.type === 'context-health-explorer-height' && frame.dataset.view === 'explorer') {
@@ -1129,7 +1396,7 @@ async function applyFix(item) {
 
 // ---------- routing and live activity ----------
 function loadError(error) {
-  const back = h('a', { href: '#/', class: 'btn quiet' }, 'All projects');
+  const back = embedded ? null : h('a', { href: '#/', class: 'btn quiet' }, 'All projects');
   view.replaceChildren(
     h(
       'div',
@@ -1241,7 +1508,8 @@ async function requestActivity() {
     }
   } catch (error) {
     if (error.status === 403) {
-      location.reload();
+      if (embedded) notifyHost('context-health-disconnected');
+      else location.reload();
       return;
     }
     haveActivity = false;
@@ -1251,8 +1519,18 @@ async function requestActivity() {
     syncing = false;
   }
 }
+if (embedded) {
+  document.body.dataset.workspaceView = 'hidden';
+  window.addEventListener('scroll', () => {
+    if (document.body.dataset.workspaceView === 'dashboard') dashboardScroll = window.scrollY;
+  }, { passive: true });
+  notifyHost('context-health-ready');
+}
 const events = new EventSource('/api/events');
+let stoppedConnection;
 events.onopen = () => {
+  clearTimeout(stoppedConnection);
+  stoppedConnection = null;
   connected = true;
   connectionLost = false;
   updateIndicator();
@@ -1269,5 +1547,8 @@ events.onerror = () => {
   if (modalKind === 'activity' && dialog.open) drawActivity();
   const item = projectByKey(current.key);
   if (item) renderProjectActivity(item);
+  if (embedded && stoppedConnection == null) stoppedConnection = setTimeout(() => {
+    if (!connected) notifyHost('context-health-disconnected');
+  }, 3000);
 };
 start();

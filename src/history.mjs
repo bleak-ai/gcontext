@@ -87,8 +87,9 @@ function commitFiles({ git, cacheDir, sha }) {
 }
 
 // The map of the context at a commit: { mapFiles, startPaths }.
-function oldMapOf({ model, root, home, claudeSettingsHome, config, tree, files }) {
-  const old = ignoreStart(collect({ root: tree, home, claudeSettingsHome, config, listing: { method: 'git', files }, realRoot: root }), { ignore: model.ignore, root, home });
+// `at`: the time of the commit. The start hook of gcontext counts only for a commit after its registration.
+function oldMapOf({ model, root, home, claudeSettingsHome, config, tree, files, at }) {
+  const old = ignoreStart(collect({ root: tree, home, claudeSettingsHome, config, listing: { method: 'git', files }, realRoot: root, at }), { ignore: model.ignore, root, home });
   const built = buildMap({ root: tree, model: old, files, sessions: model.sessions, config, memoryRoot: root });
   return { mapFiles: new Map(built.map.files.map(file => [file.path, file])),
     startPaths: new Set(old.startLoad.filter(item => START_WHAT.has(item.what)).map(item => item.path)) };
@@ -179,7 +180,8 @@ export function buildProof({ model, root, home, claudeSettingsHome, cacheDir, co
       let old = null;
       try {
         const { tree, files, read } = commitFiles({ git, cacheDir, sha });
-        old = oldMapOf({ model, root, home, claudeSettingsHome, config, tree, files });
+        const at = text(['show', '-s', '--format=%cI', sha]) || null;
+        old = oldMapOf({ model, root, home, claudeSettingsHome, config, tree, files, at });
         stats.commits += 1;
         if (read) stats.read += 1;
       } catch { /* left out: git-error */ }

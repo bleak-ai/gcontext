@@ -7,10 +7,12 @@ import { randomUUID } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { relatedFiles } from './fixes.mjs';
+import { relatedFiles, selectFindings } from './fixes.mjs';
 import { isCandidate } from './context-files.mjs';
 import { readJson } from './data-folder.mjs';
 import { PARENT_ENV, trackModelProcess } from './intents.mjs';
+import { findingPrompt } from './prompt.mjs';
+import { modelRequestLocation, recordRequest } from './request-inspection.mjs';
 
 const MAX_BUFFER = 256 * 1024 * 1024;
 // No hooks of the project run, and no large files are downloaded.
@@ -29,6 +31,22 @@ const NOTE = `
 You work in a temporary copy of the project. Edit the files directly. You cannot run commands, and you cannot ask questions.
 Do not run context-health. Change only the files that section 5 names. When you are done, stop.
 `;
+
+const fixTools = ['Read', 'Edit', 'Write', 'Glob', 'Grep'];
+const fixRunner = () => process.env.CONTEXT_HEALTH_AGENT_BIN || 'claude';
+const fixAgentRequest = (prompt, cwd) => ({
+  label: 'Draft edits for review', prompt: '', input: prompt + NOTE, cwd, tools: fixTools, location: modelRequestLocation(fixRunner()),
+  note: 'Context Health supplies the input below. The runner uses its own default system prompt and can read project files in the temporary Git worktree.'
+});
+
+export function prepareFixPrompt(model, { finding, fingerprint }) {
+  const findings = selectFindings(model, finding, fingerprint);
+  return { findings, scoped: finding !== undefined, prompt: finding ? findingPrompt(model, findings[0]) : model.prompt.text };
+}
+
+export function previewFix(model, selection) {
+  return { steps: [fixAgentRequest(prepareFixPrompt(model, selection).prompt, null)] };
+}
 
 export const GIT_REASONS = {
   'no-git': 'Fix needs a git repository.',
@@ -52,15 +70,17 @@ const write = (outDir, fix) => {
 };
 
 function runAgent(cwd, prompt) {
-  const bin = process.env.CONTEXT_HEALTH_AGENT_BIN || 'claude';
+  const bin = fixRunner();
   // Claude Code 2.1.322 blocks each edit in .claude/ here, also with an allow rule. Those files go into `blocked`, and the page names them.
-  const args = ['-p', '--output-format', 'json', '--permission-mode', 'acceptEdits', '--tools', 'Read,Edit,Write,Glob,Grep',
+  const request = fixAgentRequest(prompt, cwd);
+  const args = ['-p', '--output-format', 'json', '--permission-mode', 'acceptEdits', '--tools', fixTools.join(','),
     '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence'];
   const env = { ...process.env };
   for (const key of PARENT_ENV) delete env[key];
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     trackModelProcess(child);
+    child.once('spawn', () => recordRequest(request));
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', chunk => { stdout += chunk; });
@@ -76,7 +96,7 @@ function runAgent(cwd, prompt) {
       resolve(answer);
     });
     child.stdin.on('error', () => {});
-    child.stdin.end(`${prompt}${NOTE}`);
+    child.stdin.end(request.input);
   });
 }
 

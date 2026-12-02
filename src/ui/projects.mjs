@@ -3,6 +3,7 @@
 import { closeSync, existsSync, mkdirSync, openSync, readSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
+import { listFiles } from '../collect.mjs';
 import { planIntents, PROMPT_VERSION } from '../intents.mjs';
 import { readSessions } from '../sessions.mjs';
 import path from 'node:path';
@@ -33,6 +34,43 @@ const sessionFiles = dir => list(dir).filter(entry => entry.isFile() && entry.na
   const stat = statSync(file);
   return { file, mtime: stat.mtimeMs, birth: stat.birthtimeMs };
 }).sort((a, b) => b.mtime - a.mtime);
+
+export function localSessions({ root, claudeSettingsHome, oldPaths = [], id, folder }) {
+  const roots = [root, ...oldPaths];
+  let base;
+  try { base = realpathSync(path.join(claudeSettingsHome, 'projects')); }
+  catch { return []; }
+  const matches = name => roots.some(root => name.startsWith(encode(root).slice(0, 200)));
+  const files = list(base).filter(entry => entry.isDirectory() && (matches(entry.name) || entry.name === folder))
+    .flatMap(entry => sessionFiles(path.join(base, entry.name)))
+    .filter(({ file }) => /^[a-f0-9][a-f0-9-]{7,63}\.jsonl$/.test(path.basename(file)) &&
+      (!id || path.basename(file) === id + '.jsonl'))
+    .sort((a, b) => b.mtime - a.mtime);
+  const sessions = new Map();
+  for (const candidate of files) {
+    try { if (realpathSync(candidate.file) !== candidate.file) continue; }
+    catch { continue; }
+    const head = readHead(candidate.file);
+    const cwd = cwdsOf(head)[0];
+    if (!cwd || !roots.some(root => inside(path.resolve(cwd), root)) || isHeadless(head)) continue;
+    const sessionId = path.basename(candidate.file, '.jsonl');
+    let title, date;
+    for (const line of head.split('\n')) {
+      try {
+        const row = JSON.parse(line);
+        if (row.isSidechain) continue;
+        if (!date && typeof row.timestamp === 'string') date = row.timestamp;
+        if (row.type === 'custom-title' && typeof row.customTitle === 'string') title = row.customTitle;
+        if (!title && row.type === 'user' && !row.isMeta && typeof row.message?.content === 'string')
+          title = row.message.content.trim().replace(/\s+/g, ' ').slice(0, 120);
+      } catch { /* The prefix can end in a partial record. */ }
+    }
+    if (!sessions.has(sessionId)) sessions.set(sessionId, { id: sessionId, title: title || 'Untitled session',
+      date: date || new Date(candidate.birth).toISOString(), file: candidate.file, reads: null, tokens: null });
+    if (sessions.size >= (id ? 1 : 30)) break;
+  }
+  return [...sessions.values()];
+}
 
 // ---------- the list ----------
 
@@ -67,8 +105,10 @@ function pendingSessions({ settings, dataRoot, key, limit, saved }) {
   const stamp = badgeStamp(sessionStamp(settings, claudeSettingsHome), cacheDir);
   if (saved?.stamp === stamp && Number.isInteger(saved.count) && saved.count >= 0) return saved.count;
   if (counts.get(key)?.stamp === stamp) return counts.get(key).count;
+  // The same arguments as the command (bin/context-health.mjs), with the same list of project files: a saved parse
+  // depends on what the parse looked up in that list, so another list would make each saved parse of the other side old.
   const { report, memory } = readSessions({ root: settings.root, oldPaths: settings.oldPaths, skipIds: settings.fixSessions,
-    home: os.homedir(), claudeSettingsHome });
+    home: os.homedir(), claudeSettingsHome, cacheDir, files: listFiles(settings.root).files });
   const count = planIntents({ sessions: report, memory, options: { cacheDir, model: settings.intentsModel, limit } }).pending.length;
   counts.set(key, { stamp, count });
   return count;

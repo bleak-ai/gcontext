@@ -1,36 +1,42 @@
 // The dashboard server. It listens on 127.0.0.1 only. A request with another Host is refused (DNS rebinding),
 // and each API request needs the token of the page, so another web site cannot start a run that costs money.
-import { spawn, spawnSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import { moveOldFolders, projectKey, readJson } from '../data-folder.mjs';
 import { buildFixes, selectFindings } from '../fixes.mjs';
-import { EXPLORER_MARKER, render } from '../render.mjs';
-import { GIT_REASONS, discardFix, fixConflicts, readyFix } from '../fix-worktree.mjs';
+import { EXPLORER_MARKER, LOOK, LOOK_META, render } from '../render.mjs';
+import { GIT_REASONS, discardFix, fixConflicts, previewFix, readyFix } from '../fix-worktree.mjs';
+import { inspectRequestHistory, prepareRequestPreview, withRequestHistory } from '../request-inspection.mjs';
 import { listProjects, listSuggestions, newProject, readProject, refuse, saveSettings } from './projects.mjs';
 import { Runs } from './runs.mjs';
 import {
   addQuestion, addQuestions, importQuestions, mapState, readSnapshot, readVersionReportKey, recordResult, removeQuestion, updateQuestion
 } from './map-versions.mjs';
-import { runBenchmark } from './map-benchmark.mjs';
-import { FIND_METHOD, findAnswer, regradeFind } from './map-find.mjs';
+import { previewBenchmarkAnswers, runBenchmark } from './map-benchmark.mjs';
+import { FIND_METHOD, findAnswer, previewBenchmarkFinds, regradeFind } from './map-find.mjs';
 import { writeSnapshotFolder } from './map-generator.mjs';
 import { compareVersions, refactorEvidence } from './structure-verdict.mjs';
 import { readdirSync } from 'node:fs';
-import { benchmarkIntents, generateBenchmarkQuestions } from './map-questions.mjs';
+import { benchmarkIntents, generateBenchmarkQuestions, previewIntentQuestions } from './map-questions.mjs';
 import { savedMapPage } from './saved-map-page.mjs';
+import { fontFaces } from '../fonts.mjs';
+import { analysisCompanionPath, hasAnalysisHook, readAnalysisCompanion } from '../gcontext.mjs';
+import { projectEvidence, projectSessionReads, projectSessionLink } from './project-evidence.mjs';
+import { dashboardProof, workspaceOrigin } from './address.mjs';
 
 const PAGE = new URL('./page/', import.meta.url);
-const ASSETS = { '/app.js': 'text/javascript', '/app.css': 'text/css', '/workspace.css': 'text/css', '/map-versions.js': 'text/javascript' };
+const ASSETS = { '/app.js': 'text/javascript', '/app.css': 'text/css', '/workspace.css': 'text/css',
+  '/map-versions.js': 'text/javascript', '/project-evidence.js': 'text/javascript' };
 const DEFAULT_PORT = 4747;
 // In the dashboard, the report has no header and no terminal commands: the bar above it has the buttons.
 const EMBED = '<style id="embed">#copy-md-btn, .wrap > header, .fixcmd, .cmdbox, .standalone-only { display: none !important; } ' +
-  '.dashboard-only { display: inline-flex !important; } html { padding-top: 0 !important; } body { background: #fff; } .wrap { padding-top: 28px; }</style>';
-const EXPLORER = '<style id="explorer-embed">.wrap > :not(.grid), .grid .promptbox { display: none !important; } .wrap { padding:0!important;max-width:none; } body { background:#f6f7f3; } body:not(.full) .grid .mapbox { max-height:510px; } .grid #list { max-height:510px; } @media(max-width:760px) { body:not(.full) .grid .mapbox {max-height:320px;} .grid #list {max-height:400px;} }</style>';
+  '.dashboard-only { display: inline-flex !important; } html { padding-top: 0 !important; } body { background: var(--bg); } .wrap { padding-top: 28px; }</style>';
+const EXPLORER = '<style id="explorer-embed">.wrap > :not(.grid), .grid .promptbox { display: none !important; } .wrap { padding:0!important;max-width:none; } body { background:var(--bg); } body:not(.full) .grid .mapbox { max-height:510px; } .grid #list { max-height:510px; } @media(max-width:760px) { body:not(.full) .grid .mapbox {max-height:320px;} .grid #list {max-height:400px;} }</style>';
 
 class HttpError extends Error {
   constructor(status, message, extra = {}) { super(message); Object.assign(this, { status, extra }); }
@@ -68,7 +74,7 @@ async function readBody(request) {
   throw new HttpError(400, 'The request is not JSON.');
 }
 
-export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, customHome, port, open }) {
+export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, customHome, port }) {
   moveOldFolders(dataRoot);
   const token = randomBytes(24).toString('hex');
   const listeners = new Set();
@@ -87,6 +93,11 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
     notify();
   } });
   const benchmarks = new Map();
+  const background = new Map();
+  const inactiveMarks = new Map();
+  let companionPath;
+  let companionRead;
+  let syncingBackground = false;
   const intentCache = new Map();
   let recentReport;
   const savedReports = new Map();
@@ -105,6 +116,100 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
   };
   const bad = task => { try { return task(); } catch (error) { throw error instanceof HttpError ? error : new HttpError(400, error.message); } };
   const storage = item => ({ dir: path.join(dataRoot, item.key), root: item.root });
+  async function companion() {
+    const pkg = analysisCompanionPath(customHome || process.env.CLAUDE_CONFIG_DIR || claudeSettingsHome);
+    if (pkg !== companionPath) {
+      companionPath = pkg;
+      companionRead = pkg ? readAnalysisCompanion(pkg, dataRoot).catch(() => null) : null;
+    }
+    return companionRead;
+  }
+  async function analysisTools(item) {
+    if (!hasAnalysisHook({ root: item.root, home })) return null;
+    return companion();
+  }
+  function backgroundAt(tools, mark, root) {
+    const stamp = statSync(mark, { throwIfNoEntry: false });
+    if (!stamp) return null;
+    const run = tools.liveRun(mark, root, 300, false);
+    return run && { ...run, id: 'gcontext-' + run.pid + '-' + stamp.mtimeMs, startedAt: stamp.mtime.toISOString() };
+  }
+  async function syncBackground() {
+    if (syncingBackground) return;
+    syncingBackground = true;
+    try {
+      const tools = await companion();
+      if (!tools) return;
+      const open = new Set();
+      const directory = path.join(dataRoot, '.runs');
+      for (const file of existsSync(directory) ? readdirSync(directory) : []) {
+        if (!file.endsWith('.json')) continue;
+        const key = file.slice(0, -5);
+        const mark = tools.healthMark(dataRoot, key);
+        const stamp = statSync(mark, { throwIfNoEntry: false })?.mtimeMs;
+        if (stamp == null || inactiveMarks.get(key) === stamp) continue;
+        const root = readJson(path.join(dataRoot, key, 'settings.json'), null)?.root;
+        if (typeof root !== 'string' || projectKey(root) !== key) continue;
+        const run = backgroundAt(tools, mark, root);
+        if (!run) {
+          if (Date.now() - stamp > 5000) inactiveMarks.set(key, stamp);
+          continue;
+        }
+        open.add(key);
+        if (runs.pid(key) === run.pid || background.get(key)?.id === run.id) continue;
+        if (['running', 'stopping'].includes(latest.get(key)?.status) && !background.has(key)) continue;
+        const job = { ...run, kind: run.calls ? 'analyse' : 'refresh', status: 'running',
+          stage: run.calls ? 'model' : 'processing', canStop: true, activeCalls: run.calls ? 1 : 0 };
+        background.set(key, job);
+        latest.set(key, job);
+        notify();
+      }
+      for (const [key, job] of background) {
+        if (open.has(key)) continue;
+        background.delete(key);
+        const report = statSync(path.join(dataRoot, key, 'report.json'), { throwIfNoEntry: false });
+        const completed = report?.mtimeMs >= Date.parse(job.startedAt);
+        const stopped = job.status === 'stopping';
+        finish(job, stopped ? 'stopped' : completed ? 'done' : 'failed',
+          stopped || completed ? null : 'The background analysis ended before saving a report.');
+      }
+    } finally { syncingBackground = false; }
+  }
+  async function startReport(item, { calls = false, total = 0 } = {}) {
+    free(item.key);
+    const kind = calls ? 'analyse' : 'refresh';
+    const args = [item.root, calls ? '--yes' : '--no-calls'];
+    const model = calls ? item.settings.intentsModel : null;
+    const tools = await companion();
+    if (!tools) {
+      free(item.key);
+      return runs.start(item.key, kind, args, total, model);
+    }
+    const mark = tools.healthMark(dataRoot, item.key);
+    return tools.startOnce(mark, () => {
+      free(item.key);
+      if (tools.liveRun(mark, item.root)) throw new HttpError(409, 'An analysis of this project is already running.');
+      const run = runs.start(item.key, kind, args, total, model, { GCONTEXT_BACKGROUND: '1' });
+      try { tools.markHealthRun(mark, runs.pid(item.key), calls, total); }
+      catch (error) { runs.stop(item.key); throw error; }
+      return run;
+    });
+  }
+  const evidenceOptions = item => {
+    const { dir, root } = storage(item);
+    const settings = readJson(path.join(dir, 'settings.json'), null);
+    return { root, home, claudeSettingsHome: settings?.claudeSettingsHome || claudeSettingsHome,
+      oldPaths: settings?.oldPaths ?? [], report: readJson(path.join(dir, 'report.json'), null) };
+  };
+  const bench = (item, ...args) => runs.json(['bench', item.root, ...args]);
+  function generationId(value, label) {
+    if (typeof value !== 'string' || !/^[a-zA-Z0-9._-]{1,100}$/.test(value)) throw new HttpError(400, 'Choose ' + label + '.');
+    return value;
+  }
+  const draftView = batch => batch && {
+    id: batch.id, versionId: batch.versionId, revision: batch.revision, reportKey: batch.reportKey,
+    stale: batch.stale, candidates: batch.candidates, setProblems: batch.setProblems
+  };
   function begin(item, kind, details) {
     free(item.key);
     const job = { id: randomUUID(), kind, status: 'running', stage: 'preparing', startedAt: new Date().toISOString(),
@@ -239,14 +344,109 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
     return { intentId: found.id, intentLabel: found.label };
   }
 
+  function selectedIntents(item, intentIds) {
+    if (!Array.isArray(intentIds) || !intentIds.length) throw new HttpError(400, 'Choose at least one intent.');
+    const selected = new Set(intentIds);
+    const intents = intentsFor(item).filter(intent => selected.has(intent.id));
+    if (intents.length !== selected.size) throw new HttpError(400, 'An intent has changed. Choose intents from the current report.');
+    return intents;
+  }
+
+  function previewPairs(options, saved, pairs) {
+    const byVersion = new Map();
+    const questions = new Map(saved.questions.map(question => [question.id, question]));
+    for (const pair of pairs) {
+      const versionId = pair?.versionId;
+      const question = questions.get(pair?.questionId);
+      if (!question || !saved.versions.some(v => v.id === versionId))
+        throw new HttpError(400, 'Choose saved versions and questions to inspect.');
+      const batch = byVersion.get(versionId) ?? [];
+      batch.push(question);
+      byVersion.set(versionId, batch);
+    }
+    return { steps: [...byVersion].flatMap(([versionId, batch]) => {
+      const snapshot = readSnapshot({ ...options, versionId });
+      const versionName = saved.versions.find(v => v.id === versionId).name;
+      return [
+        ...previewBenchmarkAnswers({ snapshot, questions: batch.filter(q => q.grading !== 'find') }),
+        ...previewBenchmarkFinds({ snapshot, questions: batch.filter(q => q.grading === 'find') })
+      ].map(step => byVersion.size > 1 ? { ...step, label: versionName + ': ' + step.label } : step);
+    }) };
+  }
+
+  async function inspectRequests(item, { operation, versionId, runId, intentIds, pairs, finding, fingerprint }) {
+    if (!['analysis', 'benchmark', 'intents', 'generate', 'fix'].includes(operation)) throw new HttpError(400, 'Choose an action to inspect.');
+    if ([versionId, runId, finding, fingerprint].some(value => value != null && typeof value !== 'string') ||
+      [intentIds, pairs].some(value => value != null && !Array.isArray(value)))
+      throw new HttpError(400, 'Choose a saved version or run to inspect.');
+    if (operation === 'generate') {
+      try {
+        return await bench(item, '--inspect-requests', '--operation', operation,
+          ...(versionId ? ['--version=' + versionId] : []), ...(runId ? ['--run-id=' + runId] : []));
+      } catch (error) {
+        throw new HttpError(400, error.message);
+      }
+    }
+    const options = storage(item);
+    const projectWide = operation === 'analysis' || operation === 'fix';
+    const saved = projectWide || (runId && versionId) ? null : mapState({ dir: options.dir });
+    const historyVersion = projectWide ? undefined : versionId || pairs?.[0]?.versionId || saved?.versions.at(-1)?.id;
+    const history = bad(() => inspectRequestHistory({ ...options, operation, runId, versionId: historyVersion }));
+    const result = { operation, projectRoot: item.root, ...(historyVersion && { versionId: historyVersion }), ...history };
+    if (runId) return { ...result, preview: { steps: [] } };
+    if (operation === 'analysis') {
+      const analysis = await runs.json(['bench', item.root, '--inspect-requests', '--operation', 'analysis']);
+      return { ...result, preview: analysis.preview };
+    }
+    const preview = await prepareRequestPreview(history.runs, () => {
+      if (operation === 'fix') {
+        const report = finding != null ? readJson(path.join(options.dir, 'report.json'), null) : null;
+        return report?.fixes?.list?.length ? previewFix(report, { finding, fingerprint })
+          : { steps: [], note: 'Open a finding to preview its edit request.' };
+      }
+      if (operation === 'intents') return historyVersion && intentIds?.length ? previewIntentQuestions({
+        snapshot: readSnapshot({ ...options, versionId: historyVersion }), intents: selectedIntents(item, intentIds),
+        existingQuestions: saved.questions
+      }) : { steps: [], note: 'Choose intents to preview their requests.' };
+      return pairs?.length ? previewPairs(options, saved, pairs)
+        : { steps: [], note: 'Choose benchmark checks to preview their requests.' };
+    });
+    return { ...result, preview };
+  }
+
   // ---------- the API ----------
 
+  const workspaceTicket = (purpose, key, parent) => dashboardProof(token, JSON.stringify([purpose, key, parent]));
+  function workspaceScope(params, purpose, projectKey) {
+    const key = params.get('project'), parent = workspaceOrigin(params.get('parent'));
+    if (!key || !parent || (projectKey && projectKey !== key) ||
+      params.get('ticket') !== workspaceTicket(purpose, key, parent)) throw new HttpError(403, 'Open this project from gcontext.');
+    return { key, parent };
+  }
   const api = {
     'GET /activity': () => ({ activities: Object.fromEntries(latest) }),
-    'GET /projects/:key': item => withRun(item),
+    'GET /projects/:key': async item => {
+      const tools = await analysisTools(item);
+      return { ...withRun(item), autoAnalysis: tools ? tools.autoOf(item.key) : null };
+    },
+    'GET /projects/:key/evidence': item => projectEvidence(evidenceOptions(item)),
+    'POST /projects/:key/session-reads': (item, { id }) => {
+      const session = projectSessionReads(evidenceOptions(item).report, id);
+      if (!session) throw new HttpError(404, 'The report has no reads for this session.');
+      return session;
+    },
+    'POST /projects/:key/session-link': async (item, { id, readId }) => {
+      try { return await projectSessionLink({ ...evidenceOptions(item), id, readId }); }
+      catch (error) { throw new HttpError(400, error.message); }
+    },
+    'POST /projects/:key/inspect-requests': inspectRequests,
     'GET /projects/:key/map-versions': item => versionState(item),
+    'GET /projects/:key/working-version': async item => ({ working: await mapWorker('working-version', storage(item)) }),
+    'POST /projects/:key/version-score': async (item, { versionId, revision }) => ({
+      score: await mapWorker('version-score', { ...storage(item), versionId, revision })
+    }),
     'POST /projects/:key/map-versions': async (item, body) =>
-      versionState(item, await localMapJob(item, 'capture', { ...storage(item), name: body.name })),
+      versionState(item, await localMapJob(item, 'capture', { ...storage(item), name: body.name, matchWorking: body.matchWorking === true })),
     'PUT /projects/:key/map-versions': async (item, body) =>
       versionState(item, await localMapJob(item, 'update', { ...storage(item), versionId: body.versionId })),
     'POST /projects/:key/map-investigate': (item, body) =>
@@ -304,13 +504,71 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       free(item.key);
       return versionState(item, bad(() => removeQuestion({ ...storage(item), questionId: body.questionId })));
     },
+    'POST /projects/:key/map-questions/project-generation/estimate': async (item, body) => {
+      const versionId = generationId(body.versionId, 'a saved version');
+      const estimate = await bench(item, '--generate-estimate', '--version=' + versionId);
+      return { available: estimate.available, reason: estimate.reason, versionId: estimate.versionId,
+        revision: estimate.revision, reportKey: estimate.reportKey, batch: draftView(estimate.batch),
+        recentBatchId: estimate.recentBatchId };
+    },
+    'POST /projects/:key/map-questions/project-generation/batch': async (item, body) => {
+      const batchId = generationId(body.batchId, 'a draft');
+      try {
+        const { batch } = await bench(item, '--generated', '--batch=' + batchId);
+        return { batch: draftView(batch) };
+      } catch (error) {
+        throw new HttpError(400, error.message);
+      }
+    },
+    'POST /projects/:key/map-questions/project-generation/start': async (item, body) => {
+      if (body.confirmed !== true) throw new HttpError(400, 'Confirm question generation before starting.');
+      const versionId = generationId(body.versionId, 'a saved version');
+      const revision = generationId(body.revision, 'the saved version revision');
+      const reportKey = generationId(body.reportKey, 'the current report');
+      const job = begin(item, 'project-generate', { versionId, versionName: versionNames.get(item.key)?.get(versionId) ?? null });
+      const operation = runs.json(['bench', item.root, '--generate', '--version=' + versionId,
+        '--revision=' + revision, '--report-key=' + reportKey, '--yes'], { onModel: active => modelActivity(job, active) });
+      workers.add(operation);
+      try {
+        change(job, { stage: 'processing' });
+        const { batch } = await operation;
+        finish(job, 'done');
+        return { batch: draftView(batch) };
+      } catch (error) {
+        finish(job, 'failed', error.message);
+        throw new HttpError(409, error.message);
+      } finally {
+        workers.delete(operation);
+      }
+    },
+    'POST /projects/:key/map-questions/project-generation/save': async (item, body) => {
+      const batchId = generationId(body.batchId, 'a draft');
+      const versionId = generationId(body.versionId, 'a saved version');
+      const revision = generationId(body.revision, 'the saved version revision');
+      const reportKey = generationId(body.reportKey, 'the current report');
+      if (!Array.isArray(body.candidateIds) || !body.candidateIds.length || body.candidateIds.length > 1000)
+        throw new HttpError(400, 'Choose at least one question from the draft.');
+      const candidates = body.candidateIds.map(id => '--candidate=' + generationId(id, 'a question from the draft'));
+      const job = begin(item, 'project-generate-save', { versionId });
+      const operation = bench(item, '--save-generated', '--batch=' + batchId, '--version=' + versionId,
+        '--revision=' + revision, '--report-key=' + reportKey, ...candidates);
+      workers.add(operation);
+      try {
+        const { batch, imported } = await operation;
+        const state = versionState(item);
+        finish(job, 'done');
+        return { ...state, activity: job, batch: draftView(batch), imported };
+      } catch (error) {
+        finish(job, 'failed', error.message);
+        throw new HttpError(409, error.message);
+      } finally {
+        workers.delete(operation);
+      }
+    },
     'POST /projects/:key/map-questions/generate': async (item, body) => {
       free(item.key);
       const { versionId, intentIds } = body;
-      if (!Array.isArray(intentIds) || !intentIds.length) throw new HttpError(400, 'Choose at least one intent.');
-      const selected = new Set(intentIds);
-      const intents = intentsFor(item).filter(intent => selected.has(intent.id));
-      if (intents.length !== selected.size) throw new HttpError(400, 'An intent has changed. Choose intents from the current report.');
+      const intents = selectedIntents(item, intentIds);
       const options = storage(item);
       const snapshot = bad(() => readSnapshot({ ...options, versionId }));
       const savedMaps = mapState(options);
@@ -321,10 +579,10 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       benchmarks.set(item.key, { controller, job, pair: { kind: 'generate', versionId } });
       let saved;
       try {
-        const questions = await generateBenchmarkQuestions({
+        const questions = await withRequestHistory({ ...options, versionId, revision: snapshot.revision, operation: 'intents' }, () => generateBenchmarkQuestions({
           snapshot, intents, existingQuestions, model: item.settings.intentsModel, signal: controller.signal,
           onProgress: done => change(job, { done }), onModel: active => modelActivity(job, active)
-        });
+        }));
         controller.signal.throwIfAborted();
         change(job, { stage: 'saving' });
         saved = bad(() => addQuestions({ ...options, questions, versionId, revision: snapshot.revision }));
@@ -354,7 +612,8 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       benchmarks.set(item.key, { controller, pair, job });
       try {
         const run = question.grading === 'find' ? runFind : runBenchmark;
-        const measured = await run({ snapshot, question, model: 'sonnet', signal: controller.signal, onModel: active => modelActivity(job, active) });
+        const measured = await withRequestHistory({ ...storage(item), versionId, revision: snapshot.revision, operation: 'benchmark' },
+          () => run({ snapshot, question, model: 'sonnet', signal: controller.signal, onModel: active => modelActivity(job, active) }));
         const result = { ...measured, ...pair, measuredAt: new Date().toISOString() };
         // A failed retry should leave the last completed measurement available.
         if (result.status !== 'error' || !previous || previous.status === 'error') {
@@ -384,7 +643,8 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       const snapshot = bad(() => readSnapshot({ ...storage(item), versionId }));
       const job = begin(item, 'regrade', { versionId, questionId, question: question.question, model: 'sonnet', unit: 'calls', canStop: false });
       try {
-        const result = await regradeFind({ question, result: previous, snapshot, onModel: active => modelActivity(job, active) });
+        const result = await withRequestHistory({ ...storage(item), versionId, revision: snapshot.revision, operation: 'benchmark' },
+          () => regradeFind({ question, result: previous, snapshot, onModel: active => modelActivity(job, active) }));
         bad(() => recordResult({ ...storage(item), result, revision: snapshot.revision, questionRevision: question.revision }));
         finish(job, 'done', null);
         return result;
@@ -401,24 +661,57 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       picking = true;
       try { return { path: await pick() }; } finally { picking = false; }
     },
-    'POST /projects': (_, body) => {
+    'POST /projects/register': (_, body) => {
+      const { root, claudeSettingsHome: requestedHome, parent } = body;
+      if (parent !== undefined && !workspaceOrigin(parent)) throw new HttpError(400, 'Choose a local workspace origin.');
+      const why = refuse({ root, dataRoot });
+      if (why) throw new HttpError(400, why);
+      if (path.basename(root).startsWith('.') || /[\\\0]/.test(path.basename(root)) || path.resolve(root) !== root) {
+        throw new HttpError(400, 'Choose the absolute folder of one project.');
+      }
+      const realWhy = refuse({ root: realpathSync(root), dataRoot: realpathSync(dataRoot) });
+      if (realWhy) throw new HttpError(400, realWhy);
+      if (requestedHome != null && (typeof requestedHome !== 'string' || !path.isAbsolute(requestedHome) || requestedHome.includes('\0'))) {
+        throw new HttpError(400, 'The Claude settings folder must be an absolute path.');
+      }
+      const key = projectKey(root), file = path.join(dataRoot, key, 'settings.json');
+      if (!existsSync(file)) {
+        newProject({ dataRoot, root, customHome: requestedHome ?? customHome });
+        notify();
+      } else if (readJson(file, null)?.root !== root) {
+        throw new HttpError(409, 'This project folder conflicts with saved settings.');
+      }
+      return { key, ...(parent && { ticket: workspaceTicket('page', key, parent) }) };
+    },
+    'POST /projects': async (_, body) => {
       const root = typeof body.root === 'string' && path.isAbsolute(body.root) ? path.resolve(body.root) : body.root;
       const why = refuse({ root, dataRoot });
       if (why) throw new HttpError(400, why);
       if (existsSync(path.join(dataRoot, projectKey(root), 'settings.json'))) throw new HttpError(409, 'This project is in the list already.');
       const key = newProject({ dataRoot, root, customHome });
-      runs.start(key, 'refresh', [root, '--no-calls']);
+      await startReport({ key, root });
       return { key };
     },
     'GET /projects/:key/estimate': async item => runs.json([item.root, '--estimate']),
-    'POST /projects/:key/run': (item, body) => {
-      free(item.key);
-      if (body.calls !== true) return { run: runs.start(item.key, 'refresh', [item.root, '--no-calls']) };
-      return { run: runs.start(item.key, 'analyse', [item.root, '--yes'], Number.isInteger(body.total) ? body.total : 0, item.settings.intentsModel) };
-    },
-    'POST /projects/:key/stop': (item, body) => {
+    'POST /projects/:key/run': async (item, body) => ({
+      run: await startReport(item, { calls: body.calls === true, total: Number.isInteger(body.total) ? body.total : 0 })
+    }),
+    'POST /projects/:key/stop': async (item, body) => {
       const job = latest.get(item.key);
       if (body.activityId != null && body.activityId !== job?.id) throw new HttpError(409, 'This activity has changed. Refresh its status.');
+      if (job && background.get(item.key) === job) {
+        const tools = await companion();
+        if (!tools) throw new HttpError(409, 'The gcontext session hook is unavailable.');
+        const mark = tools.healthMark(dataRoot, item.key);
+        await tools.startOnce(mark, () => {
+          const current = backgroundAt(tools, mark, item.root);
+          if (current?.id !== job.id) throw new HttpError(409, 'This activity has changed. Refresh its status.');
+          try { process.kill(-current.pid, 'SIGTERM'); }
+          catch (error) { if (error.code !== 'ESRCH') throw error; }
+          change(job, { status: 'stopping', canStop: false });
+        });
+        return {};
+      }
       const active = benchmarks.get(item.key);
       if (active) {
         change(active.job, { status: 'stopping', canStop: false });
@@ -428,6 +721,13 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       if (job?.status === 'running' && !job.canStop) throw new HttpError(409, 'This local map operation is finishing.');
       if (!runs.stop(item.key)) throw new HttpError(409, 'This project has no run.');
       return {};
+    },
+    'PUT /projects/:key/automatic-analysis': async (item, body) => {
+      if (typeof body.on !== 'boolean') throw new HttpError(400, 'Choose whether to analyze sessions automatically.');
+      const tools = await analysisTools(item);
+      if (!tools) throw new HttpError(409, 'The gcontext session hook is unavailable.');
+      await tools.setAuto(item.key, { on: body.on });
+      return tools.autoOf(item.key);
     },
     'PUT /projects/:key/settings': (item, body) => {
       free(item.key);
@@ -472,14 +772,24 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
   };
 
   async function handleApi(request, response, pathname) {
-    if (request.headers['x-context-health-token'] !== token) throw new HttpError(403, 'Open the page again.');
+
     const parts = pathname.slice('/api'.length).split('/');
-    const key = parts[1] === 'projects' && parts[2] ? decodeURIComponent(parts[2]) : null;
+    const key = parts[1] === 'projects' && parts[2] && pathname !== '/api/projects/register' ? decodeURIComponent(parts[2]) : null;
+    const supplied = request.headers['x-context-health-token'];
+    let scope;
+    if (supplied !== token) {
+      const parent = workspaceOrigin(request.headers['x-context-health-parent']);
+      scope = request.headers['x-context-health-project'];
+      if (typeof scope !== 'string' || !parent || supplied !== workspaceTicket('api', scope, parent) ||
+        (key !== scope && pathname !== '/api/activity')) throw new HttpError(403, 'Open the page again.');
+    }
     if (key) parts[2] = ':key';
     const route = api[`${request.method} ${parts.join('/')}`];
     if (!route) throw new HttpError(404, 'Not found.');
     const item = key ? project(key) : null;
-    const answer = await route(item, request.method === 'GET' ? {} : await readBody(request));
+    const answer = scope && pathname === '/api/activity' && request.method === 'GET'
+      ? { activities: latest.has(scope) ? { [scope]: latest.get(scope) } : {} }
+      : await route(item, request.method === 'GET' ? {} : await readBody(request));
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     response.end(JSON.stringify(answer));
   }
@@ -491,11 +801,32 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
     response.end(text);
   };
 
-  function reportPage(response, html, view, embed) {
+  // A saved report keeps the styles of the day it was written, with a look number in a meta (LOOK in render.mjs).
+  // A report with an older or no number gets the current styles and fonts. When it has the markup of the current
+  // renderer (EXPLORER_MARKER), its own style blocks in the head are removed, so no old rule survives. An older
+  // markup keeps its styles and gets the current ones after them. A report of the same or a newer look stays as it is.
+  function currentLook(html) {
+    if (Number(html.match(LOOK_META)?.[1] ?? 0) >= LOOK) return html;
+    const end = html.indexOf('</head>');
+    if (end === -1) return html;
+    const head = html.includes(EXPLORER_MARKER) ? html.slice(0, end).replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '') : html.slice(0, end);
+    return head + '<style id="current-look">' + fontFaces() + readFileSync(new URL('../page/page.css', import.meta.url), 'utf8') +
+      '</style>\n' + html.slice(end);
+  }
+  function reportPage(response, html, view, embed, parent, scoped) {
     const explorer = view === 'explorer' && html.includes('<div class="grid">') ? EXPLORER : '';
-    const page = embed ? html.replace('</head>', () => EMBED + explorer + '\n</head>') : html;
+    let page = currentLook(html).replace('</head>', () => (embed ? EMBED + explorer : '') + '\n</head>');
+    if (parent && scoped) {
+      if (page.includes(EXPLORER_MARKER)) {
+        const script = readFileSync(new URL('../page/page.js', import.meta.url), 'utf8');
+        page = page.replace(/(<script type="application\/json" id="page-data">[^]*?<\/script>\s*<script>)[^]*?(<\/script>)/,
+          (_, opening, closing) => opening + '\n' + script + closing);
+      } else {
+        page = page.replace(/(<body\b[^>]*>)/i, '$1<p role="status">This report has no map that can open the requested scope.</p>');
+      }
+    }
     return reply(response, 'text/html', page, {
-      'content-security-policy': "sandbox allow-scripts; frame-ancestors 'self'",
+      'content-security-policy': `sandbox allow-scripts; frame-ancestors 'self'${parent ? ' ' + parent : ''}`,
       'referrer-policy': 'no-referrer'
     });
   }
@@ -504,6 +835,11 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
     const host = request.headers.host || '';
     if (!hosts.has(host)) throw new HttpError(403, 'Wrong host.');
     const { pathname, searchParams } = new URL(request.url, `http://${host}`);
+    if (request.method === 'GET' && pathname === '/api/dashboard-identity') {
+      const challenge = searchParams.get('challenge');
+      if (!/^[a-f0-9]{48}$/.test(challenge ?? '')) throw new HttpError(400, 'Invalid dashboard challenge.');
+      return reply(response, 'text/plain', dashboardProof(token, challenge));
+    }
     if (pathname === '/api/events') {
       // EventSource cannot send the token. The events only say that a run changed, and another site cannot read them.
       response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
@@ -514,25 +850,48 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
     }
     if (pathname.startsWith('/api/')) return handleApi(request, response, pathname);
     if (request.method !== 'GET') throw new HttpError(404, 'Not found.');
+    if (pathname === '/workspace') {
+      const { key, parent } = workspaceScope(searchParams, 'page');
+      project(key);
+      const page = readFileSync(new URL('index.html', PAGE), 'utf8').replace('{{token}}', workspaceTicket('api', key, parent))
+        .replace('</head>', () => '<meta name="workspace-report" content="' + workspaceTicket('report', key, parent) + '"></head>');
+      return reply(response, 'text/html', page, {
+        'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src data:; frame-ancestors ${parent}`,
+        'referrer-policy': 'no-referrer'
+      });
+    }
     if (pathname === '/') {
       const page = readFileSync(new URL('index.html', PAGE), 'utf8').replace('{{token}}', token);
-      return reply(response, 'text/html', page, { 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'" });
+      return reply(response, 'text/html', page, { 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src data:; frame-ancestors 'none'" });
+    }
+    if (pathname === '/fonts.css') {
+      // About 70 KB of fonts. The browser keeps them and asks again with the tag: the answer is an empty 304
+      // until the font files change.
+      const tag = '"' + createHash('sha256').update(fontFaces()).digest('hex').slice(0, 32) + '"';
+      const headers = { 'cache-control': 'no-cache', etag: tag };
+      if (request.headers['if-none-match'] === tag) {
+        response.writeHead(304, headers);
+        return response.end();
+      }
+      return reply(response, 'text/css', fontFaces(), headers);
     }
     if (ASSETS[pathname]) return reply(response, ASSETS[pathname], readFileSync(new URL(pathname.slice(1), PAGE), 'utf8'));
     const versionReport = pathname.match(/^\/p\/([^/]+)\/maps\/([^/]+)\/report\.html$/);
     if (versionReport) {
+      const key = decodeURIComponent(versionReport[1]);
+      const parent = searchParams.has('ticket') ? workspaceScope(searchParams, 'report', key).parent : null;
       try {
-        const item = project(decodeURIComponent(versionReport[1]));
+        const item = project(key);
         const html = await savedReport(item, decodeURIComponent(versionReport[2]), searchParams.get('revision'));
         const view = searchParams.get('view');
-        return reportPage(response, html, view, view === 'explorer' || view === 'full');
+        return reportPage(response, html, view, view === 'explorer' || view === 'full', parent, searchParams.has('file') || searchParams.has('session'));
       } catch (error) {
         const status = error.status || 500;
         const title = status === 404 ? 'Saved version unavailable' : status === 409 ? 'This version has changed' : 'Could not load the saved report';
         const detail = String(error.message).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         return reply(response, 'text/html', '<!doctype html><html lang="en"><meta charset="utf-8"><title>' + title +
           '</title><main><h2>' + title + '</h2><p>' + detail + '</p></main></html>', {
-          'content-security-policy': "default-src 'none'; sandbox; frame-ancestors 'self'",
+          'content-security-policy': `default-src 'none'; sandbox; frame-ancestors 'self'${parent ? ' ' + parent : ''}`,
           'referrer-policy': 'no-referrer'
         }, status);
       }
@@ -540,18 +899,22 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
     const saved = pathname.match(/^\/p\/([^/]+)\/maps\/([^/]+)$/);
     if (saved) {
       const item = project(decodeURIComponent(saved[1]));
+      const scope = searchParams.has('ticket') ? workspaceScope(searchParams, 'report', item.key) : null;
       const versionId = decodeURIComponent(saved[2]);
       const version = mapState({ dir: storage(item).dir }).versions.find(v => v.id === versionId);
       if (!version) throw new HttpError(404, 'This map version could not be found.');
       const snapshot = readSnapshot({ ...storage(item), versionId });
-      return reply(response, 'text/html', savedMapPage({ item, version, snapshot, searchParams }), {
-        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+      return reply(response, 'text/html', savedMapPage({ item, version, snapshot, searchParams, embedded: Boolean(scope) }), {
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; font-src data:; form-action 'self'; " +
+          (scope ? "script-src 'unsafe-inline'; frame-ancestors 'self' " + scope.parent : "frame-ancestors 'none'"),
         'referrer-policy': 'no-referrer'
       });
     }
     const match = pathname.match(/^\/p\/([^/]+)\/report\.html$/);
     if (match) {
-      const item = project(decodeURIComponent(match[1]));
+      const key = decodeURIComponent(match[1]);
+      const parent = searchParams.has('ticket') ? workspaceScope(searchParams, 'report', key).parent : null;
+      const item = project(key);
       const file = path.join(dataRoot, item.key, 'report.html');
       if (!existsSync(file)) throw new HttpError(404, 'No report yet.');
       // The report holds text of sessions. In the sandbox it cannot read the token or call the API.
@@ -576,17 +939,13 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
               const trend = html.match(/<p class="state trend" id="trend"[^>]*>[\s\S]*?<\/p>/)?.[0];
               html = render(model);
               if (trend) html = html.replace('<div class="grid">', () => trend + '<div class="grid">');
-            } catch { /* Preserve interactive controls from reports whose data format predates this reader. */ }
-          }
-          if (!html.includes(EXPLORER_MARKER)) {
-            const styles = readFileSync(new URL('../page/page.css', import.meta.url), 'utf8');
-            html = html.replace('</head>', () => '<style>' + styles + '</style></head>');
+            } catch { /* Preserve interactive controls from reports whose data format predates this reader. The current look comes in reportPage. */ }
           }
         }
         recentReport = { stamp, html };
       }
       const view = searchParams.get('view');
-      return reportPage(response, html, view, view !== 'standalone');
+      return reportPage(response, html, view, view !== 'standalone', parent, searchParams.has('file') || searchParams.has('session'));
     }
     throw new HttpError(404, 'Not found.');
   }
@@ -603,7 +962,6 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
   // ---------- start and stop ----------
 
   const first = port == null ? DEFAULT_PORT : Number(port);
-  if (!Number.isInteger(first) || first < 0 || first > 65535) { console.error(`--port needs a port number: ${port}`); process.exit(1); }
   // With no --port, a used port is not an error: the next free port is taken.
   const listen = at => new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -611,15 +969,17 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
   });
   for (let k = 0; ; k += 1) {
     try { await listen(first + k); break; } catch (error) {
-      if (error.code !== 'EADDRINUSE' || port != null || k === 20) { console.error(`The dashboard did not start: ${error.message}`); process.exit(1); }
+      if (error.code !== 'EADDRINUSE' || port != null || k === 20) throw new Error(`The dashboard did not start: ${error.message}`);
     }
   }
   const { port: used } = server.address();
   hosts = new Set([`127.0.0.1:${used}`, `localhost:${used}`]);
-  const address = `http://127.0.0.1:${used}`;
-  console.log(`context-health: ${address} (Ctrl-C stops it)`);
+  const checkBackground = () => syncBackground().catch(error => console.error('Could not read gcontext analysis activity:', error.message));
+  const backgroundTimer = setInterval(checkBackground, 1000).unref();
+  checkBackground();
 
   const stop = async () => {
+    clearInterval(backgroundTimer);
     server.close();
     for (const response of listeners) response.end();
     for (const { controller } of benchmarks.values()) controller.abort();
@@ -629,5 +989,5 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
-  if (open) spawnSync(process.platform === 'darwin' ? 'open' : 'xdg-open', [address], { stdio: 'ignore' });
+  return { port: used, token };
 }

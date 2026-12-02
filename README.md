@@ -61,16 +61,17 @@ Each run with a new result adds one line to `<out>/history.json`.
 context-health ui
 ```
 
-Open a project at `http://127.0.0.1:4747` to see its context score, saved versions, shared benchmarks and current map.
+Choose a project to see its context score, saved versions, shared benchmarks and current map. Use `context-health ui /path/to/project` to open a project directly. The local gcontext viewer shows the same Dashboard inside its project navigation. Use its **Context map** tab for the map and **View in session** on a finding to open the matching read or message. Both commands reuse the running dashboard for the selected data folder. Opening a project for the first time saves its settings, and you can choose when to read its sessions.
 
 Choose a **Map version** to see its context files grouped by folder. **Opened files** shows files the agent read. **Explored folders** shows folders it listed or searched directly. Use either filter or both across the version's recorded sessions, or select one session to narrow the view. Select a file to inspect its lookup path and references. **View full report** opens the score details, findings, sessions and intents for that same version. Changing versions updates both views. Saved reports use the files and session evidence captured for that version, so you can revisit them after editing the project folder or refreshing its report.
 
 - **Add project** lets you pick a folder that has Claude Code sessions or browse local folders. The first report reads files locally.
-- **Update project report** offers a local refresh of the project folder or an AI analysis of session evidence. The AI option shows the model, the minimum number of calls and what Claude will read before you start it.
-- The **activity button** at the top stays visible across projects. It shows when an AI call is actually running, when work is local and when the connection is lost. Open it to see the task, model, map or question, available progress, and whether you can stop it.
+- **Update project report** offers a local refresh of the project folder or an analysis of what agents needed and where they struggled.
+- The **activity button** at the top stays visible across projects. Open it to see the task, map or question, available progress, and whether you can stop it.
+- **Inspect requests** shows the prompt, exact input, and where the request runs when available. Open it beside analysis, benchmark checks, question generation, or draft edits. Review recorded requests from **Activity**, **Update project report**, or **Shared benchmarks**. Opening it does not start the action.
 - **Refactor context** lets you reorganize the project's guidance with your own agent and review the edited files before saving a new version.
 - **Review struggles** opens the evidence for the selected version. You can request proposed edits and save the ones you choose as a new version.
-- **Project settings** lets you change the model, session limit, previous folders, and which personal instructions or skills to exclude from the score. A paid analysis can still send text from these files to Claude.
+- **Project settings** lets you change the model, session limit, previous folders, and which personal instructions or skills to exclude from the score. A paid analysis can still send text from these files to Claude. For projects connected to gcontext, you can turn on AI analysis when a Claude Code session ends. The dashboard shows an analysis started by the hook in **Activity**.
 
 The server listens on `127.0.0.1` only, checks the Host, and needs the token of its page for each request. `--port <n>` sets the port. `--no-open` does not open the page.
 
@@ -78,7 +79,7 @@ The server listens on `127.0.0.1` only, checks the Host, and needs the token of 
 
 1. Open your project. The map, sessions and intents show where agents looked for information. If this is your first comparison, save the current context files as a named version.
    A saved map version with no recorded sessions shows **0/100** for context health. Running benchmark questions updates the benchmark results separately.
-2. Under **Shared benchmarks**, add a question and its expected answer, or choose **Generate from intents** and select the work you want to test. **Copy prompt** gives you the project intents and existing questions to discuss with your own agent.
+2. Under **Shared benchmarks**, add a question and its expected answer, choose **Generate from intents** to select the work you want to test, or choose **Generate from project**. The project generator reads the saved context files and a summary of your tasks and corrections from analyzed sessions. Select **Start** when you are ready, then review the checked quotes and save the questions you want to use. **Copy prompt** gives you the project intents and existing questions to discuss with your own agent.
 3. Run the questions on the starting version. Open a verdict to see the answer and the file the agent cited.
 4. Select your starting version and choose **Refactor context** beside its score. If the project folder already differs from that version, review those files before continuing. Use **Copy refactor prompt** and paste it into your agent at the project root. The agent shows its plan: the few short guides it would write, the text it would move into them and why. Ask for changes or approve the plan in that chat. After approval, the agent writes the guides, gives each one a line in the entry files without making them longer, and lists the facts that no file holds. Benchmark questions and expected answers stay in Context Health.
 5. Come back to **Review file changes** when the agent finishes. You can close and reopen the dashboard in between. Open a file to see what changed in it. Once the changes are ready, give the new version a name and choose **Save new version**.
@@ -87,6 +88,28 @@ The server listens on `127.0.0.1` only, checks the Host, and needs the token of 
 Questions belong to the project. Each version keeps its own results. A correct answer must contain the expected phrase and quote text the agent read in its cited file. Time includes waiting for Claude. Editing a question clears its previous results. Updating a version from changed project files clears the results for that version.
 
 Saving versions and reviewing proposed links run locally. Generating questions sends the selected intents and excerpts of saved project guides to the configured Claude model. Running a benchmark sends the question and excerpts from the selected version to Claude Sonnet. A benchmark can use up to seven calls per question per version. Completed results stay saved until you choose to run them again or their inputs change.
+
+### Benchmarks from another tool
+
+`context-health bench <folder> ...` gives the saved versions and the shared questions of a project as JSON, for another tool such as the gcontext viewer. It uses the same saved data as the dashboard and never opens a page. Each call prints one JSON object. On an error it prints `{"error": "..."}` and exits with 1.
+
+- `--state` returns `{ versions, current, working, questions }`. It is free and writes nothing. `current` is the newest saved version. `working` is the saved version with the fewest added, edited or removed context file paths compared with the project files. Ties go to the newest version. Both fields use `{ versionId, name, filesChanged, changed: { added, edited, removed } }` and are null before the first save.
+- `--save-version "<name>"` saves the project context files as a child of `working` and returns `{ version }`. If the files match any saved version, the command refuses to save a duplicate.
+- `--add-question --question "<q>" --expected "<e>"` adds a question.
+- `--estimate --version <id>` counts the questions with no result on that version and the least model calls to run them.
+- `--run --version <id> --yes` runs only those questions, with Claude Sonnet on your account. Without `--yes` it refuses. It prints `started` with the process ID and PID file, one line per question, and a final `done` line. When there is no work, it prints only `done`. One CLI run can work on a project at a time. While it runs, its process ID is in `map-versions/bench-run.json` in the data folder of the project.
+- `--generate-estimate --version <id>` checks whether the working version and its project report are ready for **Generate from project**. It returns the saved revision, report key and any completed batch for those inputs.
+- `--generate --version <id> --revision <rev> --report-key <key> --yes` asks Claude Opus to read the saved guides and use the recorded session evidence to propose questions. It uses one agent pass, plus one repair pass if the set checks find problems. Each pass has a $15 configured budget and can make multiple model requests. Generation saves a draft for review. Asking for the same completed draft makes no model calls.
+- `--generated --batch <id>` opens a saved draft for review. `--save-generated --batch <id> --version <id> --revision <rev> --candidate <id>` adds the selected questions to the shared library, skipping duplicates. Repeat `--candidate` to select more than one. Both commands are free.
+- `--inspect-requests --operation <generate|benchmark|analysis> [--version <id>] [--run-id <id>]` previews requests and lists recorded runs. Pass a run ID to see the exact system prompt, sent input, working directory and available tools for each recorded request. This command makes no model requests. Only new runs with request history appear here.
+
+Request history is saved locally in the project data folder and is readable only by the owner. It can contain project excerpts and session messages because those may be part of the actual input. The history does not save process environment variables or provider responses.
+
+The standalone dashboard also lets you inspect session analysis, benchmark checks, questions from selected intents, and draft edits for a finding. Open the inspector from the action to preview its requests, or from Activity to inspect what a previous run sent.
+
+Each version's `results` has `total`, `answered`, `found`, `missed`, `waiting` and `notRun` counts. `answered` includes questions waiting for a verdict. Each question's `results` is keyed by version ID and gives `{ verdict, answer, citedFile, seconds }`. A failed attempt or a result from older files counts as `not-run` and can be retried.
+
+`node --test test/e2e-bench.test.mjs` checks the command with a fixture in place of Claude and saves the command transcripts to `out/e2e-bench/transcript.json` and `out/e2e-bench/generation.json`.
 
 ### Verify the dashboard
 
@@ -107,7 +130,14 @@ Run `npm ci` and then `npm test` from the repository. The dashboard tests start 
 - `--intents-model <name>`: the model for the calls. Default: `sonnet`.
 - `--claude-settings-home <dir>`: the folder to read instead of `~/.claude` (your global CLAUDE.md, `settings.json`, skills, commands, agents, and in `projects/` the sessions and the auto memory of the project). You need it only for the demo and the test.
 - `--out <dir>`: where to write the report, the saved options and the history. Default: `<data>/<project name>-<hash>/`. `<data>` is `out/` in a git checkout of this repo, else `~/.context-health/`. It must be outside the project.
-- `--cache <dir>`: where the model answers are kept. Default: `<data>/.cache/<project name>-<hash>/`. It must be outside the project.
+- `--cache <dir>`: where the model answers are kept. Default: `<data>/.cache/<project name>-<hash>/`. It must be outside the project. The folder also keeps the parsed sessions (`sessions/`) and the last answer of `--estimate` (`estimate.json`). See "Saved work".
+- `--estimate`: print one JSON line with the sessions that wait for an analysis and the model calls that a run with calls makes at least, for example `{"sessions": 4, "total": 10, "model": "sonnet", ...}`. It makes no call and writes no report. The dashboard of gcontext asks for it each time a project page opens.
+  The line also says which sessions those are, and why the others are left out:
+  - `ids`: the sessions that an analysis reads now, in the order it reads them (newest first). `sessions` is always the length of `ids`.
+  - `skipped`: the sessions that an analysis leaves out, newest first, each as `{"id": "...", "reason": "..."}`. The reasons: `one-message` (fewer than 2 messages from the person), `over-limit` (older than the newest sessions of the session limit), `too-long` (the model input is over its size limit), `not-a-person` (a session of a command, such as the analysis itself: each record has entrypoint `sdk-cli`), `no-message` (no message from the person at all), `fix-session` (a session of `context-health fix`). A session whose saved answer is used again is analysed already and is in neither list.
+  - `skippedTotal`: the full count of the left out sessions. `skipped` keeps at most the 30 newest, so when `skippedTotal` is bigger than the length of `skipped`, the list is cut.
+
+  For example: `{"sessions":2,"total":3,"model":"sonnet","limit":20,"ignore":["user","skills"],"ids":["3333...","2222..."],"skipped":[{"id":"6666...","reason":"no-message"},{"id":"5555...","reason":"not-a-person"}],"skippedTotal":2}`.
 - `--no-open`: do not open the page.
 - `--no-save`: do not read or write the saved options and the history. The tests use it, so that two runs give the same page.
 
@@ -119,9 +149,9 @@ Our code never writes into `~/.claude`. One exception comes from the `claude` bi
 
 ## The page
 
-One file, `report.html`, with no network. Light design, little text: the first view is simple, and the details come on a click.
+The standalone `report.html` includes the map, score and session evidence. It opens without a network connection.
 
-- **Score.** A confirmed result shows a score out of 100. With fewer than five analysed sessions or 20 needs (files or lasting rules required for a task), the headline shows early findings. If the historical check is inconclusive, it says “Score not proven.” Open **How this score is made** to see the provisional estimate and evidence.
+- **Score.** A confirmed result shows a score out of 100. With fewer than 20 needs (files or lasting rules required for a task), the headline shows early findings. If the historical check is inconclusive, it says “Score not proven.” Open **How this score is made** to see the provisional estimate and evidence.
 - **4 questions**, each with a short answer. A click on a question opens its list, and closes the others.
   - "Can the agent find what it needs?": the needed files with no route, and the rules that you typed and that no file with a route holds.
   - "Are the needed files close to the start?": the needed files with a route of 2 or more steps, or with only a folder link. Each has the file and the line to change.
@@ -177,8 +207,21 @@ A file from the first 5 points, or from `include`, is a named file. The tool tel
 - AGENTS.md, as Claude Code 2.1.277 or later reads it: only when no CLAUDE.md is in the project folder or above it. Then each `AGENTS.md` of the project folder and of the folders above it loads. The setting `instructionFiles` in `settings.json` of the settings home changes this (`claude-md-and-agents-md`, `claude-md`).
 - The auto memory index: the first 200 lines (or 25 KB) of `~/.claude/projects/<project folder>/memory/MEMORY.md`. The memory files that it links are 1 step away on the map.
 - The descriptions of the skills, commands and agents, and the MCP servers.
+- The start of a gcontext handbook, when the project has an active registration in gcontext. The tool finds the registration the way the hook does: the real path of the project folder, then up to the first folder with a `.git` entry, so a symbolic link or a subfolder of the project finds it too. The start hook of gcontext always reads `<project>/handbook/index.md` (a handbook folder named in the settings of gcontext does not count) and gives Claude Code its rules text, a blank line, and that page. The item is `handbook/index.md`, so the map starts there, and its tokens count the rules text too. The rules text comes from the gcontext package that the SessionStart hook in the settings of Claude Code runs (`src/local/start.md` in a checkout, `dist/src/local/start.md` in an installed package). With no such hook, or with `disableAllHooks` in a settings file, nothing loads and there is no item. When the page is also an instruction file (an `@` import), it loads twice, so its item also counts the text of the hook. The list of new captures that the hook adds in some sessions changes with each session, so it is not counted. See `src/gcontext.mjs`.
+  - In the sessions, the text that the hook really gave is in the record (a `hook_additional_context` record of SessionStart). The first one is a start source of the session, with its real tokens: a read that a link of the page gave comes from the start. The item counts only for a session that has that record. A session from before the registration, or in a worktree where the hook did not run, did not get it.
+  - In the proof (the old commits), the item is the page of that commit, and it counts only for a commit after the time of the registration (`since`).
 
 A file in a worktree (`.claude/worktrees/<name>/` or `.worktrees/<name>/`) is the same file as in the main folder: the tool maps each session path to the main path.
+
+## Saved work
+
+A real project can have 1 GB of session files. Reading and parsing them took about 7 seconds for each run, also for `--estimate`. Now the tool keeps its work in the cache folder and uses it again only while nothing that it depended on changed. A stale answer is worse than a slow one, so each saved piece of work keeps what it looked at, and it is checked each time.
+
+- `sessions/`: one file for each parsed session (`src/session-cache.mjs`). It keeps the files that the parse read (size, mtime, change time and inode, so a file that is written again with the same size and its old mtime is seen), the folders that it listed, the paths that it checked, and the project paths that it looked up in the list of project files. A new or changed session file, a new subagent file, a changed project file that the parse read, or a new project file that the session named gives a new parse of that session. A change of the code of the parse gives a new parse of each session (from `src/collect.mjs` only the token count counts). The files hold the full messages and the texts of the files that the session read, so only you can read them (mode 0600, like the session files), and the saved parse of a session file that is gone is removed at the next run. They are about as big as 3% of the session files. The command and the dashboard read the sessions with the same arguments, so they use the same saved parses.
+- The first run, or the run after a change of the tool, parses the sessions with no saved parse in at most 4 worker threads, the biggest files first (`src/session-workers.mjs`). Each worker keeps one session at a time. When the cache folder cannot be written, no worker starts. A worker that cannot start or that fails says so on stderr, and the sessions are parsed in the main thread. On bjjgym (1 GB of session files) a first run took 5 seconds and 1.4 GB of memory, against 8 seconds and 0.9 GB with no worker.
+- `estimate.json`: the last answer of `--estimate` (`src/estimate-memo.mjs`). While the estimate runs, the tool watches each file, folder and git command that it uses, and saves them with the answer. The next estimate checks them and gives the saved answer only when each one is the same and the settings, the environment and the code of the tool are the same. So a new or changed session, another session limit, model or ignore option, a new model answer (a new report) or a changed context file each give a new answer at once. A read that the tool cannot watch (`fs.promises`, a stream, another child process) means that nothing is saved. The file is data, never a command: the check runs git again only for 3 read-only forms (`ls-files` and two `rev-parse`), with options that are fixed in the code. A saved file with odd content counts as no saved file.
+
+On a project with 62 sessions (bjjgym), `--estimate` took 7 to 9 seconds. Now it takes about 0.15 seconds when nothing changed, about 1.2 seconds when a setting or a context file changed, and about 3 seconds on a first run with no saved work. The answers are the same as before; `test/e2e-estimate.test.mjs` compares each answer with the answer of a run with an empty cache.
 
 ## Structure
 
@@ -187,7 +230,9 @@ A file in a worktree (`.claude/worktrees/<name>/` or `.worktrees/<name>/`) is th
 - `src/collect.mjs`: step 1. Reads the project and `~/.claude`, and builds the start load (with the AGENTS.md rule and the memory index), what loads behind a trigger, and the context files.
 - `src/memory.mjs`: step 10. Reads the auto memory folder of the project. It only reads.
 - `src/map.mjs`: step 2. How the agent reaches each file from the start load, and in how many steps. The memory files and the context files that a session read are on the map too. For a project with no start file of its own, it runs a second time with a virtual CLAUDE.md to see what that file would bring in.
-- `src/sessions.mjs`: step 3. Reads the Claude Code sessions of the project (also the sessions of its worktrees): messages, reads, searches, and where the agent knew each path from.
+- `src/sessions.mjs`: step 3. Reads the Claude Code sessions of the project (also the sessions of its worktrees): messages, reads, searches, and where the agent knew each path from. `src/session-cache.mjs` keeps each parsed session, and `src/session-workers.mjs` parses the new ones in worker threads.
+- `src/gcontext.mjs`: step 1. What the start hook of a gcontext handbook loads: its rules text and the start page of the handbook.
+- `src/estimate-memo.mjs`: the saved answer of `--estimate`, with each file, folder and git answer that it depended on.
 - `src/intents.mjs`: step 4. Cuts each session into intents and finds the corrections, with one model call per session (`--intents`) and a cache. Prompt: `src/prompts/intents-v2.md` (`intents-v1.md` is the old version, kept for the record).
 - `src/needs.mjs`: step 5. The context files each intent needed, how the agent got them, and the context the user had to give. Prompt of the check: `src/prompts/needs-check-v3.md` (`needs-check-v1.md` and `needs-check-v2.md` are the old versions). The check also says where a told fact is today, and if the fact is a lasting rule or a request for one task. Only a lasting rule is a need.
 - `src/score.mjs`: step 6. The scores. It only calculates. The page does not show them now, but `report.json` keeps them.

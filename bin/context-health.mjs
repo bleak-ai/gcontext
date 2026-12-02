@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Usage: context-health [folder] [options]       write the report of the folder (default: the current folder) and open it
 //        context-health fix [folder] [options]   start claude in the folder with the improvement prompt, then write the report again
-//        context-health ui [--port <n>]          open the dashboard: all projects, with buttons for each step
+//        context-health ui [folder] [--port <n>] open the dashboard, optionally on one project
+//        context-health bench <folder> ...       saved versions and benchmark questions as JSON (src/bench.mjs)
 // Options: [--claude-settings-home <dir>] [--old-path <path>]... [--out <dir>] [--no-open] [--yes|--intents] [--no-calls]
 //          [--intents-model <name>] [--cache <dir>] [--sessions <n>] [--config <file>]
 // Model calls (claude -p) find the intents of the sessions and check the missing-context corrections.
@@ -10,7 +11,7 @@
 // The options of a run are saved in <out>/settings.json, so the next run of the same project needs no options.
 // Each run adds one line to <out>/history.json, and the page shows the change against the last run.
 // It never writes into the folder it reads. Only `fix` changes the folder, through claude, and you accept each edit.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -18,30 +19,36 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { collect, listFiles } from '../src/collect.mjs';
+import { analysisModelSteps, analysisSettings, applyMap, quietAnalysis as quiet, readAnalysisProject } from '../src/analysis-inspection.mjs';
 import { readConfig } from '../src/context-files.mjs';
 import { buildMap } from '../src/map.mjs';
 import { dataRootOf, moveOldFolder, projectKey, readJson } from '../src/data-folder.mjs';
-import { findDuplicates } from '../src/duplicates.mjs';
-import { applyFix, readyFix, startFix } from '../src/fix-worktree.mjs';
+import { estimateMemo } from '../src/estimate-memo.mjs';
+import { applyFix, prepareFixPrompt, readyFix, startFix } from '../src/fix-worktree.mjs';
 import { fixBaseline, fixOutcome, measureFix, observeLater } from '../src/fix-outcome.mjs';
-import { buildFixes, relatedFiles, selectFindings } from '../src/fixes.mjs';
-import { findGroups } from '../src/groups.mjs';
+import { buildFixes, relatedFiles } from '../src/fixes.mjs';
 import { buildHealth } from '../src/health.mjs';
 import { buildProof } from '../src/history.mjs';
 import { DEFAULT_IGNORE, ignoreDuplicates, ignoreSaved, ignoreStart, parseIgnore } from '../src/ignore.mjs';
-import { findIntents, planIntents, runClaude } from '../src/intents.mjs';
+import { planIntents } from '../src/intents.mjs';
 import { findNeeds } from '../src/needs.mjs';
-import { buildPrompt, findingPrompt } from '../src/prompt.mjs';
+import { buildPrompt } from '../src/prompt.mjs';
 import { render } from '../src/render.mjs';
 import { buildRoutes } from '../src/routes.mjs';
-import { readSessions } from '../src/sessions.mjs';
+import { withRequestHistory } from '../src/request-inspection.mjs';
 import { badgeStamp, sessionStamp } from '../src/ui/projects.mjs';
 import { score } from '../src/score.mjs';
 import { scoreTitle, withProof } from '../src/score-v1.mjs';
 
 const binPath = fileURLToPath(import.meta.url);
 const toolRoot = path.resolve(path.dirname(binPath), '..');
+// bench has its own options and prints only JSON (src/bench.mjs).
+if (process.argv[2] === 'bench') {
+  const { bench } = await import('../src/bench.mjs');
+  const code = await bench(process.argv.slice(3), { toolRoot, home: os.homedir() });
+  await new Promise(resolve => process.stdout.write('', resolve)); // a pipe gets all of the JSON before the exit
+  process.exit(code);
+}
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
@@ -74,7 +81,8 @@ const { values, positionals } = parseArgs({
 if (values.help) {
   console.log('Usage: context-health [folder] [options]      write the report and open it');
   console.log('       context-health fix [folder] [options]  start claude with the improvement prompt, then write the report again');
-  console.log('       context-health ui [--port <n>]         open the dashboard: all projects, with buttons for each step');
+  console.log('       context-health ui [folder] [--port <n>] open the dashboard, optionally on one project');
+  console.log('       context-health bench <folder> ...      saved versions and benchmark questions as JSON (bench --help)');
   console.log('  fix --finding <id>            work on one finding from the saved report (for example x1)');
   console.log('  --yes, -y                     make the model calls with no question (--intents does the same)');
   console.log('  --no-calls                    make no model call: use only the cache');
@@ -105,10 +113,33 @@ if (values.estimate && positionals[0] === 'fix') fail('Use --estimate with the r
 const home = os.homedir();
 const dataRoot = dataRootOf(toolRoot, home);
 if (positionals[0] === 'ui') {
-  const { startUi } = await import('../src/ui/server.mjs');
-  await startUi({ dataRoot, binPath, home, claudeSettingsHome: path.resolve(values['claude-settings-home'] || path.join(home, '.claude')),
-    customHome: values['claude-settings-home'] ? path.resolve(values['claude-settings-home']) : null, port: values.port, open: !values['no-open'] });
-  await new Promise(() => {}); // The server runs until Ctrl-C.
+  const tellParent = message => {
+    if (process.connected) process.send(message, () => { if (process.connected) process.disconnect(); });
+  };
+  try {
+    const port = values.port == null ? undefined : Number(values.port);
+    if (port != null && (!Number.isInteger(port) || port < 0 || port > 65535)) throw new Error(`--port needs a port number: ${values.port}`);
+    const { dashboardAddress, projectDashboard } = await import('../src/ui/address.mjs');
+    const configHome = values['claude-settings-home'] || process.env.CLAUDE_CONFIG_DIR;
+    const customHome = configHome ? path.resolve(configHome) : null;
+    const server = await dashboardAddress(dataRoot, port, async () => {
+      const { startUi } = await import('../src/ui/server.mjs');
+      return startUi({ dataRoot, binPath, home, claudeSettingsHome: customHome || path.join(home, '.claude'), customHome, port });
+    });
+    const address = await projectDashboard(server, positionals[1] ? path.resolve(positionals[1]) : null, customHome, process.connected ? process.env.CONTEXT_HEALTH_WORKSPACE_PARENT : undefined);
+    tellParent({ url: address });
+    console.log(`context-health: ${address}${server.started ? ' (Ctrl-C stops it)' : ''}`);
+    if (!values['no-open']) spawnSync(process.platform === 'darwin' ? 'open' : 'xdg-open', [address], { stdio: 'ignore' });
+    if (server.started) await new Promise(() => {});
+  } catch (error) {
+    tellParent({ error: error.message });
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+  await new Promise(resolve => process.stdout.write('', resolve));
+  // An IPC handoff reports errors before the launcher exits. An existing server keeps its own process.
+  if (process.connected) await new Promise(resolve => process.once('disconnect', resolve));
+  process.exit(process.exitCode ?? 0);
 }
 const command = positionals[0] === 'fix' ? 'fix' : 'report';
 const folderArg = command === 'fix' ? positionals[1] : positionals[0];
@@ -119,7 +150,6 @@ const defaultOut = path.join(dataRoot, key);
 const outDir = path.resolve(values.out || defaultOut);
 const inside = dir => dir === root || dir.startsWith(root + path.sep);
 if (inside(outDir)) fail(`The output folder must be outside the project: ${outDir}`);
-
 // ---------- saved options ----------
 // An option on the command line replaces the saved value. The new values are saved for the next run.
 const settingsPath = path.join(outDir, 'settings.json');
@@ -129,18 +159,7 @@ if (saved.root && saved.root !== root) {
   console.log(`The report folder had the options of ${saved.root}. They do not count for ${root}.`);
   saved = {};
 }
-const abs = value => (value == null ? null : path.resolve(value));
-const settings = {
-  root,
-  oldPaths: values['old-path'] ? values['old-path'].map(abs) : (saved.oldPaths || []),
-  config: values.config != null ? abs(values.config) : (saved.config ?? null),
-  sessions: values.sessions ?? saved.sessions ?? '20',
-  intentsModel: values['intents-model'] ?? saved.intentsModel ?? 'sonnet',
-  claudeSettingsHome: values['claude-settings-home'] != null ? abs(values['claude-settings-home']) : (saved.claudeSettingsHome ?? null),
-  cache: values.cache != null ? abs(values.cache) : (saved.cache ?? null),
-  fixSessions: saved.fixSessions || [],
-  ignore: saved.ignore ?? [...DEFAULT_IGNORE]
-};
+const settings = analysisSettings(root, saved, values);
 if (values.ignore != null) {
   try { settings.ignore = parseIgnore(values.ignore); } catch (error) { fail(error.message); }
 }
@@ -150,7 +169,6 @@ if (!Number.isInteger(limit) || limit < 1) fail(`--sessions needs a whole number
 const claudeSettingsHome = settings.claudeSettingsHome || path.join(home, '.claude');
 const cacheDir = settings.cache || path.join(dataRoot, '.cache', key);
 if (inside(cacheDir)) fail(`The cache folder must be outside the project: ${cacheDir}`);
-
 // The config file of step 11. A bad file stops the command before it writes a report.
 let config = null;
 if (settings.config != null) {
@@ -190,22 +208,9 @@ const oldPathCommand = [commands.rerun, '--no-calls', ...(values['no-save'] ? []
 
 // ---------- the model steps ----------
 // The steps that can call the model. With allowCalls false, they use only the cache.
-async function modelSteps(model, memory, allowCalls, checks = null) {
-  const calls = { ok: 0, failed: 0 };
-  const call = async request => {
-    const result = await runClaude(request);
-    calls[result.ok ? 'ok' : 'failed'] += 1;
-    return result;
-  };
-  const options = { call, allowCalls, model: settings.intentsModel, cacheDir };
-  model.intents = await findIntents({ sessions: model.sessions, memory, options: { ...options, limit } });
-  // The had check of step 5 uses the same option, model and cache as step 4.
-  model.needs = await findNeeds({ model, memory, options, keep: checks });
-  // Step 8: one model call groups the intents. Routes and the prompt only calculate.
-  model.groups = await findGroups({ model, options });
-  // Step 9: the exact copies on every run, and one model call for the other duplicate facts.
-  model.duplicates = await findDuplicates({ model, options });
-  return calls;
+function modelSteps(model, memory, allowCalls, checks = null) {
+  const options = { allowCalls, model: settings.intentsModel, cacheDir };
+  return analysisModelSteps({ model, memory, limit, checks, options });
 }
 
 // The calls that a run with calls makes at least. New sessions can bring more correction checks.
@@ -232,12 +237,6 @@ function analysisState(model) {
   return { pending: pendingCalls(model), failures, skipped: { singleMessage, notSelected, tooLong } };
 }
 
-async function quiet(task) {
-  const log = console.log;
-  console.log = () => {};
-  try { return await task(); } finally { console.log = log; }
-}
-
 async function askYes(question) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try { return /^y(es)?$/i.test((await rl.question(question)).trim()); } finally { rl.close(); }
@@ -258,38 +257,55 @@ async function withoutIgnored({ model, collected, files, sessions, memory, check
   return next;
 }
 
-function applyMap(model, built) {
-  model.contextFiles = built.contextFiles;
-  model.contextRules = built.contextRules;
-  model.totals.contextFiles = built.contextFiles.length;
-  model.totals.contextTokens = built.contextFiles.reduce((total, file) => total + file.tokens, 0);
-  model.map = built.map;
+// The files, the sessions and the start load of the project, with the map.
+const readProject = () => readAnalysisProject({ root, home, claudeSettingsHome, settings, cacheDir, config });
+
+// --estimate: one JSON line with the calls that a run with calls makes at least. The answer is saved with what it
+// depended on (src/estimate-memo.mjs), so the next estimate with nothing changed reads it back in a moment.
+// ids: the sessions that an analysis reads now, in its order (newest first). skipped: the sessions that it leaves out,
+// newest first (by the time of their first record), at most SKIPPED_MAX, each with a reason code. skippedTotal: the full
+// count, so skippedTotal > skipped.length says that the list is cut. A session in the limit whose saved answer is used
+// again is in neither list: it is analysed already.
+const SKIPPED_MAX = 30;
+const SKIP_REASONS = { 'single-message': 'one-message', 'not-selected': 'over-limit', 'too-long': 'too-long',
+  headless: 'not-a-person', 'no-user-message': 'no-message', 'fix-session': 'fix-session' };
+function sessionLists(model) {
+  const pending = result => result.status === 'not-analysed' || (result.status === 'failed' && !/^the model input /.test(result.reason));
+  const ids = model.intents.sessions.filter(pending).map(entry => entry.sessionId);
+  const started = new Map(model.sessions.list.map(session => [session.sessionId, session.startedAt ?? null]));
+  const left = [
+    ...model.intents.sessions.filter(entry => SKIP_REASONS[entry.status])
+      .map(entry => ({ id: entry.sessionId, reason: SKIP_REASONS[entry.status], at: started.get(entry.sessionId) ?? null })),
+    ...model.sessions.skipped.map(item => ({ id: item.file.replace(/\.jsonl$/, ''), reason: SKIP_REASONS[item.reason] ?? item.reason, at: item.startedAt ?? null }))
+  ].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '') || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    // The same file name in two session folders (a worktree) counts once, and never in both lists.
+    .filter((item, index, all) => !ids.includes(item.id) && all.findIndex(other => other.id === item.id) === index);
+  return { ids, skipped: left.slice(0, SKIPPED_MAX).map(({ id, reason }) => ({ id, reason })), skippedTotal: left.length };
+}
+
+async function estimate() {
+  const memo = estimateMemo({ cacheDir, parts: [root, settings, limit, config, claudeSettingsHome] });
+  const answer = memo.load() ?? await memo.record(async () => {
+    const { memory, collected } = await readProject();
+    const probe = { ...collected };
+    await quiet(() => modelSteps(probe, memory, false));
+    return { ...pendingCalls(probe), model: settings.intentsModel, limit, ignore: settings.ignore, ...sessionLists(probe) };
+  });
+  console.log(JSON.stringify(answer));
 }
 
 async function report(kind, applied) {
   const startedAt = new Date().toISOString();
-  const stamp = !values['no-save'] && !values.estimate ? sessionStamp(settings, claudeSettingsHome) : null;
+  const stamp = !values['no-save'] ? sessionStamp(settings, claudeSettingsHome) : null;
   const initialBadge = stamp && badgeStamp(stamp, cacheDir);
-  const { files } = listFiles(root);
-  // memory (full texts for steps 4 and 5) is never written to disk.
-  const { report: sessions, memory } = readSessions({ root, home, claudeSettingsHome, oldPaths: settings.oldPaths, files,
-    skipIds: settings.fixSessions });
-  const collected = collect({ root, home, claudeSettingsHome, config });
+  const { files, sessions, memory, collected } = await readProject();
   let model = collected;
-  // Step 10: the sessions are read first, so the map knows the files that a session read and that git does not list.
-  // Step 11: the map decides which files are context files, because a link can bring a file in.
-  applyMap(model, buildMap({ root, model, files, sessions, config }));
-  model.sessions = sessions;
 
   let allowCalls = values.yes || values.intents;
-  if (values.estimate || (!allowCalls && !values['no-calls'] && canAsk())) {
+  if (!allowCalls && !values['no-calls'] && canAsk()) {
     const probe = { ...model };
     await quiet(() => modelSteps(probe, memory, false));
     const pending = pendingCalls(probe);
-    if (values.estimate) {
-      console.log(JSON.stringify({ ...pending, model: settings.intentsModel, limit, ignore: settings.ignore }));
-      return probe;
-    }
     if (pending.total) {
       const what = pending.sessions ? `${pending.sessions} session${pending.sessions === 1 ? '' : 's'} to analyse` : 'some checks to redo';
       console.log('Claude receives selected session messages, recent assistant replies and tool counts, and file paths and text for checks. This can include personal instructions, memory and skills excluded from the score.');
@@ -298,7 +314,10 @@ async function report(kind, applied) {
   }
   const checks = new Map();
   const runSteps = () => modelSteps(model, memory, allowCalls, checks);
-  const calls = allowCalls || values.verbose ? await runSteps() : await quiet(runSteps);
+  const recordRun = allowCalls && !values['no-save'] && outDir === defaultOut;
+  const calls = recordRun
+    ? await withRequestHistory({ dir: outDir, root, operation: 'analysis' }, runSteps)
+    : allowCalls || values.verbose ? await runSteps() : await quiet(runSteps);
   const analysis = analysisState(model);
   if (settings.ignore.length) model = await withoutIgnored({ model, collected, files, sessions, memory, checks });
 
@@ -428,10 +447,10 @@ const fixScope = () => createHash('sha256').update(JSON.stringify([root, setting
   settings.oldPaths, settings.ignore, config])).digest('hex');
 
 function fixRequest(model) {
-  let findings;
-  try { findings = selectFindings(model, values.finding, values.fingerprint); } catch (error) { fail(error.message); }
-  return { findings, scoped: values.finding !== undefined, prompt: values.finding ? findingPrompt(model, findings[0]) : model.prompt.text,
-    baseline: { ...fixBaseline(model, findings), scope: fixScope() } };
+  try {
+    const request = prepareFixPrompt(model, values);
+    return { ...request, baseline: { ...fixBaseline(model, request.findings), scope: fixScope() } };
+  } catch (error) { fail(error.message); }
 }
 
 async function fix() {
@@ -468,7 +487,13 @@ async function fix() {
 async function fixHeadless() {
   const model = readJson(path.join(outDir, 'report.json'), null);
   if (!model?.fixes?.list?.length) fail('The report has no fixes.');
-  try { await startFix({ root, outDir, ...fixRequest(model) }); } catch (error) { fail(error.message); }
+  try {
+    const request = fixRequest(model);
+    const task = () => startFix({ root, outDir, ...request });
+    if (!values['no-save'] && outDir === defaultOut)
+      await withRequestHistory({ dir: outDir, root, operation: 'fix' }, task);
+    else await task();
+  } catch (error) { fail(error.message); }
 }
 
 async function fixApply() {
@@ -492,4 +517,5 @@ async function fixApply() {
 if (command === 'fix' && values.headless) await fixHeadless();
 else if (command === 'fix' && values.apply) await fixApply();
 else if (command === 'fix') await fix();
+else if (values.estimate) await estimate();
 else await report('report');

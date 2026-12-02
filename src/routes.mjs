@@ -6,6 +6,7 @@
 // event), the rest of the route comes from the map, and `fromMap` is true.
 import { START_WHAT } from './collect.mjs';
 import { needTest } from './context-files.mjs';
+import { topStartOf } from './needs.mjs';
 
 export const SKILL_LIST = ':skill-list';
 const WEAK = new Set(['search', 'none', 'user']);
@@ -213,6 +214,8 @@ export function buildRoutes(model) {
   const mapFiles = new Map(model.map.files.map(file => [file.path, file]));
   const sessionsById = new Map(model.sessions.list.map(session => [session.sessionId, session]));
   const topStart = model.startLoad.filter(item => START_WHAT.has(item.what)).map(item => item.path);
+  // The start of each session: an item of a hook counts only when the session got it (src/needs.mjs).
+  const sessionTop = topStartOf(model);
   const groupOf = new Map();
   for (const group of model.groups.list) for (const member of group.members) groupOf.set(keyOf(member.sessionId, member.intentId), group.id);
   // A search jump starts at the project CLAUDE.md, else at the project instruction file of the start load
@@ -223,7 +226,7 @@ export function buildRoutes(model) {
   const intents = [];
   for (const entry of model.needs.sessions) {
     const session = sessionsById.get(entry.sessionId);
-    const startPaths = new Set([...topStart, ...session.startLoad.map(item => item.path)]);
+    const startPaths = new Set([...sessionTop, ...session.startLoad.map(item => item.path)]);
     const walk = walker({ mapFiles, startPaths, session });
     for (const intent of entry.intents) {
       const needs = intent.needs.filter(need => need.kind === 'file' && need.state !== 'gone').map(need => {

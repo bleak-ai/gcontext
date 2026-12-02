@@ -154,10 +154,12 @@ test('S3: the worktree session has root paths and a worktree tag', () => {
 });
 
 test('S4, S5: headless and empty sessions are skipped, a session that went on through the SDK is kept', () => {
-  assert.deepEqual(sessions.skipped, [
+  // A skipped session also keeps when it started, so the estimate can list the newest ones first.
+  assert.deepEqual(sessions.skipped.map(({ folder, file, reason }) => ({ folder, file, reason })), [
     { folder: MAIN, file: `${id('5')}.jsonl`, reason: 'headless' },
     { folder: MAIN, file: `${id('6')}.jsonl`, reason: 'no-user-message' }
   ]);
+  assert.ok(sessions.skipped.every(item => typeof item.startedAt === 'string' && !Number.isNaN(Date.parse(item.startedAt))));
   assert.equal(A.entrypoint, 'cli');
   assert.equal(B.events.length, 8, 'the damaged line in B does not stop the parse');
 });

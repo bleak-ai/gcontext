@@ -16,7 +16,7 @@ export const METHOD = 'v3';
 
 // A search gave the path, or the path of the file that the agent came from.
 export const isSearched = need => need.state === 'search' || need.route?.[0]?.how === 'search';
-export const THIN = { sessions: 5, needs: 20 };
+export const THIN_NEEDS = 20;
 export const PENALTY = { max: 15, freeTokens: 3000, perTokens: 1000 };
 export const PROOF_LIMITS = { served: 10, other: 10 };
 export const RULES = 'Each need of each intent gets a grade on the map of today. Served: a route of 0 or 1 step, and a start file names the file or loads it. ' +
@@ -25,7 +25,7 @@ export const RULES = 'Each need of each intent gets a grade on the map of today.
   'the file with a route that holds it now, else it is Missed. Raw score = 100 x (Served + 0.5 x Slow + 0.5 x Searched) / all needs. ' +
   'The start load penalty takes 1 point for each 1,000 unused tokens above 3,000, and 15 points at most. ' +
   'Score = raw score minus penalty, from 0 to 100. Good from 80, mixed from 50, else poor. ' +
-  'With fewer than 5 analysed sessions or fewer than 20 needs, there is not enough data for a number. ' +
+  `A score requires at least ${THIN_NEEDS} needs. ` +
   'The number shows only when the proof from the git history passes.';
 export const USED_RULE = 'An instruction file (CLAUDE.md, AGENTS.md, CLAUDE.local.md, a rule) is used when 1 or more intents ran. ' +
   'An @ import of another file and the memory index are used when an intent needed the file, or when the file is on the map route of a needed file ' +
@@ -255,7 +255,7 @@ export function buildV1(model, ctx, noData = 'no-needs') {
       ran ? unused : [], leanLines)
   ];
 
-  const thin = has && (analysed < THIN.sessions || grades.total < THIN.needs);
+  const thin = has && grades.total < THIN_NEEDS;
   const v1 = {
     method: METHOD,
     rules: RULES,
@@ -276,7 +276,7 @@ export function buildV1(model, ctx, noData = 'no-needs') {
     proof: null
   };
   if (!has) v1.reason = NO_DATA[noData] ?? NO_DATA['no-needs'];
-  else if (thin) v1.reason = `Only ${count(analysed, 'analysed session')} and ${needsText(grades.total)} (${THIN.sessions} sessions and ${THIN.needs} needs are necessary).`;
+  else if (thin) v1.reason = `Only ${needsText(grades.total)}. At least ${THIN_NEEDS} are needed for a score.`;
   v1.headline = v1.reason ? headlineOf(v1) : null;
   return withProof(v1, emptyProof());
 }

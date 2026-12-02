@@ -5,9 +5,12 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { TOKEN_METHOD, tokens } from './collect.mjs';
+import { cacheKey, isSaved, loadParse, pruneParses, saveParse, tracker } from './session-cache.mjs';
 import { PIPE_FILTERS, classifyShellCommand, removePrefixes, shellWords, splitSegments } from '../vendor/show-context/shell-kind.mjs';
 
 const P = path.posix;
+// The start page of a gcontext handbook, which its start hook gives at the start of a session (src/gcontext.mjs).
+const HOOK_PAGE = 'handbook/index.md';
 const TEXT_CUT = 300;
 const FOLDER_NAME_MAX = 200; // Claude Code cuts a longer folder name and adds a hash.
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
@@ -20,9 +23,9 @@ const encode = folder => folder.replace(/[^A-Za-z0-9]/g, '-');
 const isDir = dir => { try { return statSync(dir).isDirectory(); } catch { return false; } };
 const readText = file => { try { return readFileSync(file, 'utf8'); } catch { return null; } };
 
-function parseLines(file) {
+function parseLines(file, io) {
   const records = [];
-  for (const line of (readText(file) || '').split('\n')) {
+  for (const line of (io.readText(file) || '').split('\n')) {
     if (!line.trim()) continue;
     try { records.push(JSON.parse(line)); } catch { /* a damaged line: skip it, keep the session */ }
   }
@@ -88,9 +91,7 @@ function pathMapper({ roots, home, claudeSettingsHome }) {
   const sorted = [...roots].sort((a, b) => b.length - a.length);
   return (value, cwd) => {
     if (!value) return null;
-    let abs = value.startsWith('~/') ? P.join(home, value.slice(2))
-      : P.isAbsolute(value) ? P.normalize(value) : P.resolve(cwd || sorted.at(-1), value);
-    if (abs.length > 1) abs = abs.replace(/\/$/, '');
+    const abs = readPath(value, cwd || sorted.at(-1), home);
     for (const root of sorted) {
       if (abs !== root && !abs.startsWith(`${root}/`)) continue;
       const rel = stripWorktree(abs.slice(root.length + 1));
@@ -104,6 +105,12 @@ function pathMapper({ roots, home, claudeSettingsHome }) {
     return abs;
   };
 }
+
+const readPath = (value, cwd, home) => {
+  const abs = value.startsWith('~/') ? P.join(home, value.slice(2))
+    : P.isAbsolute(value) ? P.normalize(value) : P.resolve(cwd, value);
+  return abs.length > 1 ? abs.replace(/\/$/, '') : abs;
+};
 
 const isRelative = rel => rel && !rel.startsWith('~') && !rel.startsWith('/');
 
@@ -290,6 +297,7 @@ function parseSession({ sessionId, file, folder, worktree, entrypoint, records, 
   const writtenBefore = new Set();
   const usage = { firstRequestTokens: null, peakContextTokens: null };
   let startDone = false;
+  let hookDone = false;
   let afterCompaction = false;
   let lastText = '';
   let toolsSince = new Map();
@@ -423,6 +431,11 @@ function parseSession({ sessionId, file, folder, worktree, entrypoint, records, 
     const cwd = record.cwd || call.cwd;
     const resultText = textOf(block.content);
     const isError = block.is_error === true;
+    const noteRead = (event, path) => ctx.noteRead?.(event, {
+      path: readPath(path, cwd || ctx.root, ctx.home), toolUseId: block.tool_use_id,
+      recordId: record.uuid, at: record.timestamp,
+      ...(thread.name.startsWith('agent:') ? { agentId: thread.name.slice(6) } : {})
+    });
     const recordSearch = (operation, query, target, resultPaths, outcome) => {
       const targetKind = ctx.targetKind(target);
       pushEvent(thread, { kind: 'search', tool: name, path: null, tokens: tokens(resultText),
@@ -436,7 +449,8 @@ function parseSession({ sessionId, file, folder, worktree, entrypoint, records, 
         return;
       }
       const read = readResult(record, block, resultText);
-      pushEvent(thread, fileEvent('read', 'Read', rel, read.tokens, { lines: read.lines }, sources), read.text, sources);
+      const event = pushEvent(thread, fileEvent('read', 'Read', rel, read.tokens, { lines: read.lines }, sources), read.text, sources);
+      noteRead(event, input.file_path);
       return;
     }
     if (EDIT_TOOLS.has(name)) {
@@ -493,6 +507,7 @@ function parseSession({ sessionId, file, folder, worktree, entrypoint, records, 
           text = disk != null && disk.trim() && resultText.includes(disk.trim()) ? disk : alone ? resultText : null;
         }
         const event = pushEvent(thread, fileEvent('read', 'Bash', rel, count, { lines: null }, sources), text, sources);
+        noteRead(event, item.path);
         if (first === null) first = event.i;
       }
       // A command of several parts (for example cat x && ls y): the rest of the output is a search result.
@@ -557,7 +572,19 @@ function parseSession({ sessionId, file, folder, worktree, entrypoint, records, 
       }
       if (record.type === 'attachment') {
         const att = record.attachment || {};
-        if (att.type === 'instructions' && isMain && !startDone) {
+        // The text of the start hook of a gcontext handbook (src/gcontext.mjs): its rules text and the start page of the
+        // handbook. Only the first one counts (the hook runs again after a compaction or a resume), and only when it names
+        // <project>/handbook/index.md. A session with no such record did not get it (a session before the registration,
+        // or in a worktree where the hook did not run).
+        if (att.type === 'hook_additional_context' && isMain && !hookDone && (att.hookEvent === 'SessionStart' || /^SessionStart\b/.test(att.hookName ?? ''))) {
+          hookDone = true;
+          const text = (Array.isArray(att.content) ? att.content : [att.content]).filter(item => typeof item === 'string').join('\n');
+          if (textNames(text, HOOK_PAGE, null, mapPath) && !startLoadText[HOOK_PAGE]) {
+            startLoad.push({ path: HOOK_PAGE, type: 'gcontext hook', tokens: tokens(text) });
+            startLoadText[HOOK_PAGE] = text;
+            mainSources.push({ kind: 'start', path: HOOK_PAGE, text, base: baseOf(HOOK_PAGE) });
+          }
+        } else if (att.type === 'instructions' && isMain && !startDone) {
           startDone = true;
           for (const item of att.files || []) {
             const rel = mapPath(item.path, record.cwd);
@@ -747,42 +774,79 @@ function findFolders(projectsDir, roots, display) {
   return found;
 }
 
-function subagentsOf(dir, sessionId) {
+function subagentsOf(dir, sessionId, io) {
   const sub = path.join(dir, sessionId, 'subagents');
   const byToolUse = new Map();
-  if (isDir(sub)) {
-    for (const name of readdirSync(sub).sort()) {
+  const isFolder = io.kind(sub) === 'folder';
+  if (isFolder) {
+    for (const name of io.list(sub)) {
       const match = name.match(/^agent-(.+)\.meta\.json$/);
       if (!match) continue;
       try {
-        const meta = JSON.parse(readText(path.join(sub, name)));
+        const meta = JSON.parse(io.readText(path.join(sub, name)));
         if (meta.toolUseId) byToolUse.set(meta.toolUseId, match[1]);
       } catch { /* a damaged meta file: the agent is not linked */ }
     }
   }
-  return { byToolUse, records: agentId => isDir(sub) ? parseLines(path.join(sub, `agent-${agentId}.jsonl`)) : [] };
+  return { byToolUse, records: agentId => isFolder && typeof agentId === 'string' && /^[A-Za-z0-9_-]+$/.test(agentId)
+    ? parseLines(path.join(sub, `agent-${agentId}.jsonl`), io) : [] };
 }
 
 // ---------- main ----------
 
+// Replay one saved read with the same numbering as the report. The caller supplies bounded access to the already
+// authorized transcript and its own subagent files. No project files or analysis cache are read or written.
+export function resolveReadEvent({ expected, expectedIndices = [expected.i], file, root, home, claudeSettingsHome, oldPaths = [], files = [], readText, kind, list }) {
+  const io = { readText, kind, list };
+  const records = parseLines(file, io);
+  const folder = path.basename(path.dirname(file)), sessionId = path.basename(file, '.jsonl');
+  const roots = [root, ...oldPaths.map(item => P.normalize(item).replace(/\/$/, ''))];
+  const first = records.find(record => record.cwd)?.cwd;
+  if (first && folder === encode(root) && !roots.some(item => first === item || first.startsWith(`${item}/`))) roots.push(first);
+  const fileSet = new Set(files);
+  const mapPath = pathMapper({ roots, home, claudeSettingsHome });
+  const matches = [];
+  parseSession({ sessionId, file, folder, records, subagents: subagentsOf(path.dirname(file), sessionId, io),
+    ctx: { mapPath, fileSet, root, home, diskText: () => null,
+      targetKind: rel => fileSet.has(rel) ? 'file' : 'unknown',
+      noteRead(event, locator) {
+        if (event.path === expected.path && event.thread === expected.thread
+          && event.message === expected.message && (!expected.tool || expected.tool === event.tool)) matches.push({ event, locator });
+      } } });
+  if (matches.length !== expectedIndices.length) return null;
+  // An older parse may have counted earlier search events differently. This is safe only when one read fits both
+  // the saved and replayed records. With repeats, the indices must agree for the entire set of matching reads.
+  if (matches.length === 1) return matches[0].locator;
+  if (matches.every(({ event }, index) => event.i === expectedIndices[index]))
+    return matches.find(({ event }) => event.i === expected.i)?.locator ?? null;
+  return null;
+}
+
 // skipIds: session ids that do not count, for example the sessions of `context-health fix`.
-export function readSessions({ root, home, claudeSettingsHome, oldPaths = [], files = [], skipIds = [] }) {
+// cacheDir: with it, each parsed session is saved there and used again while nothing that it read changed
+// (src/session-cache.mjs). The result is the same with or without it.
+// For the parse in worker threads (src/session-workers.mjs): `stale` returns only the session files with no current
+// saved parse, as [{ path, size }]. `only` (a list of session file paths) parses and saves only those files, and
+// returns null.
+// readOnly: use the saved parses of cacheDir, but write and remove nothing there (used by request inspection).
+export function readSessions({ root, home, claudeSettingsHome, oldPaths = [], files = [], skipIds = [], cacheDir = null, stale = false, only = null, readOnly = false }) {
+  const onlySet = only ? new Set(only) : null;
+  const staleList = [];
   const skipSet = new Set(skipIds);
   root = path.resolve(root);
   home = path.resolve(home);
   claudeSettingsHome = path.resolve(claudeSettingsHome);
   const knownRoots = [root, ...oldPaths.map(item => P.normalize(item).replace(/\/$/, ''))];
   const fileSet = new Set(files);
-  const targetKind = rel => {
+  // The reads of one session go through io, so the cache knows what the parse depended on.
+  const targetKindOf = io => rel => {
     if (!projectLocation(rel)) return 'unknown';
     if (rel === '.') return 'folder';
-    if (fileSet.has(rel)) return 'file';
-    try {
-      const stat = statSync(path.join(root, rel));
-      return stat.isFile() ? 'file' : stat.isDirectory() ? 'folder' : 'unknown';
-    } catch { return 'unknown'; }
+    if (io.listed(fileSet, rel)) return 'file';
+    const kind = io.kind(path.join(root, rel));
+    return kind === 'file' || kind === 'folder' ? kind : 'unknown';
   };
-  const diskText = rel => (fileSet.has(rel) ? readText(path.join(root, rel)) : null);
+  const diskTextOf = io => rel => (io.listed(fileSet, rel) ? io.readText(path.join(root, rel)) : null);
   const display = abs => {
     if (abs.startsWith(`${claudeSettingsHome}/`)) return `~/.claude/${abs.slice(claudeSettingsHome.length + 1)}`;
     if (abs === home || abs.startsWith(`${home}/`)) return `~${abs.slice(home.length)}`;
@@ -797,30 +861,53 @@ export function readSessions({ root, home, claudeSettingsHome, oldPaths = [], fi
         skipped.push({ folder: folder.name, file, reason: 'fix-session' });
         continue;
       }
-      const records = parseLines(path.join(folder.dir, file));
-      const entrypoints = records.map(record => record.entrypoint).filter(Boolean);
-      if (entrypoints.length && entrypoints.every(value => value === 'sdk-cli')) {
-        skipped.push({ folder: folder.name, file, reason: 'headless' });
+      const sessionId = file.replace(/\.jsonl$/, '');
+      const key = cacheKey([root, knownRoots, home, claudeSettingsHome, folder.name, folder.dir, folder.root, folder.worktree, file]);
+      const full = path.join(folder.dir, file);
+      if (onlySet && !onlySet.has(full)) continue;
+      if (stale) {
+        if (!isSaved(cacheDir, sessionId, folder.dir, key, fileSet)) staleList.push({ path: full, size: statSync(full, { throwIfNoEntry: false })?.size ?? 0 });
         continue;
       }
-      const sessionId = file.replace(/\.jsonl$/, '');
-      // A session in the exact folder whose first cwd is outside all known roots was moved (for example from the Mac).
-      // Its first cwd counts as an old root for this session.
-      const roots = [...knownRoots];
-      const first = records.find(record => record.cwd)?.cwd;
-      if (!folder.worktree && first && !roots.some(item => first === item || first.startsWith(`${item}/`))
-        && folder.name === encode(folder.root)) roots.push(first);
-      const mapPath = pathMapper({ roots, home, claudeSettingsHome });
-      const result = parseSession({ sessionId, file, folder: folder.name, worktree: folder.worktree,
-        entrypoint: entrypoints.find(value => value !== 'sdk-cli') ?? null, records,
-        subagents: subagentsOf(folder.dir, sessionId), ctx: { mapPath, fileSet, home, diskText, targetKind } });
-      if (!result.report.totals.userMessages) {
-        skipped.push({ folder: folder.name, file, reason: 'no-user-message' });
+      let result = loadParse(cacheDir, sessionId, folder.dir, key, fileSet);
+      if (!result) {
+        const io = tracker();
+        result = parseOne({ folder, file, sessionId, io });
+        if (!readOnly) saveParse(cacheDir, sessionId, folder.dir, key, io.deps(), result, full);
+      }
+      // A worker keeps nothing: the main thread reads the saved parse. So a worker holds one session at a time.
+      if (onlySet) continue;
+      if (result.skip) {
+        skipped.push({ folder: folder.name, file, reason: result.skip, startedAt: result.startedAt ?? null });
         continue;
       }
       parsed.push(result);
     }
   }
+  // One session file: a skip reason, or the parsed session.
+  function parseOne({ folder, file, sessionId, io }) {
+    const records = parseLines(path.join(folder.dir, file), io);
+    const entrypoints = records.map(record => record.entrypoint).filter(Boolean);
+    // A skipped session keeps its start time, so the estimate can list it in time order with the others.
+    const startedAt = records.map(record => record.timestamp).filter(value => typeof value === 'string').sort()[0] ?? null;
+    if (entrypoints.length && entrypoints.every(value => value === 'sdk-cli')) return { skip: 'headless', startedAt };
+    // A session in the exact folder whose first cwd is outside all known roots was moved (for example from the Mac).
+    // Its first cwd counts as an old root for this session.
+    const roots = [...knownRoots];
+    const first = records.find(record => record.cwd)?.cwd;
+    if (!folder.worktree && first && !roots.some(item => first === item || first.startsWith(`${item}/`))
+      && folder.name === encode(folder.root)) roots.push(first);
+    const mapPath = pathMapper({ roots, home, claudeSettingsHome });
+    const result = parseSession({ sessionId, file, folder: folder.name, worktree: folder.worktree,
+      entrypoint: entrypoints.find(value => value !== 'sdk-cli') ?? null, records,
+      subagents: subagentsOf(folder.dir, sessionId, io), ctx: { mapPath, fileSet: { has: rel => io.listed(fileSet, rel) }, home,
+        diskText: diskTextOf(io), targetKind: targetKindOf(io) } });
+    return result.report.totals.userMessages ? result : { skip: 'no-user-message', startedAt };
+  }
+  if (stale) return staleList;
+  if (onlySet) return null;
+  // The saved parse of a session file that is gone holds its messages: it goes.
+  if (cacheDir && !readOnly) pruneParses(cacheDir);
   skipped.sort((a, b) => cmp(a.folder, b.folder) || cmp(a.file, b.file));
   parsed.sort((a, b) => cmp(b.report.startedAt || '', a.report.startedAt || '')
     || cmp(a.report.sessionId, b.report.sessionId));

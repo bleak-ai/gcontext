@@ -20,6 +20,7 @@
 // U14 A cancel in the folder dialog is an error.
 // U15 The report in the dashboard shows terminal commands. The page loads a file from the network.
 // U16 After a run that gives the same result, the project still shows the old sessions as new.
+// The request inspector can leak an input without a token, run a request during preview, or misstate the real worktree prompt.
 // Artifact: out/e2e-ui/ (one JSON file for each API answer, index.html, and the report as the dashboard shows it).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -179,6 +180,7 @@ test('U12: a foreign Host, a request with no token and a path out of the folder 
   assert.equal(await raw({ host: 'evil.example' }, '/'), 403);
   assert.equal(await raw({ host: 'evil.example', 'x-context-health-token': token }, '/api/projects'), 403);
   assert.equal(await raw({}, `/api/projects/${key}/run`, 'POST'), 403);
+  assert.equal(await raw({}, `/api/projects/${key}/inspect-requests`, 'POST'), 403);
   assert.equal(await raw({}, '/api/projects'), 403);
   for (const bad of ['/../package.json', '/%2e%2e/%2e%2e/package.json', '/p/..%2f..%2fpackage.json/report.html', '/p/e2e-flow/report.html', '/p/.cache/report.html']) {
     assert.equal(await raw({}, bad), 404, bad);
@@ -235,6 +237,10 @@ test('U5: the estimate makes no call, then a run with calls gives a score', asyn
   const estimate = await ok(api('GET', `${url(item)}/estimate`));
   assert.ok(estimate.sessions > 0 && estimate.total >= estimate.sessions, JSON.stringify(estimate));
   assert.equal(estimate.model, 'sonnet');
+  const analysisPath = url(item) + '/inspect-requests';
+  const preview = await ok(api('POST', analysisPath, { operation: 'analysis' }));
+  assert.ok(preview.preview.steps.some(step => step.input));
+  assert.deepEqual(preview.runs, []);
   assert.equal(calls(), 0);
   await ok(api('POST', `${url(item)}/run`, { calls: false }));
   const free = await idle(project);
@@ -248,6 +254,26 @@ test('U5: the estimate makes no call, then a run with calls gives a score', asyn
   assert.deepEqual([done.activity.kind, done.activity.status, done.activity.stage, done.activity.model], ['analyse', 'done', 'finished', 'sonnet']);
   assert.equal(done.activity.done, calls(), 'the analysis counts the model processes that actually ran');
   assert.equal(done.activity.total, null, 'an estimate is not a known total');
+  const list = await ok(api('POST', analysisPath, { operation: 'analysis' }));
+  const runId = list.runs[0].id;
+  const viewed = await ok(api('POST', analysisPath, { operation: 'analysis', runId }));
+  assert.equal(viewed.recorded.steps.length, calls());
+  const actual = lines(claudeLog).map(line => JSON.parse(line))
+    .map(({ cwd, stdin }) => JSON.stringify([cwd, stdin])).sort();
+  const recorded = viewed.recorded.steps.map(({ cwd, input }) => JSON.stringify([cwd, input])).sort();
+  assert.deepEqual(recorded, actual);
+  const settingsFile = path.join(data, item.key, 'settings.json');
+  const settingsText = readFileSync(settingsFile, 'utf8');
+  try {
+    writeFileSync(settingsFile, JSON.stringify({ ...JSON.parse(settingsText), sessions: 'invalid' }));
+    const unavailable = await ok(api('POST', analysisPath, { operation: 'analysis' }));
+    assert.match(unavailable.preview.note, /current preview could not be prepared/);
+    assert.equal(unavailable.runs[0].id, runId);
+    const historical = await ok(api('POST', analysisPath, { operation: 'analysis', runId }));
+    assert.deepEqual(historical.recorded.steps, viewed.recorded.steps);
+  } finally {
+    writeFileSync(settingsFile, settingsText);
+  }
   assert.ok(done.summary.analysed > 0);
   assert.equal(done.newSessions, 0);
   assert.ok(done.summary.grades.total > 0);
@@ -468,6 +494,15 @@ test('A draft for one finding excludes unrelated edits and rejects a stale selec
   const { fixes } = JSON.parse(readFileSync(path.join(data, item.key, 'report.json')));
   const finding = fixes.list.find(fix => fix.target === 'CLAUDE.md');
   assert.ok(finding);
+  const inspector = url(item) + '/inspect-requests';
+  const selection = { operation: 'fix', finding: finding.id, fingerprint: finding.fingerprint };
+  const before = lines(agentLog).length;
+  const preview = await ok(api('POST', inspector, selection));
+  const planned = preview.preview.steps[0];
+  assert.equal(planned.prompt, '');
+  assert.equal(planned.cwd, null);
+  assert.deepEqual(planned.tools, ['Read', 'Edit', 'Write', 'Glob', 'Grep']);
+  assert.equal(lines(agentLog).length, before);
   assert.equal((await api('POST', url(item) + '/fix', { finding: finding.id, fingerprint: 'stale' })).status, 400);
   await ok(api('POST', url(item) + '/fix', { finding: finding.id, fingerprint: finding.fingerprint }));
   assert.equal((await idle(project)).run.status, 'done');
@@ -475,9 +510,15 @@ test('A draft for one finding excludes unrelated edits and rejects a stale selec
   assert.deepEqual(draft.findings.map(fix => fix.id), [finding.id]);
   assert.ok(draft.files.every(file => file.findingIds.includes(finding.id)));
   assert.ok(!draft.files.some(file => file.path === 'docs/new note.md'));
-  const prompt = JSON.parse(lines(agentLog).at(-1)).stdin;
+  const request = JSON.parse(lines(agentLog).at(-1));
+  const prompt = request.stdin;
   assert.ok(prompt.includes(finding.text));
   assert.ok(fixes.list.filter(fix => fix.id !== finding.id).every(fix => !prompt.includes(fix.text)));
+  const { runs } = await ok(api('POST', inspector, { operation: 'fix' }));
+  const history = await ok(api('POST', inspector, { operation: 'fix', runId: runs[0].id }));
+  assert.equal(history.recorded.steps[0].input, prompt);
+  assert.equal(history.recorded.steps[0].cwd, request.cwd);
+  assert.equal(planned.input, prompt);
   await ok(api('POST', url(item) + '/fix/discard'));
 });
 
@@ -508,4 +549,53 @@ test('the final list is the artifact', async () => {
   const list = await projects(true);
   assert.equal(list.length, 2);
   assert.equal(stopped, '');
+});
+
+// A handoff can select the wrong folder, start a second server, or run analysis without a click.
+test('A standalone window and concurrent project handoffs share the full dashboard', async () => {
+  const local = path.join(work, 'linked project');
+  mkdirSync(local, { recursive: true });
+  const link = () => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cli, 'ui', local, '--no-open'], { env, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+    child.once('error', reject);
+    child.once('message', resolve);
+    child.once('exit', code => reject(new Error('Handoff stopped with code ' + code)));
+  });
+  const [first, second] = await Promise.all([link(), link()]);
+  assert.deepEqual(first, second);
+  assert.equal(new URL(first.url).origin, base);
+  assert.match(new URL(first.url).hash, /^#\/p\/linked%20project-[a-f0-9]{6}$/);
+  assert.equal(await (await fetch(first.url)).text(), await (await fetch(base)).text());
+  const item = await find(local);
+  assert.equal(item.hasReport, false);
+  assert.equal(item.run, null);
+  writeFileSync(path.join(artifact, 'dashboard-handoff.json'), JSON.stringify({ shared: first.url === second.url, samePage: true, hasReport: item.hasReport }, null, 2) + '\n');
+});
+
+test('Concurrent cold opens share one server for an explicit data folder', { timeout: 10000 }, async t => {
+  const coldData = path.join(work, 'cold-data');
+  const roots = [path.join(work, 'first-cold-project'), path.join(work, 'second-cold-project')];
+  for (const root of roots) mkdirSync(root);
+  const links = await Promise.all(roots.map(root => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cli, 'ui', root, '--port', '0', '--no-open'], {
+      env: { ...env, CONTEXT_HEALTH_HOME: coldData, CLAUDE_CONFIG_DIR: settingsHome }, stdio: ['ignore', 'ignore', 'ignore', 'ipc']
+    });
+    t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM'); });
+    child.once('error', reject);
+    child.once('message', resolve);
+    child.once('exit', code => reject(new Error('Handoff stopped with code ' + code)));
+  })));
+  const [first, second] = links.map(link => new URL(link.url));
+  assert.equal(first.origin, second.origin);
+  assert.notEqual(first.origin, base);
+  assert.notEqual(first.hash, second.hash);
+  assert.equal(await (await fetch(first.href)).text(), await (await fetch(second.href)).text());
+  const folders = readdirSync(coldData).filter(entry => !entry.startsWith('.'));
+  assert.equal(folders.length, 2);
+  assert.ok(folders.every(folder => {
+    const projectData = path.join(coldData, folder);
+    const settings = JSON.parse(readFileSync(path.join(projectData, 'settings.json'), 'utf8'));
+    return settings.claudeSettingsHome === settingsHome && !existsSync(path.join(projectData, 'report.json'));
+  }));
+  writeFileSync(path.join(artifact, 'dashboard-cold-race.json'), JSON.stringify({ shared: first.origin === second.origin, projects: folders.length, reports: 0 }, null, 2) + '\n');
 });

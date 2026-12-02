@@ -16,6 +16,21 @@
   // ---------- state ----------
   var state = { view: 'sessions', step: null, sel: null, ssel: null, filter: 'all', file: null, evidence: null, zoom: 1,
     openedFiles: false, exploredFolders: false };
+  if (document.getElementById('embed')) {
+    var scope = new URLSearchParams(window.location.search);
+    var requestedFile = scope.get('file');
+    var requestedSession = scope.get('session');
+    if (requestedFile) state.file = (MAP.nodes.find(function (node) { return node.path === requestedFile; }) || {}).id || null;
+    if (sessionById[requestedSession]) state.ssel = requestedSession;
+    function missingScope(anchor, text) {
+      var notice = document.createElement('p');
+      notice.setAttribute('role', 'status');
+      notice.textContent = text;
+      document.getElementById(anchor).before(notice);
+    }
+    if (requestedFile && !state.file) missingScope('map-status', 'This map does not contain the requested file.');
+    if (requestedSession && !state.ssel) missingScope('evidence-status', 'This map has no evidence for the requested session.');
+  }
   var SKILLS = ':skill-list';
   function active() {
     if (state.view === 'intents' && groupById[state.sel]) return { kind: 'group', view: groupById[state.sel] };

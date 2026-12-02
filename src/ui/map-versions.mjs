@@ -22,6 +22,7 @@ import { explorationEvents } from '../sessions.mjs';
 import { hasPhrase, normalized } from './map-benchmark.mjs';
 import { evaluateVersion, freezeEvidence, readReportSource, savedNavigation, untestedVersionScore, versionFindings } from './version-review.mjs';
 import { freezeReportEvidence } from './version-report.mjs';
+import { scoreEvidence } from './project-evidence.mjs';
 
 // Versions, questions and results share one transaction. A running benchmark holds
 // a revision so an older result can never be attached to newly captured files.
@@ -41,6 +42,13 @@ const schema = `
   PRAGMA user_version = 1;
 `;
 
+const questionBatchSchema = `
+  CREATE TABLE questionBatches (
+    id TEXT PRIMARY KEY, projectRoot TEXT NOT NULL, versionId TEXT NOT NULL,
+    revision TEXT NOT NULL, reportKey TEXT NOT NULL, data TEXT NOT NULL, accepted TEXT NOT NULL DEFAULT '[]',
+    UNIQUE (projectRoot, versionId, revision, reportKey)
+  );`;
+
 function store(dir, write, task) {
   const folder = path.join(dir, 'map-versions');
   const file = path.join(folder, 'versions.sqlite');
@@ -53,7 +61,7 @@ function store(dir, write, task) {
     const version = db.prepare('PRAGMA user_version').get().user_version;
     if (version === 0 && write) db.exec(schema);
     else if (version === 0) return task(null);
-    else if (version > 4) throw new Error('This map was saved with a different version of Context Health.');
+    else if (version > 6) throw new Error('This map was saved with a different version of Context Health.');
     if (write && version < 2)
       db.exec(`
       ALTER TABLE versions ADD COLUMN metadata TEXT;
@@ -77,6 +85,17 @@ function store(dir, write, task) {
         origin TEXT NOT NULL, reportKey TEXT NOT NULL
       );
       PRAGMA user_version = 4;`);
+    if (write && version < 6) {
+      if (version < 5) db.exec(questionBatchSchema);
+      else if (!db.prepare("SELECT 1 FROM pragma_table_info('questionBatches') WHERE name = 'reportKey'").get()) {
+        // The first preview allowed one draft per revision. Keep those drafts without assigning them session evidence.
+        db.exec('ALTER TABLE questionBatches RENAME TO legacyQuestionBatches');
+        db.exec(questionBatchSchema);
+        db.exec(`INSERT INTO questionBatches (id, projectRoot, versionId, revision, reportKey, data, accepted)
+          SELECT id, projectRoot, versionId, revision, '', data, accepted FROM legacyQuestionBatches ORDER BY rowid`);
+      }
+      db.exec('PRAGMA user_version = 6');
+    }
     const value = task(db);
     db.exec('COMMIT');
     return value;
@@ -296,8 +315,8 @@ function readProjectMap({ dir, root }) {
   return { root, contents: { files, entries, links }, navigation: model };
 }
 
-function capture(options) {
-  const { root, contents, navigation } = readProjectMap(options);
+function capture(options, project = readProjectMap(options)) {
+  const { root, contents, navigation } = project;
   if (!contents.files.length) throw new Error('Add a project context file such as README.md before saving a version.');
   const snapshot = JSON.stringify(contents);
   const source = readReportSource({ dir: options.dir, root });
@@ -312,8 +331,8 @@ function capture(options) {
   };
 }
 
-function publicScore({ score, scoreReason, shown, grades, scoreScope, scoreEvidenceAt }) {
-  return { score, scoreReason, shown, grades, scoreScope, scoreEvidenceAt };
+function publicScore({ score, scoreReason, shown, grades, scoreScope, scoreEvidenceAt, scorecard }) {
+  return { score, scoreReason, shown, grades, scoreScope, scoreEvidenceAt, scorePenalty: scorecard?.penalty?.points };
 }
 
 function insertVersion(db, name, saved) {
@@ -342,12 +361,48 @@ function insertVersion(db, name, saved) {
   return id;
 }
 
-export function createVersion({ dir, root, name }) {
+export function createVersion({ dir, root, name, parentId = null, matchWorking = false }) {
   name = input(name, 'a version name', 80);
-  const saved = capture({ dir, root });
+  const project = readProjectMap({ dir, root });
   return store(dir, true, (db) => {
-    insertVersion(db, name, saved);
-    return state(db);
+    if (matchWorking) {
+      const { working } = compareWorking(db, project.contents);
+      if (working && !working.filesChanged)
+        throw new Error(`The context files are the same as in the version "${working.name}". Change a file first.`);
+      parentId = working?.versionId ?? null;
+    }
+    const parent = parentId && db.prepare('SELECT revision FROM versions WHERE id = ?').get(parentId);
+    if (parentId && !parent) throw new Error('Choose an existing map version.');
+    const saved = capture({ dir, root }, project);
+    if (parent) saved.metadata = { ...saved.metadata, parentId, parentRevision: parent.revision };
+    const createdVersionId = insertVersion(db, name, saved);
+    return { ...state(db), createdVersionId };
+  });
+}
+
+function compareWorking(db, contents) {
+  const versions = db.prepare('SELECT id, name FROM versions ORDER BY createdAt DESC, rowid DESC').all();
+  let current = null, working = null, bestCount = Infinity;
+  for (const { id, name } of versions) {
+    const changes = changedFiles(snapshotFrom(db, id), contents);
+    if (changes.length >= bestCount) continue;
+    const changed = { added: [], edited: [], removed: [] };
+    for (const change of changes) changed[change.kind].push(change.path);
+    working = { versionId: id, name, filesChanged: changes.length > 0, changed };
+    current ??= working;
+    bestCount = changes.length;
+    if (bestCount === 0) break;
+  }
+  return { current, working };
+}
+
+export function mapWorkingState({ dir, root }) {
+  return store(dir, false, (db) => {
+    const saved = state(db);
+    const comparison = saved.versions.length
+      ? compareWorking(db, readProjectMap({ dir, root }).contents)
+      : { current: null, working: null };
+    return { saved, ...comparison };
   });
 }
 
@@ -421,20 +476,21 @@ function checkQuestion(db, { question, expected, ...values }, id = null) {
   return { question, expected, questionKey, reference };
 }
 
+function insertQuestion(db, { question, expected, questionKey, reference }, intent) {
+  // Every third find question stays out of the refactor prompt.
+  const finds = reference
+    ? db.prepare("SELECT COUNT(*) AS n FROM questions WHERE json_extract(metadata, '$.grading') = 'find'").get().n
+    : 0;
+  db.prepare('INSERT INTO questions (id, question, questionKey, expected, metadata) VALUES (?, ?, ?, ?, ?)').run(
+    randomUUID(), question, questionKey, expected,
+    JSON.stringify({ ...intent, ...(reference && { ...reference, heldOut: finds % 3 === 2 }) })
+  );
+}
+
 export function addQuestion({ dir, root, ...values }) {
   if (root) checkFolder(dir, root);
   return store(dir, true, (db) => {
-    const { question, expected, questionKey, reference } = checkQuestion(db, values);
-    // Every third find question stays out of the refactor prompt. It is fixed when the question is added,
-    // so a removed question does not change which questions the refactor saw.
-    const finds = db.prepare("SELECT COUNT(*) AS n FROM questions WHERE json_extract(metadata, '$.grading') = 'find'").get().n;
-    db.prepare('INSERT INTO questions (id, question, questionKey, expected, metadata) VALUES (?, ?, ?, ?, ?)').run(
-      randomUUID(),
-      question,
-      questionKey,
-      expected,
-      JSON.stringify({ ...intentOf(values), ...(reference && { ...reference, heldOut: finds % 3 === 2 }) })
-    );
+    insertQuestion(db, checkQuestion(db, values), intentOf(values));
     return state(db);
   });
 }
@@ -453,14 +509,130 @@ export function importQuestions({ dir, root, questions }) {
         points: q.points, answer: q.answer, outdated: q.outdated, kind: q.kind };
       let checked;
       try { checked = checkQuestion(db, values); } catch { skipped++; continue; }
-      const finds = db.prepare("SELECT COUNT(*) AS n FROM questions WHERE json_extract(metadata, '$.grading') = 'find'").get().n;
-      db.prepare('INSERT INTO questions (id, question, questionKey, expected, metadata) VALUES (?, ?, ?, ?, ?)').run(
-        randomUUID(), checked.question, checked.questionKey, checked.expected,
-        JSON.stringify({ intentId: null, intentLabel: null, ...checked.reference, heldOut: finds % 3 === 2 })
-      );
+      insertQuestion(db, checked, { intentId: null, intentLabel: null });
       added++;
     }
     return { ...state(db), imported: { added, skipped } };
+  });
+}
+
+function storedBatches(db, projectRoot, id = null) {
+  if (!db || db.prepare('PRAGMA user_version').get().user_version < 5) return [];
+  return id
+    ? db.prepare('SELECT * FROM questionBatches WHERE projectRoot = ? AND id = ?').all(projectRoot, id)
+    : db.prepare('SELECT * FROM questionBatches WHERE projectRoot = ? ORDER BY rowid DESC').all(projectRoot);
+}
+
+const generatedKey = question => keyOf(question.trim()).replace(/[?.!]+$/u, '');
+
+function batchView(db, row, working) {
+  const saved = JSON.parse(row.data);
+  const accepted = new Set(JSON.parse(row.accepted));
+  const version = db.prepare('SELECT revision FROM versions WHERE id = ?').get(row.versionId);
+  const stale = working?.versionId !== row.versionId || version?.revision !== row.revision;
+  const keys = new Set(db.prepare('SELECT question FROM questions').all().map(q => generatedKey(q.question)));
+  const candidates = saved.candidates.map(q => {
+    let status = 'available';
+    if (!q.check.kept) status = 'rejected';
+    else if (accepted.has(q.id)) status = 'saved';
+    else if (stale) status = 'stale';
+    else if (keys.has(generatedKey(q.question))) status = 'duplicate';
+    return { ...q, status, selectable: status === 'available' };
+  });
+  return { ...saved, id: row.id, versionId: row.versionId, revision: row.revision, reportKey: row.reportKey || null, stale, candidates };
+}
+
+function workingFor(db, dir, root) {
+  return compareWorking(db, readProjectMap({ dir, root }).contents).working;
+}
+
+export function generatedBatches({ dir, root, working, batchId }) {
+  return store(dir, false, db => {
+    const rows = storedBatches(db, realpathSync(root), batchId);
+    if (!rows.length) return [];
+    const current = working === undefined ? workingFor(db, dir, root) : working;
+    return rows.map(row => batchView(db, row, current));
+  });
+}
+
+function proposalOf(value, index, sources, corrections) {
+  const text = field => typeof value[field] === 'string' ? value[field] : '';
+  const list = field => Array.isArray(value[field]) ? value[field].filter(item => typeof item === 'string') : [];
+  const candidate = {
+    id: String(index + 1), question: text('question'), answer: text('answer'), quote: text('quote'),
+    source: text('source'), points: list('points'), otherSources: list('otherSources').filter(file => sources.has(file)),
+    inContext: value.inContext !== false, outdated: text('outdated'), kind: text('kind'), part: text('part'),
+    work: text('work'), need: text('need'), searched: list('searched'), conflict: text('conflict'),
+    check: { ...value.check, problems: [...value.check.problems] }
+  };
+  if (!candidate.check.kept) return candidate;
+  try {
+    input(candidate.question, 'a benchmark question', 1000);
+    input(candidate.answer, 'the reference answer', 4000);
+    referenceOf(candidate);
+    if (!candidate.points.length || candidate.points.length !== value.points.length) throw new Error('The points must be text.');
+    if (!candidate.inContext && (candidate.source || !corrections.some(c => normalized(c.said).includes(normalized(candidate.quote)))))
+      throw new Error("A question about missing context must quote the owner's original correction and leave the source blank.");
+  } catch (error) {
+    candidate.check.kept = false;
+    candidate.check.problems.push(error.message);
+  }
+  return candidate;
+}
+
+export function recordGeneratedBatch({ dir, root, versionId, revision, reportKey, model, snapshot, result }) {
+  checkFolder(dir, root);
+  const sources = new Set(snapshot.files.map(file => file.path));
+  const candidates = result.questions.map((q, index) => proposalOf(q, index, sources, result.input.sessions.corrections));
+  const prices = result.runs.map(run => run.costUsd);
+  const data = {
+    createdAt: new Date().toISOString(), model, resolvedModel: result.resolvedModel,
+    costUsd: prices.every(Number.isFinite) ? prices.reduce((sum, cost) => sum + cost, 0) : null,
+    passes: result.runs.length, setProblems: result.setProblems, candidates
+  };
+  const projectRoot = realpathSync(root);
+  const batchId = store(dir, true, db => {
+    const id = randomUUID();
+    db.prepare(`INSERT INTO questionBatches (id, projectRoot, versionId, revision, reportKey, data) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT (projectRoot, versionId, revision, reportKey) DO NOTHING`).run(id, projectRoot, versionId, revision, reportKey, JSON.stringify(data));
+    return db.prepare('SELECT id FROM questionBatches WHERE projectRoot = ? AND versionId = ? AND revision = ? AND reportKey = ?')
+      .get(projectRoot, versionId, revision, reportKey).id;
+  });
+  return generatedBatches({ dir, root, batchId })[0];
+}
+
+export function saveGeneratedQuestions({ dir, root, batchId, versionId, revision, candidates }) {
+  if (!batchId || !versionId || !revision || !candidates?.length)
+    throw new Error('Choose a batch, its version and revision, and at least one candidate.');
+  if (new Set(candidates).size !== candidates.length) throw new Error('Each candidate can be selected once.');
+  return store(dir, true, db => {
+    const [row] = storedBatches(db, realpathSync(root), batchId);
+    if (!row) throw new Error('Choose a generated batch from this project.');
+    const working = workingFor(db, dir, root);
+    const before = batchView(db, row, working);
+    if (before.stale || versionId !== row.versionId || revision !== row.revision)
+      throw new Error('This generated batch is for a different version or revision.');
+    checkFolder(dir, root);
+    const byId = new Map(before.candidates.map(q => [q.id, q]));
+    const selected = candidates.map(id => byId.get(id));
+    if (selected.some(q => !q?.check.kept)) throw new Error('Choose only candidates that passed the generator checks.');
+    const accepted = new Set(JSON.parse(row.accepted));
+    const keys = new Set(db.prepare('SELECT question FROM questions').all().map(q => generatedKey(q.question)));
+    let added = 0;
+    for (const q of selected) {
+      const key = generatedKey(q.question);
+      if (accepted.has(q.id) || keys.has(key)) continue;
+      const checked = checkQuestion(db, q);
+      Object.assign(checked.reference, { inContext: q.inContext, searched: q.searched, conflict: q.conflict,
+        part: q.part, work: q.work, need: q.need });
+      insertQuestion(db, checked, { intentId: null, intentLabel: null });
+      accepted.add(q.id);
+      keys.add(key);
+      added++;
+    }
+    row.accepted = JSON.stringify([...accepted]);
+    db.prepare('UPDATE questionBatches SET accepted = ? WHERE id = ?').run(row.accepted, batchId);
+    return { batch: batchView(db, row, working), imported: { added, skipped: selected.length - added } };
   });
 }
 
@@ -590,6 +762,30 @@ export function readVersionReportKey({ dir, versionId }) {
       return db.prepare('SELECT revision,NULL AS key FROM versions WHERE id=?').get(versionId) || null;
     return db.prepare('SELECT revision,reportKey AS key FROM versions LEFT JOIN versionReports ON id=versionId WHERE id=?')
       .get(versionId) || null;
+  });
+}
+
+export function readVersionScore({ dir, versionId, revision }) {
+  return store(dir, false, db => {
+    if (!db || db.prepare('PRAGMA user_version').get().user_version < 2) return null;
+    const row = db.prepare('SELECT revision, basis, metadata FROM versions WHERE id=?').get(versionId);
+    if (!row?.basis || row.revision !== revision) return null;
+    const saved = JSON.parse(row.metadata || '{}');
+    const basis = JSON.parse(row.basis);
+    if (publicVersion({ metadata: row.metadata, sessionTotal: basis.total }).shown === 'no-sessions') return null;
+    const { scorecard } = evaluateVersion(snapshotFrom(db, versionId), basis);
+    let proof;
+    if (db.prepare('PRAGMA user_version').get().user_version >= 4) {
+      const attachment = reportAttachment(db, versionId);
+      if (attachment?.evidenceId) {
+        const content = db.prepare('SELECT contents FROM reportEvidence WHERE id=?').get(attachment.evidenceId)?.contents;
+        const decoded = content && gunzipSync(content);
+        if (decoded && digest(decoded) === attachment.evidenceId) proof = JSON.parse(decoded.toString('utf8')).proof;
+      }
+    }
+    return scoreEvidence({ ...scorecard,
+      shown: saved.shown === 'score' && basis.proven ? 'score' : scorecard.shown,
+      proof });
   });
 }
 

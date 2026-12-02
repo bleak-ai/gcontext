@@ -6,9 +6,10 @@
 // The refactor prompt gives that path as evidence (docs/file-structure-method.md).
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
+import { MODEL_REQUEST_LOCATION } from '../request-inspection.mjs';
 import { normalized, requestMapModel } from './map-benchmark.mjs';
 import { AGENT_ARGS, parseAgentReply } from './map-generator.mjs';
-import { judgeAnswer } from './map-judge.mjs';
+import { judgeAnswer, previewJudge } from './map-judge.mjs';
 
 export const FIND_METHOD = 'context-health-map-find-v1';
 
@@ -179,14 +180,32 @@ export function stepsOf(calls, cwd) {
     query: typeof call.input.pattern === 'string' ? call.input.pattern : null, chars: call.text.length }));
 }
 
+const findLabel = 'Find a source file and supporting quote';
+const findTools = ['Read', 'Grep', 'Glob'];
+const findNote = 'These files are available to read in a temporary copy of the saved version. File contents are sent when the agent reads them.';
+const findInput = (question, snapshot) => ({ task: FIND_METHOD, question: question.question, entryFiles: snapshot.entries });
+
+export function previewBenchmarkFinds({ questions, snapshot }) {
+  if (!questions.length) return [];
+  const files = snapshot.files.map(file => file.path);
+  return [
+    ...questions.map(question => ({ label: 'Find a quote: ' + question.question, prompt: FIND_INSTRUCTIONS,
+      input: JSON.stringify(findInput(question, snapshot)), cwd: null, location: MODEL_REQUEST_LOCATION,
+      tools: findTools, files, note: findNote })),
+    ...(questions.some(q => q.inContext !== false && q.points?.length) ? [
+      previewJudge('This request runs only if the cited text is real and the saved files no longer contain the reference quote.')
+    ] : [])
+  ];
+}
+
 export async function findAnswer({ question, snapshot, cwd, model = 'sonnet', budgetUsd = 0.5, signal, onModel }) {
   const started = performance.now();
   try {
     const reply = await requestMapModel({ model, signal: signal ?? AbortSignal.timeout(5 * 60 * 1000), onModel,
-      instructions: FIND_INSTRUCTIONS, tools: ['Read,Grep,Glob'], cwd,
+      instructions: FIND_INSTRUCTIONS, tools: [findTools.join(',')], cwd,
       extraArgs: [...AGENT_ARGS, '--verbose', '--max-budget-usd', String(budgetUsd)], parse: parseFindStream,
       outputFormat: 'stream-json', maxBytes: MAX_STREAM_BYTES,
-      input: { task: FIND_METHOD, question: question.question, entryFiles: snapshot.entries } });
+      input: findInput(question, snapshot), inspect: { label: findLabel, files: snapshot.files.map(file => file.path), note: findNote } });
     const steps = stepsOf(reply.calls, cwd);
     const graded = await judgeFinding({ question, snapshot, signal, onModel,
       readPaths: steps.filter(s => s.tool === 'Read' && s.path).map(s => s.path),

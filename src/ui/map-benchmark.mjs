@@ -1,10 +1,12 @@
 // The model can only navigate the documents from this version. The host performs
 // each lookup so a result can cite the text the model actually received.
 import { spawn } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PARENT_ENV } from '../intents.mjs';
-import { judgeAnswer } from './map-judge.mjs';
+import { MODEL_REQUEST_LOCATION, recordRequest } from '../request-inspection.mjs';
+import { judgeAnswer, previewJudge } from './map-judge.mjs';
 
 export const BENCHMARK_METHOD = 'context-health-map-benchmark-v1';
 // Questions with grading "judge" (AI-made why, how and process questions) take an open answer and a judge.
@@ -50,16 +52,19 @@ function parseReply(output) {
 // tools, cwd, extraArgs and parse are for the question generator, a read-only agent run over a folder of saved files.
 // outputFormat and maxBytes let find mode read the stream of the agent's tool calls.
 export function requestMapModel({ model, input, signal, instructions, onModel, tools = [''], cwd = tmpdir(), extraArgs = [], parse = parseReply,
-  outputFormat = 'json', maxBytes = MAX_OUTPUT_BYTES }) {
+  outputFormat = 'json', maxBytes = MAX_OUTPUT_BYTES, inspect }) {
   signal.throwIfAborted();
   const bin = process.env.CONTEXT_HEALTH_CLAUDE_BIN || 'claude';
   const env = { ...process.env };
   for (const name of PARENT_ENV) delete env[name];
   const args = ['-p', '--model', model, '--output-format', outputFormat, '--safe-mode', '--tools', ...tools, ...extraArgs,
     '--no-session-persistence', '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config', '--system-prompt', instructions];
+  const stdin = JSON.stringify(input);
   return new Promise((resolve, reject) => {
     const child = spawn(bin.includes('/') ? path.resolve(bin) : bin, args,
       { cwd, env, signal, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'pipe'] });
+    if (inspect) child.once('spawn', () => recordRequest({ ...inspect, prompt: instructions, input: stdin, cwd,
+      tools: tools.flatMap(tool => tool.split(',')).filter(Boolean) }));
     if (onModel) child.once('spawn', () => {
       onModel(true);
       child.once('close', () => onModel(false));
@@ -86,7 +91,7 @@ export function requestMapModel({ model, input, signal, instructions, onModel, t
       catch (error) { reject(error instanceof SyntaxError ? new Error('Claude returned a response this benchmark could not read.') : error); }
     });
     child.stdin.on('error', () => {});
-    child.stdin.end(JSON.stringify(input));
+    child.stdin.end(stdin);
   });
 }
 
@@ -94,6 +99,41 @@ function excerpt(file, offset, limit) {
   const text = file.text.slice(offset, offset + limit);
   const end = offset + text.length;
   return { path: file.path, offset, text, nextOffset: end < file.text.length ? end : null };
+}
+
+function entryExcerpts(snapshot, files) {
+  let budget = START_BUDGET;
+  return snapshot.entries.map(name => {
+    const file = files.get(name);
+    if (!file) throw new Error('A starting file is missing from this saved map.');
+    const part = excerpt(file, 0, Math.min(budget, CHUNK_SIZE));
+    budget -= part.text.length;
+    return part;
+  });
+}
+
+const benchPrompt = judged => judged ? JUDGED_INSTRUCTIONS : INSTRUCTIONS;
+const benchInput = (question, startFiles, history) => ({
+  task: question.grading === 'judge' ? JUDGED_METHOD : BENCHMARK_METHOD, question: question.question,
+  startFiles, history, remainingLookups: MAX_LOOKUPS - history.length
+});
+const firstLabel = 'Answer the benchmark question from the entry documents';
+const followupLabel = 'Continue with the lookup result';
+
+export function previewBenchmarkAnswers({ questions, snapshot }) {
+  if (!questions.length) return [];
+  const startFiles = entryExcerpts(snapshot, new Map(snapshot.files.map(file => [file.path, file])));
+  const files = startFiles.map(file => file.path);
+  const step = { cwd: realpathSync(tmpdir()), location: MODEL_REQUEST_LOCATION, tools: [] };
+  const modes = new Set(questions.map(q => q.grading === 'judge'));
+  return [
+    ...questions.map(question => ({ ...step, label: 'Answer: ' + question.question, prompt: benchPrompt(question.grading === 'judge'),
+      input: JSON.stringify(benchInput(question, startFiles, [])), files })),
+    ...[...modes].map(judged => ({ ...step, label: followupLabel + (judged ? ' for an open answer' : ''),
+      prompt: benchPrompt(judged), input: null,
+      note: 'If the agent asks to read or search, the runner adds the result of that lookup to the next request.' })),
+    ...(modes.has(true) ? [previewJudge('This request runs only if an open answer includes a quote from the text the agent read.')] : [])
+  ];
 }
 
 function search(files, query) {
@@ -162,18 +202,10 @@ export async function runBenchmark({ snapshot, question, model, signal, onModel 
     if (!model?.trim() || !question.question?.trim() || !question.expected?.trim()) {
       throw new Error('Choose a model and enter a question and expected phrase.');
     }
-    const startFiles = [];
-    let budget = START_BUDGET;
-    for (const name of snapshot.entries) {
-      const file = files.get(name);
-      if (!file) throw new Error('A starting file is missing from this saved map.');
-      const part = remember(excerpt(file, 0, Math.min(budget, CHUNK_SIZE)));
-      budget -= part.text.length;
-      startFiles.push(part);
-    }
+    const startFiles = entryExcerpts(snapshot, files).map(remember);
     while (steps.length <= MAX_LOOKUPS) {
-      const reply = await requestMapModel({ model, signal: stop, instructions: judged ? JUDGED_INSTRUCTIONS : INSTRUCTIONS, onModel,
-        input: { task: judged ? JUDGED_METHOD : BENCHMARK_METHOD, question: question.question, startFiles, history, remainingLookups: MAX_LOOKUPS - steps.length } });
+      const reply = await requestMapModel({ model, signal: stop, instructions: benchPrompt(judged), onModel,
+        input: benchInput(question, startFiles, history), inspect: { label: history.length ? followupLabel : firstLabel } });
       if (reply.resolvedModel && resolvedModel && reply.resolvedModel !== resolvedModel) throw new Error('Claude changed models during this question. Run it again.');
       resolvedModel = reply.resolvedModel ?? resolvedModel;
       const { action } = reply;

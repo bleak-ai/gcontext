@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { MODEL_REQUEST_LOCATION } from '../request-inspection.mjs';
 import { hasPhrase, normalized, requestMapModel } from './map-benchmark.mjs';
 
 const METHOD = 'context-health-map-questions-v1';
@@ -63,32 +66,56 @@ function intentDocuments(intent, files) {
   });
 }
 
+function* intentBatches(snapshot, intents) {
+  const files = new Map(snapshot.files.map(file => [file.path, file.text]));
+  for (let offset = 0; offset < intents.length; offset += BATCH_SIZE) {
+    const end = Math.min(intents.length, offset + BATCH_SIZE);
+    const batch = intents.slice(offset, end).map(intent => ({
+      id: intent.id, label: intent.label, documents: intentDocuments(intent, files)
+    })).filter(intent => intent.documents.length > 0);
+    yield { batch, end };
+  }
+}
+
+function intentInput(batch, existingQuestions, candidates = []) {
+  const labels = new Set(batch.map(intent => intent.label));
+  const earlierQuestions = [...existingQuestions, ...candidates].filter(q => !q.intentLabel || labels.has(q.intentLabel))
+    .slice(-80).map(q => ({ question: q.question, expected: q.expected }));
+  return { task: METHOD, intents: batch, earlierQuestions };
+}
+
+const intentLabel = batch => 'Draft questions for ' + batch.map(intent => intent.label).join(', ');
+
+export function previewIntentQuestions({ snapshot, intents, existingQuestions }) {
+  const steps = [];
+  for (const { batch } of intentBatches(snapshot, intents)) {
+    if (!batch.length) continue;
+    steps.push({ label: intentLabel(batch), prompt: INSTRUCTIONS,
+      input: steps.length ? null : JSON.stringify(intentInput(batch, existingQuestions)),
+      cwd: realpathSync(tmpdir()), location: MODEL_REQUEST_LOCATION, tools: [],
+      files: [...new Set(batch.flatMap(intent => intent.documents.map(doc => doc.path)))],
+      ...(steps.length && { note: 'This request can include questions drafted for earlier selections.' }) });
+  }
+  return { steps, ...(!steps.length && { note: 'The selected intents have no related excerpts in this saved version.' }) };
+}
+
 export async function generateBenchmarkQuestions({ snapshot, intents, existingQuestions = [], model, signal, onModel, onProgress }) {
   if (!model?.trim()) throw new Error('Choose a model to generate questions.');
-  const files = new Map(snapshot.files.map(file => [file.path, file.text]));
   const known = new Set(existingQuestions.map(q => questionKey(q.question)));
   const covered = new Set(existingQuestions.filter(q => q.intentLabel && q.source && q.expected)
     .map(q => factKey(q.intentLabel, q.source, q.expected)));
   const candidates = [];
   const handled = new Set();
   try {
-    for (let offset = 0; offset < intents.length; offset += BATCH_SIZE) {
+    for (const { batch, end } of intentBatches(snapshot, intents)) {
       signal?.throwIfAborted();
-      const end = Math.min(intents.length, offset + BATCH_SIZE);
-      const batch = intents.slice(offset, offset + BATCH_SIZE).map(intent => ({
-        id: intent.id, label: intent.label, documents: intentDocuments(intent, files)
-      })).filter(intent => intent.documents.length > 0);
       if (!batch.length) { onProgress?.(end); continue; }
-      const seen = [...existingQuestions, ...candidates];
-      const labels = new Set(batch.map(intent => intent.label));
-      const earlierQuestions = seen.filter(q => !q.intentLabel || labels.has(q.intentLabel))
-        .slice(-80).map(q => ({ question: q.question, expected: q.expected }));
       const timeout = AbortSignal.timeout(120000);
       const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
       let reply;
       try {
         reply = await requestMapModel({ model, signal: stop, instructions: INSTRUCTIONS, onModel,
-          input: { task: METHOD, intents: batch, earlierQuestions } });
+          input: intentInput(batch, existingQuestions, candidates), inspect: { label: intentLabel(batch) } });
       } catch (error) {
         if (timeout.aborted) throw new Error('Question generation timed out. Try fewer intents.');
         throw error;
