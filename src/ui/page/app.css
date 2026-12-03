@@ -129,6 +129,8 @@ fieldset.form-field {margin:0;padding:10px 0 0;border:0}
 .report {display:block;width:100%;height:max(580px,77dvh);border:0;border-radius:var(--corner)}
 dialog {width:min(540px,calc(100% - 28px));max-height:min(85dvh,780px);padding:0;border:1px solid var(--line-strong);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 25px 90px rgba(0,0,0,.55);overflow:auto;overscroll-behavior:contain}
 dialog::backdrop {background:rgba(0,0,0,.55)}
+/* A recorded run shows sent and answer side by side, so its dialog takes most of the screen. */
+dialog:has(agent-trace) {width:min(1280px,calc(100% - 28px));max-height:94dvh}
 .dhead {position:sticky;z-index:1;top:0;background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 12px 24px;border-bottom:1px solid var(--line)}
 .dhead h2 {font-size:16px;letter-spacing:-.01em;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
 .dialog-body,.dbody,.fields {padding:20px 24px}
