@@ -179,9 +179,7 @@ test('Generate sourced questions for recorded intents, then inspect the answers 
   const failures = {};
   for (const [mode, error] of [['login', 'Sign in to Claude Code, then run the benchmark again.'],
     ['login-success-exit', 'Sign in to Claude Code, then run the benchmark again.'],
-    // agent-trace takes a success result as the answer and does not look at the exit code 1 of this mode,
-    // so the error comes from the answer text, which is no benchmark action.
-    ['generic', 'Claude did not return a single JSON benchmark action.'],
+    ['generic', 'Claude stopped before answering (exit 1).'],
     ['ambiguous', 'Claude returned an invalid benchmark action.'],
     ['malformed', 'Claude did not return a single JSON benchmark action.']]) {
     writeFileSync(control, JSON.stringify({ failBenchmark: mode }));

@@ -43,8 +43,7 @@ test('analysis inspection previews free requests and records exactly what the fa
   const { code, reply: before } = inspect(root);
   assert.equal(code, 0);
   assert.deepEqual(before.runs, []);
-  // agent-trace makes an empty traces folder when it lists the runs (fileStore.listRuns), so only the cache and the log are checked.
-  assert.ok(!existsSync(cache) && !existsSync(log));
+  assert.ok(!existsSync(cache) && !existsSync(traces) && !existsSync(log));
   const firstCalls = before.preview.steps.filter(step => step.label.startsWith('Session analysis:'));
   assert.ok(firstCalls.length >= 2);
   assert.ok(before.preview.steps.some(step => step.input === null && step.label.startsWith('Correction check') && step.note));

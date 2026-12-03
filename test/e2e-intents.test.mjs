@@ -204,7 +204,7 @@ test('I1, I5, I6: the code builds the ranges and checks the answer', () => {
 test('I4: bad answers fail after 2 calls, are not cached, and do not stop the report', () => {
   assert.equal(p1.status, 0, p1.stderr);
   assert.deepEqual([s1[GB].status, s1[GB].reason, s1[GB].costUsd, s1[GB].intents], ['failed', 'bad answer: not JSON', null, []]);
-  assert.deepEqual([s1[GE].status, s1[GE].reason], ['failed', 'claude gave an error']);
+  assert.deepEqual([s1[GE].status, s1[GE].reason], ['failed', 'claude exited with code 1']);
   assert.equal(count(p1Calls, GB), 2);
   assert.equal(count(p1Calls, GE), 2);
   assert.deepEqual(p1.report.intents.totals, { sessions: 9, ok: 4, singleMessage: 2, notSelected: 0, notAnalysed: 0, failed: 2, tooLong: 1 });
@@ -266,8 +266,8 @@ test('I11: each call has the safe flags, a temp folder and the header line', () 
   const cwds = new Set();
   for (const call of [...p1Calls, ...p2Calls, ...p6Calls]) {
     assert.deepEqual(call.argv, ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-      '--no-session-persistence', '--model', 'sonnet', '--system-prompt', prompt, '--tools', '', '--safe-mode', '--strict-mcp-config',
-      '--setting-sources', '', '--disable-slash-commands']);
+      '--no-session-persistence', '--model', 'sonnet', '--system-prompt', prompt, '--tools', '',
+      '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config']);
     assert.ok(call.cwd.startsWith(`${tmp}/`), call.cwd);
     assert.ok(!call.cwd.startsWith(realpathSync(work)), 'not the project, not the cache');
     cwds.add(call.cwd);

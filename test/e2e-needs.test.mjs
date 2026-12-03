@@ -283,7 +283,7 @@ test('N8, N9, N10, N11: the missing and had needs of N1', () => {
 
 test('N12: a failed check keeps the needs missing and the report', () => {
   const n3 = s1[N3];
-  assert.deepEqual(n3.check, { status: 'failed', reason: 'claude gave an error', costUsd: null });
+  assert.deepEqual(n3.check, { status: 'failed', reason: 'claude exited with code 1', costUsd: null });
   assert.deepEqual(n3.intents[0].needs.map(need => [need.kind, need.correctionId, need.checkResult]), [['missing', 'c1', 'not-checked']]);
   assert.equal(checkCalls(r1Calls).filter(call => sessionOf(call) === N3).length, 2);
   assert.deepEqual(readdirSync(path.join(cacheA, 'needs')).map(name => name.split('.')[0]).sort(), [B, N1].sort());
@@ -323,8 +323,8 @@ test('N15, N21: the check input and the call are safe', () => {
   const tmp = realpathSync(os.tmpdir());
   for (const call of list) {
     assert.deepEqual(call.argv, ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-      '--no-session-persistence', '--model', 'sonnet', '--system-prompt', prompt, '--tools', '', '--safe-mode', '--strict-mcp-config',
-      '--setting-sources', '', '--disable-slash-commands']);
+      '--no-session-persistence', '--model', 'sonnet', '--system-prompt', prompt, '--tools', '',
+      '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config']);
     assert.ok(call.cwd.startsWith(`${tmp}/`) && !call.cwd.startsWith(realpathSync(work)), call.cwd);
     assert.match(head(call), /^context-health needs-check needs-check-v3 session [0-9a-f-]{36}$/);
   }

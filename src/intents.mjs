@@ -36,6 +36,8 @@ export function describeAnalysisRequest({ label, systemPrompt, input, files, not
     ...(files && { files }), note: [note, 'Runs in a new empty temporary folder outside the project.'].filter(Boolean).join(' ') };
 }
 
+const exited = code => code != null && code !== 0;
+
 // The reason of a failed call, and whether one more try can help.
 function failure(error) {
   switch (error.kind) {
@@ -43,19 +45,23 @@ function failure(error) {
     case 'unsupported': return { reason: `claude did not start (${error.message})`, retry: false };
     case 'timeout': return { reason: 'claude timed out', retry: true };
     case 'cancelled': return { reason: 'claude was stopped', retry: false };
-    default: return { reason: 'claude gave an error', retry: true };
+    default: return { reason: exited(error.exitCode) ? `claude exited with code ${error.exitCode}` : 'claude gave an error', retry: true };
   }
 }
 
 // One call in a new empty temporary folder outside the project (the default of runAgent), so it loads no project context.
+// safe: false and the flags below give the same command line as before agent-trace (no --safe-mode).
 async function callOnce({ model, systemPrompt, input, label }) {
   try {
-    const result = await runAgent({ cli: 'claude', model, system: systemPrompt, input, label, timeoutMs: CALL_TIMEOUT_MS,
-      extraArgs: ['--setting-sources', '', '--disable-slash-commands'], onProcess: modelActivity() });
-    return { ok: true, text: result.text, costUsd: result.costUsd || 0 };
+    const result = await runAgent({ cli: 'claude', model, system: systemPrompt, input, label, timeoutMs: CALL_TIMEOUT_MS, safe: false,
+      extraArgs: ['--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config'], onProcess: modelActivity() });
+    const costUsd = result.costUsd || 0;
+    if (exited(result.exitCode)) return { ok: false, reason: `claude exited with code ${result.exitCode}`, retry: true, costUsd };
+    return { ok: true, text: result.text, costUsd };
   } catch (error) {
     if (!(error instanceof AgentError)) throw error;
-    return { ok: false, ...failure(error) };
+    // A failed try costs too.
+    return { ok: false, ...failure(error), costUsd: error.costUsd || 0 };
   }
 }
 

@@ -11,16 +11,7 @@ if (process.env.CONTEXT_HEALTH_CLAUDE_BIN) process.env.AGENT_TRACE_CLAUDE_BIN = 
 
 // A call outside a recorded run (--read-only, --no-save, --out) writes no trace. Without this, the library
 // would write it to .agent-trace in the current folder, which can be the project.
-configure({ store: {
-  async append() {},
-  async listRuns() { return []; },
-  async readRun(id) { throw new Error('Run not found: ' + id); }
-} });
-
-// Env of a parent Claude Code session. A call must not join that session. agent-trace removes it for its own calls.
-// The fix agent and find mode still start claude here (see fix-worktree.mjs and map-find.mjs), so they need it too.
-export const PARENT_ENV = ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_PID', 'CLAUDE_CODE_ENTRYPOINT',
-  'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS', 'CLAUDE_CODE_SESSION_ATTENDED'];
+configure({ store: false });
 
 export function modelRequestLocation(bin) {
   const command = bin + ' -p';

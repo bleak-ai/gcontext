@@ -208,8 +208,8 @@ test('G5, G6, G9, G10: one call groups the intents, sorted by count', () => {
   for (const marker of ['show the top 5 groups', 'LayoutV2']) assert.ok(!list[0].stdin.includes(marker), marker);
   const prompt = readFileSync(path.join(repo, 'src', 'prompts', 'intent-groups-v1.md'), 'utf8');
   assert.deepEqual(list[0].argv, ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-    '--no-session-persistence', '--model', 'sonnet', '--system-prompt', prompt, '--tools', '', '--safe-mode', '--strict-mcp-config',
-    '--setting-sources', '', '--disable-slash-commands']);
+    '--no-session-persistence', '--model', 'sonnet', '--system-prompt', prompt, '--tools', '',
+    '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config']);
 });
 
 test('G2, G7, W17: a second run in another time zone makes no group call and gives the same files', () => {

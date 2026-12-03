@@ -69,11 +69,7 @@ test('bench: state, save a version, add questions, estimate and run only what ha
   const setupPreview = bench('--inspect-requests', '--operation', 'generate');
   assert.equal(setupPreview.code, 0);
   assert.equal(setupPreview.json.preview.steps[0].input, null);
-  // agent-trace makes an empty traces folder when it lists the runs (fileStore.listRuns). Nothing else is written.
-  const projectData = path.join(work, 'data', projectKey(root));
-  assert.deepEqual(readdirSync(path.join(work, 'data')), [projectKey(root)], 'preview must not capture a version');
-  assert.deepEqual(readdirSync(projectData), ['traces']);
-  assert.deepEqual(readdirSync(path.join(projectData, 'traces', 'runs')), []);
+  assert.ok(!existsSync(path.join(work, 'data')), 'preview must not create data or capture a version');
 
   const original = bench('--save-version', 'Original').json.version;
   assert.equal(original.name, 'Original');
@@ -308,7 +304,7 @@ test('bench prepares checked proposals and saves only selected questions', { tim
   assert.ok(JSON.parse(steps[1].sent.input).problems.length);
   // The generator answer of the fake, as agent-trace recorded it, and the label of each step.
   assert.deepEqual(steps.map(step => step.label), ['Explore the saved project and draft questions', 'Repair gaps in question coverage']);
-  assert.deepEqual([steps[0].model.used, steps[0].costUsd], ['fixture-opus', 0.5]);
+  assert.deepEqual([steps[0].model.used, steps[0].costUsd, steps[0].turns], ['fixture-opus', 0.5, 3]);
   assert.match(steps[0].text, /^Here is the set\./);
   assert.ok(!existsSync(path.join(dir, 'request-history')));
   assert.equal(statSync(path.join(dir, 'traces')).mode & 0o777, 0o700);
