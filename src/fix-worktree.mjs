@@ -2,7 +2,7 @@
 // The result is a list of patches in <out>/fix.json. The user picks files, and Apply writes only those files.
 // The worktree is in the temp folder of the system: in the cache folder, claude can load the CLAUDE.md of a folder above.
 // It is removed as soon as the patches are read, so a fix that nobody reviews leaves nothing in the project.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -10,8 +10,10 @@ import path from 'node:path';
 import { relatedFiles, selectFindings } from './fixes.mjs';
 import { isCandidate } from './context-files.mjs';
 import { readJson } from './data-folder.mjs';
+import { AgentError, runAgent } from '@bernatsampera/agent-trace';
+import { modelActivity } from './intents.mjs';
 import { findingPrompt } from './prompt.mjs';
-import { PARENT_ENV, modelRequestLocation } from './request-inspection.mjs';
+import { modelRequestLocation } from './request-inspection.mjs';
 
 const MAX_BUFFER = 256 * 1024 * 1024;
 // No hooks of the project run, and no large files are downloaded.
@@ -30,16 +32,6 @@ const NOTE = `
 You work in a temporary copy of the project. Edit the files directly. You cannot run commands, and you cannot ask questions.
 Do not run context-health. Change only the files that section 5 names. When you are done, stop.
 `;
-
-// The dashboard CLI has a private IPC channel for the model activity indicator.
-function trackModelProcess(child) {
-  if (!process.send || !process.env.CONTEXT_HEALTH_PROGRESS) return;
-  const publish = type => { if (process.connected) process.send({ type }, () => {}); };
-  child.once('spawn', () => {
-    publish('modelStart');
-    child.once('close', () => publish('modelEnd'));
-  });
-}
 
 const fixTools = ['Read', 'Edit', 'Write', 'Glob', 'Grep'];
 const fixRunner = () => process.env.CONTEXT_HEALTH_AGENT_BIN || 'claude';
@@ -78,36 +70,28 @@ const write = (outDir, fix) => {
   writeFileSync(fixPath(outDir), `${JSON.stringify(fix, null, 2)}\n`);
 };
 
-// The agent does not run through agent-trace: its answer must list the edits that Claude Code refused
-// (permission_denials), and the result of agent-trace has no such field. So this run is not recorded.
-function runAgent(cwd, prompt) {
-  const bin = fixRunner();
+// The agent may take long: the dashboard stops it with Stop.
+const FIX_LIMIT_MS = 2 * 60 * 60 * 1000;
+
+// One agent run through agent-trace in the worktree. Returns the files that Claude Code refused to edit and the cost.
+// safe: false and the flags below give the same command line as before agent-trace (no --safe-mode, no system prompt).
+async function runFixAgent(cwd, prompt) {
   // Claude Code 2.1.322 blocks each edit in .claude/ here, also with an allow rule. Those files go into `blocked`, and the page names them.
   const request = fixAgentRequest(prompt, cwd);
-  const args = ['-p', '--output-format', 'json', '--permission-mode', 'acceptEdits', '--tools', fixTools.join(','),
-    '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence'];
-  const env = { ...process.env };
-  for (const key of PARENT_ENV) delete env[key];
-  return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
-    trackModelProcess(child);
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', chunk => { stdout += chunk; });
-    child.stderr.on('data', chunk => { stderr += chunk; });
-    child.on('error', error => reject(new Error(error.code === 'ENOENT' ? 'claude not found' : error.message)));
-    child.on('close', code => {
-      let answer = null;
-      try { answer = JSON.parse(stdout); } catch { /* the code or stderr says what is wrong */ }
-      if (code !== 0 || !answer || answer.is_error) {
-        const why = (typeof answer?.result === 'string' && answer.result) || stderr.trim() || `claude exited with code ${code}`;
-        return reject(new Error(why.slice(0, 400)));
-      }
-      resolve(answer);
-    });
-    child.stdin.on('error', () => {});
-    child.stdin.end(request.input);
-  });
+  let result;
+  try {
+    result = await runAgent({ cli: 'claude', bin: fixRunner(), input: request.input, label: request.label, cwd, tools: fixTools,
+      permissionMode: 'acceptEdits', safe: false, timeoutMs: FIX_LIMIT_MS, onProcess: modelActivity(),
+      extraArgs: ['--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands'] });
+  } catch (error) {
+    if (!(error instanceof AgentError)) throw error;
+    if (error.kind === 'not-installed') throw new Error('claude not found');
+    const said = typeof error.final?.result === 'string' && error.final.result;
+    const why = said || error.stderrTail || (error.exitCode != null ? `claude exited with code ${error.exitCode}` : error.message);
+    throw new Error(why.slice(0, 400));
+  }
+  if (result.exitCode != null && result.exitCode !== 0) throw new Error(`claude exited with code ${result.exitCode}`);
+  return { denials: result.final?.permission_denials || [], costUsd: result.costUsd || 0 };
 }
 
 // The patches of the worktree: one entry for each file that the agent changed.
@@ -150,15 +134,15 @@ export async function startFix({ root, outDir, prompt, findings = [], baseline, 
     const cwd = path.join(tree, prefix);
     if (!existsSync(cwd)) throw new Error('Git does not track this folder, so Fix cannot copy it.');
     console.log('fix: claude edits a copy of the project');
-    const answer = await runAgent(cwd, prompt);
+    const answer = await runFixAgent(cwd, prompt);
     const files = readPatches(cwd).map(file => ({
       ...file, findingIds: findings.filter(item => relatedFiles(item).includes(file.path)).map(item => item.id)
     })).filter(file => !scoped || file.findingIds.length);
-    const blocked = new Set((answer.permission_denials || []).map(item => item.tool_input?.file_path).filter(Boolean)
+    const blocked = new Set(answer.denials.map(item => item.tool_input?.file_path).filter(Boolean)
       .map(file => (file.startsWith(`${cwd}/`) ? path.relative(cwd, file) : file)));
     if (!files.length && blocked.size) throw new Error('Claude could not edit ' + [...blocked].join(', ') + '.');
     write(outDir, { id: randomUUID(), at: new Date().toISOString(), findings, baseline, status: files.length ? 'ready' : 'empty', files,
-      blocked: [...blocked], costUsd: Number(answer.total_cost_usd) || 0 });
+      blocked: [...blocked], costUsd: answer.costUsd });
     console.log(`fix: ${files.length} files changed in the copy`);
   } finally {
     process.off('SIGTERM', stop);

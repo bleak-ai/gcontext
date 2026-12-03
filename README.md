@@ -105,8 +105,6 @@ Saving versions and reviewing proposed links run locally. Generating questions s
 
 The runs are saved by agent-trace in `traces/` in the project data folder, readable only by the owner (folder mode 0700, file mode 0600). They can contain project excerpts and session messages because those may be part of the actual input, and they keep the answers of the model. They do not save process environment variables. The dashboard reads them through `/api/projects/<key>/agent-trace/`, with the same token as the other API routes. The old request history (`request-history/` in the project data folder, written before agent-trace) is not moved and not read any more. It stays on disk: remove it by hand if you do not need it.
 
-Two kinds of call do not run through agent-trace yet, so they have no recorded run: **Draft edits** (the fix agent needs the list of edits that Claude Code refused) and find questions of a benchmark (the grade needs each tool call with the text that it gave back). The judge call of a find question is recorded.
-
 The standalone dashboard also lets you inspect session analysis, benchmark checks, questions from selected intents, and draft edits for a finding. Open the inspector from the action to preview its requests, or from Activity to inspect what a previous run sent.
 
 Each version's `results` has `total`, `answered`, `found`, `missed`, `waiting` and `notRun` counts. `answered` includes questions waiting for a verdict. Each question's `results` is keyed by version ID and gives `{ verdict, answer, citedFile, seconds }`. A failed attempt or a result from older files counts as `not-run` and can be retried.

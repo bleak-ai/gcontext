@@ -559,9 +559,14 @@ test('A draft for one finding excludes unrelated edits and rejects a stale selec
   const prompt = request.stdin;
   assert.ok(prompt.includes(finding.text));
   assert.ok(fixes.list.filter(fix => fix.id !== finding.id).every(fix => !prompt.includes(fix.text)));
-  // The fix agent does not run through agent-trace (src/fix-worktree.mjs), so it has no recorded run.
   const { runs } = await ok(api('POST', inspector, { operation: 'fix' }));
-  assert.deepEqual(runs, []);
+  const history = await ok(api('GET', `${url(item)}/agent-trace/runs/${runs[0].id}`));
+  const [recorded] = history.items.filter(entry => entry.kind === 'call');
+  assert.equal(recorded.sent.input, prompt);
+  assert.equal(recorded.sent.cwd.replace(/^\/private\//, '/'), request.cwd.replace(/^\/private\//, '/'));
+  assert.equal(recorded.sent.system, undefined);
+  assert.ok(recorded.sent.args.includes('acceptEdits') && !recorded.sent.args.includes('--safe-mode'));
+  assert.deepEqual([history.meta.operation, recorded.status, recorded.costUsd], ['fix', 'done', 0.12]);
   assert.equal(planned.input, prompt);
   await ok(api('POST', url(item) + '/fix/discard'));
 });

@@ -233,6 +233,20 @@ test('Find mode gives the evidence of the failed questions to the refactor, and 
   ], 'Every tool call is recorded once and in order (failure 4)');
   const shownLimits = startFiles['docs/limits.md'].split('\n').slice(0, 2000).map((line, i) => String(i + 1).padStart(6) + '\t' + line).join('\n');
   assert.equal(timeout.steps.find(s => s.path === 'docs/limits.md').chars, shownLimits.length, 'A step keeps the size of the text the tool gave back (failure 5)');
+  // Each find session is recorded by agent-trace, with every tool call and the text that it gave back.
+  const traced = await request('GET', 'agent-trace/runs');
+  const findRuns = traced.filter(run => run.meta?.operation === 'benchmark' && run.meta.versionId === parent.id);
+  assert.equal(findRuns.length, 6, 'One recorded run for each question');
+  const timeoutRun = [];
+  for (const run of findRuns) {
+    const calls = (await request('GET', 'agent-trace/runs/' + run.id)).items.filter(item => item.kind === 'call');
+    const find = calls.find(call => call.label === 'Find a source file and supporting quote');
+    assert.ok(find && find.status === 'done' && find.turns > 0, 'The find session is recorded');
+    if (JSON.parse(find.sent.input).question === 'What is the capture timeout?') timeoutRun.push(find);
+  }
+  assert.equal(timeoutRun.length, 1);
+  assert.deepEqual(timeoutRun[0].tools.map(tool => tool.name), timeout.steps.map(step => step.tool));
+  assert.equal(timeoutRun[0].tools.find(tool => tool.input.file_path?.endsWith('docs/limits.md')).output.length, shownLimits.length);
   for (const result of Object.values(before)) {
     assert.equal(result.lookups, result.steps.length);
     assert.ok(result.steps.every(s => s.path === null || !s.path.startsWith('..')), 'No path outside the saved files (failure 5)');

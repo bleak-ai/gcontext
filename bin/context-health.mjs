@@ -544,8 +544,10 @@ async function fixHeadless() {
   if (!model?.fixes?.list?.length) fail('The report has no fixes.');
   try {
     const request = fixRequest(model);
-    // The fix agent is not recorded: see runAgent in src/fix-worktree.mjs.
-    await startFix({ root, outDir, ...request });
+    const task = () => startFix({ root, outDir, ...request });
+    if (!values['no-save'] && !readOnly && outDir === defaultOut)
+      await traceRun({ dir: outDir, root, operation: 'fix' }, task);
+    else await task();
   } catch (error) { fail(error.message); }
 }
 

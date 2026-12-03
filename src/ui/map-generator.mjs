@@ -89,10 +89,22 @@ Your last message is one JSON object and nothing else:
 // being loaded as instructions.
 export const AGENT_ARGS = ['--restricted', '--permission-prompts', 'none'];
 
-// result: the AgentResult of agent-trace. It has no turn count and no time: the recorded run keeps the time of each call.
+// The effort that Claude Code reports for one agent run. result: the AgentResult of agent-trace. result.final is the
+// result event of the CLI, with its usage and modelUsage in the form of Claude Code.
+export function runEffort(result) {
+  const final = result.final ?? {};
+  return { costUsd: result.costUsd ?? null, turns: result.turns ?? null, durationMs: result.cliMs ?? null,
+    usage: final.usage ?? null, modelUsage: final.modelUsage ?? null };
+}
+
+// The model of the run: the one model of modelUsage, else the model that agent-trace saw in the stream.
+export function resolvedModelOf(result) {
+  const models = Object.keys(result.final?.modelUsage ?? {});
+  return models.length === 1 ? models[0] : models.length ? null : result.model ?? null;
+}
+
 function generatorReply(result) {
-  return { action: jsonOf(result.text), resolvedModel: result.model ?? null,
-    run: { costUsd: result.costUsd ?? null, usage: result.usage ?? null } };
+  return { action: jsonOf(result.text), resolvedModel: resolvedModelOf(result), run: runEffort(result) };
 }
 
 // Write every saved file under dir. A path that would land outside dir is refused.
@@ -288,5 +300,5 @@ export async function generateAgentQuestions({ snapshot, report, model, folder, 
   }
   const sum = key => runs.reduce((a, r) => a + (r[key] ?? 0), 0);
   return { input, parts: first.action.parts ?? [], questions, firstQuestions, corrections: outcomes, setProblems: runs.at(-1).setProblems,
-    resolvedModel: first.resolvedModel, runs, run: { costUsd: sum('costUsd') } };
+    resolvedModel: first.resolvedModel, runs, run: { costUsd: sum('costUsd'), turns: sum('turns'), durationMs: sum('durationMs') } };
 }

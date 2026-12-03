@@ -125,6 +125,7 @@ test('Judged answers pass only with a read quote, every point, no outdated state
     found[name] = { status: result.status, source: result.source, right: result.right, turns: result.run?.turns };
   }
   assert.equal(found.rightFile.status, 'found');
+  assert.equal(found.rightFile.turns, 3, 'The turns come from the result of the session');
   assert.equal(found.joinedLines.status, 'found-elsewhere', 'two real lines joined in one quote are real, from a file without the reference');
   assert.deepEqual(found.joinedLines.right, ['docs/publishing.md']);
   assert.equal(found.invented.status, 'missed');
