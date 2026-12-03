@@ -89,15 +89,10 @@ Your last message is one JSON object and nothing else:
 // being loaded as instructions.
 export const AGENT_ARGS = ['--restricted', '--permission-prompts', 'none'];
 
-export function parseAgentReply(output) {
-  const envelope = JSON.parse(output);
-  if (envelope.is_error || typeof envelope.result !== 'string') {
-    throw new Error(`The generator stopped: ${envelope.subtype ?? 'error'}${envelope.result ? ` (${String(envelope.result).slice(0, 300)})` : ''}`);
-  }
-  const models = Object.keys(envelope.modelUsage ?? {});
-  return { action: jsonOf(envelope.result), resolvedModel: models.length === 1 ? models[0] : null,
-    run: { costUsd: envelope.total_cost_usd ?? null, turns: envelope.num_turns ?? null, durationMs: envelope.duration_ms ?? null,
-      usage: envelope.usage ?? null, modelUsage: envelope.modelUsage ?? null } };
+// result: the AgentResult of agent-trace. It has no turn count and no time: the recorded run keeps the time of each call.
+function generatorReply(result) {
+  return { action: jsonOf(result.text), resolvedModel: result.model ?? null,
+    run: { costUsd: result.costUsd ?? null, usage: result.usage ?? null } };
 }
 
 // Write every saved file under dir. A path that would land outside dir is refused.
@@ -273,8 +268,7 @@ export async function generateAgentQuestions({ snapshot, report, model, folder, 
   const deadline = AbortSignal.timeout(TIME_LIMIT_MS);
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const call = (instructions, callInput, label) => requestMapModel({ model, input: callInput, signal: stop, onModel, instructions,
-    tools: [generatorTools.join(',')], cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(budgetUsd)], parse: parseAgentReply,
-    inspect: { label, files: snapshot.files.map(file => file.path), note: snapshotNote } });
+    tools: generatorTools, cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(budgetUsd)], parse: generatorReply, label });
   const first = await call(GENERATOR_INSTRUCTIONS, input, initialLabel);
   const firstQuestions = checkQuestions(Array.isArray(first.action.questions) ? first.action.questions : [], snapshot, summary);
   let outcomes = Array.isArray(first.action.corrections) ? first.action.corrections : [];
@@ -294,5 +288,5 @@ export async function generateAgentQuestions({ snapshot, report, model, folder, 
   }
   const sum = key => runs.reduce((a, r) => a + (r[key] ?? 0), 0);
   return { input, parts: first.action.parts ?? [], questions, firstQuestions, corrections: outcomes, setProblems: runs.at(-1).setProblems,
-    resolvedModel: first.resolvedModel, runs, run: { costUsd: sum('costUsd'), turns: sum('turns'), durationMs: sum('durationMs') } };
+    resolvedModel: first.resolvedModel, runs, run: { costUsd: sum('costUsd') } };
 }

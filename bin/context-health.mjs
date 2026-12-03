@@ -37,7 +37,7 @@ import { findNeeds } from '../src/needs.mjs';
 import { buildPrompt } from '../src/prompt.mjs';
 import { render } from '../src/render.mjs';
 import { buildRoutes } from '../src/routes.mjs';
-import { withRequestHistory } from '../src/request-inspection.mjs';
+import { traceRun } from '../src/request-inspection.mjs';
 import { badgeStamp, sessionStamp } from '../src/ui/projects.mjs';
 import { score } from '../src/score.mjs';
 import { sinceSaved } from '../src/since-saved.mjs';
@@ -361,7 +361,7 @@ async function report(kind, applied) {
   const runSteps = () => modelSteps(model, memory, allowCalls, checks);
   const recordRun = allowCalls && !readOnly && !values['no-save'] && outDir === defaultOut;
   const calls = recordRun
-    ? await withRequestHistory({ dir: outDir, root, operation: 'analysis' }, runSteps)
+    ? await traceRun({ dir: outDir, root, operation: 'analysis' }, runSteps)
     : allowCalls || values.verbose ? await runSteps() : await quiet(runSteps);
   const analysis = analysisState(model);
   if (settings.ignore.length) model = await withoutIgnored({ model, collected, files, sessions, memory, checks });
@@ -544,10 +544,8 @@ async function fixHeadless() {
   if (!model?.fixes?.list?.length) fail('The report has no fixes.');
   try {
     const request = fixRequest(model);
-    const task = () => startFix({ root, outDir, ...request });
-    if (!values['no-save'] && !readOnly && outDir === defaultOut)
-      await withRequestHistory({ dir: outDir, root, operation: 'fix' }, task);
-    else await task();
+    // The fix agent is not recorded: see runAgent in src/fix-worktree.mjs.
+    await startFix({ root, outDir, ...request });
   } catch (error) { fail(error.message); }
 }
 

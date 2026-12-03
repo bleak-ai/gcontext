@@ -300,7 +300,7 @@ test('T6, T8: the model call says needs-check-v3, and the prompt has each kind a
   assert.deepEqual(checks.map(sessionOf).sort(), [S1, S2, S3].sort(), 'one check call for each session with a correction');
   for (const call of checks) {
     assert.match(head(call), /^context-health needs-check needs-check-v3 session [0-9a-f-]{36}$/);
-    assert.equal(call.argv.at(-1), V3, 'the system prompt is the v3 file');
+    assert.equal(call.argv[call.argv.indexOf('--system-prompt') + 1], V3, 'the system prompt is the v3 file');
     assert.ok(!call.stdin.includes('needs-check-v2'));
   }
   // T8: no en dash, no em dash. An example of each kind, the rule for a fact that is not clear, and the kind in the answer shape.

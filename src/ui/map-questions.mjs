@@ -115,7 +115,7 @@ export async function generateBenchmarkQuestions({ snapshot, intents, existingQu
       let reply;
       try {
         reply = await requestMapModel({ model, signal: stop, instructions: INSTRUCTIONS, onModel,
-          input: intentInput(batch, existingQuestions, candidates), inspect: { label: intentLabel(batch) } });
+          input: intentInput(batch, existingQuestions, candidates), label: intentLabel(batch) });
       } catch (error) {
         if (timeout.aborted) throw new Error('Question generation timed out. Try fewer intents.');
         throw error;

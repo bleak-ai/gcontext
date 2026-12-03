@@ -2,8 +2,10 @@
 // A fake `claude` binary for the E2E tests. It makes no model call.
 // It reads stdin, takes the session id and the task from the first line
 // (`context-health <task> <promptVersion> session <sessionId>`), and prints the answer in
-// fixtures/fake-claude/<sessionId>.<task>.json in the shape of `claude -p --output-format json`.
+// fixtures/fake-claude/<sessionId>.<task>.json.
 // Answer file: { "result": <text or object>, "total_cost_usd": <number> } or { "exit": <code>, "stderr": <text> }.
+// It prints the events of `claude -p --output-format stream-json --verbose --include-partial-messages`, as agent-trace
+// reads them: system init, the model (only when the answer names one model), one text delta, then the result event.
 // With CONTEXT_HEALTH_FAKE_LOG set, it appends one JSON line per call: { argv, cwd, stdin }.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -14,6 +16,20 @@ let stdin = '';
 for await (const chunk of process.stdin) stdin += chunk;
 if (process.env.CONTEXT_HEALTH_FAKE_LOG) {
   appendFileSync(process.env.CONTEXT_HEALTH_FAKE_LOG, `${JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), stdin })}\n`);
+}
+// Print one answer as a stream and exit. envelope has the fields of the result event (result, total_cost_usd,
+// structured_output, modelUsage, is_error, subtype, errors). The CLI always gives the result as text.
+function emit(envelope, code = 0) {
+  const models = Object.keys(envelope.modelUsage ?? {});
+  let result = envelope.result;
+  if (result !== undefined && typeof result !== 'string') result = JSON.stringify(result);
+  if (result === undefined && envelope.structured_output !== undefined) result = JSON.stringify(envelope.structured_output);
+  const events = [{ type: 'system', subtype: 'init', tools: [], mcp_servers: [] }];
+  if (models.length === 1) events.push({ type: 'stream_event', event: { type: 'message_start', message: { model: models[0] } } });
+  if (result && !envelope.is_error) events.push({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: result } } });
+  events.push({ type: 'result', subtype: 'success', is_error: false, ...envelope, ...(result !== undefined && { result }) });
+  process.stdout.write(events.map(event => JSON.stringify(event)).join('\n') + '\n');
+  process.exit(code);
 }
 const controlFile = process.env.CONTEXT_HEALTH_FAKE_CONTROL;
 const control = controlFile && existsSync(controlFile) ? JSON.parse(readFileSync(controlFile, 'utf8')) : {};
@@ -30,8 +46,7 @@ if (stdin.startsWith('{')) {
       { ...common, expected: 'stable branch' },
       { ...common, question: 'What branch do releases use?', expected: 'stable branch' }
     ];
-    process.stdout.write(JSON.stringify({ result: JSON.stringify({ questions }) }));
-    process.exit(0);
+    emit({ result: JSON.stringify({ questions }) });
   }
   // The AI question generator: a read-only agent run in a folder of saved files. The first run misses the
   // system question and invents one quote, so the set checks must start exactly one repair run.
@@ -59,8 +74,7 @@ if (stdin.startsWith('{')) {
       ],
       corrections: []
     };
-    process.stdout.write(JSON.stringify({ result: `Here is the set.\n${JSON.stringify(reply)}`, total_cost_usd: 0.5, num_turns: 3, modelUsage: { 'fixture-opus': {} } }));
-    process.exit(0);
+    emit({ result: `Here is the set.\n${JSON.stringify(reply)}`, total_cost_usd: 0.5, num_turns: 3, modelUsage: { 'fixture-opus': {} } });
   }
   // The judged benchmark. The question text picks the behaviour of the agent.
   if (task.task === 'context-health-map-benchmark-v2') {
@@ -80,8 +94,7 @@ if (stdin.startsWith('{')) {
     else if (read(file)) action = { action: 'answer', answer, quote, source: file };
     else if (file === 'docs/publishing.md' && !read('docs/index.md')) action = { action: 'read', path: 'docs/index.md' };
     else action = { action: 'read', path: file };
-    process.stdout.write(JSON.stringify({ result: JSON.stringify(action), modelUsage: { 'fixture-sonnet': {} } }));
-    process.exit(0);
+    emit({ result: JSON.stringify(action), modelUsage: { 'fixture-sonnet': {} } });
   }
   // Find, don't answer: the question text picks what the agent returns.
   if (task.task === 'context-health-map-find-v1') {
@@ -103,8 +116,7 @@ if (stdin.startsWith('{')) {
       'Fixture find: invented': { source: 'docs/publishing.md', quote: 'Publish on Fridays only.' },
       'Fixture find: gap': { source: '', quote: '' }
     }[task.question];
-    process.stdout.write(JSON.stringify({ result: JSON.stringify(finding), total_cost_usd: 0.01, num_turns: 3, modelUsage: { 'fixture-sonnet': {} } }));
-    process.exit(0);
+    emit({ result: JSON.stringify(finding), total_cost_usd: 0.01, num_turns: 3, modelUsage: { 'fixture-sonnet': {} } });
   }
   if (task.task === 'context-health-map-judge-v1') {
     const n = task.reference.points.length;
@@ -119,15 +131,13 @@ if (stdin.startsWith('{')) {
     const verdict = strict ? strict : given.includes('BADJUDGE') ? { points: [] }
       : { points: Array(n).fill(!task.given.answer.includes('OUTDATED')), contradicts: false,
         outdated: task.given.answer.includes('OUTDATED'), supported: true, reason: 'fixture' };
-    process.stdout.write(JSON.stringify({ result: JSON.stringify(verdict), modelUsage: { 'fixture-sonnet': {} } }));
-    process.exit(0);
+    emit({ result: JSON.stringify(verdict), modelUsage: { 'fixture-sonnet': {} } });
   }
   if (task.task === 'context-health-map-benchmark-v1') {
     if (control.pauseBenchmark) await new Promise(resolve => setTimeout(resolve, 15000));
     if ([true, 'login', 'login-success-exit', 'generic'].includes(control.failBenchmark)) {
-      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: ['login', 'login-success-exit'].includes(control.failBenchmark),
-        result: 'Please run /login \u00b7 API Error: 401 fixture private error detail' }));
-      process.exit(control.failBenchmark === 'login-success-exit' ? 0 : 1);
+      emit({ subtype: 'success', is_error: ['login', 'login-success-exit'].includes(control.failBenchmark),
+        result: 'Please run /login \u00b7 API Error: 401 fixture private error detail' }, control.failBenchmark === 'login-success-exit' ? 0 : 1);
     }
     const file = 'docs/publishing.md';
     const seen = [...task.startFiles, ...task.history.map(step => step.observation)];
@@ -143,22 +153,18 @@ if (stdin.startsWith('{')) {
     } else action = { action: 'search', query: 'publishing' };
     const envelope = { type: 'result', subtype: 'success', is_error: false, modelUsage: { 'fixture-sonnet': {} } };
     if (task.history.length && control.failBenchmark === 'ambiguous') {
-      process.stdout.write(JSON.stringify({ ...envelope, result: JSON.stringify(action), structured_output: [action, action] }));
-      process.exit(0);
+      emit({ ...envelope, result: JSON.stringify(action), structured_output: [action, action] });
     }
     if (task.history.length && control.failBenchmark === 'malformed') {
-      process.stdout.write(JSON.stringify({ ...envelope, result: 'fixture private response: ' + JSON.stringify(action) }));
-      process.exit(0);
+      emit({ ...envelope, result: 'fixture private response: ' + JSON.stringify(action) });
     }
     if (task.question === 'Fixture: mixed reply formats') {
       const reply = task.history.length === 0 ? { structured_output: { action: 'search', query: 'publishing' } }
         : task.history.length === 1 ? { result: action }
           : { result: '\x60\x60\x60json\n' + JSON.stringify(action) + '\n\x60\x60\x60' };
-      process.stdout.write(JSON.stringify({ ...envelope, ...reply }));
-      process.exit(0);
+      emit({ ...envelope, ...reply });
     }
-    process.stdout.write(JSON.stringify({ result: JSON.stringify(action), modelUsage: { 'fixture-sonnet': {} } }));
-    process.exit(0);
+    emit({ result: JSON.stringify(action), modelUsage: { 'fixture-sonnet': {} } });
   }
 }
 const head = stdin.split('\n', 1)[0].match(/^context-health (\S+) \S+ session (\S+)$/);
@@ -175,5 +181,4 @@ if (answer.exit) {
   process.exit(answer.exit);
 }
 const result = typeof answer.result === 'string' ? answer.result : JSON.stringify(answer.result);
-process.stdout.write(`${JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result,
-  total_cost_usd: answer.total_cost_usd ?? 0 })}\n`);
+emit({ result, total_cost_usd: answer.total_cost_usd ?? 0 });

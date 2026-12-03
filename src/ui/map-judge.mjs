@@ -42,7 +42,7 @@ export function previewJudge(note) {
 export async function judgeAnswer({ question, given, model = 'sonnet', signal, onModel }) {
   const reference = { answer: question.answer ?? '', points: question.points ?? [], quote: question.quote ?? '', outdated: question.outdated ?? '' };
   const reply = await requestMapModel({ model, signal, onModel, instructions: JUDGE_INSTRUCTIONS,
-    input: { task: JUDGE_METHOD, question: question.question, reference, given }, inspect: { label: judgeLabel } });
+    input: { task: JUDGE_METHOD, question: question.question, reference, given }, label: judgeLabel });
   const verdict = reply.action;
   return { verdict, ...judgedPass(verdict, reference.points.length), resolvedModel: reply.resolvedModel };
 }

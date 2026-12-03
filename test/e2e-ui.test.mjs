@@ -24,7 +24,7 @@
 // Artifact: out/e2e-ui/ (one JSON file for each API answer, index.html, and the report as the dashboard shows it).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -181,6 +181,7 @@ test('U12: a foreign Host, a request with no token and a path out of the folder 
   assert.equal(await raw({ host: 'evil.example', 'x-context-health-token': token }, '/api/projects'), 403);
   assert.equal(await raw({}, `/api/projects/${key}/run`, 'POST'), 403);
   assert.equal(await raw({}, `/api/projects/${key}/inspect-requests`, 'POST'), 403);
+  assert.equal(await raw({}, `/api/projects/${key}/agent-trace/runs`), 403);
   assert.equal(await raw({}, '/api/projects'), 403);
   for (const bad of ['/../package.json', '/%2e%2e/%2e%2e/package.json', '/p/..%2f..%2fpackage.json/report.html', '/p/e2e-flow/report.html', '/p/.cache/report.html']) {
     assert.equal(await raw({}, bad), 404, bad);
@@ -256,11 +257,16 @@ test('U5: the estimate makes no call, then a run with calls gives a score', asyn
   assert.equal(done.activity.total, null, 'an estimate is not a known total');
   const list = await ok(api('POST', analysisPath, { operation: 'analysis' }));
   const runId = list.runs[0].id;
-  const viewed = await ok(api('POST', analysisPath, { operation: 'analysis', runId }));
-  assert.equal(viewed.recorded.steps.length, calls());
+  assert.equal(list.runs[0].callCount, calls());
+  // The recorded run comes from the agent-trace API of the project, the same API that the <agent-trace> viewer reads.
+  const viewed = await ok(api('GET', `${url(item)}/agent-trace/runs/${runId}`));
+  const traced = viewed.items.filter(entry => entry.kind === 'call');
+  assert.equal(traced.length, calls());
+  // macOS shows the temp folder as /var and as /private/var.
+  const real = folder => folder.replace(/^\/private\//, '/');
   const actual = lines(claudeLog).map(line => JSON.parse(line))
-    .map(({ cwd, stdin }) => JSON.stringify([cwd, stdin])).sort();
-  const recorded = viewed.recorded.steps.map(({ cwd, input }) => JSON.stringify([cwd, input])).sort();
+    .map(({ cwd, stdin }) => JSON.stringify([real(cwd), stdin])).sort();
+  const recorded = traced.map(({ sent }) => JSON.stringify([real(sent.cwd), sent.input])).sort();
   assert.deepEqual(recorded, actual);
   const settingsFile = path.join(data, item.key, 'settings.json');
   const settingsText = readFileSync(settingsFile, 'utf8');
@@ -269,8 +275,8 @@ test('U5: the estimate makes no call, then a run with calls gives a score', asyn
     const unavailable = await ok(api('POST', analysisPath, { operation: 'analysis' }));
     assert.match(unavailable.preview.note, /current preview could not be prepared/);
     assert.equal(unavailable.runs[0].id, runId);
-    const historical = await ok(api('POST', analysisPath, { operation: 'analysis', runId }));
-    assert.deepEqual(historical.recorded.steps, viewed.recorded.steps);
+    const historical = await ok(api('GET', `${url(item)}/agent-trace/runs/${runId}`));
+    assert.deepEqual(historical, viewed);
   } finally {
     writeFileSync(settingsFile, settingsText);
   }
@@ -296,6 +302,45 @@ test('U5: the estimate makes no call, then a run with calls gives a score', asyn
     console.log(JSON.stringify({ transcripts, pending: item.newSessions }));
   `;
   assert.deepEqual(JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', cold], { cwd: repo, encoding: 'utf8' })), { transcripts: 0, pending: 0 });
+});
+
+test('U17: the analysis run of U5 reads through the agent-trace API of the project, and only with the token', async () => {
+  const item = await find(project);
+  const prefix = `${url(item)}/agent-trace`;
+  const runs = await ok(api('GET', prefix + '/runs'));
+  const run = runs.find(entry => entry.meta?.operation === 'analysis');
+  assert.ok(run, JSON.stringify(runs));
+  assert.deepEqual([run.label, run.status, run.callCount, run.meta.projectRoot], ['Analyze sessions', 'done', calls(), realpathSync(project)]);
+  // No token or another token: the API refuses, and the answer holds nothing of the run.
+  for (const headers of [{}, { 'x-context-health-token': 'wrong' }]) {
+    const response = await fetch(`${base}${prefix}/runs`, { headers });
+    assert.equal(response.status, 403);
+    assert.doesNotMatch(await response.text(), /Analyze sessions|context-health intents/);
+    assert.equal((await fetch(`${base}${prefix}/runs/${run.id}`, { headers })).status, 403);
+  }
+  // Each call keeps what the fake claude received and what it answered.
+  const full = await ok(api('GET', `${prefix}/runs/${run.id}`));
+  const traced = full.items.filter(entry => entry.kind === 'call');
+  const log = lines(claudeLog).map(line => JSON.parse(line));
+  assert.deepEqual(traced.map(call => call.sent.input).sort(), log.map(call => call.stdin).sort());
+  for (const call of traced) {
+    assert.deepEqual([call.status, call.model.asked], ['done', 'sonnet']);
+    assert.ok(call.sent.system && call.sent.args.includes('--disable-slash-commands'), JSON.stringify(call.sent.args));
+    assert.ok(call.text.length > 0);
+  }
+  // A finished run: the live stream sends the run and ends.
+  const live = await fetch(`${base}${prefix}/runs/${run.id}/live`, { headers: { 'x-context-health-token': token } });
+  assert.equal(live.status, 200);
+  assert.match(await live.text(), /^event: run\n/);
+  // The page loads the viewer script without the token, like app.js.
+  const viewer = await fetch(`${base}/agent-trace-viewer.js`);
+  assert.equal(viewer.status, 200);
+  assert.match(await viewer.text(), /customElements\.define\("agent-trace"/);
+  // The traces are private files in the data folder of the project. No old request history is written.
+  const folder = path.join(data, item.key, 'traces');
+  assert.equal(statSync(folder).mode & 0o777, 0o700);
+  for (const name of readdirSync(path.join(folder, 'runs'))) assert.equal(statSync(path.join(folder, 'runs', name)).mode & 0o777, 0o600);
+  assert.ok(!existsSync(path.join(data, item.key, 'request-history')));
 });
 
 test('U16: the badge counts eligible sessions, including an updated session', async () => {
@@ -514,10 +559,9 @@ test('A draft for one finding excludes unrelated edits and rejects a stale selec
   const prompt = request.stdin;
   assert.ok(prompt.includes(finding.text));
   assert.ok(fixes.list.filter(fix => fix.id !== finding.id).every(fix => !prompt.includes(fix.text)));
+  // The fix agent does not run through agent-trace (src/fix-worktree.mjs), so it has no recorded run.
   const { runs } = await ok(api('POST', inspector, { operation: 'fix' }));
-  const history = await ok(api('POST', inspector, { operation: 'fix', runId: runs[0].id }));
-  assert.equal(history.recorded.steps[0].input, prompt);
-  assert.equal(history.recorded.steps[0].cwd, request.cwd);
+  assert.deepEqual(runs, []);
   assert.equal(planned.input, prompt);
   await ok(api('POST', url(item) + '/fix/discard'));
 });

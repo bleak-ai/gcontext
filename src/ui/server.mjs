@@ -7,11 +7,13 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync }
 import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { traceHandler } from '@bernatsampera/agent-trace';
 import { moveOldFolders, projectKey, readJson } from '../data-folder.mjs';
 import { buildFixes, selectFindings } from '../fixes.mjs';
 import { EXPLORER_MARKER, LOOK, LOOK_META, render } from '../render.mjs';
 import { GIT_REASONS, discardFix, fixConflicts, previewFix, readyFix } from '../fix-worktree.mjs';
-import { inspectRequestHistory, prepareRequestPreview, withRequestHistory } from '../request-inspection.mjs';
+import { listTraceRuns, prepareRequestPreview, traceRun, traceStore } from '../request-inspection.mjs';
 import { listProjects, listSuggestions, newProject, readProject, refuse, saveSettings } from './projects.mjs';
 import { Runs } from './runs.mjs';
 import {
@@ -32,6 +34,8 @@ import { dashboardProof, workspaceOrigin } from './address.mjs';
 const PAGE = new URL('./page/', import.meta.url);
 const ASSETS = { '/app.js': 'text/javascript', '/app.css': 'text/css', '/workspace.css': 'text/css',
   '/map-versions.js': 'text/javascript', '/project-evidence.js': 'text/javascript' };
+// The <agent-trace> element that shows a recorded run. The page loads it without the token, as any other script.
+const TRACE_VIEWER = fileURLToPath(import.meta.resolve('@bernatsampera/agent-trace/viewer'));
 const DEFAULT_PORT = 4747;
 // In the dashboard, the report has no header and no terminal commands: the bar above it has the buttons.
 const EMBED = '<style id="embed">#copy-md-btn, .wrap > header, .fixcmd, .cmdbox, .standalone-only { display: none !important; } ' +
@@ -391,14 +395,15 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
     const projectWide = operation === 'analysis' || operation === 'fix';
     const saved = projectWide || (runId && versionId) ? null : mapState({ dir: options.dir });
     const historyVersion = projectWide ? undefined : versionId || pairs?.[0]?.versionId || saved?.versions.at(-1)?.id;
-    const history = bad(() => inspectRequestHistory({ ...options, operation, runId, versionId: historyVersion }));
-    const result = { operation, projectRoot: item.root, ...(historyVersion && { versionId: historyVersion }), ...history };
+    const recorded = await listTraceRuns({ ...options, operation, versionId: historyVersion }).catch(error => { throw new HttpError(400, error.message); });
+    const result = { operation, projectRoot: item.root, ...(historyVersion && { versionId: historyVersion }), runs: recorded };
+    // The page shows a recorded run with <agent-trace>, which reads it from the agent-trace API of the project.
     if (runId) return { ...result, preview: { steps: [] } };
     if (operation === 'analysis') {
       const analysis = await runs.json(['bench', item.root, '--inspect-requests', '--operation', 'analysis']);
       return { ...result, preview: analysis.preview };
     }
-    const preview = await prepareRequestPreview(history.runs, () => {
+    const preview = await prepareRequestPreview(recorded, () => {
       if (operation === 'fix') {
         const report = finding != null ? readJson(path.join(options.dir, 'report.json'), null) : null;
         return report?.fixes?.list?.length ? previewFix(report, { finding, fingerprint })
@@ -580,7 +585,7 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       benchmarks.set(item.key, { controller, job, pair: { kind: 'generate', versionId } });
       let saved;
       try {
-        const questions = await withRequestHistory({ ...options, versionId, revision: snapshot.revision, operation: 'intents' }, () => generateBenchmarkQuestions({
+        const questions = await traceRun({ ...options, versionId, revision: snapshot.revision, operation: 'intents' }, () => generateBenchmarkQuestions({
           snapshot, intents, existingQuestions, model: item.settings.intentsModel, signal: controller.signal,
           onProgress: done => change(job, { done }), onModel: active => modelActivity(job, active)
         }));
@@ -614,7 +619,7 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       benchmarks.set(item.key, { controller, pair, job });
       try {
         const run = question.grading === 'find' ? runFind : runBenchmark;
-        const measured = await withRequestHistory({ ...storage(item), versionId, revision: snapshot.revision, operation: 'benchmark' },
+        const measured = await traceRun({ ...storage(item), versionId, revision: snapshot.revision, operation: 'benchmark' },
           () => run({ snapshot, question, model: 'sonnet', signal: controller.signal, onModel: active => modelActivity(job, active) }));
         const result = { ...measured, ...pair, measuredAt: new Date().toISOString() };
         // A failed retry should leave the last completed measurement available.
@@ -645,7 +650,7 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       const snapshot = bad(() => readSnapshot({ ...storage(item), versionId }));
       const job = begin(item, 'regrade', { versionId, questionId, question: question.question, model: 'sonnet', unit: 'calls', canStop: false });
       try {
-        const result = await withRequestHistory({ ...storage(item), versionId, revision: snapshot.revision, operation: 'benchmark' },
+        const result = await traceRun({ ...storage(item), versionId, revision: snapshot.revision, operation: 'benchmark' },
           () => regradeFind({ question, result: previous, snapshot, onModel: active => modelActivity(job, active) }));
         bad(() => recordResult({ ...storage(item), result, revision: snapshot.revision, questionRevision: question.revision }));
         finish(job, 'done', null);
@@ -785,6 +790,13 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       if (typeof scope !== 'string' || !parent || supplied !== workspaceTicket('api', scope, parent) ||
         (key !== scope && pathname !== '/api/activity')) throw new HttpError(403, 'Open the page again.');
     }
+    if (key && parts[3] === 'agent-trace') {
+      // The read API of agent-trace for the recorded runs of this project, behind the same token as the other routes.
+      const item = project(key);
+      const handler = traceHandler({ store: traceStore(storage(item).dir), basePath: '/api/' + parts.slice(1, 4).join('/') });
+      if (handler(request, response)) return;
+      throw new HttpError(404, 'Not found.');
+    }
     if (key) parts[2] = ':key';
     const route = api[`${request.method} ${parts.join('/')}`];
     if (!route) throw new HttpError(404, 'Not found.');
@@ -877,6 +889,7 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       }
       return reply(response, 'text/css', fontFaces(), headers);
     }
+    if (pathname === '/agent-trace-viewer.js') return reply(response, 'text/javascript', readFileSync(TRACE_VIEWER, 'utf8'));
     if (ASSETS[pathname]) return reply(response, ASSETS[pathname], readFileSync(new URL(pathname.slice(1), PAGE), 'utf8'));
     const versionReport = pathname.match(/^\/p\/([^/]+)\/maps\/([^/]+)\/report\.html$/);
     if (versionReport) {

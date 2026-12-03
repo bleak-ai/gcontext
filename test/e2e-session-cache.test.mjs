@@ -28,7 +28,7 @@
 // Artifact: out/e2e-session-cache/cases.json (each case: what was compared and the result).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -315,6 +315,8 @@ test('C13, C14: an edit of collect.mjs keeps the saved parses, an edit of the pa
   const copy = path.join(work, 'tool');
   for (const dir of ['bin', 'src', 'vendor']) cpSync(path.join(repo, dir), path.join(copy, dir), { recursive: true });
   cpSync(path.join(repo, 'package.json'), path.join(copy, 'package.json'));
+  // The copy uses the installed packages of the repo (agent-trace).
+  symlinkSync(path.join(repo, 'node_modules'), path.join(copy, 'node_modules'));
   const cli = path.join(copy, 'bin', 'context-health.mjs');
   const cache = cacheNew();
   const first = report(cache, {}, cli).report;

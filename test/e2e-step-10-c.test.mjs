@@ -284,7 +284,7 @@ test('G4: the prompt version, the call and the keys of a need', () => {
   assert.deepEqual(r1.checks.map(sessionOf).sort(), [T1, T2, T3, T4, T5, T6, B].sort(), 'one call for each session with a missing-context correction');
   for (const call of r1.checks) {
     assert.match(head(call), /^context-health needs-check needs-check-v3 session [0-9a-f-]{36}$/);
-    assert.equal(call.argv.at(-1), prompt);
+    assert.equal(call.argv[call.argv.indexOf('--system-prompt') + 1], prompt);
   }
   let seen = 0;
   for (const entry of r1.report.needs.sessions) {

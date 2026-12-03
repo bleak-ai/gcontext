@@ -2,12 +2,11 @@
 // This is the only step that calls a model, and only with --intents. Without it, it uses the cache only.
 // The model gives the first message of each intent. The code builds the ranges, so they cover 1 to N
 // with no gap and no overlap.
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { MODEL_REQUEST_LOCATION, recordRequest } from './request-inspection.mjs';
+import { AgentError, runAgent } from '@bernatsampera/agent-trace';
+import { MODEL_REQUEST_LOCATION } from './request-inspection.mjs';
 
 export const PROMPT_VERSION = 'intents-v2';
 export const INPUT_LIMIT = 240000; // characters of model input for one session
@@ -18,9 +17,6 @@ const TEXT_TAIL = 500;
 const AGENT_TEXT_CUT = 400;
 const PARALLEL = 4;
 const CALL_TIMEOUT_MS = 10 * 60 * 1000;
-// Env of a parent Claude Code session. The call must not join that session.
-export const PARENT_ENV = ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_PID', 'CLAUDE_CODE_ENTRYPOINT',
-  'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS', 'CLAUDE_CODE_SESSION_ATTENDED'];
 
 const num = value => value.toLocaleString('en-US');
 const sha256 = text => createHash('sha256').update(text).digest('hex');
@@ -28,74 +24,48 @@ const roundCost = value => Math.round(value * 1e6) / 1e6;
 
 // ---------- the model call (step 5 uses it too) ----------
 
-function claudeBin() {
-  const bin = process.env.CONTEXT_HEALTH_CLAUDE_BIN || 'claude';
-  return bin.includes('/') ? path.resolve(bin) : bin;
-}
-
 // The dashboard CLI has a private IPC channel. Updating it on actual process
 // events keeps cached and local work out of the model activity indicator.
-export function trackModelProcess(child) {
-  if (!process.send || !process.env.CONTEXT_HEALTH_PROGRESS) return;
-  const publish = type => { if (process.connected) process.send({ type }, () => {}); };
-  child.once('spawn', () => {
-    publish('modelStart');
-    child.once('close', () => publish('modelEnd'));
-  });
+export function modelActivity() {
+  if (!process.send || !process.env.CONTEXT_HEALTH_PROGRESS) return undefined;
+  return event => { if (process.connected) process.send({ type: event === 'start' ? 'modelStart' : 'modelEnd' }, () => {}); };
 }
 
-export function describeAnalysisRequest({ label, systemPrompt, input, files, note }, cwd = null) {
-  return { label, prompt: systemPrompt, input, cwd, tools: [], location: MODEL_REQUEST_LOCATION,
-    ...(files && { files }), ...(!cwd && { note: [note, 'Runs in a new empty temporary folder outside the project.'].filter(Boolean).join(' ') }) };
+export function describeAnalysisRequest({ label, systemPrompt, input, files, note }) {
+  return { label, prompt: systemPrompt, input, cwd: null, tools: [], location: MODEL_REQUEST_LOCATION,
+    ...(files && { files }), note: [note, 'Runs in a new empty temporary folder outside the project.'].filter(Boolean).join(' ') };
 }
 
-function callOnce({ bin, args, request }) {
-  return new Promise(resolve => {
-    // A new empty folder outside the project for each call, so the call loads no project context.
-    const cwd = mkdtempSync(path.join(os.tmpdir(), 'context-health-call-'));
-    const env = { ...process.env };
-    for (const key of PARENT_ENV) delete env[key];
-    const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
-    trackModelProcess(child);
-    child.once('spawn', () => recordRequest(describeAnalysisRequest(request, cwd)));
-    let stdout = '';
-    let done = false;
-    const finish = result => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      try { rmdirSync(cwd); } catch { /* not empty: leave it */ }
-      resolve(result);
-    };
-    const timer = setTimeout(() => { child.kill('SIGKILL'); finish({ ok: false, reason: 'claude timed out', retry: true }); }, CALL_TIMEOUT_MS);
-    child.stdout.on('data', chunk => { stdout += chunk; });
-    child.stderr.on('data', () => {});
-    child.on('error', error => finish({ ok: false, reason: error.code === 'ENOENT' ? 'claude not found' : `claude did not start (${error.code})`, retry: false }));
-    child.on('close', code => {
-      if (code !== 0) return finish({ ok: false, reason: `claude exited with code ${code}`, retry: true });
-      let envelope;
-      try { envelope = JSON.parse(stdout); } catch { return finish({ ok: false, reason: 'bad answer: the output is not JSON', retry: true }); }
-      const costUsd = Number(envelope.total_cost_usd) || 0;
-      if (envelope.is_error || typeof envelope.result !== 'string') {
-        return finish({ ok: false, reason: 'claude gave an error', retry: true, costUsd });
-      }
-      finish({ ok: true, text: envelope.result, costUsd });
-    });
-    child.stdin.on('error', () => {});
-    child.stdin.end(request.input);
-  });
+// The reason of a failed call, and whether one more try can help.
+function failure(error) {
+  switch (error.kind) {
+    case 'not-installed': return { reason: 'claude not found', retry: false };
+    case 'unsupported': return { reason: `claude did not start (${error.message})`, retry: false };
+    case 'timeout': return { reason: 'claude timed out', retry: true };
+    case 'cancelled': return { reason: 'claude was stopped', retry: false };
+    default: return { reason: 'claude gave an error', retry: true };
+  }
+}
+
+// One call in a new empty temporary folder outside the project (the default of runAgent), so it loads no project context.
+async function callOnce({ model, systemPrompt, input, label }) {
+  try {
+    const result = await runAgent({ cli: 'claude', model, system: systemPrompt, input, label, timeoutMs: CALL_TIMEOUT_MS,
+      extraArgs: ['--setting-sources', '', '--disable-slash-commands'], onProcess: modelActivity() });
+    return { ok: true, text: result.text, costUsd: result.costUsd || 0 };
+  } catch (error) {
+    if (!(error instanceof AgentError)) throw error;
+    return { ok: false, ...failure(error) };
+  }
 }
 
 // One model call, with one more try on a bad answer. `parse(text)` throws an Error on a bad answer.
 // Returns { ok: true, text, value, costUsd } or { ok: false, reason }.
-export async function runClaude({ model, systemPrompt, input, parse = text => text, label = 'Analysis', files }) {
-  const bin = claudeBin();
-  const args = ['-p', '--model', model, '--output-format', 'json', '--tools', '', '--no-session-persistence',
-    '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config', '--system-prompt', systemPrompt];
+export async function runClaude({ model, systemPrompt, input, parse = text => text, label = 'Analysis' }) {
   let cost = 0;
   let last = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const result = await callOnce({ bin, args, request: { systemPrompt, input, files, label: attempt ? label + ' (retry)' : label } });
+    const result = await callOnce({ model, systemPrompt, input, label: attempt ? label + ' (retry)' : label });
     // The dashboard counts these lines for its progress bar.
     if (process.env.CONTEXT_HEALTH_PROGRESS && (result.ok || attempt === 1 || !result.retry)) console.log('progress: call done');
     cost += result.costUsd || 0;

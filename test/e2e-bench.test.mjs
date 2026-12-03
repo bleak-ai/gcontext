@@ -5,6 +5,7 @@
 // reject forged or stale selections as a whole, and never charge again for the same inputs.
 // Drafts from the first preview must stay readable and keep their selection history after migration.
 // The inspector must stay read-only and show the exact requests, without mixing projects or versions.
+// The requests are the calls of the run that agent-trace recorded (src/request-inspection.mjs).
 // It saves every command and its output to out/e2e-bench/transcript.json.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -20,14 +21,18 @@ import { METHOD } from '../src/score-v1.mjs';
 
 const repo = path.resolve(import.meta.dirname, '..');
 
+// The calls of a recorded run, in order. macOS shows the temp folder as /var and as /private/var.
+const callsOf = run => run.items.filter(item => item.kind === 'call');
+const real = folder => folder.replace(/^\/private\//, '/');
 function compareRequests(steps, calls) {
   assert.equal(steps.length, calls.length);
   for (const [index, call] of calls.entries()) {
     const step = steps[index];
-    assert.equal(step.input, call.stdin);
-    assert.equal(step.prompt, call.argv[call.argv.indexOf('--system-prompt') + 1]);
-    assert.equal(step.cwd, call.cwd);
-    assert.ok(Date.parse(step.requestedAt));
+    assert.equal(step.sent.input, call.stdin);
+    assert.equal(step.sent.system, call.argv[call.argv.indexOf('--system-prompt') + 1]);
+    assert.equal(real(step.sent.cwd), real(call.cwd));
+    assert.equal(step.status, 'done');
+    assert.ok(Date.parse(step.timing.startedAt));
   }
 }
 
@@ -64,7 +69,11 @@ test('bench: state, save a version, add questions, estimate and run only what ha
   const setupPreview = bench('--inspect-requests', '--operation', 'generate');
   assert.equal(setupPreview.code, 0);
   assert.equal(setupPreview.json.preview.steps[0].input, null);
-  assert.ok(!existsSync(path.join(work, 'data')), 'preview must not create data or capture a version');
+  // agent-trace makes an empty traces folder when it lists the runs (fileStore.listRuns). Nothing else is written.
+  const projectData = path.join(work, 'data', projectKey(root));
+  assert.deepEqual(readdirSync(path.join(work, 'data')), [projectKey(root)], 'preview must not capture a version');
+  assert.deepEqual(readdirSync(projectData), ['traces']);
+  assert.deepEqual(readdirSync(path.join(projectData, 'traces', 'runs')), []);
 
   const original = bench('--save-version', 'Original').json.version;
   assert.equal(original.name, 'Original');
@@ -104,9 +113,10 @@ test('bench: state, save a version, add questions, estimate and run only what ha
   const inspection = bench(...inspect).json;
   assert.equal(inspection.runs[0].revision, original.revision);
   const recordedRun = bench(...inspect, '--run-id', inspection.runs[0].id).json.recorded;
-  compareRequests(recordedRun.steps, readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)));
-  assert.equal(benchPreview.preview.steps[0].input, recordedRun.steps[0].input);
-  assert.equal(benchPreview.preview.steps[0].prompt, recordedRun.steps[0].prompt);
+  compareRequests(callsOf(recordedRun), readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)));
+  assert.equal(benchPreview.preview.steps[0].input, callsOf(recordedRun)[0].sent.input);
+  assert.equal(benchPreview.preview.steps[0].prompt, callsOf(recordedRun)[0].sent.system);
+  assert.deepEqual([recordedRun.meta.operation, recordedRun.meta.versionId], ['benchmark', original.id]);
   assert.equal(calls(), paid, 'inspection must make no model calls');
   const anotherProject = path.join(work, 'another-project');
   mkdirSync(anotherProject);
@@ -291,12 +301,19 @@ test('bench prepares checked proposals and saves only selected questions', { tim
   assert.equal(run.batchId, batch.id);
   assert.equal(run.revision, plan.revision);
   const { recorded } = bench(...inspect, '--run-id', run.id);
-  compareRequests(recorded.steps, recordedCalls);
-  assert.equal(preview.steps[0].input, recorded.steps[0].input);
-  assert.equal(preview.steps[1].prompt, recorded.steps[1].prompt);
-  assert.ok(JSON.parse(recorded.steps[1].input).problems.length);
-  assert.equal(statSync(path.join(dir, 'request-history')).mode & 0o777, 0o700);
-  assert.equal(statSync(path.join(dir, 'request-history', run.id + '.jsonl')).mode & 0o777, 0o600);
+  const steps = callsOf(recorded);
+  compareRequests(steps, recordedCalls);
+  assert.equal(preview.steps[0].input, steps[0].sent.input);
+  assert.equal(preview.steps[1].prompt, steps[1].sent.system);
+  assert.ok(JSON.parse(steps[1].sent.input).problems.length);
+  // The generator answer of the fake, as agent-trace recorded it, and the label of each step.
+  assert.deepEqual(steps.map(step => step.label), ['Explore the saved project and draft questions', 'Repair gaps in question coverage']);
+  assert.deepEqual([steps[0].model.used, steps[0].costUsd], ['fixture-opus', 0.5]);
+  assert.match(steps[0].text, /^Here is the set\./);
+  assert.ok(!existsSync(path.join(dir, 'request-history')));
+  assert.equal(statSync(path.join(dir, 'traces')).mode & 0o777, 0o700);
+  const traceFile = readdirSync(path.join(dir, 'traces', 'runs')).find(name => name.endsWith(run.id.slice(0, 8) + '.jsonl'));
+  assert.equal(statSync(path.join(dir, 'traces', 'runs', traceFile)).mode & 0o777, 0o600);
   assert.equal(calls().length, 2, 'preview and history must make no model calls');
   for (const call of recordedCalls) {
     assert.ok(call.argv.includes('--restricted') && call.argv.includes('--safe-mode'));

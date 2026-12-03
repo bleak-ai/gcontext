@@ -17,5 +17,6 @@
     "ab": "node fixtures/context-ab/ab.mjs"
   },
   "engines": { "node": ">=24" },
+  "dependencies": { "@bernatsampera/agent-trace": "file:../agent-trace" },
   "devDependencies": { "jsdom": "26.1.0" }
 }

@@ -4,11 +4,13 @@
 // then the judge checks the reference points against the cited text (judgeFinding). Effort is what Claude Code reports for the session: turns, tokens, time and cost.
 // The session runs with the stream output, so the result also keeps each tool call: the path of the agent.
 // The refactor prompt gives that path as evidence (docs/file-structure-method.md).
+import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import { MODEL_REQUEST_LOCATION } from '../request-inspection.mjs';
-import { normalized, requestMapModel } from './map-benchmark.mjs';
-import { AGENT_ARGS, parseAgentReply } from './map-generator.mjs';
+import { jsonOf } from '../intents.mjs';
+import { MODEL_REQUEST_LOCATION, PARENT_ENV } from '../request-inspection.mjs';
+import { normalized } from './map-benchmark.mjs';
+import { AGENT_ARGS } from './map-generator.mjs';
 import { judgeAnswer, previewJudge } from './map-judge.mjs';
 
 export const FIND_METHOD = 'context-health-map-find-v1';
@@ -157,7 +159,73 @@ export function parseFindStream(output) {
     } else if (typeof event.result === 'string' || event.type === 'result') final = event;
   }
   if (!final) throw new Error('The find session gave no result.');
-  return { ...parseAgentReply(JSON.stringify(final)), calls };
+  if (final.is_error || typeof final.result !== 'string') {
+    throw new Error(`The find session stopped: ${final.subtype ?? 'error'}${final.result ? ` (${String(final.result).slice(0, 300)})` : ''}`);
+  }
+  const models = Object.keys(final.modelUsage ?? {});
+  return { action: jsonOf(final.result), resolvedModel: models.length === 1 ? models[0] : null, calls,
+    run: { costUsd: final.total_cost_usd ?? null, turns: final.num_turns ?? null, durationMs: final.duration_ms ?? null,
+      usage: final.usage ?? null, modelUsage: final.modelUsage ?? null } };
+}
+
+function reportsLoginFailure(output) {
+  const loginMessage = text => typeof text === 'string' &&
+    /^(?:Not logged in|Please run \/login|Invalid API key|Authentication required|Failed to authenticate|Login expired|Login reached its time limit|OAuth token revoked|(?:Your )?Session (?:has )?expired)(?:\s*\u00b7|[.!:]|$)/i.test(text.trim());
+  return output.trimEnd().split('\n').some(record => {
+    let event;
+    try { event = JSON.parse(record); }
+    catch { return false; }
+    // Only inspect CLI failure records. Model and tool messages can contain arbitrary document text.
+    if (event?.type !== 'result' || event.is_error !== true) return false;
+    return event.api_error_status === 401 || loginMessage(event.result) ||
+      (Array.isArray(event.errors) && event.errors.some(loginMessage));
+  });
+}
+
+// Find mode starts claude itself, not through agent-trace: the grade needs each tool call with the text that it gave
+// back (stepsOf), and the result of agent-trace has no tool calls. So a find session is not in the recorded run.
+function runFindSession({ model, input, signal, cwd, budgetUsd, onModel }) {
+  signal.throwIfAborted();
+  const bin = process.env.CONTEXT_HEALTH_CLAUDE_BIN || 'claude';
+  const env = { ...process.env };
+  for (const name of PARENT_ENV) delete env[name];
+  const args = ['-p', '--model', model, '--output-format', 'stream-json', '--safe-mode', '--tools', findTools.join(','), ...AGENT_ARGS,
+    '--verbose', '--max-budget-usd', String(budgetUsd), '--no-session-persistence', '--setting-sources', '', '--disable-slash-commands',
+    '--strict-mcp-config', '--system-prompt', FIND_INSTRUCTIONS];
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin.includes('/') ? path.resolve(bin) : bin, args,
+      { cwd, env, signal, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'pipe'] });
+    if (onModel) child.once('spawn', () => {
+      onModel(true);
+      child.once('close', () => onModel(false));
+    });
+    const parts = [];
+    let bytes = 0;
+    child.stdout.on('data', chunk => {
+      bytes += chunk.length;
+      if (bytes <= MAX_STREAM_BYTES) parts.push(chunk);
+      else child.kill('SIGKILL');
+    });
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-3000); });
+    child.on('error', error => reject(new Error(error.code === 'ENOENT' ? 'Install the Claude Code CLI to run a benchmark.' : 'Claude could not start.')));
+    child.on('close', code => {
+      if (bytes > MAX_STREAM_BYTES) return reject(new Error('Claude returned more text than this benchmark can read.'));
+      const output = Buffer.concat(parts).toString('utf8');
+      if (reportsLoginFailure(output) || (code !== 0 && /authenticat|log in|not logged in|invalid api key/i.test(stderr))) {
+        return reject(new Error('Sign in to Claude Code, then run the benchmark again.'));
+      }
+      if (code !== 0) {
+        if (/unknown option.*safe-mode/i.test(stderr)) return reject(new Error('Update Claude Code to a version that supports --safe-mode.'));
+        return reject(new Error(`Claude stopped before answering (exit ${code ?? 'signal'}).`));
+      }
+      try { resolve(parseFindStream(output)); }
+      catch (error) { reject(error instanceof SyntaxError ? new Error('Claude returned a response this benchmark could not read.') : error); }
+    });
+    child.stdin.on('error', () => {});
+    child.stdin.end(JSON.stringify(input));
+  });
 }
 
 // A path of a tool call, relative to the folder of the saved files. The folder can show under two names
@@ -180,7 +248,6 @@ export function stepsOf(calls, cwd) {
     query: typeof call.input.pattern === 'string' ? call.input.pattern : null, chars: call.text.length }));
 }
 
-const findLabel = 'Find a source file and supporting quote';
 const findTools = ['Read', 'Grep', 'Glob'];
 const findNote = 'These files are available to read in a temporary copy of the saved version. File contents are sent when the agent reads them.';
 const findInput = (question, snapshot) => ({ task: FIND_METHOD, question: question.question, entryFiles: snapshot.entries });
@@ -201,11 +268,8 @@ export function previewBenchmarkFinds({ questions, snapshot }) {
 export async function findAnswer({ question, snapshot, cwd, model = 'sonnet', budgetUsd = 0.5, signal, onModel }) {
   const started = performance.now();
   try {
-    const reply = await requestMapModel({ model, signal: signal ?? AbortSignal.timeout(5 * 60 * 1000), onModel,
-      instructions: FIND_INSTRUCTIONS, tools: [findTools.join(',')], cwd,
-      extraArgs: [...AGENT_ARGS, '--verbose', '--max-budget-usd', String(budgetUsd)], parse: parseFindStream,
-      outputFormat: 'stream-json', maxBytes: MAX_STREAM_BYTES,
-      input: findInput(question, snapshot), inspect: { label: findLabel, files: snapshot.files.map(file => file.path), note: findNote } });
+    const reply = await runFindSession({ model, signal: signal ?? AbortSignal.timeout(5 * 60 * 1000), onModel, cwd, budgetUsd,
+      input: findInput(question, snapshot) });
     const steps = stepsOf(reply.calls, cwd);
     const graded = await judgeFinding({ question, snapshot, signal, onModel,
       readPaths: steps.filter(s => s.tool === 'Read' && s.path).map(s => s.path),

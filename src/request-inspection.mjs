@@ -1,13 +1,26 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { randomUUID } from 'node:crypto';
-import { appendFileSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync,
-  realpathSync, renameSync, writeFileSync } from 'node:fs';
+// The model requests of a project. The library agent-trace runs each `claude -p` call and records it.
+// A recorded run is a trace in <project data dir>/traces. The dashboard shows it with the <agent-trace> viewer.
+// The preview ("What would run") is built here in context-health, before any call.
+import { realpathSync } from 'node:fs';
 import { hostname } from 'node:os';
 import path from 'node:path';
+import { configure, fileStore, withRun } from '@bernatsampera/agent-trace';
 
-const activeRun = new AsyncLocalStorage();
-const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-const folderOf = dir => path.join(dir, 'request-history');
+// The library reads AGENT_TRACE_CLAUDE_BIN. CONTEXT_HEALTH_CLAUDE_BIN keeps working (the tests use a fake claude).
+if (process.env.CONTEXT_HEALTH_CLAUDE_BIN) process.env.AGENT_TRACE_CLAUDE_BIN = process.env.CONTEXT_HEALTH_CLAUDE_BIN;
+
+// A call outside a recorded run (--read-only, --no-save, --out) writes no trace. Without this, the library
+// would write it to .agent-trace in the current folder, which can be the project.
+configure({ store: {
+  async append() {},
+  async listRuns() { return []; },
+  async readRun(id) { throw new Error('Run not found: ' + id); }
+} });
+
+// Env of a parent Claude Code session. A call must not join that session. agent-trace removes it for its own calls.
+// The fix agent and find mode still start claude here (see fix-worktree.mjs and map-find.mjs), so they need it too.
+export const PARENT_ENV = ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_PID', 'CLAUDE_CODE_ENTRYPOINT',
+  'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS', 'CLAUDE_CODE_SESSION_ATTENDED'];
 
 export function modelRequestLocation(bin) {
   const command = bin + ' -p';
@@ -18,97 +31,33 @@ export function modelRequestLocation(bin) {
 
 export const MODEL_REQUEST_LOCATION = modelRequestLocation(process.env.CONTEXT_HEALTH_CLAUDE_BIN || 'claude');
 
-export function withRequestHistory({ dir, root, operation, versionId, revision }, task) {
-  const projectRoot = realpathSync(root);
-  const id = randomUUID();
-  const header = { id, startedAt: new Date().toISOString(), operation, projectRoot, ...(versionId && { versionId }),
-    ...(revision && { revision }) };
-  const folder = folderOf(dir);
-  const file = path.join(folder, id + '.jsonl');
-  const meta = path.join(folder, id + '.json');
-  let started = false;
-  const write = step => {
-    try {
-      if (!started) {
-        mkdirSync(folder, { mode: 0o700, recursive: true });
-        const info = lstatSync(folder);
-        if (!info.isDirectory() || (info.mode & 0o077)) return;
-        writeFileSync(file, JSON.stringify(step) + '\n', { flag: 'wx', mode: 0o600 });
-        writeFileSync(meta, JSON.stringify(header), { flag: 'wx', mode: 0o600 });
-        started = true;
-      } else {
-        appendFileSync(file, JSON.stringify(step) + '\n', { flag: constants.O_WRONLY | constants.O_APPEND | constants.O_NOFOLLOW });
-      }
-    } catch {
-      // Recording must not interrupt a project run if the private data folder cannot be written.
-    }
-  };
-  const linkBatch = batchId => {
-    if (!started) return;
-    try {
-      const temp = meta + '.tmp';
-      writeFileSync(temp, JSON.stringify({ ...header, batchId }), { flag: 'wx', mode: 0o600 });
-      renameSync(temp, meta);
-    } catch { /* The requests remain available without a batch link. */ }
-  };
-  return activeRun.run(write, () => task({ linkBatch }));
+export const traceFolder = dir => path.resolve(dir, 'traces');
+const stores = new Map();
+// One store for each folder, so the dashboard and its child runs read and write the same files.
+export function traceStore(dir) {
+  const folder = traceFolder(dir);
+  if (!stores.has(folder)) stores.set(folder, fileStore(folder));
+  return stores.get(folder);
 }
 
-export function recordRequest({ label, prompt, input, cwd, tools, location = MODEL_REQUEST_LOCATION, files, note }) {
-  const write = activeRun.getStore();
-  if (!write) return;
-  let resolved = cwd;
-  try { resolved = cwd && realpathSync(cwd); } catch { /* The runner may have removed its temporary folder. */ }
-  write({ label, prompt, input, cwd: resolved, location, tools, ...(files && { files }), ...(note && { note }),
-    requestedAt: new Date().toISOString() });
+const LABELS = { analysis: 'Analyze sessions', benchmark: 'Run benchmark questions', intents: 'Generate from intents',
+  generate: 'Generate from project', fix: 'Draft edits' };
+
+// Record every model call of task as one run of the project.
+export function traceRun({ dir, root, operation, versionId, revision }, task) {
+  const meta = { operation, projectRoot: realpathSync(root), ...(versionId && { versionId }),
+    ...(revision != null && { revision: String(revision) }) };
+  return withRun(LABELS[operation] ?? operation, task, { store: traceStore(dir), meta });
 }
 
-function readPrivate(file) {
-  let fd;
-  try {
-    fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
-    const info = fstatSync(fd);
-    if (!info.isFile() || (info.mode & 0o077)) return null;
-    return readFileSync(fd, 'utf8');
-  } catch {
-    return null;
-  } finally {
-    if (fd !== undefined) closeSync(fd);
-  }
-}
-
-export function inspectRequestHistory({ dir, root, operation, versionId, runId }) {
-  const folder = folderOf(dir);
-  const projectRoot = realpathSync(root);
-  let entries = [];
-  try {
-    const info = lstatSync(folder);
-    if (info.isDirectory() && !(info.mode & 0o077)) entries = readdirSync(folder);
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
-  const runs = [];
-  let recorded;
-  for (const file of entries) {
-    if (!file.endsWith('.json')) continue;
-    const id = file.slice(0, -5);
-    if (!uuid.test(id)) continue;
-    let header;
-    try { header = JSON.parse(readPrivate(path.join(folder, file))); } catch { continue; }
-    if (!header) continue;
-    const { projectRoot: owner, operation: kind, ...meta } = header;
-    if (owner !== projectRoot || kind !== operation || meta.id !== id || (meta.versionId ?? null) !== (versionId ?? null)) continue;
-    runs.push(meta);
-    if (id === runId) {
-      const contents = readPrivate(path.join(folder, id + '.jsonl'));
-      if (contents === null) throw new Error('The saved requests for this run could not be read.');
-      // The last record may still be written while the owner opens the inspector.
-      recorded = { id, steps: contents.split('\n').slice(0, -1).map(line => JSON.parse(line)) };
-    }
-  }
-  if (runId && !recorded) throw new Error('No recorded requests match this project, operation and version.');
-  runs.sort((left, right) => right.startedAt.localeCompare(left.startedAt));
-  return { runs, ...(recorded && { recorded }) };
+// The recorded runs of one action of the project, newest first.
+export async function listTraceRuns({ dir, root, operation, versionId }) {
+  const meta = { operation, projectRoot: realpathSync(root), ...(versionId && { versionId }) };
+  const runs = await traceStore(dir).listRuns({ meta });
+  // A run of the project without a version must not show for a saved version, and the other way round.
+  return runs.filter(run => (run.meta?.versionId ?? null) === (versionId ?? null))
+    .map(({ id, label, startedAt, status, callCount, meta: { operation: _, projectRoot: __, ...meta } = {} }) =>
+      ({ id, label, startedAt, status, callCount, ...meta }));
 }
 
 export async function prepareRequestPreview(runs, task) {

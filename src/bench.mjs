@@ -14,7 +14,8 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { dataRootOf, projectKey } from './data-folder.mjs';
-import { inspectRequestHistory, prepareRequestPreview, withRequestHistory } from './request-inspection.mjs';
+import { runMeta } from '@bernatsampera/agent-trace';
+import { listTraceRuns, prepareRequestPreview, traceRun, traceStore } from './request-inspection.mjs';
 import { previewBenchmarkAnswers, runBenchmark } from './ui/map-benchmark.mjs';
 import { findAnswer, previewBenchmarkFinds } from './ui/map-find.mjs';
 import { generateAgentQuestions, GENERATOR_METHOD, previewGeneration, sessionSummary, writeSnapshotFolder } from './ui/map-generator.mjs';
@@ -139,12 +140,12 @@ async function generate({ dir, root, versionId, revision, reportKey, yes }) {
     const snapshot = readSnapshot({ dir, versionId });
     if (snapshot.revision !== revision) throw new BenchError('The version changed before generation started.');
     work = mkdtempSync(path.join(os.tmpdir(), 'context-health-generate-'));
-    return await withRequestHistory({ dir, root, operation: 'generate', versionId, revision }, async ({ linkBatch }) => {
+    return await traceRun({ dir, root, operation: 'generate', versionId, revision }, async () => {
       const result = await generateAgentQuestions({ snapshot, report, model: GENERATION.model, folder: path.join(work, 'files'),
         budgetUsd: GENERATION_PASS_BUDGET, signal: controller.signal,
         onModel: process.send && (active => process.send({ type: active ? 'modelStart' : 'modelEnd' })) });
       const saved = recordGeneratedBatch({ dir, root, versionId, revision, reportKey, model: GENERATION.model, snapshot, result });
-      linkBatch(saved.id);
+      runMeta({ batchId: saved.id });
       return saved;
     });
   } finally {
@@ -167,14 +168,17 @@ async function inspectRequests({ dir, root, toolRoot, home, operation, versionId
   if (operation === 'analysis' && versionId)
     throw new BenchError('Session analysis is for the project, without a saved version.');
   if (operation !== 'analysis' && !versionId) versionId = mapWorkingState({ dir, root }).working?.versionId;
-  const history = inspectRequestHistory({ dir, root, operation, versionId, runId });
-  const result = { operation, projectRoot: root, ...(versionId && { versionId }), ...history };
-  if (runId) return { ...result, preview: { steps: [] } };
+  const runs = await listTraceRuns({ dir, root, operation, versionId });
+  const result = { operation, projectRoot: root, ...(versionId && { versionId }), runs };
+  if (runId) {
+    if (!runs.some(run => run.id === runId)) throw new BenchError('No recorded requests match this project, operation and version.');
+    return { ...result, recorded: await traceStore(dir).readRun(runId), preview: { steps: [] } };
+  }
   if (operation === 'analysis') {
     const { previewAnalysis } = await import('./analysis-inspection.mjs');
-    return { ...result, preview: await prepareRequestPreview(history.runs, () => previewAnalysis({ root, dir, toolRoot, home })) };
+    return { ...result, preview: await prepareRequestPreview(runs, () => previewAnalysis({ root, dir, toolRoot, home })) };
   }
-  const preview = await prepareRequestPreview(history.runs, () => inspectMapPreview({ dir, root, operation, versionId }));
+  const preview = await prepareRequestPreview(runs, () => inspectMapPreview({ dir, root, operation, versionId }));
   return { ...result, preview };
 }
 
@@ -250,7 +254,7 @@ async function run({ dir, root, versionId, hasPending }) {
     writeFileSync(tempFile, JSON.stringify(info) + '\n', { mode: 0o600 });
     renameSync(tempFile, pidFile);
     print({ started: { ...info, pidFile, versionName: version.name } });
-    await withRequestHistory({ dir, root, operation: 'benchmark', versionId, revision: snapshot.revision }, async () => {
+    await traceRun({ dir, root, operation: 'benchmark', versionId, revision: snapshot.revision }, async () => {
       for (const question of questions) {
         if (controller.signal.aborted) break;
         const runner = question.grading === 'find' ? runFind : runBenchmark;

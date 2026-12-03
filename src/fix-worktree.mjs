@@ -10,9 +10,8 @@ import path from 'node:path';
 import { relatedFiles, selectFindings } from './fixes.mjs';
 import { isCandidate } from './context-files.mjs';
 import { readJson } from './data-folder.mjs';
-import { PARENT_ENV, trackModelProcess } from './intents.mjs';
 import { findingPrompt } from './prompt.mjs';
-import { modelRequestLocation, recordRequest } from './request-inspection.mjs';
+import { PARENT_ENV, modelRequestLocation } from './request-inspection.mjs';
 
 const MAX_BUFFER = 256 * 1024 * 1024;
 // No hooks of the project run, and no large files are downloaded.
@@ -31,6 +30,16 @@ const NOTE = `
 You work in a temporary copy of the project. Edit the files directly. You cannot run commands, and you cannot ask questions.
 Do not run context-health. Change only the files that section 5 names. When you are done, stop.
 `;
+
+// The dashboard CLI has a private IPC channel for the model activity indicator.
+function trackModelProcess(child) {
+  if (!process.send || !process.env.CONTEXT_HEALTH_PROGRESS) return;
+  const publish = type => { if (process.connected) process.send({ type }, () => {}); };
+  child.once('spawn', () => {
+    publish('modelStart');
+    child.once('close', () => publish('modelEnd'));
+  });
+}
 
 const fixTools = ['Read', 'Edit', 'Write', 'Glob', 'Grep'];
 const fixRunner = () => process.env.CONTEXT_HEALTH_AGENT_BIN || 'claude';
@@ -69,6 +78,8 @@ const write = (outDir, fix) => {
   writeFileSync(fixPath(outDir), `${JSON.stringify(fix, null, 2)}\n`);
 };
 
+// The agent does not run through agent-trace: its answer must list the edits that Claude Code refused
+// (permission_denials), and the result of agent-trace has no such field. So this run is not recorded.
 function runAgent(cwd, prompt) {
   const bin = fixRunner();
   // Claude Code 2.1.322 blocks each edit in .claude/ here, also with an allow rule. Those files go into `blocked`, and the page names them.
@@ -80,7 +91,6 @@ function runAgent(cwd, prompt) {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     trackModelProcess(child);
-    child.once('spawn', () => recordRequest(request));
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', chunk => { stdout += chunk; });
