@@ -4,7 +4,7 @@ Go into a project and see in a moment how its agent context is placed and how it
 
 ## Install
 
-You need Node.js 24 or later and the [Claude Code](https://claude.com/claude-code) CLI (`claude`). The tool reads the Claude Code sessions of a project in `~/.claude/projects/`. The intent analysis uses `claude -p`, so it uses your Claude account.
+You need Node.js 24 or later and the [Claude Code](https://claude.com/claude-code) CLI (`claude`). The tool reads the Claude Code sessions of a project in `~/.claude/projects/`. The intent analysis uses `claude -p`, so it uses your Claude account. The library agent-trace (`@bernatsampera/agent-trace`) starts these calls and records them.
 
 ```
 npm install -g context-health
@@ -68,7 +68,7 @@ Choose a **Map version** to see its context files grouped by folder. **Opened fi
 - **Add project** lets you pick a folder that has Claude Code sessions or browse local folders. The first report reads files locally.
 - **Update project report** offers a local refresh of the project folder or an analysis of what agents needed and where they struggled.
 - The **activity button** at the top stays visible across projects. Open it to see the task, map or question, available progress, and whether you can stop it.
-- **Inspect requests** shows the prompt, exact input, and where the request runs when available. Open it beside analysis, benchmark checks, question generation, or draft edits. Review recorded requests from **Activity**, **Update project report**, or **Shared benchmarks**. Opening it does not start the action.
+- **Inspect requests** shows the prompt, exact input, and where the request runs when available. Open it beside analysis, benchmark checks, question generation, or draft edits. Review recorded runs from **Activity**, **Update project report**, or **Shared benchmarks**: a recorded run opens in the viewer of agent-trace, with the text of each call as it comes in while the run works. Opening it does not start the action.
 - **Refactor context** lets you reorganize the project's guidance with your own agent and review the edited files before saving a new version.
 - **Review struggles** opens the evidence for the selected version. You can request proposed edits and save the ones you choose as a new version.
 - **Project settings** lets you change the model, session limit, previous folders, and which personal instructions or skills to exclude from the score. A paid analysis can still send text from these files to Claude. For projects connected to gcontext, you can turn on AI analysis when a Claude Code session ends. The dashboard shows an analysis started by the hook in **Activity**.
@@ -101,9 +101,11 @@ Saving versions and reviewing proposed links run locally. Generating questions s
 - `--generate-estimate --version <id>` checks whether the working version and its project report are ready for **Generate from project**. It returns the saved revision, report key and any completed batch for those inputs.
 - `--generate --version <id> --revision <rev> --report-key <key> --yes` asks Claude Opus to read the saved guides and use the recorded session evidence to propose questions. It uses one agent pass, plus one repair pass if the set checks find problems. Each pass has a $15 configured budget and can make multiple model requests. Generation saves a draft for review. Asking for the same completed draft makes no model calls.
 - `--generated --batch <id>` opens a saved draft for review. `--save-generated --batch <id> --version <id> --revision <rev> --candidate <id>` adds the selected questions to the shared library, skipping duplicates. Repeat `--candidate` to select more than one. Both commands are free.
-- `--inspect-requests --operation <generate|benchmark|analysis> [--version <id>] [--run-id <id>]` previews requests and lists recorded runs. Pass a run ID to see the exact system prompt, sent input, working directory and available tools for each recorded request. This command makes no model requests. Only new runs with request history appear here.
+- `--inspect-requests --operation <generate|benchmark|analysis> [--version <id>] [--run-id <id>]` previews requests and lists recorded runs. Pass a run ID to get the run as agent-trace recorded it: for each call the exact system prompt, sent input, arguments, working folder, the answer, the cost and the time. This command makes no model requests.
 
-Request history is saved locally in the project data folder and is readable only by the owner. It can contain project excerpts and session messages because those may be part of the actual input. The history does not save process environment variables or provider responses.
+The runs are saved by agent-trace in `traces/` in the project data folder, readable only by the owner (folder mode 0700, file mode 0600). They can contain project excerpts and session messages because those may be part of the actual input, and they keep the answers of the model. They do not save process environment variables. The dashboard reads them through `/api/projects/<key>/agent-trace/`, with the same token as the other API routes. The old request history (`request-history/` in the project data folder, written before agent-trace) is not moved and not read any more. It stays on disk: remove it by hand if you do not need it.
+
+Two kinds of call do not run through agent-trace yet, so they have no recorded run: **Draft edits** (the fix agent needs the list of edits that Claude Code refused) and find questions of a benchmark (the grade needs each tool call with the text that it gave back). The judge call of a find question is recorded.
 
 The standalone dashboard also lets you inspect session analysis, benchmark checks, questions from selected intents, and draft edits for a finding. Open the inspector from the action to preview its requests, or from Activity to inspect what a previous run sent.
 
@@ -263,6 +265,7 @@ On a project with 62 sessions (bjjgym), `--estimate` took 7 to 9 seconds. Now it
 - `src/data-folder.mjs`: the report folder of each project, and the rename of the old names.
 - [src/fix-outcome.mjs](src/fix-outcome.mjs) measures file routes around an edit and checks usage in later sessions.
 - `src/fix-worktree.mjs`: the fix of the dashboard: the temporary worktree, the patches in `<out>/fix.json`, Apply and Discard.
+- `src/request-inspection.mjs`: the recorded runs of a project (`traceRun` and `listTraceRuns` on the agent-trace store in `<data folder>/traces`) and the helpers of the request preview.
 - `src/ignore.mjs`: the options that ignore the user settings or the skills (`--ignore`).
 - `src/ui/`: the dashboard. `server.mjs` is the API and the pages, `projects.mjs` reads the projects and the suggestions, `runs.mjs` starts the command line tool for each run, `page/` is the page. Each run also writes `<out>/summary.json` for the cards.
 - `vendor/show-context/`: a copy of one file of show-context (shell command kinds).
