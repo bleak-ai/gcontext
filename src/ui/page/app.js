@@ -122,13 +122,14 @@ function toast(text) {
     $('toast').textContent = '';
   }, 6500);
 }
+const apiHeaders = () => ({ 'x-context-health-token': token,
+  ...(embedded && { 'x-context-health-parent': embedded.parent, 'x-context-health-project': embedded.key }) });
 async function api(method, url, body) {
   let response;
   try {
     response = await fetch('/api' + url, {
       method,
-      headers: { 'x-context-health-token': token, 'content-type': 'application/json',
-        ...(embedded && { 'x-context-health-parent': embedded.parent, 'x-context-health-project': embedded.key }) },
+      headers: { ...apiHeaders(), 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
   } catch {
@@ -185,19 +186,17 @@ function requestInspector(item, options, { actions, versions, preferRecorded = f
         if (!live()) return;
       }
       const recorded = Boolean(runId);
-      const steps = (recorded ? reply.recorded?.steps : reply.preview.steps) || [];
+      const steps = (!recorded && reply.preview.steps) || [];
       const view = h('div', { 'data-request-view': recorded ? 'recorded' : 'preview' });
       const show = index => view.replaceChildren(...[
-        !recorded && reply.preview.note ? h('p', null, reply.preview.note) : null,
-        !recorded && !reply.runs.length ? h('p', null, 'No recorded requests are available.') : null,
-        steps.length > 1 ? choose('Request', steps.map(({ label, requestedAt }, i) => [
-          String(i), [label, requestDate(requestedAt)].filter(Boolean).join(' · ')
-        ]), String(index), next => { show(Number(next)); view.querySelector('select')?.focus(); }) : null,
-        steps[index] ? requestContents(steps[index], recorded) :
-          recorded ? h('p', null, 'The exact requests were unavailable for this run.') :
-            !reply.preview.note ? h('p', null, 'There are no requests to preview.') : null
+        reply.preview.note ? h('p', null, reply.preview.note) : null,
+        !reply.runs.length ? h('p', null, 'No recorded requests are available.') : null,
+        steps.length > 1 ? choose('Request', steps.map(({ label }, i) => [String(i), label]), String(index),
+          next => { show(Number(next)); view.querySelector('select')?.focus(); }) : null,
+        steps[index] ? requestContents(steps[index]) : !reply.preview.note ? h('p', null, 'There are no requests to preview.') : null
       ].filter(Boolean));
-      show(0);
+      if (recorded) view.replaceChildren(traceViewer(item, runId));
+      else show(0);
       panel.replaceChildren(controls(), h('div', { class: 'request-controls' }, choose('Run', [
         ['', 'What would run'], ...reply.runs.map(({ id, startedAt }) => [id, 'Recorded ' + requestDate(startedAt)])
       ], runId, value => { runId = value; preferLatest = false; load(); }), button('Reload', load, { kind: 'quiet' })), view);
@@ -211,23 +210,30 @@ function requestInspector(item, options, { actions, versions, preferRecorded = f
   return disclosure;
 }
 
-function requestContents(step, recorded) {
+// A recorded run, shown by the viewer of agent-trace (loaded by index.html). It reads the run from the
+// agent-trace API of the project with the same token as the other API calls, and shows live text while the run works.
+function traceViewer(item, runId) {
+  const viewer = document.createElement('agent-trace');
+  viewer.setAttribute('src', '/api' + projectUrl(item) + '/agent-trace');
+  viewer.setAttribute('run', runId);
+  viewer.headers = apiHeaders();
+  return viewer;
+}
+
+function requestContents(step) {
   const field = (label, value) => h('div', null, h('dt', null, label), h('dd', null, value));
   const literal = (label, value) => h('div', null, h('p', null, label),
     h('pre', { tabindex: 0, 'aria-label': label }, h('code', null, value)));
   return h('div', { class: 'request-contents' },
     h('p', null, h('strong', null, step.label)), step.note ? h('p', null, step.note) : null,
     h('dl', { class: 'detail-list' },
-      field(recorded ? 'Ran in' : 'Runs in', step.location),
-      field('Working folder', step.cwd ? h('code', null, step.cwd) :
-        recorded ? 'The working folder was not recorded.' : 'The working folder is set when the request runs.'),
+      field('Runs in', step.location),
+      field('Working folder', step.cwd ? h('code', null, step.cwd) : 'The working folder is set when the request runs.'),
       step.tools.length ? field('Tools available', step.tools.join(', ')) : null),
     step.files?.length ? h('details', null, h('summary', null, 'Files available to the request'),
       h('ul', null, step.files.map(file => h('li', null, h('code', null, file))))) : null,
-    step.prompt ? literal('Prompt', step.prompt) :
-      h('p', null, recorded ? 'The prompt was not recorded.' : 'The exact prompt is unavailable before the run.'),
-    step.input != null ? literal('Input passed to the runner', step.input) :
-      h('p', null, recorded ? 'No input was recorded for this request.' : 'No exact input is available before the run.'));
+    step.prompt ? literal('Prompt', step.prompt) : h('p', null, 'The exact prompt is unavailable before the run.'),
+    step.input != null ? literal('Input passed to the runner', step.input) : h('p', null, 'No exact input is available before the run.'));
 }
 function showError(error) {
   if (!dialog.open) {

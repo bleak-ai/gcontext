@@ -86,9 +86,10 @@ test(
     }
     assert.ok(base, 'Local fixture server started');
 
-    const [html, script, workspace, evidenceScript] = await Promise.all(
-      ['/', '/app.js', '/map-versions.js', '/project-evidence.js'].map(async resource => (await fetch(base + resource)).text())
+    const [html, script, workspace, evidenceScript, viewerScript] = await Promise.all(
+      ['/', '/app.js', '/map-versions.js', '/project-evidence.js', '/agent-trace-viewer.js'].map(async resource => (await fetch(base + resource)).text())
     );
+    assert.match(html, /<script type="module" src="\/agent-trace-viewer.js"><\/script>/);
     const errors = [];
     const dom = new JSDOM(html, {
       url: base,
@@ -173,9 +174,14 @@ test(
       w.close();
     });
     const inspectionCalls = [];
-    w.fetch = (url, options) => {
+    w.fetch = (url, options = {}) => {
       if (url.endsWith('/inspect-requests')) inspectionCalls.push(JSON.parse(options.body));
-      return fetch(new URL(url, base), options);
+      // The viewer passes an AbortSignal of jsdom. The fetch of Node needs its own.
+      const { signal, ...rest } = options;
+      const controller = new AbortController();
+      if (signal?.aborted) controller.abort();
+      else signal?.addEventListener('abort', () => controller.abort());
+      return fetch(new URL(url, base), { ...rest, signal: controller.signal });
     };
     w.HTMLDialogElement.prototype.showModal = function () {
       this.open = true;
@@ -188,6 +194,8 @@ test(
       workspace.replace('export async function openWorkspace', 'async function openWorkspace') +
         '\nwindow.workspaceModule={openWorkspace};'
     );
+    // The viewer of agent-trace, as index.html loads it. jsdom runs no module script, so its export goes.
+    w.eval(viewerScript.replace(/export\s*\{[^}]*\};?\s*$/, ''));
     w.eval(evidenceScript.replaceAll('export function ', 'function ') +
       '\nwindow.evidenceModule={createProjectEvidence,fixPrompt,workedScore};');
     w.eval(script.replace("await import('/map-versions.js')", 'window.workspaceModule')
@@ -257,6 +265,12 @@ test(
     writeFileSync(control, JSON.stringify({ pauseIntent: state.intents[0].id }));
     await press('Generate for 1 intent');
     await expectStatus('Work in progress');
+    // While the paused call works, its run is readable through the agent-trace API, with the call running.
+    const liveRun = await until(async () => (await api('GET', prefix + '/agent-trace/runs'))
+      .find(run => run.meta?.operation === 'intents' && run.status === 'running'), 'The running question generation is recorded');
+    const [liveCall] = (await api('GET', prefix + '/agent-trace/runs/' + liveRun.id)).items;
+    assert.deepEqual([liveCall.kind, liveCall.status, liveCall.label], ['call', 'running', 'Draft questions for Ship a release']);
+    assert.equal(JSON.parse(liveCall.sent.input).task, 'context-health-map-questions-v1');
     select('#breadcrumb a').click();
     await until(() => select('.project-row'), 'Owner can leave the project');
     select('#activity-toggle').click();
@@ -272,6 +286,8 @@ test(
     await press('Stop', details);
     await expectStatus('No active tasks');
     assert.match(details.textContent, /Stopped/);
+    await until(async () => (await api('GET', prefix + '/agent-trace/runs/' + liveRun.id)).items[0].status === 'cancelled',
+      'Stop ends the recorded call as cancelled');
     details.close();
     select('.project-row').click();
 
@@ -299,11 +315,19 @@ test(
     details.close();
     select('#activity-toggle').click();
     await press('Inspect requests', details);
-    const recording = await until(() => details.querySelector('[data-request-view="recorded"] pre[aria-label="Prompt"]'), 'Activity opens the recorded benchmark request');
-    assert.ok(recording.textContent.trim());
+    // The recorded run shows in the <agent-trace> viewer, which reads the agent-trace API of the project with the token.
+    const viewer = await until(() => details.querySelector('[data-request-view="recorded"] agent-trace'), 'Activity opens the recorded benchmark run');
     assert.ok(inspectionCalls.at(-1).runId);
     assert.equal(inspectionCalls.at(-1).operation, 'benchmark');
-    assert.match(details.textContent, /Ran in/);
+    assert.equal(viewer.getAttribute('run'), inspectionCalls.at(-1).runId);
+    assert.equal(viewer.getAttribute('src'), '/api' + prefix + '/agent-trace');
+    assert.equal(viewer.headers['x-context-health-token'], headers['x-context-health-token']);
+    const recording = await until(() => /INPUT/.test(viewer.shadowRoot?.textContent ?? '') && viewer.shadowRoot.textContent,
+      'The viewer shows what the benchmark call sent');
+    assert.match(recording, /Run benchmark questions/);
+    assert.match(recording, /SYSTEM\nSubmit one JSON object using structured output|SYSTEM\nAnswer the question/);
+    assert.match(recording, /context-health-map-benchmark-v1/);
+    assert.match(recording, /done/);
     details.close();
     await press('Update project report');
     const projectInspector = details.querySelector('[data-request-inspector]');
@@ -436,12 +460,10 @@ test(
     assert.doesNotMatch(reviewed.textContent, /Fridays/);
     assert.equal((await api('GET', prefix + '/map-versions')).questions.length, 0);
     const history = await api('POST', prefix + '/inspect-requests', { operation: 'generate', versionId: child.id });
-    const { recorded } = await api('POST', prefix + '/inspect-requests', {
-      operation: 'generate', versionId: child.id, runId: history.runs[0].id
-    });
+    const recorded = await api('GET', prefix + '/agent-trace/runs/' + history.runs[0].id);
     const calls = generationCalls();
     assert.equal(calls.length, 2);
-    assert.deepEqual(recorded.steps.map(step => step.input), calls.map(call => call.stdin));
+    assert.deepEqual(recorded.items.filter(item => item.kind === 'call').map(call => call.sent.input), calls.map(call => call.stdin));
     const draft = (await api('POST', generation + 'estimate', { versionId: child.id })).batch;
     assert.equal(draft.id, history.runs[0].batchId);
     reviewed.querySelector('input').click();
@@ -555,7 +577,7 @@ test(
       finding, read: JSON.parse(new URL(target.url).searchParams.get('read')), fixText, liveScore
     }, null, 2) + '\n');
     writeFileSync(path.join(artifact, 'project-generation.json'), JSON.stringify({
-      versionId: child.id, batchId: draft.id, saved: generated.map(q => q.question), recordedRequests: recorded.steps.length,
+      versionId: child.id, batchId: draft.id, saved: generated.map(q => q.question), recordedRequests: recorded.items.length,
       rejectedStaleSave: stale.error
     }, null, 2) + '\n');
     writeFileSync(
@@ -649,8 +671,11 @@ test('gcontext automatic analysis shares its preference and run with Context Hea
   const rejected = await request('POST', prefix + '/run', { calls: true }, 409);
   await until(() => calls().length === 1, 'The paused automatic model request started');
   const inspection = await request('POST', prefix + '/inspect-requests', { operation: 'analysis' });
-  const { recorded } = await request('POST', prefix + '/inspect-requests', { operation: 'analysis', runId: inspection.runs[0].id });
-  assert.equal(recorded.steps[0].input, calls()[0].stdin);
+  // The child CLI runs the call. The server reads the live snapshot that agent-trace writes beside the trace.
+  const recorded = await request('GET', prefix + '/agent-trace/runs/' + inspection.runs[0].id);
+  const [live] = recorded.items.filter(item => item.kind === 'call');
+  assert.equal(live.sent.input, calls()[0].stdin);
+  assert.equal(live.status, 'running');
   await request('POST', prefix + '/stop', { activityId: automatic.id });
   await changed('stopped');
 
@@ -671,6 +696,6 @@ test('gcontext automatic analysis shares its preference and run with Context Hea
   mkdirSync(artifact, { recursive: true });
   writeFileSync(path.join(artifact, 'automatic-analysis.json'), JSON.stringify({
     automatic: automatic.id, backgroundPid, manualPid, rejectedManualStart: rejected.error,
-    inspections: recorded.steps.length, preference: disabled, modelCalls: calls().length
+    inspections: recorded.items.length, preference: disabled, modelCalls: calls().length
   }, null, 2) + '\n');
 });
