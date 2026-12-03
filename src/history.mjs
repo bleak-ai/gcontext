@@ -5,6 +5,8 @@
 // Git is read-only here: only `rev-parse`, `log`, `ls-tree`, `show` and `cat-file`, each with `-C <root>`.
 // The context files of a commit go into `<cache>/history/<full sha>/tree/`, outside the project. `files.json` in the
 // same folder is written last: with it, a later run does not read the texts from git again. Nothing is deleted.
+// `writeDir` (the --read-only run): a commit that the cache has is read from the cache, and a new commit goes into
+// writeDir, a temporary folder, so the cache does not change.
 // The memory folder of the project and ~/.claude are not in git: the proof uses their state of today.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -45,14 +47,17 @@ const isSafe = rel => rel && !rel.startsWith('/') && !rel.split('/').some(part =
 
 // The file list of a commit, with its context files on disk in the cache. Returns { tree, files, read }.
 // `read` is true when this call read the commit from git.
-function commitFiles({ git, cacheDir, sha }) {
-  const dir = path.join(cacheDir, 'history', sha);
+function commitFiles({ git, cacheDir, writeDir = cacheDir, sha }) {
+  for (const base of new Set([cacheDir, writeDir])) {
+    const dir = path.join(base, 'history', sha);
+    try {
+      const data = JSON.parse(readFileSync(path.join(dir, 'files.json'), 'utf8'));
+      if (data.commit === sha && Array.isArray(data.files)) return { tree: path.join(dir, 'tree'), files: data.files, read: false };
+    } catch { /* no marker: read the commit */ }
+  }
+  const dir = path.join(writeDir, 'history', sha);
   const tree = path.join(dir, 'tree');
   const marker = path.join(dir, 'files.json');
-  try {
-    const data = JSON.parse(readFileSync(marker, 'utf8'));
-    if (data.commit === sha && Array.isArray(data.files)) return { tree, files: data.files, read: false };
-  } catch { /* no marker: read the commit */ }
   // One listing and one `cat-file --batch` process for the commit. In a subfolder of a repository, the listing holds
   // only the files of the subfolder, with paths from the subfolder.
   const entries = git(['ls-tree', '-r', '-z', sha]).toString('utf8').split('\0').filter(Boolean).map(line => {
@@ -157,7 +162,7 @@ function result({ rows, allNeeds, leftOut, commits, used, factsLeftOut, noGit })
 
 // Returns { proof, stats }. `stats` is for the command line only: { commits, read } (the commits of the proof, and how
 // many of them this run read from git). `proof` has no time, no folder of the cache and no full path.
-export function buildProof({ model, root, home, claudeSettingsHome, cacheDir, config = null }) {
+export function buildProof({ model, root, home, claudeSettingsHome, cacheDir, writeDir = cacheDir, config = null }) {
   root = path.resolve(root);
   const git = gitOf(root);
   const text = args => { try { return git(args).toString('utf8').trim(); } catch { return null; } };
@@ -179,7 +184,7 @@ export function buildProof({ model, root, home, claudeSettingsHome, cacheDir, co
     if (!maps.has(sha)) {
       let old = null;
       try {
-        const { tree, files, read } = commitFiles({ git, cacheDir, sha });
+        const { tree, files, read } = commitFiles({ git, cacheDir, writeDir, sha });
         const at = text(['show', '-s', '--format=%cI', sha]) || null;
         old = oldMapOf({ model, root, home, claudeSettingsHome, config, tree, files, at });
         stats.commits += 1;

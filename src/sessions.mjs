@@ -828,7 +828,7 @@ export function resolveReadEvent({ expected, expectedIndices = [expected.i], fil
 // For the parse in worker threads (src/session-workers.mjs): `stale` returns only the session files with no current
 // saved parse, as [{ path, size }]. `only` (a list of session file paths) parses and saves only those files, and
 // returns null.
-// readOnly: use the saved parses of cacheDir, but write and remove nothing there (used by request inspection).
+// readOnly: use the saved parses of cacheDir, but write and remove nothing there (the --read-only run of the command).
 export function readSessions({ root, home, claudeSettingsHome, oldPaths = [], files = [], skipIds = [], cacheDir = null, stale = false, only = null, readOnly = false }) {
   const onlySet = only ? new Set(only) : null;
   const staleList = [];

@@ -4,7 +4,7 @@
 // with no gap and no overlap.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { MODEL_REQUEST_LOCATION, recordRequest } from './request-inspection.mjs';
@@ -223,9 +223,40 @@ function readCache(file) {
 
 // ---------- main ----------
 
-// options: { allowCalls, model, cacheDir, limit }
+// A session of the saved report that went on after the report has a longer text now, so no saved answer fits its text
+// exactly. A saved chat only grows, so the message numbers of an earlier answer still hold. The --read-only run then
+// takes the intents of the saved report for that session, else the newest saved answer of the session id (the same
+// prompt and model). The intents end where the earlier text ended: the messages after it are in no intent. null: none.
+function earlierAnswer({ sessionId, messages, folder, model, savedReport }) {
+  const fits = intents => Array.isArray(intents) && intents.length && intents.every(item => Number.isInteger(item?.from) && Number.isInteger(item?.to) && item.to <= messages);
+  const inReport = savedReport?.intents?.sessions?.find(item => item?.sessionId === sessionId && item.status === 'ok');
+  if (inReport && fits(inReport.intents)) {
+    return { checked: { intents: structuredClone(inReport.intents), notes: [...(inReport.notes || []), 'read-only: the intents of the saved report (the session went on after it)'] },
+      costUsd: inReport.costUsd ?? null };
+  }
+  let names;
+  try { names = readdirSync(folder).filter(name => name.startsWith(`${sessionId}.`) && name.endsWith('.json')); } catch { return null; }
+  const files = names.map(name => path.join(folder, name)).map(file => { try { return { file, time: statSync(file).mtimeMs }; } catch { return null; } })
+    .filter(Boolean).sort((a, b) => b.time - a.time);
+  for (const { file } of files) {
+    const data = readCache(file);
+    const end = data?.checked?.intents?.at(-1)?.to;
+    if (!data || data.promptVersion !== PROMPT_VERSION || data.model !== model || !Number.isInteger(end) || end > messages) continue;
+    try {
+      const checked = checkAnswer(jsonOf(data.result), end);
+      checked.notes.push('read-only: the newest saved answer of this session (the session went on after it)');
+      return { checked, costUsd: data.costUsd ?? null };
+    } catch { /* a bad file: the next one */ }
+  }
+  return null;
+}
+
+// options: { allowCalls, model, cacheDir, limit, savedOnly, savedReport }
+// savedOnly (the --read-only run): only a session with a saved answer counts for the limit, so the run analyses the
+// sessions of the saved report, also when newer sessions came. A session with no saved answer for its text of today
+// takes an earlier answer (earlierAnswer). A session with no answer at all is `not-selected`.
 export function planIntents({ sessions, memory, options }) {
-  const { model = 'sonnet', cacheDir, limit = 20 } = options;
+  const { model = 'sonnet', cacheDir, limit = 20, savedOnly = false, savedReport = null } = options;
   const prompt = readFileSync(PROMPT_FILE, 'utf8');
   const folder = path.join(cacheDir, 'intents');
   let selected = 0;
@@ -233,6 +264,17 @@ export function planIntents({ sessions, memory, options }) {
     const messages = memory.get(session.sessionId)?.messages || [];
     const entry = { sessionId: session.sessionId, status: null, reason: null, messages: messages.length, costUsd: null, intents: [], notes: [] };
     if (session.totals.userMessages < 2) return { entry, status: 'single-message', reason: 'fewer than 2 user messages' };
+    if (savedOnly) {
+      const input = modelInput(session.sessionId, messages);
+      const file = path.join(folder, `${session.sessionId}.${sha256(`${prompt}\n${model}\n${input}`)}.json`);
+      if (input.length > INPUT_LIMIT || !readCache(file)) {
+        const earlier = earlierAnswer({ sessionId: session.sessionId, messages: messages.length, folder, model, savedReport });
+        if (!earlier) return { entry, status: 'not-selected', reason: 'no saved answer: a read-only run analyses only the sessions with a saved answer' };
+        selected += 1;
+        if (selected > limit) return { entry, status: 'not-selected', reason: `not in the newest ${limit} sessions with 2 or more user messages` };
+        return { entry, status: 'ok', checked: earlier.checked, costUsd: earlier.costUsd };
+      }
+    }
     selected += 1;
     if (selected > limit) return { entry, status: 'not-selected', reason: `not in the newest ${limit} sessions with 2 or more user messages` };
     const input = modelInput(session.sessionId, messages);

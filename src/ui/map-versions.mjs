@@ -19,7 +19,7 @@ import { isTextFile, readConfig } from '../context-files.mjs';
 import { DEFAULT_IGNORE, ignoreStart } from '../ignore.mjs';
 import { buildMap } from '../map.mjs';
 import { explorationEvents } from '../sessions.mjs';
-import { hasPhrase, normalized } from './map-benchmark.mjs';
+import { hasPhrase, normalized, sourceBaseline } from './map-benchmark.mjs';
 import { evaluateVersion, freezeEvidence, readReportSource, savedNavigation, untestedVersionScore, versionFindings } from './version-review.mjs';
 import { freezeReportEvidence } from './version-report.mjs';
 import { scoreEvidence } from './project-evidence.mjs';
@@ -134,28 +134,32 @@ function state(db) {
   const extra = schemaVersion >= 2 ? ', metadata' : '';
   const reportKey = schemaVersion >= 4
     ? ', (SELECT reportKey FROM versionReports WHERE versionId = versions.id) AS reportKey' : ', NULL AS reportKey';
+  const questions = db.prepare('SELECT id, question, expected' + extra + ' FROM questions ORDER BY rowid')
+    .all().map(publicQuestion);
+  const byQuestion = new Map(questions.map(q => [q.id, q]));
   return {
     refactor: schemaVersion >= 3 ? pendingRefactor(db) : null,
     versions: db
       .prepare('SELECT ' + versionColumns + extra + (schemaVersion >= 2 ? ", json_extract(basis,'$.total') AS sessionTotal" : '') + reportKey + ' FROM versions ORDER BY rowid')
       .all()
       .map(publicVersion),
-    questions: db
-      .prepare('SELECT id, question, expected' + extra + ' FROM questions ORDER BY rowid')
-      .all()
-      .map(({ metadata, ...row }) => ({
-        ...row,
-        intentId: null,
-        intentLabel: null,
-        source: null,
-        ...JSON.parse(metadata || '{}'),
-        revision: questionRevision(row)
-      })),
+    questions,
     results: db
       .prepare('SELECT data FROM results ORDER BY rowid')
       .all()
-      .map((row) => JSON.parse(row.data))
+      .flatMap(row => {
+        const { sourceBaseline, originalResult, ...result } = JSON.parse(row.data);
+        const q = byQuestion.get(result.questionId);
+        if (q?.grading !== 'source' || result.questionRevision === q.revision) return [result];
+        if (sourceBaseline?.questionRevision === q.revision) return [{ ...result, ...sourceBaseline, regraded: true }];
+        return [];
+      })
   };
+}
+
+function publicQuestion({ metadata, ...row }) {
+  const question = { ...row, intentId: null, intentLabel: null, source: null, ...JSON.parse(metadata || '{}') };
+  return { ...question, revision: questionRevision(question) };
 }
 
 const checkedLegacy = new Map();
@@ -199,7 +203,8 @@ export function mapState({ dir, root }) {
 }
 
 const digest = (value) => createHash('sha256').update(value).digest('hex');
-const questionRevision = ({ question, expected }) => digest(JSON.stringify([question, expected]));
+const questionRevision = ({ question, expected, grading, expectedFile }) =>
+  digest(JSON.stringify(grading === 'source' ? [question, grading, expectedFile] : [question, expected]));
 const inside = (folder, file) => file === folder || file.startsWith(folder + path.sep);
 const keyOf = (text) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
 
@@ -468,8 +473,16 @@ function referenceOf(values) {
 
 function checkQuestion(db, { question, expected, ...values }, id = null) {
   question = input(question, 'a benchmark question', 1000);
-  const reference = referenceOf(values);
-  expected = reference ? reference.quote : input(expected, 'the expected answer', 240);
+  let reference = referenceOf(values);
+  if (values.expectedFile != null) {
+    if (reference) throw new Error('Choose a reference quote or an expected file.');
+    const expectedFile = input(values.expectedFile, 'the expected file', 1024);
+    if (/[\\:\p{Cc}]/u.test(expectedFile) || expectedFile.split('/').some(part => !part || part === '.' || part === '..')) {
+      throw new Error('Enter a file path relative to the project root.');
+    }
+    reference = { grading: 'source', expectedFile };
+  }
+  expected = reference?.grading === 'source' ? '' : reference ? reference.quote : input(expected, 'the expected answer', 240);
   const questionKey = keyOf(question);
   const match = db.prepare('SELECT id FROM questions WHERE questionKey = ?').get(questionKey);
   if (match && match.id !== id) throw new Error('This question is already in the project.');
@@ -478,12 +491,12 @@ function checkQuestion(db, { question, expected, ...values }, id = null) {
 
 function insertQuestion(db, { question, expected, questionKey, reference }, intent) {
   // Every third find question stays out of the refactor prompt.
-  const finds = reference
+  const finds = reference?.grading === 'find'
     ? db.prepare("SELECT COUNT(*) AS n FROM questions WHERE json_extract(metadata, '$.grading') = 'find'").get().n
     : 0;
   db.prepare('INSERT INTO questions (id, question, questionKey, expected, metadata) VALUES (?, ?, ?, ?, ?)').run(
     randomUUID(), question, questionKey, expected,
-    JSON.stringify({ ...intent, ...(reference && { ...reference, heldOut: finds % 3 === 2 }) })
+    JSON.stringify({ ...intent, ...reference, ...(reference?.grading === 'find' && { heldOut: finds % 3 === 2 }) })
   );
 }
 
@@ -641,9 +654,11 @@ export function updateQuestion({ dir, questionId, ...values }) {
     const old = db.prepare('SELECT question, expected,metadata FROM questions WHERE id = ?').get(questionId);
     if (!old) throw new Error('Choose a saved benchmark question.');
     const { question, expected, questionKey, reference } = checkQuestion(db, values, questionId);
-    const changed = question !== old.question || expected !== old.expected;
     const metadata = JSON.parse(old.metadata || '{}');
-    if (reference) Object.assign(metadata, reference);
+    const wasSource = metadata.grading === 'source';
+    const isSource = reference?.grading === 'source';
+    if (isSource && metadata.grading && !wasSource) throw new Error('Only manual phrase questions can switch to grading by file.');
+    const changed = question !== old.question || expected !== old.expected || (isSource && reference.expectedFile !== metadata.expectedFile);
     if (changed) {
       db.prepare('UPDATE questions SET question = ?, questionKey = ?, expected = ? WHERE id = ?').run(
         question,
@@ -651,9 +666,26 @@ export function updateQuestion({ dir, questionId, ...values }) {
         expected,
         questionId
       );
-      db.prepare('DELETE FROM results WHERE questionId = ?').run(questionId);
+      if (!isSource) db.prepare('DELETE FROM results WHERE questionId = ?').run(questionId);
       delete metadata.source;
     }
+    if (wasSource && !isSource) {
+      delete metadata.grading;
+      delete metadata.expectedFile;
+    }
+    if (isSource && !wasSource && !metadata.grading && question === old.question) {
+      const revision = questionRevision({ question, ...reference });
+      const rows = db.prepare('SELECT r.versionId, r.data, v.revision FROM results r JOIN versions v ON v.id = r.versionId WHERE r.questionId = ?')
+        .all(questionId);
+      const save = db.prepare('UPDATE results SET data = ? WHERE versionId = ? AND questionId = ?');
+      for (const row of rows) {
+        const result = JSON.parse(row.data);
+        if (result.revision !== row.revision || (result.questionRevision && result.questionRevision !== questionRevision(old))) continue;
+        const grade = sourceBaseline(snapshotFrom(db, row.versionId), result, reference.expectedFile);
+        if (grade) save.run(JSON.stringify({ ...result, sourceBaseline: { ...grade, questionRevision: revision } }), row.versionId, questionId);
+      }
+    }
+    if (reference) Object.assign(metadata, reference);
     if (Object.hasOwn(values, 'intentId') || Object.hasOwn(values, 'intentLabel'))
       Object.assign(metadata, intentOf(values));
     db.prepare('UPDATE questions SET metadata = ? WHERE id = ?').run(JSON.stringify(metadata), questionId);
@@ -1105,15 +1137,21 @@ export function recordResult({ dir, result, revision, questionRevision: testedQu
     const saved = db.prepare('SELECT revision FROM versions WHERE id = ?').get(versionId);
     if (!saved || saved.revision !== revision)
       throw new Error('The version changed while the benchmark ran. Run it again.');
-    const question = db.prepare('SELECT question, expected FROM questions WHERE id = ?').get(questionId);
+    const question = db.prepare('SELECT question, expected, metadata FROM questions WHERE id = ?').get(questionId);
     if (!question) throw new Error('Choose a saved benchmark question.');
-    if (testedQuestionRevision && questionRevision(question) !== testedQuestionRevision) {
+    const active = publicQuestion(question);
+    if (testedQuestionRevision && active.revision !== testedQuestionRevision) {
       throw new Error('The question changed while the benchmark ran. Run it again.');
     }
+    const prior = db.prepare('SELECT data FROM results WHERE versionId = ? AND questionId = ?').get(versionId, questionId);
+    const previous = prior && JSON.parse(prior.data);
+    const originalResult = previous?.originalResult ?? (active.grading === 'source' &&
+      previous && previous.questionRevision !== testedQuestionRevision ? previous : null);
     db.prepare(
       `INSERT INTO results (versionId, questionId, data) VALUES (?, ?, ?)
       ON CONFLICT(versionId, questionId) DO UPDATE SET data = excluded.data`
-    ).run(versionId, questionId, JSON.stringify({ ...result, revision }));
+    ).run(versionId, questionId, JSON.stringify({ ...result, revision, questionRevision: testedQuestionRevision,
+      ...(originalResult && { originalResult }) }));
     return state(db);
   });
 }

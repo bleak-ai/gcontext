@@ -129,6 +129,10 @@ test('Judged answers pass only with a read quote, every point, no outdated state
   assert.deepEqual(found.joinedLines.right, ['docs/publishing.md']);
   assert.equal(found.invented.status, 'missed');
   assert.equal(found.gap.status, 'not-in-context');
+  const loginFailure = await findAnswer({ question: { question: 'Fixture find: login failure', ...reference }, snapshot, cwd: work });
+  assert.equal(loginFailure.status, 'error');
+  assert.equal(loginFailure.error, 'Sign in to Claude Code, then run the benchmark again.');
+  found.loginFailure = { status: loginFailure.status, error: loginFailure.error };
   evidence.find = found;
   const out = path.join(repo, 'out', 'e2e-judged-questions');
   mkdirSync(out, { recursive: true });

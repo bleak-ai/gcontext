@@ -251,18 +251,20 @@ export function versionFindings({ snapshot, basis, evaluated, questions, results
   for (const r of results) {
     const q = questions.find((i) => i.id === r.questionId);
     if (!q || r.status === 'error') continue;
-    const searched = r.steps?.some((s) => s.action === 'search');
+    const sourceGrade = q.grading === 'source';
+    const searched = sourceGrade ? r.evidence?.route === 'search' : r.steps?.some((s) => s.action === 'search');
     if (r.status === 'correct' && !searched) continue;
-    const match = (file) => documents.has(file) && hasPhrase(normalized(documents.get(file)), normalized(q.expected));
-    const explicit = [q.source, r.source].find((p) => p && match(p));
-    const candidates = explicit ? [] : snapshot.files.filter((f) => match(f.path));
+    const match = (file) => documents.has(file) && (sourceGrade
+      ? file === q.expectedFile : hasPhrase(normalized(documents.get(file)), normalized(q.expected)));
+    const explicit = [q.expectedFile, q.source, r.source].find((p) => p && match(p));
+    const candidates = explicit || sourceGrade ? [] : snapshot.files.filter((f) => match(f.path));
     const source = explicit || (candidates.length === 1 ? candidates[0].path : null);
     add(
       ['benchmark', q.id, q.revision, r.status, source],
       q.question,
       r.status === 'correct'
-        ? 'The agent answered correctly after searching the saved files.'
-        : 'The agent missed the expected answer in this version.',
+        ? sourceGrade ? 'The agent found the expected file by searching.' : 'The agent answered correctly after searching the saved files.'
+        : sourceGrade ? 'The agent missed the expected file in this version.' : 'The agent missed the expected answer in this version.',
       source
     );
   }

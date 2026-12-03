@@ -1,8 +1,10 @@
 // Failure cases for the whole flow: generation leaks unrelated session data,
 // accepts invented evidence, repeats a question, runs it without asking, or
-// credits an answer whose source was never read. Keep the server response as proof.
+// credits an answer whose source was never read. The runner must also keep lookup
+// history across reply formats, reject malformed actions, and retain prior results.
+// Keep the server response as proof.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -174,24 +176,97 @@ test('Generate sourced questions for recorded intents, then inspect the answers 
   assert.deepEqual([proven.evidence.phraseMatched, proven.evidence.quoteMatched, proven.evidence.sourceRead], [true, true, true]);
   assert.equal(proven.evidence.excerpt.text, 'Publish from the stable branch.');
   assert.equal(proven.evidence.excerpt.path, question.source);
-  writeFileSync(control, JSON.stringify({ failBenchmark: true }));
-  const failedRerun = await api('POST', prefix + '/map-benchmark', { versionId: version.id, questionId: question.id, rerun: true });
-  assert.equal(failedRerun.status, 'error');
-  assert.equal((await latest()).status, 'failed');
+  const failures = {};
+  for (const [mode, error] of [['login', 'Sign in to Claude Code, then run the benchmark again.'],
+    ['login-success-exit', 'Sign in to Claude Code, then run the benchmark again.'],
+    ['generic', 'Claude stopped before answering (exit 1).'],
+    ['ambiguous', 'Claude returned an invalid benchmark action.'],
+    ['malformed', 'Claude did not return a single JSON benchmark action.']]) {
+    writeFileSync(control, JSON.stringify({ failBenchmark: mode }));
+    const callsBefore = readFileSync(calls, 'utf8').trim().split('\n').length;
+    const failedRerun = await api('POST', prefix + '/map-benchmark', { versionId: version.id, questionId: question.id, rerun: true });
+    assert.equal(failedRerun.status, 'error');
+    assert.equal(failedRerun.error, error);
+    const afterLookup = ['ambiguous', 'malformed'].includes(mode);
+    assert.equal(failedRerun.lookups, afterLookup ? 1 : 0);
+    assert.equal(readFileSync(calls, 'utf8').trim().split('\n').length - callsBefore, afterLookup ? 2 : 1);
+    assert.equal((await latest()).status, 'failed');
+    failures[mode] = failedRerun.error;
+  }
   const retained = await run(question.id);
   assert.equal(retained.status, 'correct');
   assert.equal(retained.measuredAt, proven.measuredAt);
   assert.deepEqual(retained.evidence, proven.evidence);
   writeFileSync(control, '{}');
+  const mixedState = await api('POST', prefix + '/map-questions', { question: 'Fixture: mixed reply formats', expected: 'stable branch' });
+  const mixed = await run(mixedState.questions.at(-1).id);
+  assert.equal(mixed.status, 'correct');
+  assert.deepEqual(mixed.steps.map(step => step.action), ['search', 'read']);
+  assert.equal(mixed.evidence.excerpt.text, proven.evidence.excerpt.text);
+  assert.equal(mixed.resolvedModel, 'fixture-sonnet');
+  const mixedCalls = readFileSync(calls, 'utf8').trim().split('\n').slice(-3).map(line => JSON.parse(line));
+  assert.deepEqual(mixedCalls.map(call => JSON.parse(call.stdin).remainingLookups), [6, 5, 4]);
+  for (const call of mixedCalls) {
+    assert.equal(call.argv[call.argv.indexOf('--tools') + 1], '');
+    const schema = JSON.parse(call.argv[call.argv.indexOf('--json-schema') + 1]);
+    assert.deepEqual(schema.properties.action.enum, ['read', 'search', 'answer']);
+    assert.equal(schema.additionalProperties, false);
+  }
   const manualState = await api('POST', prefix + '/map-questions', { question: 'Fixture: cite an unread source', expected: 'stable branch' });
   const invented = await run(manualState.questions.at(-1).id);
   assert.equal(invented.status, 'incorrect');
   assert.deepEqual([invented.evidence.phraseMatched, invented.evidence.quoteMatched, invented.evidence.sourceRead], [true, false, false]);
   assert.equal(invented.evidence.excerpt, null);
+
+  // Conversion must keep a verified baseline, preserve its actual route and
+  // leave unread or stale evidence ineligible. A later link must not rewrite
+  // the search route on the original version.
+  const questionPath = prefix + '/map-questions';
+  const versionPath = prefix + '/map-versions';
+  writeFileSync(path.join(root, 'CLAUDE.md'), 'See [another guide](archive/publishing.md).');
+  const original = (await api('POST', versionPath, { name: 'Search baseline' })).versions.at(-1);
+  const wording = 'Where should I edit the release instructions?';
+  const draft = (await api('POST', questionPath, { question: wording, expected: 'a phrase the guide does not contain' })).questions.at(-1);
+  const evaluate = (v, q) => api('POST', prefix + '/map-benchmark', { versionId: v.id, questionId: q.id });
+  const baseline = await evaluate(original, draft);
+  assert.equal(baseline.status, 'incorrect');
+  assert.equal(baseline.evidence.quoteMatched, true);
+  const converted = await api('PUT', questionPath, { questionId: draft.id, question: wording, expectedFile: 'docs/publishing.md' });
+  assert.equal(converted.questions.at(-1).grading, 'source');
+  const regraded = converted.results.find(r => r.questionId === draft.id && r.versionId === original.id);
+  assert.equal(regraded.measuredAt, baseline.measuredAt);
+  assert.equal(regraded.status, 'correct');
+  assert.equal(regraded.evidence.route, 'search');
+  assert.equal(regraded.evidence.excerpt.text, baseline.evidence.excerpt.text);
+  const unread = await api('PUT', questionPath, { questionId: invented.questionId,
+    question: 'Fixture: cite an unread source', expectedFile: 'docs/publishing.md' });
+  assert.ok(!unread.results.some(r => r.questionId === invented.questionId));
+  assert.equal((await evaluate(original, { id: invented.questionId })).status, 'incorrect');
+
+  writeFileSync(path.join(root, 'CLAUDE.md'), 'See [the handbook](./docs/overview.md).');
+  writeFileSync(path.join(root, 'docs/overview.md'), 'See [the release guide](publishing.md#release).');
+  const linked = (await api('POST', versionPath, { name: 'Linked version', matchWorking: true })).versions.at(-1);
+  const fromLink = await evaluate(linked, draft);
+  assert.equal(fromLink.status, 'correct');
+  assert.equal(fromLink.evidence.route, 'link');
+  const cli = JSON.parse(execFileSync(process.execPath, ['bin/context-health.mjs', 'bench', root, '--state'], {
+    cwd: repo, env: { ...process.env, CONTEXT_HEALTH_HOME: data }, encoding: 'utf8'
+  }));
+  const cliQuestion = cli.questions.find(q => q.id === draft.id);
+  assert.equal(cliQuestion.expectedFile, 'docs/publishing.md');
+  assert.deepEqual([cliQuestion.results[original.id].route, cliQuestion.results[linked.id].route], ['search', 'link']);
+  const exactPath = (await api('POST', questionPath, { question: 'Where are the old release instructions?',
+    expectedFile: 'archive/publishing.md' })).questions.at(-1);
+  assert.equal((await evaluate(linked, exactPath)).status, 'incorrect');
+  const renamed = await api('PUT', questionPath, { questionId: draft.id, question: wording + ' Again?', expectedFile: 'docs/publishing.md' });
+  assert.ok(!renamed.results.some(r => r.questionId === draft.id));
+
   const artifact = path.join(repo, 'out', 'e2e-benchmark-questions');
   mkdirSync(artifact, { recursive: true });
-  writeFileSync(path.join(artifact, 'evidence.json'), JSON.stringify({ engine: 'Offline Claude fixture', question, proven, invented,
+  writeFileSync(path.join(artifact, 'evidence.json'), JSON.stringify({ engine: 'Offline Claude fixture', question, proven, mixed, invented,
+    sourceBenchmark: { baseline, regraded, fromLink },
     activity: { local, inProgress: paused.activity, stopped: rolledBack.activity, finished: gradedJob },
     recovery: { conflict: conflict.error, stopped: stopped.error, questionsAfterStop: rolledBack.questions.length,
-      questionsAddedOnRetry: state.addedCount, failedRerun: failedRerun.error, retainedMeasurement: retained.measuredAt } }, null, 2));
+      questionsAddedOnRetry: state.addedCount, failedRerun: failures.generic, loginFailure: failures.login,
+      retainedMeasurement: retained.measuredAt, replyFailures: failures } }, null, 2));
 });

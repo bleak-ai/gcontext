@@ -85,6 +85,12 @@ if (stdin.startsWith('{')) {
   }
   // Find, don't answer: the question text picks what the agent returns.
   if (task.task === 'context-health-map-find-v1') {
+    if (task.question === 'Fixture find: login failure') {
+      process.stdout.write(JSON.stringify({ type: 'system', subtype: 'init' }) + '\n');
+      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true,
+        errors: ['Not logged in \u00b7 Please run /login', 'fixture private error detail'] }) + '\n');
+      process.exit(1);
+    }
     // The file structure check gives its own agent scripts. Its fake agent follows the saved files.
     const { fakeAgentKnows, runFakeAgent } = await import('./fake-structure-agent.mjs');
     if (fakeAgentKnows(task.question)) {
@@ -118,16 +124,39 @@ if (stdin.startsWith('{')) {
   }
   if (task.task === 'context-health-map-benchmark-v1') {
     if (control.pauseBenchmark) await new Promise(resolve => setTimeout(resolve, 15000));
-    if (control.failBenchmark) process.exit(1);
+    if ([true, 'login', 'login-success-exit', 'generic'].includes(control.failBenchmark)) {
+      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: ['login', 'login-success-exit'].includes(control.failBenchmark),
+        result: 'Please run /login \u00b7 API Error: 401 fixture private error detail' }));
+      process.exit(control.failBenchmark === 'login-success-exit' ? 0 : 1);
+    }
     const file = 'docs/publishing.md';
     const seen = [...task.startFiles, ...task.history.map(step => step.observation)];
     const doc = seen.find(part => part.path === file && part.text);
     let action;
     if (task.question === 'Fixture: cite an unread source') action = { action: 'answer', source: file, answer: 'stable branch' };
     else if (doc) action = { action: 'answer', source: file, answer: doc.text.trim() };
-    else if (seen.some(part => part.text?.includes(file) || part.matches?.some(hit => hit.path === file))) {
+    else if (seen.some(part => part.text?.includes(file) || (part.path === 'docs/overview.md' && part.text?.includes('(publishing.md')) ||
+      part.matches?.some(hit => hit.path === file))) {
       action = { action: 'read', path: file };
+    } else if (seen.some(part => part.text?.includes('docs/overview.md'))) {
+      action = { action: 'read', path: 'docs/overview.md' };
     } else action = { action: 'search', query: 'publishing' };
+    const envelope = { type: 'result', subtype: 'success', is_error: false, modelUsage: { 'fixture-sonnet': {} } };
+    if (task.history.length && control.failBenchmark === 'ambiguous') {
+      process.stdout.write(JSON.stringify({ ...envelope, result: JSON.stringify(action), structured_output: [action, action] }));
+      process.exit(0);
+    }
+    if (task.history.length && control.failBenchmark === 'malformed') {
+      process.stdout.write(JSON.stringify({ ...envelope, result: 'fixture private response: ' + JSON.stringify(action) }));
+      process.exit(0);
+    }
+    if (task.question === 'Fixture: mixed reply formats') {
+      const reply = task.history.length === 0 ? { structured_output: { action: 'search', query: 'publishing' } }
+        : task.history.length === 1 ? { result: action }
+          : { result: '\x60\x60\x60json\n' + JSON.stringify(action) + '\n\x60\x60\x60' };
+      process.stdout.write(JSON.stringify({ ...envelope, ...reply }));
+      process.exit(0);
+    }
     process.stdout.write(JSON.stringify({ result: JSON.stringify(action), modelUsage: { 'fixture-sonnet': {} } }));
     process.exit(0);
   }

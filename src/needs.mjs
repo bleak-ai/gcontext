@@ -12,7 +12,7 @@
 // request for this one task. Only a rule is a need. A task fact goes to `intent.taskFacts` and `needs.taskFacts`.
 // An answer with no valid kind counts as a rule (`factKind: null`). A fact that the agent had stays a `had` need.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { START_WHAT } from './collect.mjs';
@@ -388,12 +388,58 @@ function readCache(file) {
   } catch { return null; }
 }
 
+// ---------- the saved verdicts (the --read-only run) ----------
+
+// The check input holds the files of today, so after a change of the files no saved check fits it exactly. A run with
+// no model call then takes the verdict of each correction from the saved report (by its id, with the same message and
+// text), else from the newest saved check of the session. A saved place of the fact counts only when its quote is still
+// in that file today. A correction with no verdict gives no need: it is not a new typed rule. null: no verdict at all.
+function savedVerdicts({ sessionId, corrections, savedReport, folder, today }) {
+  const fromReport = new Map();
+  const session = savedReport?.needs?.sessions?.find(item => item?.sessionId === sessionId);
+  for (const intent of session?.intents || []) {
+    for (const need of intent.needs || []) {
+      if (!need?.correctionId || !need.checkResult || need.checkResult === 'not-checked') continue;
+      fromReport.set(need.correctionId, { need, verdict: { checkResult: need.checkResult, path: need.path ?? null, sourceQuote: need.sourceQuote ?? null,
+        savedPath: need.savedPath ?? null, savedQuote: need.savedQuote ?? null, factKind: need.factKind ?? null } });
+    }
+    for (const fact of intent.taskFacts || []) {
+      if (!fact?.correctionId || !fact.checkResult || fact.checkResult === 'not-checked') continue;
+      fromReport.set(fact.correctionId, { need: fact, verdict: { checkResult: fact.checkResult, path: null, sourceQuote: null,
+        savedPath: fact.savedPath ?? null, savedQuote: fact.savedQuote ?? null, factKind: 'task' } });
+    }
+  }
+  let newest = null;
+  try {
+    const files = readdirSync(folder).filter(name => name.startsWith(`${sessionId}.`) && name.endsWith('.json')).map(name => path.join(folder, name))
+      .map(file => ({ file, time: statSync(file).mtimeMs })).sort((a, b) => b.time - a.time);
+    for (const { file } of files) {
+      const data = readCache(file);
+      if (data?.promptVersion === PROMPT_VERSION && data.checked && typeof data.checked === 'object') { newest = data.checked; break; }
+    }
+  } catch { /* no saved check */ }
+  const still = verdict => {
+    if (!verdict.savedPath) return verdict;
+    const text = today.read(verdict.savedPath);
+    return text != null && verdict.savedQuote && squash(text).includes(squash(verdict.savedQuote)) ? verdict : { ...verdict, savedPath: null, savedQuote: null };
+  };
+  const results = {};
+  for (const item of corrections) {
+    const saved = fromReport.get(item.id);
+    const verdict = saved && saved.need.message === item.message && squash(saved.need.text) === squash(item.text) ? saved.verdict
+      : newest?.[item.id]?.checkResult ? newest[item.id] : null;
+    if (verdict) results[item.id] = still(verdict);
+  }
+  return Object.keys(results).length ? results : null;
+}
+
 // ---------- main ----------
 
-// options: { allowCalls, model, cacheDir }
+// options: { allowCalls, model, cacheDir, readOnly, savedReport }
+// readOnly (the --read-only run): a check with no saved answer for its input takes the saved verdicts (savedVerdicts).
 // `keep`: a Map that gets the check of each session. `given`: such a Map. With it, the checks are not made again.
 export async function findNeeds({ model, memory, options, keep = null, given = null }) {
-  const { allowCalls = false, call = runClaude, model: modelName = 'sonnet', cacheDir, inspect, intentsPending } = options;
+  const { allowCalls = false, call = runClaude, model: modelName = 'sonnet', cacheDir, readOnly = false, savedReport = null, inspect, intentsPending } = options;
   const prompt = readFileSync(PROMPT_FILE, 'utf8');
   const request = item => ({ label: 'Correction check: ' + item.entry.sessionId, model: modelName,
     systemPrompt: prompt, input: item.input, parse: text => parseChecks(text, item.corrections, item.now) });
@@ -442,6 +488,12 @@ export async function findNeeds({ model, memory, options, keep = null, given = n
         continue;
       } catch { /* a bad cache file counts as a miss */ }
     }
+    if (readOnly) {
+      const results = savedVerdicts({ sessionId: item.entry.sessionId, corrections: item.corrections, savedReport, folder, today });
+      item.results = results;
+      item.check = results ? { status: 'ok', reason: 'read-only: the saved verdicts', costUsd: null } : { status: 'not-analysed', reason: 'read-only: no saved verdict', costUsd: null };
+      continue;
+    }
     if (item.input.length > INPUT_LIMIT) {
       item.check = { status: 'failed', reason: `the model input has ${num(item.input.length)} characters, the limit is ${num(INPUT_LIMIT)}`, costUsd: null };
       continue;
@@ -470,12 +522,15 @@ export async function findNeeds({ model, memory, options, keep = null, given = n
   }
 
   if (keep) for (const item of items) keep.set(item.entry.sessionId, { check: item.check, results: item.results });
+  let unchecked = 0;
   const sessions = items.map(item => ({
     sessionId: item.entry.sessionId,
     check: item.check,
     intents: item.intents.map(({ intent, needs: fileNeeds, otherReads }) => {
       const taskFacts = [];
       const others = intent.corrections.filter(correction => correction.cause === 'missing-context').flatMap(correction => {
+        // A read-only run makes no new verdict: a correction with no saved one gives no need.
+        if (readOnly && !item.results?.[correction.id]) { unchecked += 1; return []; }
         const result = item.results?.[correction.id] || { checkResult: 'not-checked', path: null, sourceQuote: null };
         const had = result.checkResult === 'had';
         const saved = { savedPath: result.savedPath ?? null, savedQuote: result.savedQuote ?? null };
@@ -505,7 +560,8 @@ export async function findNeeds({ model, memory, options, keep = null, given = n
   // The task facts of the run: session order, then intent, then correction.
   const taskList = sessions.flatMap(entry => entry.intents.flatMap(intent => intent.taskFacts.map(fact => (
     { sessionId: entry.sessionId, intentId: intent.intentId, correctionId: fact.correctionId, text: fact.text, quote: fact.quote }))));
-  return { promptVersion: PROMPT_VERSION, sessions, dropped: droppedReport(droppedFiles), taskFacts: { count: taskList.length, list: taskList } };
+  return { promptVersion: PROMPT_VERSION, sessions, dropped: droppedReport(droppedFiles), taskFacts: { count: taskList.length, list: taskList },
+    ...(readOnly ? { unchecked } : {}) };
 }
 
 // `needs.dropped`: the totals, the counts for each reason (only the reasons with a count, in the order of the

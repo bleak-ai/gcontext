@@ -4,16 +4,18 @@
 //        context-health ui [folder] [--port <n>] open the dashboard, optionally on one project
 //        context-health bench <folder> ...       saved versions and benchmark questions as JSON (src/bench.mjs)
 // Options: [--claude-settings-home <dir>] [--old-path <path>]... [--out <dir>] [--no-open] [--yes|--intents] [--no-calls]
-//          [--intents-model <name>] [--cache <dir>] [--sessions <n>] [--config <file>]
+//          [--intents-model <name>] [--cache <dir>] [--sessions <n>] [--config <file>] [--read-only --out <dir>]
 // Model calls (claude -p) find the intents of the sessions and check the missing-context corrections.
 //   In a terminal, the command asks before it makes calls. --yes (or --intents) makes the calls with no question.
 //   --no-calls uses only the cache. Without a terminal, the command uses only the cache, unless --yes is given.
 // The options of a run are saved in <out>/settings.json, so the next run of the same project needs no options.
 // Each run adds one line to <out>/history.json, and the page shows the change against the last run.
+// --read-only --out <dir>: a fresh report from the saved model answers and parses, with no model call. It writes only
+//   into <dir>: nothing in the data folder and nothing in the cache.
 // It never writes into the folder it reads. Only `fix` changes the folder, through claude, and you accept each edit.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -38,6 +40,7 @@ import { buildRoutes } from '../src/routes.mjs';
 import { withRequestHistory } from '../src/request-inspection.mjs';
 import { badgeStamp, sessionStamp } from '../src/ui/projects.mjs';
 import { score } from '../src/score.mjs';
+import { sinceSaved } from '../src/since-saved.mjs';
 import { scoreTitle, withProof } from '../src/score-v1.mjs';
 
 const binPath = fileURLToPath(import.meta.url);
@@ -66,6 +69,7 @@ const { values, positionals } = parseArgs({
     'no-open': { type: 'boolean', default: false },
     verbose: { type: 'boolean', default: false },
     'no-save': { type: 'boolean', default: false },
+    'read-only': { type: 'boolean', default: false },
     // For the dashboard: --estimate prints the calls that a run makes, as JSON. fix --headless edits a copy, fix --apply writes the picked files.
     estimate: { type: 'boolean', default: false },
     finding: { type: 'string' },
@@ -100,6 +104,10 @@ if (values.help) {
   console.log('  --cache <dir>                 the model answer cache (default: <data>/.cache/<project name>-<hash>/)');
   console.log('  --no-open                     do not open the page');
   console.log('  --no-save                     do not read or write the saved options and the history (for the tests)');
+  console.log('  --read-only                   a fresh report from the saved model answers and the files of today. It makes no');
+  console.log('                                model call and writes nothing in the data folder or the cache. It needs --out <dir>,');
+  console.log('                                a folder outside the data folder: report.json and report.html go only there.');
+  console.log('                                It uses the saved options of the project (with --no-save, only the options given).');
   console.log('The options of a run are saved in <out>/settings.json. The next run of the same project uses them.');
   console.log('<data> is out/ in a git checkout of this tool, else ~/.context-health/. Set CONTEXT_HEALTH_HOME to change it.');
   process.exit(0);
@@ -110,6 +118,15 @@ if (values.headless && values.apply) fail('Choose either --headless to prepare a
 if (values['no-calls'] && (values.yes || values.intents)) fail('Choose either --no-calls or --yes/--intents.');
 if (positionals[0] === 'fix' && values['no-calls'] && !values.apply) fail('Fix needs Claude. Use the report command with --no-calls for a local report.');
 if (values.estimate && positionals[0] === 'fix') fail('Use --estimate with the report command.');
+// --read-only: it makes no model call, so --no-calls is implied. It saves nothing, but it reads the saved options.
+const readOnly = values['read-only'];
+if (readOnly) {
+  if (values.yes || values.intents) fail('--read-only makes no model call. Remove --yes/--intents.');
+  if (positionals[0] === 'fix' || positionals[0] === 'ui') fail('--read-only works only with the report command.');
+  if (values.estimate) fail('--read-only and --estimate do not go together. --estimate alone makes no model call.');
+  if (!values.out) fail('--read-only needs --out <dir>: the report goes only there.');
+  values['no-calls'] = true;
+}
 const home = os.homedir();
 const dataRoot = dataRootOf(toolRoot, home);
 if (positionals[0] === 'ui') {
@@ -145,14 +162,28 @@ const command = positionals[0] === 'fix' ? 'fix' : 'report';
 const folderArg = command === 'fix' ? positionals[1] : positionals[0];
 const root = path.resolve(folderArg || process.cwd());
 if (!existsSync(root)) fail(`No such folder: ${root}`);
-const key = values['no-save'] ? projectKey(root) : moveOldFolder(dataRoot, root);
+const key = values['no-save'] || readOnly ? projectKey(root) : moveOldFolder(dataRoot, root);
 const defaultOut = path.join(dataRoot, key);
 const outDir = path.resolve(values.out || defaultOut);
+const within = (dir, top) => dir === top || dir.startsWith(top + path.sep);
+// The real path of a folder that may not exist yet: the real path of its nearest folder that exists, plus the rest.
+// So a link (for example /tmp to /private/tmp) does not hide that two folders are the same.
+const realOf = dir => {
+  const rest = [];
+  let top = dir;
+  while (!existsSync(top) && path.dirname(top) !== top) { rest.unshift(path.basename(top)); top = path.dirname(top); }
+  try { return path.join(realpathSync(top), ...rest); } catch { return dir; }
+};
+const realWithin = (dir, top) => within(realOf(dir), realOf(top));
 const inside = dir => dir === root || dir.startsWith(root + path.sep);
 if (inside(outDir)) fail(`The output folder must be outside the project: ${outDir}`);
+if (readOnly && realWithin(outDir, dataRoot)) fail(`With --read-only the output folder must be outside the data folder ${dataRoot}: ${outDir}`);
+// With --read-only the saved options come from the report folder of the project, not from --out.
+const savedDir = readOnly ? defaultOut : outDir;
+
 // ---------- saved options ----------
 // An option on the command line replaces the saved value. The new values are saved for the next run.
-const settingsPath = path.join(outDir, 'settings.json');
+const settingsPath = path.join(savedDir, 'settings.json');
 let saved = values['no-save'] ? {} : readJson(settingsPath, {});
 // Saved options of another folder do not count. This run saves its own options.
 if (saved.root && saved.root !== root) {
@@ -169,6 +200,14 @@ if (!Number.isInteger(limit) || limit < 1) fail(`--sessions needs a whole number
 const claudeSettingsHome = settings.claudeSettingsHome || path.join(home, '.claude');
 const cacheDir = settings.cache || path.join(dataRoot, '.cache', key);
 if (inside(cacheDir)) fail(`The cache folder must be outside the project: ${cacheDir}`);
+if (readOnly && realWithin(outDir, cacheDir)) fail(`With --read-only the output folder must be outside the cache folder ${cacheDir}: ${outDir}`);
+// --read-only: a commit of the proof that the cache does not have goes into a temporary folder inside --out, removed
+// at the end. The run is one chain of sync code, so a signal handler could not run before the work ends: there is none.
+// A run that a signal stops leaves the folder inside --out, and the caller removes --out.
+const proofDir = readOnly ? path.join(outDir, `.proof-${process.pid}-${randomUUID().slice(0, 8)}`) : cacheDir;
+// 'exit' comes also after fail() and after an error.
+if (readOnly) process.on('exit', () => { try { rmSync(proofDir, { recursive: true, force: true }); } catch { /* left inside --out */ } });
+
 // The config file of step 11. A bad file stops the command before it writes a report.
 let config = null;
 if (settings.config != null) {
@@ -176,7 +215,7 @@ if (settings.config != null) {
 }
 
 const saveSettings = () => {
-  if (values['no-save']) return;
+  if (values['no-save'] || readOnly) return;
   mkdirSync(outDir, { recursive: true });
   writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
 };
@@ -193,7 +232,7 @@ const q = value => (/^[\w@%+=:,./-]+$/.test(value) ? value : `'${String(value).r
 const outFlag = outDir === defaultOut ? [] : ['--out', q(outDir)];
 const commands = {
   // With --no-save the options are not saved, so the command must name them.
-  rerun: ['node', q(binPath), q(root), ...outFlag, ...(values['no-save'] ? [
+  rerun: ['node', q(binPath), q(root), ...outFlag, ...(readOnly ? ['--read-only'] : []), ...(values['no-save'] ? [
     ...settings.oldPaths.flatMap(p => ['--old-path', q(p)]),
     ...(settings.claudeSettingsHome ? ['--claude-settings-home', q(settings.claudeSettingsHome)] : []),
     ...(settings.config ? ['--config', q(settings.config)] : []),
@@ -206,10 +245,16 @@ const commands = {
 // --old-path replaces the saved list, so include its existing entries as well.
 const oldPathCommand = [commands.rerun, '--no-calls', ...(values['no-save'] ? [] : settings.oldPaths.flatMap(p => ['--old-path', q(p)])), '--old-path', '"/path/to/previous/project"'].join(' ');
 
+// The saved report of the project, read one time (--read-only only).
+let savedOnce;
+const savedReport = () => (readOnly ? (savedOnce ??= readJson(path.join(savedDir, 'report.json'), null)) : null);
+
 // ---------- the model steps ----------
 // The steps that can call the model. With allowCalls false, they use only the cache.
 function modelSteps(model, memory, allowCalls, checks = null) {
-  const options = { allowCalls, model: settings.intentsModel, cacheDir };
+  // --read-only: the saved report gives the answers of a session that went on after it, and the verdicts of a check
+  // whose files changed (src/intents.mjs, src/needs.mjs).
+  const options = { allowCalls, model: settings.intentsModel, cacheDir, readOnly, savedReport: savedReport() };
   return analysisModelSteps({ model, memory, limit, checks, options });
 }
 
@@ -253,12 +298,12 @@ async function withoutIgnored({ model, collected, files, sessions, memory, check
   applyMap(next, buildMap({ root, model: next, files, sessions, config }));
   Object.assign(next, { sessions, intents: model.intents, groups: model.groups, duplicates: ignoreDuplicates(model.duplicates, ignore) });
   const given = new Map([...checks].map(([id, item]) => [id, { ...item, results: ignoreSaved(item.results, ignore) }]));
-  next.needs = await findNeeds({ model: next, memory, options: { allowCalls: false, model: settings.intentsModel, cacheDir }, given });
+  next.needs = await findNeeds({ model: next, memory, options: { allowCalls: false, model: settings.intentsModel, cacheDir, readOnly }, given });
   return next;
 }
 
 // The files, the sessions and the start load of the project, with the map.
-const readProject = () => readAnalysisProject({ root, home, claudeSettingsHome, settings, cacheDir, config });
+const readProject = () => readAnalysisProject({ root, home, claudeSettingsHome, settings, cacheDir, config, readOnly });
 
 // --estimate: one JSON line with the calls that a run with calls makes at least. The answer is saved with what it
 // depended on (src/estimate-memo.mjs), so the next estimate with nothing changed reads it back in a moment.
@@ -296,7 +341,7 @@ async function estimate() {
 
 async function report(kind, applied) {
   const startedAt = new Date().toISOString();
-  const stamp = !values['no-save'] ? sessionStamp(settings, claudeSettingsHome) : null;
+  const stamp = !values['no-save'] && !readOnly ? sessionStamp(settings, claudeSettingsHome) : null;
   const initialBadge = stamp && badgeStamp(stamp, cacheDir);
   const { files, sessions, memory, collected } = await readProject();
   let model = collected;
@@ -314,7 +359,7 @@ async function report(kind, applied) {
   }
   const checks = new Map();
   const runSteps = () => modelSteps(model, memory, allowCalls, checks);
-  const recordRun = allowCalls && !values['no-save'] && outDir === defaultOut;
+  const recordRun = allowCalls && !readOnly && !values['no-save'] && outDir === defaultOut;
   const calls = recordRun
     ? await withRequestHistory({ dir: outDir, root, operation: 'analysis' }, runSteps)
     : allowCalls || values.verbose ? await runSteps() : await quiet(runSteps);
@@ -328,24 +373,34 @@ async function report(kind, applied) {
   model.health = buildHealth(model);
   // Step 12: the proof of the v1 score reads the git history (read-only) and keeps old context files in the cache folder.
   // It changes only `shown`, `reason` and `headline` of `health.v1`.
-  const proofRun = buildProof({ model, root, home, claudeSettingsHome, cacheDir, config });
+  const proofRun = buildProof({ model, root, home, claudeSettingsHome, cacheDir, writeDir: proofDir, config });
   withProof(model.health.v1, proofRun.proof);
   // Step 11: one fix for each root cause, 10 at most. The prompt and the page use the same list.
   model.fixes = buildFixes(model);
-  const outcomePath = path.join(outDir, 'fix-outcome.json');
+  // --read-only: each fix says what it was in the saved report of the project (since, savedId), and readOnly.gone lists
+  // the saved fixes that are not there any more.
+  if (readOnly) {
+    // droppedSessions: the sessions of the saved report that this run could not analyse.
+    const saved = savedReport();
+    const analysed = new Set(model.intents.sessions.filter(item => item.status === 'ok').map(item => item.sessionId));
+    const dropped = (saved?.intents?.sessions || []).filter(item => item?.status === 'ok' && !analysed.has(item.sessionId)).map(item => item.sessionId);
+    model.readOnly = sinceSaved({ saved, summary: readJson(path.join(savedDir, 'summary.json'), null),
+      fixes: model.fixes, root, home, exists: existsSync, dropped });
+  }
+  const outcomePath = path.join(savedDir, 'fix-outcome.json');
   const outcome = applied?.baseline
     ? { root, scope: fixScope(), ...fixOutcome(applied.baseline, applied.before, measure(applied.baseline), applied.files, applied.at) }
     : values['no-save'] ? null : readJson(outcomePath, null);
   if (outcome?.root === root && outcome.scope === fixScope() && JSON.stringify(outcome.ignore || []) === JSON.stringify(model.ignore || [])) {
     model.fixOutcome = { ...outcome, later: observeLater(model, outcome) };
-    if (applied?.baseline && !values['no-save']) writeFileSync(outcomePath, JSON.stringify(outcome));
+    if (applied?.baseline && !values['no-save'] && !readOnly) writeFileSync(outcomePath, JSON.stringify(outcome));
   }
   model.prompt = buildPrompt(model);
   // Step 6 only calculates. The page calculates nothing.
   model.score = score(model);
 
   // The history: one line for each run. The page compares with the last line before this run.
-  const historyPath = path.join(outDir, 'history.json');
+  const historyPath = path.join(savedDir, 'history.json');
   const history = values['no-save'] ? [] : readJson(historyPath, []);
   const v1 = model.health.v1;
   const analysedIds = new Set(model.intents.sessions.filter(session => session.status === 'ok').map(session => session.sessionId));
@@ -361,13 +416,13 @@ async function report(kind, applied) {
   // A run that ignores other files, or that has another method, is not a change of the project.
   const alike = history.filter(item => item.comparisonKey === comparisonKey && String(item.ignore ?? '') === String(settings.ignore) && item.method === v1.method);
   const previous = (kind === 'after-fix' ? alike.at(-1) : [...alike].reverse().find(item => !same(item, entry))) || null;
-  if (!values['no-save'] && (kind === 'after-fix' || !history.length || !same(history.at(-1), entry))) {
+  if (!values['no-save'] && !readOnly && (kind === 'after-fix' || !history.length || !same(history.at(-1), entry))) {
     writeFileSync(historyPath, `${JSON.stringify([...history, entry].slice(-50), null, 2)}\n`);
   }
 
   mkdirSync(outDir, { recursive: true });
   // The small file of the dashboard. The history skips a run with the same result, so it does not say when the last run was.
-  if (!values['no-save']) {
+  if (!values['no-save'] && !readOnly) {
     // A paid run may have written cache answers. Use the original transcripts and
     // the final cache so a session edit during the run invalidates this count.
     const finalBadge = badgeStamp(stamp, cacheDir);
@@ -380,7 +435,7 @@ async function report(kind, applied) {
   const htmlPath = path.join(outDir, 'report.html');
   writeFileSync(jsonPath, `${JSON.stringify(model, null, 2)}\n`);
   // The commands and the last run are for the page only. They are not in report.json.
-  writeFileSync(htmlPath, render(model, { command: commands.rerun, oldPathCommand, fixCommand: values['no-save'] ? null : commands.fix, previous, current: entry }));
+  writeFileSync(htmlPath, render(model, { command: commands.rerun, oldPathCommand, fixCommand: values['no-save'] || readOnly ? null : commands.fix, previous, current: entry }));
 
   if (!v1.base.analysed && !analysis.failures.length) {
     if (analysis.pending.sessions) console.log(`${analysis.pending.sessions} eligible session${analysis.pending.sessions === 1 ? '' : 's'} ready to analyse. Run the command again in a terminal to review the estimate.`);
@@ -417,7 +472,7 @@ async function report(kind, applied) {
     console.log(`After the fix, ${after.reachable} needed files have a route, compared with ${before.reachable} before, using the same ${sessions} recorded sessions. Start load changed from ${before.startTokens} to ${after.startTokens} tokens.`);
   }
   console.log(htmlPath);
-  if (model.fixes.list.length && !values['no-save']) console.log(`To make the fixes: ${commands.fix}`);
+  if (model.fixes.list.length && !values['no-save'] && !readOnly) console.log(`To make the fixes: ${commands.fix}`);
   if (!values['no-open']) {
     // open on macOS, xdg-open elsewhere. A missing opener must not crash the command: the page is written.
     const opener = process.platform === 'darwin' ? 'open' : 'xdg-open';
@@ -490,7 +545,7 @@ async function fixHeadless() {
   try {
     const request = fixRequest(model);
     const task = () => startFix({ root, outDir, ...request });
-    if (!values['no-save'] && outDir === defaultOut)
+    if (!values['no-save'] && !readOnly && outDir === defaultOut)
       await withRequestHistory({ dir: outDir, root, operation: 'fix' }, task);
     else await task();
   } catch (error) { fail(error.message); }

@@ -54,7 +54,7 @@ export async function analysisModelSteps({ model, memory, limit, checks, options
     return result;
   };
   const common = { ...options, call };
-  model.intents = await findIntents({ sessions: model.sessions, memory, options: { ...common, limit } });
+  model.intents = await findIntents({ sessions: model.sessions, memory, options: { ...common, limit, savedOnly: options.readOnly } });
   const intentsPending = common.inspect && model.intents.totals.notAnalysed > 0;
   model.needs = await findNeeds({ model, memory, options: { ...common, intentsPending }, keep: checks });
   model.groups = await findGroups({ model, options: { ...common, intentsPending } });

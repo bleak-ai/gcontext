@@ -19,7 +19,7 @@ import { previewBenchmarkAnswers, runBenchmark } from './ui/map-benchmark.mjs';
 import { findAnswer, previewBenchmarkFinds } from './ui/map-find.mjs';
 import { generateAgentQuestions, GENERATOR_METHOD, previewGeneration, sessionSummary, writeSnapshotFolder } from './ui/map-generator.mjs';
 import { addQuestion, createVersion, generatedBatches, mapState, mapWorkingState, readSnapshot,
-  recordGeneratedBatch, recordResult, saveGeneratedQuestions } from './ui/map-versions.mjs';
+  recordGeneratedBatch, recordResult, saveGeneratedQuestions, updateQuestion } from './ui/map-versions.mjs';
 import { readReportSource } from './ui/version-review.mjs';
 
 const MODEL = 'sonnet';
@@ -45,6 +45,9 @@ function resultView(result) {
   if (verdict === 'not-run') return { verdict, answer: null, citedFile: null, seconds: null };
   const answer = result.finding?.quote ?? result.answer ?? '';
   return { verdict, answer: answer || null, citedFile: result.source || null,
+    ...(result.evidence && Object.hasOwn(result.evidence, 'sourceMatched') && {
+      route: result.evidence.route ?? null, ...(result.regraded && { regraded: true })
+    }),
     seconds: Number.isFinite(result.elapsedMs) ? Math.round(result.elapsedMs / 100) / 10 : null };
 }
 
@@ -56,7 +59,8 @@ function resultsOf(saved) {
   return (versionId, questionId) => byPair.get(versionId + '\n' + questionId) ?? null;
 }
 
-const publicQuestion = (q, results = {}) => ({ id: q.id, question: q.question, expected: q.expected, results });
+const publicQuestion = (q, results = {}) => ({ id: q.id, question: q.question, expected: q.expected,
+  ...(q.grading === 'source' && { grading: q.grading, expectedFile: q.expectedFile }), results });
 
 function versionViews(saved, result) {
   const names = new Map(saved.versions.map(v => [v.id, v.name]));
@@ -274,6 +278,8 @@ const USAGE = `Usage: context-health bench <folder> <action>
   --state                                      the versions, the questions and their results (free)
   --save-version "<name>"                      save the context files of now as a new version (free)
   --add-question --question "<q>" --expected "<e>"   add a benchmark question (free)
+  --add-question --question "<q>" --expected-file "<path>"   add a question graded by file (free)
+  --update-question <id> --question "<q>" --expected-file "<path>"   grade an existing question by file (free)
   --estimate --version <id>                    check how many questions still need a result
   --run --version <id> --yes                   check pending questions against the saved files and save the results
   --generate-estimate --version <id>           check the report, saved version and any draft for those inputs
@@ -287,6 +293,7 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
   try {
     ({ values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
       state: { type: 'boolean', default: false }, 'save-version': { type: 'string' }, 'add-question': { type: 'boolean', default: false },
+      'update-question': { type: 'string' }, 'expected-file': { type: 'string' },
       question: { type: 'string' }, expected: { type: 'string' }, estimate: { type: 'boolean', default: false },
       run: { type: 'boolean', default: false }, version: { type: 'string' }, yes: { type: 'boolean', short: 'y', default: false },
       'generate-estimate': { type: 'boolean' }, generate: { type: 'boolean' }, generated: { type: 'boolean' },
@@ -304,7 +311,7 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
     return 0;
   }
   try {
-    const actions = ['state', 'save-version', 'add-question', 'estimate', 'run', 'generate-estimate', 'generate', 'generated',
+    const actions = ['state', 'save-version', 'add-question', 'update-question', 'estimate', 'run', 'generate-estimate', 'generate', 'generated',
       'save-generated', 'inspect-requests'].filter(name => values[name] !== undefined && values[name] !== false);
     if (actions.length !== 1) throw new BenchError('Choose one action. See bench --help for the available actions.');
     if (positionals.length !== 1) throw new BenchError('Give the project folder: context-health bench <folder> --state.');
@@ -319,11 +326,14 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
       mkdirSync(dir, { recursive: true });
       const after = createVersion({ dir, root, name: values['save-version'], matchWorking: true });
       print({ version: versionViews(after, resultsOf(after)).find(v => v.id === after.createdVersionId) });
-    } else if (action === 'add-question') {
+    } else if (action === 'add-question' || action === 'update-question') {
       mkdirSync(dir, { recursive: true });
-      const after = addQuestion({ dir, root, question: values.question, expected: values.expected });
-      const created = after.questions.find(q => q.question === values.question.trim());
-      print({ question: publicQuestion(created, Object.fromEntries(after.versions.map(v => [v.id, resultView(null)]))) });
+      const editable = { dir, root, question: values.question, expected: values.expected, expectedFile: values['expected-file'] };
+      const questionId = values['update-question'];
+      const after = action === 'add-question' ? addQuestion(editable) : updateQuestion({ ...editable, questionId });
+      const question = after.questions.find(q => questionId ? q.id === questionId : q.question === values.question.trim());
+      const result = resultsOf(after);
+      print({ question: publicQuestion(question, Object.fromEntries(after.versions.map(v => [v.id, resultView(result(v.id, question.id))]))) });
     } else if (action === 'estimate') {
       const { questions } = pending(mapState({ dir }), values.version);
       // The least number of calls: one agent session for each question. A judge or more lookups can add calls.

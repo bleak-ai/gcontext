@@ -465,19 +465,32 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
     const intents = intentList().map(i => ({ id: i.id, name: i.label }));
     if (q?.intentId && !intents.some(i => i.id === q.intentId)) intents.push({ id: q.intentId, name: q.intentLabel || 'Previously recorded intent' });
     const field = { label: 'Intent (optional)', input: select('Intent', [{ id: '', name: 'No intent' }, ...intents], q?.intentId, () => {}) };
+    const sourceGrade = q?.grading === 'source';
+    const expected = textField(sourceGrade ? 'Expected file' : 'Expected answer', sourceGrade ? q.expectedFile : q?.expected, sourceGrade ? 1024 : 240);
+    const expectedLabel = h('span', null, expected.label);
+    expected.label = expectedLabel;
+    const grading = { label: 'Grade by', input: select('Grade by', [
+      { id: 'phrase', name: 'Expected phrase' }, { id: 'source', name: 'Expected file' }
+    ], sourceGrade ? 'source' : 'phrase', value => {
+      expectedLabel.textContent = value === 'source' ? 'Expected file' : 'Expected answer';
+      expected.input.maxLength = value === 'source' ? 1024 : 240;
+      expected.input.value = value === 'source' ? q?.expectedFile || '' : q?.expected || '';
+    }) };
     form(
       q ? 'Edit benchmark question' : 'Add a benchmark question',
       [
         textField('Question', q?.question, 1000, true),
-        textField('Expected answer', q?.expected, 240, false, 'Use a short phrase quoted from a project file.'),
+        ...(!q?.grading || sourceGrade ? [grading] : []),
+        expected,
         field
       ],
       q ? 'Save question' : 'Add question',
-      async (question, expected, intentId) => {
-        accept(await api(q ? 'PUT' : 'POST', endpoint('map-questions'), { questionId: q?.id, question, expected, intentId: intentId || null }));
+      async (question, ...values) => {
+        const [mode, reference, intentId] = values.length === 3 ? values : ['phrase', ...values];
+        const expected = mode === 'source' ? { expectedFile: reference } : { expected: reference };
+        accept(await api(q ? 'PUT' : 'POST', endpoint('map-questions'), { questionId: q?.id, question, ...expected, intentId: intentId || null }));
         message = q ? 'Question updated.' : 'Question added to every version.';
-      },
-      q ? 'Changing the question or expected answer clears its previous results.' : ''
+      }
     );
   }
   function generateFromProject() {
@@ -790,6 +803,8 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
     'no-reference': 'No reference text', 'not-in-context': 'Not in the docs', 'claims-found': 'Claims a find' };
   const passes = r => r?.status === 'correct' || r?.status === 'found' || r?.status === 'found-elsewhere' || r?.status === 'found-judged';
   const verdictLabel = r => (r?.method === FIND ? FIND_LABELS[r.status] ?? 'Missed' : r?.status === 'correct' ? 'Correct' : 'Incorrect');
+  const routeLabel = r => ({ search: 'Found by search', link: 'Found by link', entry: 'Found in an entry file',
+    guess: 'Opened without a recorded link or search' })[r?.evidence?.route];
   const tokensOf = r => ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens']
     .reduce((sum, key) => sum + (Number.isFinite(r?.run?.usage?.[key]) ? r.run.usage[key] : 0), 0);
   function findEvidence(v, r) {
@@ -829,7 +844,11 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
         ? h(
             'dl',
             null,
-            h('div', null, h('dt', null, 'Expected phrase'), h('dd', null, proof.phraseMatched ? 'Found in the answer' : 'Missing from the answer')),
+            q.grading === 'source'
+              ? h('div', null, h('dt', null, 'Expected file'), h('dd', null, proof.sourceMatched ? 'Cited' : 'Missing from the citation'))
+              : Object.hasOwn(proof, 'phraseMatched')
+                ? h('div', null, h('dt', null, 'Expected phrase'), h('dd', null, proof.phraseMatched ? 'Found in the answer' : 'Missing from the answer'))
+                : null,
             h(
               'div',
               null,
@@ -839,7 +858,8 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
                 null,
                 proof.quoteMatched ? 'Verified in the text read' : proof.sourceRead ? 'Answer missing from cited text' : 'No supporting text read'
               )
-            )
+            ),
+            q.grading === 'source' && routeLabel(r) ? h('div', null, h('dt', null, 'Route'), h('dd', null, routeLabel(r))) : null
           )
         : note('Detailed grading evidence was not recorded for this run.'),
       r.source
@@ -853,6 +873,11 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
           )
         : null,
       proof?.excerpt?.text ? h('blockquote', null, proof.excerpt.text) : null,
+      r.regraded ? note('Graded by file using the original run evidence.') : null,
+      q.grading === 'source' && r.steps?.length
+        ? h('details', { class: 'work-details' }, h('summary', null, 'Lookup history'),
+          h('ol', null, r.steps.map(step => h('li', null, step.action === 'search' ? 'Search for ' + step.query : 'Read ' + step.path))))
+        : null,
       note(
         [Number.isFinite(r.elapsedMs) ? seconds(r.elapsedMs) : '', Number.isFinite(r.lookups) ? plural(r.lookups, 'lookup') : '']
           .filter(Boolean)
@@ -863,7 +888,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
   function inspect(q, versions) {
     modal(
       q.question,
-      h('p', null, 'Expected answer · ', h('strong', null, q.expected)),
+      h('p', null, q.grading === 'source' ? 'Expected file · ' : 'Expected answer · ', h('strong', null, q.expectedFile ?? q.expected)),
       versions.map(v => evidence(v, q)),
       foot(
         action('Remove question', () => removeQuestion(q), 'quiet'),
@@ -905,7 +930,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
       'td',
       null,
       label,
-      h('span', { class: 'work-response' }, r.answer || 'No answer'),
+      h('span', { class: 'work-response' }, q.grading === 'source' ? r.source || 'No citation' : r.answer || 'No answer'),
       action(
         verdictLabel(r),
         () => inspect(q, [v]),
@@ -915,6 +940,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
           'aria-label': verdictLabel(r) + '. Inspect answer for ' + q.question + ' on ' + v.name
         }
       ),
+      q.grading === 'source' && routeLabel(r) ? h('small', null, ' · ' + routeLabel(r)) : null,
       Number.isFinite(r.elapsedMs) ? h('small', null, ' · ' + seconds(r.elapsedMs)) : null,
       before ? h('small', { class: 'work-delta' }, compareNote(resultOf(before, q), r)) : null
     );
@@ -937,7 +963,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
           'tr',
           null,
           h('th', { scope: 'col' }, 'Question'),
-          h('th', { scope: 'col' }, 'Expected answer'),
+          h('th', { scope: 'col' }, state.questions.some(q => q.grading === 'source') ? 'Expected answer or file' : 'Expected answer'),
           versions.map(v => h('th', { scope: 'col' }, 'Agent answer · ' + v.name)),
           h('th', { scope: 'col', class: 'work-question-actions' }, 'Actions')
         )
@@ -955,7 +981,8 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
               button(q.question, () => inspect(q, versions), { kind: 'work-question-name', 'data-focus': 'question-' + q.id }),
               q.intentLabel ? h('small', { class: 'work-intent' }, 'Intent · ' + q.intentLabel) : null
             ),
-            h('td', { class: 'work-expected' }, h('span', { class: 'work-mobile-label' }, 'Expected answer'), q.expected),
+            h('td', { class: 'work-expected' }, h('span', { class: 'work-mobile-label' }, q.grading === 'source' ? 'Expected file' : 'Expected answer'),
+              q.expectedFile ?? q.expected),
             versions.map((v, i) => resultCell(q, v, i ? versions[0] : null)),
             h('td', { class: 'work-question-actions' },
               action('Remove', () => removeQuestion(q), 'quiet', { 'aria-label': 'Remove question: ' + q.question })
@@ -1535,7 +1562,7 @@ export async function openWorkspace({ panel, item, api, h, button, openDialog, d
     benchmarkFailures?.(selected ? state.questions.flatMap(q => {
       const result = resultOf(selected, q);
       if (!result || !['missed', 'incorrect', 'claims-found'].includes(result.status)) return [];
-      return [{ question: q.question, expected: q.expected, answer: result.answer || result.finding?.quote || null, source: result.source }];
+      return [{ question: q.question, expected: q.expectedFile ?? q.expected, answer: result.answer || result.finding?.quote || null, source: result.source }];
     }) : []);
     if (!compareId || compareId === activeId || !state.versions.some(v => v.id === compareId)) {
       compareId = active()?.parentId || state.versions.find(v => v.id !== activeId)?.id;

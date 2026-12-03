@@ -478,7 +478,8 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       versionState(item, await localMapJob(item, 'refactor-cancel', { ...storage(item), refactorId: body.refactorId })),
     'POST /projects/:key/map-questions': (item, body) => {
       free(item.key);
-      return versionState(item, bad(() => addQuestion({ ...storage(item), question: body.question, expected: body.expected, ...referenceFields(body), ...chosenIntent(item, body.intentId) })));
+      return versionState(item, bad(() => addQuestion({ ...storage(item), question: body.question, expected: body.expected,
+        expectedFile: body.expectedFile, ...referenceFields(body), ...chosenIntent(item, body.intentId) })));
     },
     // The trials of the question generator (docs/questions/run.md), saved in the data folder of the project.
     'GET /projects/:key/map-question-trials': item => ({ trials: questionTrials(item).map(({ file, ...trial }) => trial) }),
@@ -492,13 +493,13 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
     'PUT /projects/:key/map-questions': (item, body) => {
       free(item.key);
       const options = storage(item);
-      const { questionId, question, expected, intentId } = body;
+      const { questionId, question, expected, expectedFile, intentId } = body;
       let intent = {};
       if (intentId !== undefined) {
         const old = mapState(options).questions.find(q => q.id === questionId);
         if (intentId !== old?.intentId) intent = chosenIntent(item, intentId);
       }
-      return versionState(item, bad(() => updateQuestion({ ...options, questionId, question, expected, ...referenceFields(body), ...intent })));
+      return versionState(item, bad(() => updateQuestion({ ...options, questionId, question, expected, expectedFile, ...referenceFields(body), ...intent })));
     },
     'DELETE /projects/:key/map-questions': (item, body) => {
       free(item.key);
@@ -600,14 +601,15 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       const { versionId, questionId } = body;
       const state = versionState(item);
       const question = state.questions.find(q => q.id === questionId);
-      if (!question || !state.versions.some(v => v.id === versionId)) throw new HttpError(400, 'Choose a saved version and a question.');
-      const previous = state.results.find(r => r.versionId === versionId && r.questionId === questionId);
+      const version = state.versions.find(v => v.id === versionId);
+      if (!question || !version) throw new HttpError(400, 'Choose a saved version and a question.');
+      const previous = state.results.find(r => r.versionId === versionId && r.questionId === questionId && r.revision === version.revision);
       if (previous && previous.status !== 'error' && body.rerun !== true) return previous;
       free(item.key);
       const snapshot = bad(() => readSnapshot({ ...storage(item), versionId }));
       const controller = new AbortController();
       const pair = { versionId, questionId };
-      const job = begin(item, 'benchmark', { ...pair, question: question.question, versionName: state.versions.find(v => v.id === versionId).name,
+      const job = begin(item, 'benchmark', { ...pair, question: question.question, versionName: version.name,
         model: 'sonnet', unit: 'calls', canStop: true });
       benchmarks.set(item.key, { controller, pair, job });
       try {
