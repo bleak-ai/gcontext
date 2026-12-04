@@ -10,7 +10,7 @@ The goal is in [goal-clear-app.md](goal-clear-app.md). This file says what is do
 4. [x] The new screen: header, map, failing, watching, questions, working, details. viewer/src/simple.tsx and simple.css, with the frontend-design skill.
 5. [x] Faithmap: add questions from its sessions, one question run, and check every part of the screen with the real data.
 6. [x] Docs: workflow.md, next.md, the README if a line became untrue.
-7. [ ] Final check: typecheck, a fresh viewer, one review and its fixes.
+7. [x] Final check: typecheck, a fresh viewer, one review and its fixes.
 
 ## Decisions
 
@@ -31,3 +31,9 @@ The goal is in [goal-clear-app.md](goal-clear-app.md). This file says what is do
 - The watched fix (case 2 of the easy app goal) shows "Questions: 3 of 8 found before this fix, 4 of 8 after."
 - A copy of the question store from before the run is in the session scratch folder (versions.backup.sqlite). Nothing in the Faithmap project changed.
 - On this Mac, the Vite dev viewer cannot load the Geist font files (403), because node_modules of this checkout points to the gcontext checkout, outside the folder Vite serves. The page falls back to the system sans. This is the dev setup only.
+
+## Checks of the final state
+
+- `npm run check` passes with 0 errors on the final commit.
+- A fresh viewer started from the final commit on port 4599, served the project screen of Faithmap, and showed the header ("Mixed context, getting better: 4 of 8 questions found, against 3 of 8 before your fixes"), the map with the pins and the before view, and the watched fix with "Questions: 3 of 8 found before this fix, 4 of 8 after."
+- `screen` on a new project with an empty data folder shows its map on the first call. `questions-run` with a count other than the confirmed one stops before any model call.
