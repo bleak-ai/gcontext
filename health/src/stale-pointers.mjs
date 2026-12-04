@@ -92,12 +92,14 @@ async function questionsThrough(outDir, from) {
       if (!version || version.id !== newest?.id) continue;
       let snapshot = null, data = null;
       try { snapshot = JSON.parse(version.snapshot); data = JSON.parse(row.data); } catch { continue; }
-      // Only a real link counts: a markdown link whose target ends with the old file name.
-      const linkTo = new RegExp(`\\]\\([^)]*${path.posix.basename(from).replace(/[.]/g, '\\.')}`);
-      const linking = (snapshot.files ?? []).filter(f => typeof f.text === 'string' && linkTo.test(f.text) && f.path !== from);
+      // Only a real link to the old place counts: a markdown link whose target, read from the folder of its file, is
+      // the old path. A link to the new place of the file is fine.
+      const oldLine = file => file.text.split('\n').find(line => [...line.matchAll(/\]\(([^)#\s]+)/g)]
+        .some(m => path.posix.normalize(path.posix.join(path.posix.dirname(file.path), m[1])) === from));
+      const linking = (snapshot.files ?? []).filter(file => typeof file.text === 'string' && file.path !== from && oldLine(file));
       if (!linking.length) continue;
-      const line = linking.map(f => ({ file: f.path, text: f.text.split('\n').find(l => linkTo.test(l))?.trim() }))
-        .find(item => item.file.endsWith('index.md')) ?? { file: linking[0].path, text: linking[0].text.split('\n').find(l => linkTo.test(l))?.trim() };
+      const pick = linking.find(file => file.path.endsWith('index.md')) ?? linking[0];
+      const line = { file: pick.path, text: oldLine(pick)?.trim() };
       found.push({ questionId: row.id, question: row.question, expected: row.expected, versionId: version.id, version: version.name,
         answeredAt: day(data.at ?? data.finishedAt ?? version.createdAt), status: data.status ?? null, source: data.source ?? null, link: line });
     }

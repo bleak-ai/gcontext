@@ -40,6 +40,8 @@ The goal is in [goal-easy-app.md](goal-easy-app.md). This file says what is done
 - Both screens were rendered on the server with the real Faithmap data: the project screen has no tabs; the basic edition has Failing, Working, Fixed watching, Questions and Details; the handbook edition adds Your handbook. Cases 1 to 3 are in their sections.
 - A fresh viewer started from the final commit on port 4599 and served the pages and the screen data.
 
+- The owner chose to apply case 2 for real and run its question (2026-12-04): Apply fix saved the map "Current files 2026-12-04 12:37", the question ran once with Sonnet (answer graded incorrect: it did not say "group beliefs"), and Fixed, watching shows "Held: the question ran on the current files, with no old link". A first reading said "came back": the stale check matched links by file name, so the link from handbook/references/index.md to the new place counted. It now compares the full path of each link. On the store from before the fix, it still finds case 2.
+
 ## Still open (not part of "Done when")
 
 - The npm package does not carry health/ and show-context/ yet.
