@@ -2,7 +2,6 @@
 
 - **Accept** writes the copy into the real handbook, without the parts marked Bad, and updates the fact index. It checks that each included file, the rules, and the settings are as they were at the proposal. If one changed, Accept stops and keeps the edit. Make a new capture.
 - **Reject** changes nothing. It can hold a reason. The messages stay processed.
-- `gcontext accept <name> <proposal>` and `gcontext reject <name> <proposal> --reason <text>` do the same.
 
 Accept is not all or nothing. The maintainer: "we want to be able to trimm the proposals". An Accept that leaves parts out prints them.
 

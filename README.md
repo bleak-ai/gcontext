@@ -1,42 +1,62 @@
 # gcontext
 
-gcontext keeps what each Claude Code or Codex session learns in a `handbook/` folder of your repo.
+gcontext shows how well your coding agents find and use the context of a project (your CLAUDE.md, AGENTS.md, docs and handbook), what fails, how to fix it in a few clicks, and later whether the fix held.
 
-macOS only for now. Linux is planned.
+It comes in two editions ([editions](docs/product/editions.md)):
+
+- **Basic** plugs into the context you already have. It changes nothing on its own.
+- **Handbook** does the same, and also keeps what each session learns in a `handbook/` folder of your repo.
+
+macOS only for now.
 
 ## Requirements
 
-- macOS.
-- Node 22 or later.
-- [uv](https://docs.astral.sh/uv/).
-- A signed-in [Claude Code](https://claude.com/claude-code) or Codex CLI.
-- A small embedding model. uv downloads it on first use.
+- macOS, Node 24 or later, and [uv](https://docs.astral.sh/uv/).
+- A signed-in [Claude Code](https://claude.com/claude-code).
 
 ## Set up
+
+Install it once:
 
 ```sh
 npm install -g @bleak-ai/gcontext
 ```
 
-In Claude Code or Codex, open the repo and paste this sentence:
+Then open your project in Claude Code and paste one sentence.
+
+For **basic** gcontext:
+
+```text
+Set up basic gcontext for this project: run gcontext setup --basic and tell me what it says.
+```
+
+For **handbook** gcontext:
 
 ```text
 Set up gcontext in this repo using https://gcontext.ai/setup
 ```
 
-The viewer opens each project on its Dashboard: a score of how well the agent finds what it needs, and the changes that help it. The Dashboard needs two companion tools, context-health and show-context. When they are not on your Mac, the Dashboard says so and gives one sentence for your agent, with a button to copy it. The agent installs them, and the numbers show without a restart.
+Setup turns on the check after each session, adds the health hint to your status line (or tells you the one line to add when you already have a status line), and adds the `/gcontext` command.
 
 ## Every day
 
-Work as usual. When a session ends, the helper captures what `handbook/rules.md` says to keep. It writes the result directly into `handbook/`. It does not stage or commit anything.
+Work as usual. Your status line shows the health of the context of the project:
 
-`git status` lists the changed handbook files. `git diff -- handbook/` shows the text. Commit the handbook change with the code that it explains, or run `gcontext undo` to take the latest capture back.
+```text
+context 67 · 5 to fix · early, 4 sessions · view and fix
+```
 
-The next session starts with `handbook/index.md` and a numbered list of new captures. Open the viewer with `/gcontext` in Claude Code or `$gcontext` in Codex.
+The score goes from 0 to 100. "early, 4 sessions" means the score comes from few sessions and can still move a lot. Click **view and fix**, or type `/gcontext`, to open the project screen. It reads from top to bottom:
 
-Run `gcontext off` to stop gcontext for this project in Claude Code and Codex. Run `gcontext on` to start it again.
+- **The score**, how many sessions it comes from, the tokens the checks used, and a **Check new sessions** button.
+- **Failing**: each problem in one sentence, the evidence from your sessions (open any session to see what the agent read and did), and a fix. **Apply fix** shows the change, then writes it. **Copy prompt for my agent** lets your agent do it instead. **Not a problem** hides it.
+- **Working**: rules your agents obey. Keep them as they are.
+- **Fixed, watching**: each fix you applied, with "held in 3 sessions" or "came back in session X".
+- Folded at the end: **Questions** (questions a good context must answer, to test a change before new sessions arrive) and **Details**.
 
-[Every day](manual/every-day.md) gives a full example.
+The handbook edition adds one folded section, **Your handbook**: what your sessions added to it, with undo, and its rules.
+
+The check after each session makes model calls: it finds what each session needed and which rules the agent obeyed or broke. The project screen shows how many tokens the checks used. You can turn the check off on the project screen.
 
 ## Remove gcontext
 
@@ -44,15 +64,11 @@ Run `gcontext off` to stop gcontext for this project in Claude Code and Codex. R
 gcontext uninstall
 ```
 
-This stops and removes the Mac helper. It restores the Claude Code and Codex hook settings, removes the gcontext commands and skill, and moves gcontext-owned data into its recoverable `.removed/` folder. The `handbook/` folder stays in your repo.
+This removes the hooks, the `/gcontext` command and the Mac helper. Your context files and the `handbook/` folder stay in your repo.
 
 ## Read more
 
-- [How it works](manual/how-it-works.md) names the four parts and the two tools around them.
-- [Every day](manual/every-day.md) shows capture, Git, and Undo step by step.
-- [Configuration](manual/configuration.md) explains the current rules and project controls.
-- [Cost and privacy](manual/cost-and-privacy.md) explains model calls and what they read.
-- [Limits](manual/limits.md) lists the current limits.
-- [Words](manual/words.md) defines the main names.
+- [The two editions](docs/product/editions.md) and [the workflow](docs/product/workflow.md).
+- [How it works](manual/how-it-works.md), [Cost and privacy](manual/cost-and-privacy.md), [Limits](manual/limits.md).
 
 [License](LICENSE)
