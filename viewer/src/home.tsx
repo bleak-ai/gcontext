@@ -126,9 +126,16 @@ export type ProjectTab = "dashboard" | "map" | "history" | "review" | "rules" | 
 // Dashboard pages exist (a local viewer), with or without context-health on this machine. todo: the count
 // on Review; with no todo the bar reads it. The bar has the same parts in the same place on each page, so nothing moves
 // when the person goes from one tab to the next.
-export function HomeTop({ name, title, traces, tab, running, dashboard = false, project, todo, stamp }: { name?: string; title?: string; traces?: string; tab?: ProjectTab; running: boolean; dashboard?: boolean; project?: string; todo?: number | null; stamp?: string }) {
+export function HomeTop(props: { name?: string; title?: string; traces?: string; tab?: ProjectTab; running: boolean; dashboard?: boolean; project?: string; todo?: number | null; stamp?: string }) {
+  // Each tab is another page, and each page gets the parts of the bar from its own requests, so a new page would draw
+  // the bar in two or three forms. The bar draws what it showed last for the project until the page knows better.
+  const known = topOf(props);
+  const { tab, running, stamp } = props;
+  const name = props.name ?? known?.name, title = props.title ?? known?.title, project = props.project ?? known?.project;
+  const traces = props.traces ?? known?.traces, dashboard = props.dashboard || !!known?.dashboard, todo = props.todo;
   const read = useHandbookTodo(todo === undefined && traces && name ? name : null, stamp);
-  const count = todo === undefined ? read : todo;
+  const count = (todo === undefined ? read : todo) ?? known?.todo ?? null;
+  useEffect(() => { rememberTop({ name, title, project, traces, dashboard, todo: count }); }, [name, title, project, traces, dashboard, count]);
   const link = (label: ReactNode, href: string, on: boolean, data: Record<`data-${string}`, string> = {}) => <a href={href} aria-current={on ? "page" : undefined} {...data}>{label}</a>;
   // In a narrow window the tabs scroll sideways: the current tab is in view, and a fade shows at each side that has
   // more tabs, from the first view on (a scroll timeline of CSS shows nothing in a browser that does not know it).
@@ -152,6 +159,19 @@ export function HomeTop({ name, title, traces, tab, running, dashboard = false, 
     <span className="inspect-spacer" />
     <span className="home-now" role="status">{running && <><i aria-hidden="true" />Reading your last session</>}</span>
   </header>;
+}
+
+// What the top bar of a project showed last, by project (its report folder) and by handbook.
+type TopFacts = { name?: string; title?: string; project?: string; traces?: string; dashboard: boolean; todo: number | null };
+const tops = new Map<string, TopFacts>();
+const topOf = ({ name, project }: { name?: string; project?: string }) => (project && tops.get(`p:${project}`)) || (name && tops.get(`h:${name}`)) || null;
+export const knownTop = (project: string) => tops.has(`p:${project}`);
+function rememberTop(facts: TopFacts) {
+  if (!facts.title || !(facts.project || facts.name)) return;
+  const before = topOf(facts);
+  const next = { ...before, ...Object.fromEntries(Object.entries(facts).filter(([, value]) => value !== undefined && value !== null)) } as TopFacts;
+  if (next.project) tops.set(`p:${next.project}`, next);
+  if (next.name) tops.set(`h:${next.name}`, next);
 }
 
 // The way back to the list of projects, on every page of a project: the word Projects before the name of the project,

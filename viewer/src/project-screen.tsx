@@ -2,7 +2,7 @@ import { go, replaceRoute, type Route } from "./common.tsx";
 import { ContextMapPage, HistoryPage } from "./context-pages.tsx";
 import { useHealth } from "./project-health.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BrandBar, HomeTop } from "./home.tsx";
+import { BrandBar, HomeTop, knownTop } from "./home.tsx";
 import { ProjectBody } from "./simple.tsx";
 import { SessionPage } from "./session-page.tsx";
 import { workspace } from "./workspace.tsx";
@@ -107,10 +107,10 @@ function MapFrame({ project, route }: { project: string; route: ProjectRoute }) 
 export function ProjectScreen({ project, route }: { route: ProjectRoute; project: string }) {
   const { view, id, transcript, invalidLocator, readId, message, version, mapSession } = route;
   const { view: health, error, load } = useHealth({ project });
-  // Until the answer comes, the bar has only the brand: the key is not a name. So the bar never shows one form and then
-  // another.
+  // Until the answer comes, the bar is the one this project showed last, or the brand only the first time (the key is
+  // not a name).
   return <div className="inspection-app home-app">
-    {!health ? <BrandBar loading={!error} />
+    {!health ? (knownTop(project) && !error ? <HomeTop project={project} running={false} tab="dashboard" /> : <BrandBar loading={!error} />)
       : <HomeTop name={health.handbook ?? undefined} title={health.name} traces={health.handbook ?? undefined} project={project} dashboard running={false} tab="dashboard" />}
     {error && !health ? <OpenError error={error} retry={load} />
       : !view ? <ProjectBody project={project} />
