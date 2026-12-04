@@ -4,7 +4,7 @@ Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup`.
 
 Temporary home, fake login service and agent executables, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-MIWQcP
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-4SFyd5
 
 - Passed. An unreadable document at Start gives INTERNAL_START and writes no log
 
@@ -16,7 +16,7 @@ Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof
 
 gcontext hit an error that it does not know. Nothing was installed and nothing changed.
 
-**What to do:** Reply **retry** and I try again. If it stops here again, save this error in a file: `EACCES: permission denied, open '/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-MIWQcP/HOME/Documents/marketing-agent/README.md'` Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
+**What to do:** Reply **retry** and I try again. If it stops here again, save this error in a file: `EACCES: permission denied, open '/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-4SFyd5/HOME/Documents/marketing-agent/README.md'` Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 --- end ---
 --- for you ---
 Show the text. End your turn. When the person replies, run "gcontext setup".
@@ -41,7 +41,7 @@ To do this I'll:
 - **Read**: your docs, agent rules (AGENTS.md, CLAUDE.md) and this project's Claude memory. The code only to check that the docs are still true.
 - **Write**: only in `handbook/`. None of your files change.
 - **Install the helper:** `~/Library/LaunchAgents/ai.gcontext.capture.plist`.
-- **Set up installed agents:** `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.codex/hooks.json`, and `~/.agents/skills/gcontext/SKILL.md`. Claude Code and Codex use their own config folders if you set `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
+- **Set up installed agents:** `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.claude/commands/gcontext-show.md`, `~/.codex/hooks.json`, and `~/.agents/skills/gcontext/SKILL.md`. Claude Code and Codex use their own config folders if you set `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
 - **Save local data:** `~/.gcontext/.local/` holds `install.json`, `originals/`, `runner/`, `locks/`, `projects/`, `tests/`, `wake`, `worker.log`, `setup-error.txt`, `machine.lock`, and `door.json`. Project records include setup files, pending sessions and capture receipts. `~/.gcontext/local-<project>-<id>/` holds settings, session packages, the fact index, traces and changes. The viewer uses `.viewer.json` and `.viewer.lock` in the data folder. Locks can leave recovery files. Set `GCONTEXT_DATA_DIR` to use another data folder.
 - **Capture**: after each finished session in this repo, the helper uses your signed-in Claude Code or Codex to add what matters to the handbook. Right after your yes, I test this once with a short call.
 
@@ -82,7 +82,7 @@ gcontext made the start of the handbook in handbook/: index.md, rules.md, four f
 
 ## The files
 
-Memory notes are in: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-MIWQcP/CLAUDE_CONFIG_DIR/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-proof-MIWQcP-HOME-Documents-marketing-agent/memory
+Memory notes are in: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-4SFyd5/CLAUDE_CONFIG_DIR/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-proof-4SFyd5-HOME-Documents-marketing-agent/memory
     8  AGENTS.md
    10  README.md
     6  docs/guide.md
@@ -207,7 +207,9 @@ None of your existing files changed. Setup took 1s. It used 10,120 input and 131
 
 **What to do now:** include `handbook/` in your next commit. Nothing else.
 
-**From now on:** when a session in this repo ends, gcontext adds what matters to the handbook. Your next session starts with a short list of what was added. `/gcontext` shows each capture and why, and you can undo it there.
+**From now on:** when a session in this repo ends, gcontext adds what matters to the handbook. Your next session starts with a short list of what was added.
+
+**See your sessions:** type `/gcontext` in any session. It opens the page with every session of this repo and what each one added to the handbook. You can undo an addition there. The page is also at http://127.0.0.1:47800.
 
 **Your old docs** are still where they were. When you want to tidy up, give your agent one of these two messages.
 
@@ -268,7 +270,7 @@ Then: end your turn.
 - Passed. Fixed texts use the approved words. Person messages ask for no file choices
 
 Result: passed.
-Fixture workers stopped: 88126, 88130, 88309.
-Fixture workers stopped: 88378, 88386.
-Fixture workers stopped: 88540, 88545.
-Fixture workers stopped: 88619, 88624.
+Fixture workers stopped: 78474, 78481, 78726.
+Fixture workers stopped: 78863, 78868.
+Fixture workers stopped: 79070, 79074.
+Fixture workers stopped: 79187, 79191.

@@ -1,6 +1,7 @@
 import { spawnSyncWithGroupTimeout } from "../process-timeout.js";
 import { binary, type Host, type Install, loginEnvironment, neutralCwd } from "../local/install.js";
 import type { ModelReply, ModelRequest, ModelRunner } from "./runner.js";
+import { recordModelExecution } from "./records.js";
 import { DisplayError, messages } from "../local/messages.js";
 const say = messages(new URL("./messages.md", import.meta.url));
 export class RunnerFailure extends Error {
@@ -52,6 +53,7 @@ export function loginRunner(
         "-",
       ];
     beforeCall();
+    recordModelExecution({ command: host === "claude" ? "claude -p" : "codex exec", cwd, tools: host === "claude" ? [] : null });
     return { exe, args, env, cwd };
   }
   type Result = { stdout: string; stderr: string; status: number | null; error?: Error };

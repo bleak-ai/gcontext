@@ -10,7 +10,7 @@
   "read": { "text": "You paste the handbook into the chat", "via": "via copy and paste: the button Copy the handbook", "call": "start",
     "off": { "text": "the button Copy the handbook gives nothing", "more": "The chat keeps what you pasted before." } },
   "write": { "text": "You paste the report of the chat here", "via": "via copy and paste: the box Paste the report on this card", "call": "send",
-    "off": { "text": "the server keeps no pasted report", "more": "Sessions shows no new report from this agent." } },
+    "off": { "text": "the server keeps no pasted report", "more": "No new report from this agent shows up." } },
   "mark": { "paths": ["M4 5h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", "M20 9h0a2 2 0 0 1 2 2v9l-3-2h-6"], "hue": 310 },
   "calls": [
     { "method": "GET", "address": "/chat/<name>/<agent>/start", "does": "copies the handbook", "kind": "start",

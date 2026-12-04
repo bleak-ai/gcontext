@@ -1,12 +1,13 @@
 import { strict as assert } from "node:assert";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync, readdirSync, readFileSync, renameSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { agents, fixture, proof, repo } from "./setup-fixture.js";
 import { marked, messages } from "../../src/local/messages.js";
 import { freeRange, alive } from "./view-fixture.js";
 const say = messages(new URL("../../src/cli/setup/texts.md", import.meta.url));
+const shared = messages(new URL("../../src/local/messages.md", import.meta.url));
 const read = (p: string) => readFileSync(p, "utf8");
 await proof("connect", async (scope) => {
   const { check, project, root, env, bin, put, run } = scope;
@@ -66,6 +67,65 @@ await proof("connect", async (scope) => {
         plist.includes("<key>" + k + "</key>")
       ) && inst.agents.claude === join(bin, "claude"),
   );
+  // The two Claude Code commands of setup. Then gcontext show through the very line of /gcontext-show, run by /bin/sh as
+  // the Bash tool of Claude Code runs it, with a stand-in show-context in a folder of the fixture.
+  const commands = join(env.CLAUDE_CONFIG_DIR!, "commands");
+  const ownedBy = (receipt: { files: { path: string }[] }, file: string) => receipt.files.some((f) => f.path === file);
+  const showLine = read(join(commands, "gcontext-show.md")).match(/`([^`]+)`/)?.[1] ?? "";
+  check("Setup writes /gcontext and /gcontext-show with the command of this install, and its receipt owns both",
+    read(join(commands, "gcontext.md")).includes(" 'captures'`") && showLine.startsWith("'" + inst.node + "' '" + inst.cli + "'") &&
+      showLine.endsWith(" 'show'") && ownedBy(inst, join(commands, "gcontext.md")) && ownedBy(inst, join(commands, "gcontext-show.md")));
+  const tools = join(root, "show-tools"), calls = join(root, "show-calls");
+  const standIn = (body: string) => {
+    put(join(tools, "show-context"), "#!" + process.execPath + "\nrequire('node:fs').appendFileSync(" + JSON.stringify(calls) +
+      ", process.argv.slice(2).join(' ') + '\\n');\n" + body + "\n");
+    chmodSync(join(tools, "show-context"), 0o755);
+  };
+  const callCount = () => existsSync(calls) ? read(calls).trim().split("\n").length : 0;
+  const show = (extra: Record<string, string | undefined>) => {
+    const merged: Record<string, string | undefined> = { ...env, PATH: tools + ":" + env.PATH, ...extra };
+    const r = spawnSync("/bin/sh", ["-c", showLine], {
+      cwd: project, encoding: "utf8", env: Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined)) as NodeJS.ProcessEnv,
+    });
+    const out = (r.stdout + r.stderr).trim();
+    scope.output("/gcontext-show (" + Object.entries(extra).map(([k, v]) => k + "=" + (v === undefined ? "(none)" : k === "PATH" ? "(no show-context)" : v)).join(", ") + ")", out);
+    return { code: r.status, out };
+  };
+  standIn("console.log('show-context: 12 reads, 3400 tokens · ' + process.argv[2].slice(0, 8) + ' · http://127.0.0.1:4555/ · /tmp/report.html');");
+  const named = show({ CLAUDE_CODE_SESSION_ID: "5e1d0c2a-named" });
+  check("gcontext show takes the session from CLAUDE_CODE_SESSION_ID and answers with the address of show-context",
+    named.code === 0 && named.out === shared("show-open", { url: "http://127.0.0.1:4555/" }) && read(calls) === "5e1d0c2a-named\n");
+  const none = show({ CLAUDE_CODE_SESSION_ID: undefined });
+  check("With no session, gcontext show says so in one line, ends with 1, and does not start show-context",
+    none.code === 1 && none.out === shared("show-no-session") && callCount() === 1);
+  // A session file of a process that ended, whose number the system gave to this process: its startedAt is days before
+  // the start of this process. gcontext show must not take it.
+  const started = Math.round(Date.now() - process.uptime() * 1000);
+  const sessionFile = join(env.CLAUDE_CONFIG_DIR!, "sessions", process.pid + ".json");
+  put(sessionFile, JSON.stringify({ pid: process.pid, sessionId: "9c4d-stale", startedAt: started - 3 * 86400000 }));
+  const stale = show({ CLAUDE_CODE_SESSION_ID: undefined });
+  check("A stale session file of a reused process number is skipped: gcontext show says that it found no session",
+    stale.code === 1 && stale.out === shared("show-no-session") && !read(calls).includes("9c4d-stale"));
+  put(sessionFile, JSON.stringify({ pid: process.pid, sessionId: "9c4d-nostart" }));
+  const nostart = show({ CLAUDE_CODE_SESSION_ID: undefined });
+  check("A session file with no start time is skipped too", nostart.code === 1 && !read(calls).includes("9c4d-nostart"));
+  // Claude Code writes startedAt in the first seconds of its process.
+  put(sessionFile, JSON.stringify({ pid: process.pid, sessionId: "7a2b-walked", startedAt: started + 2000 }));
+  const walked = show({ CLAUDE_CODE_SESSION_ID: undefined });
+  check("With no variable, gcontext show finds the session file of a Claude Code process above it, when its start time fits",
+    walked.code === 0 && read(calls).endsWith("7a2b-walked\n"));
+  standIn("console.log('show-context: 1 reads, 10 tokens · walked · http://127.0.0.1:4555/ · /tmp/report.html');\nconsole.log('show-context: no browser opened. Open this: http://127.0.0.1:4555/');");
+  const closed = show({ CLAUDE_CODE_SESSION_ID: "5e1d0c2a-named" });
+  check("When show-context opens no browser, gcontext show does not say that the page is open",
+    closed.code === 0 && closed.out === shared("show-closed", { url: "http://127.0.0.1:4555/" }));
+  standIn("console.log('show-context: session not found: ' + process.argv[2]); process.exitCode = 1;");
+  const failed = show({ CLAUDE_CODE_SESSION_ID: "5e1d0c2a-named" });
+  check("When the installed show-context fails, gcontext show gives its reason and does not ask if it is installed",
+    failed.code === 1 && failed.out === shared("show-failed", { reason: "session not found: 5e1d0c2a-named" }) && !/installed/i.test(failed.out));
+  const callsBefore = callCount();
+  const missing = show({ CLAUDE_CODE_SESSION_ID: "5e1d0c2a-named", PATH: env.PATH });
+  check("With no show-context on PATH, gcontext show says that it is not installed and how to install it",
+    missing.code === 1 && missing.out === shared("show-missing") && callCount() === callsBefore);
   const projectKey = readdirSync(join(env.GCONTEXT_DATA_DIR!, ".local/projects"))[0]!;
   const p = JSON.parse(read(join(env.GCONTEXT_DATA_DIR!, ".local/projects", projectKey, "project.json")));
   const changes = join(env.GCONTEXT_DATA_DIR!, p.name, "changes");
@@ -86,6 +146,9 @@ await proof("connect", async (scope) => {
   agents(other);
   other.env.GCONTEXT_TEST_TIMEOUT_MS = "1000";
   const mode = join(other.env.HOME!, "claude-mode");
+  // A /gcontext-show of the person: setup never writes over a command file that it did not write.
+  const userShow = join(other.env.CLAUDE_CONFIG_DIR!, "commands/gcontext-show.md"), userText = "Open my own page of this session.\n";
+  other.put(userShow, userText);
   other.put(mode, "out");
   stop(other.run("setup yes"), "SIGN_IN", { agent: "Claude Code", program: "claude", loginCommand: "/login" });
   other.put(mode, "sleep");
@@ -118,11 +181,21 @@ await proof("connect", async (scope) => {
   );
   other.put(join(other.env.HOME!, "codex-mode"), "");
   const receipt = join(other.env.GCONTEXT_DATA_DIR!, ".local/install.json");
+  check("Setup keeps the /gcontext-show file of the person as it is and does not own it",
+    read(userShow) === userText && !ownedBy(JSON.parse(read(receipt)), userShow) && ownedBy(JSON.parse(read(receipt)), join(dirname(userShow), "gcontext.md")));
+  // An install from before /gcontext-show: its receipt has no gcontext-show.md, and the file is not there. The next
+  // setup in a project writes it.
+  renameSync(userShow, join(other.root, "user-gcontext-show.md"));
+  const refreshed = other.run("setup");
+  const later = JSON.parse(read(receipt));
+  check("An install from before gets /gcontext-show at the next setup, owned by its receipt",
+    refreshed.includes("Test with Claude Code: passed.") && read(userShow).includes(" 'show'`") &&
+      later.files.some((f: { path: string; before: string | null }) => f.path === userShow && f.before === null));
   renameSync(receipt, receipt + ".aside");
   const status = other.run("setup");
   const adopted = JSON.parse(read(receipt));
   check("Setup adopts its shortcuts, plist and hook commands after losing the receipt",
-    status.includes("Test with Claude Code: passed. Test with Codex: passed.") &&
+    status.includes("Test with Claude Code: passed. Test with Codex: passed.") && ownedBy(adopted, userShow) &&
     adopted.files.every((file: { path: string; before: string | null; commands?: Record<string, string> }) => {
       if (!file.commands) return file.before === null;
       const hooks = JSON.parse(read(file.path)).hooks;

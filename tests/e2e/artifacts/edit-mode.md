@@ -50,7 +50,7 @@ Result: all checks pass. Ways checked: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 - PASS [9]: The Undo of a move moves the facts back by code: nomad/cafes.md and team/notes.md have their facts again
 - PASS [8]: After the Undo of every change, the handbook is exactly as at the start: every file, every folder, the empty folder, and the hidden entry (20 entries compared)
 - PASS [10]: The fact index is behind, and the Handbook tab line counts the 4 files of the direct changes that it does not know: house/a.md, house/b.md, house/c.md, crisis/norway.md (4)
-- PASS [10]: The dry run of the build plans the calls: the number on the button (1 calls for 4 files)
+- PASS [10]: The dry run of the build plans the work needed for the changed files (1 calls for 4 files)
 - PASS [10, 13]: The dry run makes no model call and does not change the fact index
 - PASS [10]: The viewer action index-cost gives the same count
 - PASS [10]: With a fact index that knows every file again, the line goes (0 files)
@@ -59,13 +59,13 @@ Result: all checks pass. Ways checked: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 - PASS [10]: The skipped move and remove are behind: the line counts the moved file one time and the removed file (2)
 - PASS [8]: Their Undo puts the files back
 - PASS [11]: Accept works while claude.ai has Change files on: the proposal is accepted and its file is written ({"status":"accepted","written":["accepted.md"],"leftOut":[]})
-- PASS [14]: Changes lists the accepted capture first, as you accepted, with accepted.md +3, its session, and no direct change of it ({"key":"capture:<run>/data/edits/traces/s1/capture-1","time":"2026-11-25THH:MM:22.138Z","who":"you","files":[{"path":"accepted.md","added")
+- PASS [14]: Changes lists the accepted capture first, as you accepted, with accepted.md +3, its session, and no direct change of it ({"key":"capture:<run>/data/edits/traces/s1/capture-1","time":"2026-12-02THH:MM:16.653Z","who":"you","files":[{"path":"accepted.md","added")
 - PASS [14]: Changes lists every direct change with its agent and its record, newest first (10 of 10)
 - PASS [14]: A changed file of a direct change has its added and removed lines ([{"path":"nomad/van.md","added":1,"removed":1}])
 - PASS [12]: The switch row under You allow: Change files directly off, The agent only reads the handbook. Its changes come as proposals. (You allow Change files directly off The agent only reads the handbook. Its changes come as proposals.)
 - PASS [12, 14]: The switch row on: it says where the Undo is now, Handbook, Changes (You allow Change files directly on The agent writes handbook files at once, with no proposal. Each change has an Undo in Handbook, Changes.)
-- PASS [12, 14]: The Change dialog: the text, then the link Edit with an agent, then Cancel and Ask. No link Direct changes (Change the handbook Edit with an agent Cancel Ask)
-- PASS [12]: Edit with an agent opens inside the Change dialog, under its buttons (Change the handbook Edit with an agent Cancel Ask the panel)
+- PASS [12, 14]: The Change dialog: the text, then the link Edit with an agent, then Cancel and Propose changes. No link Direct changes (Change the handbook Edit with an agent Cancel Propose changes)
+- PASS [12]: Edit with an agent opens inside the Change dialog, under its buttons (Change the handbook Edit with an agent Cancel Propose changes the panel)
 - PASS [14]: The Changes row of the accepted capture: the time, you accepted, the file with +3, the link to its session, and no Undo (Today HH:MM you accepted accepted.md +3 s1)
 - PASS [14]: The who of each row: gcontext, automatic; you asked; claude.ai, direct with its Undo. Only the direct row has an Undo (Today HH:MM gcontext, automatic modules/mac-disk-space/machine.md +10 -2 Recurring almost full warning HH:MM you asked modules/index.md +1 add this information HH:MM claude.ai, direct nomad/van.md +2 -1 Undo)
 - PASS [14]: The filter Direct shows only the direct row (Today HH:MM claude.ai, direct nomad/van.md +2 -1 Undo)
@@ -77,7 +77,7 @@ Result: all checks pass. Ways checked: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 - PASS [12]: The whole history renders every record, all undone now, with no Undo button (10 records)
 - PASS [12]: The days: Today, Yesterday, then the date (Today, Yesterday, 1 November 2026)
 - PASS [12]: The empty history: No direct change yet.
-- PASS [12]: The Handbook tab line: N files changed directly. Moves and removals are already in the fact index. Update the fact index: N calls (3 files changed directly. Moves and removals are already in the fact index. Update the fact index: 3 calls)
+- PASS [12]: The Handbook tab line: N files changed directly, with an explanation and a button to update the fact index (3 files changed directly. Update reads changed files so captures can find the latest facts. Update the fact index)
 - PASS [13]: No model call in the whole run, and no claude -p call
 - PASS [13]: The handbook and the state folder are under the temporary folder
 
@@ -118,7 +118,7 @@ Result: all checks pass. Ways checked: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 
 - Moved and removed by code with the lock free: updated, updated, updated, updated. The facts dropped: 4.
 - With the lock busy: skipped, skipped.
-- After the Undo of every change: 4 files behind, and the dry run plans 1 calls: "Update the fact index: 1 calls".
+- After the Undo of every change: 4 files behind, and the dry run plans 1 calls: "Update the fact index".
 
 ## The door calls
 

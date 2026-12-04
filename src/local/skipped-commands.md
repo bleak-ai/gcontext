@@ -1,4 +1,5 @@
 /gcontext
+/gcontext-show
 $gcontext
 /clear
 /compact

@@ -353,6 +353,7 @@ Usage: gcontext <command> [options]
   doctor                                     Check the setup on this machine.
   uninstall [--dry-run]                      Take gcontext off this Mac.
   viewer [--port <n>]                        Open the viewer.
+  show                                       Show what this Claude Code session read. /gcontext-show runs it.
   remember [<name>] --file <path> <line>     Add one line to the handbook.
   version                                    Show the installed version.
 
@@ -430,6 +431,38 @@ Start the viewer on 127.0.0.1 and open it in the browser. Ctrl-C stops it.
   --port <n>   Use this port. The default is 4320.
 
 No model call.
+
+## help-show
+Usage: gcontext show
+
+Open show-context for the Claude Code session that runs this command: what the agent read, turn by turn.
+The command /gcontext-show in Claude Code runs it. It needs the show-context command (npm install -g show-context).
+
+No model call.
+
+## show-open
+The context of this session is open in your browser: {{url}}
+
+## show-closed
+No browser opened. Open the context of this session here: {{url}}
+
+## show-no-session
+gcontext found no Claude Code session here. Run /gcontext-show in a Claude Code session.
+
+## show-missing
+show-context is not installed. Install it with npm install -g show-context, then run /gcontext-show again.
+
+## show-failed
+show-context could not open this session: {{reason}}
+
+## show-cannot-run
+the show-context command on PATH cannot run
+
+## show-no-answer
+it did not answer in 60 seconds
+
+## show-no-output
+it ended and printed nothing
 
 ## help-remember
 Usage: gcontext remember [<name>] --file <path> <line>

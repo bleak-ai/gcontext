@@ -1502,7 +1502,7 @@ await check(42, (note) => {
   outputs.push(["gcontext doctor on a new handbook", good.out]);
 });
 await check(43, (note) => {
-  const commands = ["setup", "log", "undo", "on", "off", "doctor", "uninstall", "viewer", "remember", "version", "serve", "connect"];
+  const commands = ["setup", "log", "undo", "on", "off", "doctor", "uninstall", "viewer", "show", "remember", "version", "serve", "connect"];
   const before = files(data).length, main = runIn(tmp, baseEnv, "--help");
   const texts = commands.map((command) => {
     const result = runIn(tmp, baseEnv, command, "--help");
@@ -1737,14 +1737,20 @@ await check(54, note => {
 await check(58, note => {
   const before = bytes(resetBook.book);
   ensure(resetTrial.run(["restore", backupManifest]).includes("Restored ") && resetTrial.run("setup").includes("Capture is on.") && bytes(resetBook.book) === before, "restore lost the handbook");
-  note("Restore reconnected the handbook with the same files.");
+  const commands = join(resetTrial.env.CLAUDE_CONFIG_DIR!, "commands");
+  ensure(read(join(commands, "gcontext.md")).includes(" 'captures'`") && read(join(commands, "gcontext-show.md")).includes(" 'show'`"), "a command of Claude Code is missing after restore");
+  note("Restore reconnected the handbook with the same files. /gcontext and /gcontext-show are in place.");
 });
 await check(56, note => {
-  const path = join(resetTrial.env.CLAUDE_CONFIG_DIR!, "settings.json");
+  const path = join(resetTrial.env.CLAUDE_CONFIG_DIR!, "settings.json"), commands = join(resetTrial.env.CLAUDE_CONFIG_DIR!, "commands");
   write(path, JSON.stringify({ ...json(path), permissions: { allow: ["Read"] } }));
-  resetTrial.run("uninstall");
+  write(join(commands, "mine.md"), "My own command.\n");
+  const show = read(join(commands, "gcontext-show.md"));
+  const manifest = resetTrial.run("uninstall").trimEnd().split("\n").at(-1)!;
   ensure(json(path).permissions.allow[0] === "Read" && !read(path).includes("local-event") && existsSync(resetBook.book), "uninstall changed user settings or kept a hook");
-  note("Uninstall kept the user's permissions and handbook and removed the installed hooks.");
+  ensure(!existsSync(join(commands, "gcontext.md")) && !existsSync(join(commands, "gcontext-show.md")) && read(join(commands, "mine.md")) === "My own command.\n", "uninstall kept a command of gcontext or moved one of the user");
+  ensure(resetTrial.run(["restore", manifest]).includes("Restored ") && read(join(commands, "gcontext-show.md")) === show, "restore after uninstall lost /gcontext-show");
+  note("Uninstall kept the user's permissions, command, and handbook, and removed the installed hooks, /gcontext, and /gcontext-show. Its restore brought /gcontext-show back.");
 });
 const DAY = 86400000;
 function oldSession(h: Handbook, session: string, words: string, days: number, options: { entrypoint?: string; title?: string } = {}) {

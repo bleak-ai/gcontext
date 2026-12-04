@@ -43,7 +43,7 @@ A fixture handbook with nested folders in a temporary data folder, the workspace
 
 - PASS: A sub-subfolder whose top pick is the addition of its parent takes the next one at 0.2 or more. Saw: secure: plug is on the parent, so the next one: secure at 0.25.
 - PASS: With no next one at 0.2, the sub-subfolder gets none. Saw: none: plug is on the parent, and no next one reaches 0.2.
-- PASS: Generate again writes over the saved visual of that folder only. Saw: time 2026-11-17T19:28:05.192Z
+- PASS: Generate again writes over the saved visual of that folder only. Saw: time 2026-12-02T11:29:15.543Z
 - PASS: A base below 0.4 gives box. Saw: box: toolbox at 0.35 is below 0.4, so the base is box.
 - PASS: An addition below 0.3 gives none. Saw: none: plan at 0.25 is below 0.3, so no addition.
 
@@ -64,7 +64,7 @@ A fixture handbook with nested folders in a temporary data folder, the workspace
 
 ### A broken file of the visuals
 
-- PASS: The read answers the error, and a generate does not write over the file. Saw: The file of the folder visuals does not read: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-visuals-rOPhcx/data/alpha/folder-visuals.json. Fix it or move it away, then try again.
+- PASS: The read answers the error, and a generate does not write over the file. Saw: The file of the folder visuals does not read: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-visuals-1Lxkiv/data/alpha/folder-visuals.json. Fix it or move it away, then try again.
 - PASS: The read gives every saved visual of the handbook. Saw: connections, connections/cloudflare, connections/cloudflare/dns, playbooks, playbooks/release
 - PASS: folder-visuals runs in the server process. Saw: ["process"]
 - PASS: folder-visual-generate runs in the server process. Saw: ["process"]
@@ -89,4 +89,4 @@ A fixture handbook with nested folders in a temporary data folder, the workspace
 - PASS: The caption: the prefix of the newest addition and the base topic, with the skip lists. Saw: Setting up service connections | Security | Tracking finances
 - PASS: Branches renders with the Visuals setting on by default, and the folders keep their buttons. Saw: 87145 characters
 
-Temporary run: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-visuals-rOPhcx
+Temporary run: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-visuals-1Lxkiv

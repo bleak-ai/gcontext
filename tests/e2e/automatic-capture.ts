@@ -161,7 +161,7 @@ const TITLES: Record<number, string> = {
   13: "Old claude-code/2 rows and packages still work as before",
   14: "The proof stays in its temporary folders and makes no model call",
   17: "A session says who sent it, and the Changes list and the home line say what gcontext did by itself (the viewer review, items 2, 6, and 11): the row has its agent, the header links to its card, the title stays the row title, Source details says Agent and File on the server, command tags fold into one line, Changes says gcontext, automatic with no Undo, and the catalog has the count and the last change",
-  16: "The switch says what it does (the viewer review, item 3): under You allow, Capture and accept by itself, off: you capture and accept each session in Sessions; on: gcontext captures and accepts with no review, model calls run on the server, and the triggers of client.json; no other switch speaks of model calls",
+  16: "The switch says what it does (the viewer review, item 3): under You allow, Capture and accept by itself, off: you capture and accept each session in Sessions; on: gcontext reads new messages, uses the handbook rules, applies changes without review, and names the triggers of client.json",
   15: "The viewer shows what gcontext did by itself: Accepted by gcontext with the reason and the agent in the dock, part N of M, auto on the row, the failed message on the row (the viewer review, item 1)",
 };
 type Result = { ok: boolean; notes: string[]; error?: string };
@@ -512,8 +512,8 @@ try {
       off = renderToStaticMarkup(h(cards.AllowGroup, { instance: "alpha", block: only(false), changed: () => undefined }));
     } finally { await vite.close(); }
     const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, "\"").replace(/\s+/g, " ").trim();
-    const onText = "Capture and accept by itself on gcontext captures each session of this agent and accepts the changes. No review. Model calls run on the server. It starts when the conversation ends, after compaction, and after 100 new messages.";
-    ensure(plain(on).startsWith(`You allow ${onText}`) && /data-automatic-switch="on"/.test(on) && (plain(on).match(/Model calls/g) ?? []).length === 1, `the switch on: ${plain(on)}`);
+    const onText = "Capture and accept by itself on gcontext reads new messages and uses the handbook rules to decide what to keep. It applies the changes without review. It starts when the conversation ends, after compaction, and after 100 new messages.";
+    ensure(plain(on).startsWith(`You allow ${onText}`) && /data-automatic-switch="on"/.test(on) && !plain(on).includes("Model calls"), `the switch on: ${plain(on)}`);
     ensure(plain(off).startsWith("You allow Capture and accept by itself off You capture and accept each session in Sessions.") && !plain(off).includes("Model calls"), `the switch off: ${plain(off)}`);
     note(`On: "${onText}" Off: "Capture and accept by itself off You capture and accept each session in Sessions." The words of the triggers come from ready of client.json.`);
   });

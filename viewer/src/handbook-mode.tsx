@@ -155,7 +155,7 @@ export function AskBox({ instance, asked, onClose, edit, onHistory }: { instance
   );
 }
 
-// The inside of the Ask dialog: the title, the text, Cancel and Ask. Nothing more (the maintainer, 2026-11-14: minimal). onEdit:
+// The inside of the Ask dialog: the title, the text, Cancel and Propose changes. Nothing more (the maintainer, 2026-11-14: minimal). onEdit:
 // the link on the left, Edit with an agent. onHistory: an older link to
 // Direct changes; the Handbook tab no longer passes it, since its button Changes holds that list (item 2 of the review). editing: Edit with an agent is open, and editPanel shows under the
 // buttons (item 8).
@@ -172,7 +172,7 @@ export function AskForm({ title, text, busy, problem, onText, onAsk, onClose, on
         {onHistory && <Button variant="link" className="edit-link" disabled={busy} onClick={onHistory} data-changes-open>Direct changes</Button>}
         {(onEdit || onHistory) && <span className="flex-1" />}
         <Button variant="ghost" disabled={busy} onClick={onClose} data-ask-cancel>Cancel</Button>
-        <Button disabled={busy || !text.trim()} onClick={onAsk} data-ask-button>{busy ? "Asking" : "Ask"}</Button>
+        <Button disabled={busy || !text.trim()} onClick={onAsk} data-ask-button>{busy ? "Preparing a proposal" : "Propose changes"}</Button>
       </div>
       {editing && editPanel}
     </div>

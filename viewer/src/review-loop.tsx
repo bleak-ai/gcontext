@@ -88,7 +88,7 @@ export function promptProblem(text: string, max: number): string | null {
 // The word of a folded prompt: the prompt of the last call, compared with the default text of the file.
 export const foldWord = (used: string | null, base: string | undefined) => used !== null && base !== undefined && used !== base ? "Prompt, edited" : "Prompt, default";
 
-const ASKING = "Asking the model", PROPOSING = "Preparing the rule change", SAVING = "Saving the rule";
+const ASKING = "Checking why this was proposed", PROPOSING = "Preparing the rule change", SAVING = "Saving the rule";
 // One prompt field. prompt: the default instructions and the fixed part from the server, null while they load. text:
 // the field. used: the text of the last call, null before the first call. error: the prompt could not load.
 export type PromptField = { prompt: ReviewPrompt | null; text: string; open: boolean; used: string | null; error: string | null };

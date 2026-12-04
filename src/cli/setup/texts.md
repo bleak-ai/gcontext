@@ -309,7 +309,7 @@ You are continuing a setup that was interrupted. Do not start again. First read 
 
 ## writes
 - **Install the helper:** `~/Library/LaunchAgents/ai.gcontext.capture.plist`.
-- **Set up installed agents:** `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.codex/hooks.json`, and `~/.agents/skills/gcontext/SKILL.md`. Claude Code and Codex use their own config folders if you set `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
+- **Set up installed agents:** `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.claude/commands/gcontext-show.md`, `~/.codex/hooks.json`, and `~/.agents/skills/gcontext/SKILL.md`. Claude Code and Codex use their own config folders if you set `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
 - **Save local data:** `~/.gcontext/.local/` holds `install.json`, `originals/`, `runner/`, `locks/`, `projects/`, `tests/`, `wake`, `worker.log`, `setup-error.txt`, `machine.lock`, and `door.json`. Project records include setup files, pending sessions and capture receipts. `~/.gcontext/local-<project>-<id>/` holds settings, session packages, the fact index, traces and changes. The viewer uses `.viewer.json` and `.viewer.lock` in the data folder. Locks can leave recovery files. Set `GCONTEXT_DATA_DIR` to use another data folder.
 ## just-installed
 I installed gcontext with `npm install -g @bleak-ai/gcontext`.

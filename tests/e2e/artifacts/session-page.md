@@ -4,7 +4,7 @@ No model call. A small transcript and a report in a temporary folder, read throu
 
 Time zone of this run: Europe/Madrid.
 
-- ok: show-context is on this machine (the proof needs it) (show-context/bin/show-context.mjs)
+- ok: show-context is on this machine (the proof needs it) (/Users/bsampera/Documents/tools/show-context/bin/show-context.mjs)
 - ok: The session has the title of the report, its start, its end, and is not open (Tide cache speed 2026-11-28T12:00:00.000Z 2026-11-30T12:17:00.000Z)
 - ok: Each turn has its kind: three messages of the person (numbered), a finished task, a command and its output (message:1 message:2 task:- command:- output:- message:3)
 - ok: The reads of the first message: the files under the project as relative paths, with tokens (read:src/cache.ts:500 read:docs/tides.md:7000)

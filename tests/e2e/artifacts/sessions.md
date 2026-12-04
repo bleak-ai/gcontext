@@ -4,20 +4,20 @@ Repeat with `npm run e2e:sessions`.
 
 Temporary home, fake login service and agent executables, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-33KKUM/TMPDIR/gcontext-proof-XCPsOs
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-b8pMNK/TMPDIR/gcontext-proof-5nsEqs
 
 
 ## First read
 
 ~~~~text
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
-/gcontext | Open | 1 part
-Check the release date | Open | 2 parts
-Prepare the release notes | Open | 1 part
-The old budget was twelve buttons. | Open | 2 parts
-Review the setup | Open | 3 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
+/gcontext | Not ended yet | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
+Prepare the release notes | Not ended yet | 1 part
+Review the setup | Not ended yet | 3 parts
+The old budget was twelve buttons. | Not ended yet | 2 parts
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
@@ -30,32 +30,32 @@ To do: 0
 ## New message
 
 ~~~~text
-Prepare the release notes | Open | 2 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
-/gcontext | Open | 1 part
-Check the release date | Open | 2 parts
-The old budget was twelve buttons. | Open | 2 parts
-Review the setup | Open | 3 parts
+Prepare the release notes | Not ended yet | 2 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
+/gcontext | Not ended yet | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
+Review the setup | Not ended yet | 3 parts
+The old budget was twelve buttons. | Not ended yet | 2 parts
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
 To do: 0
 ~~~~
-- Passed. The live event arrived in 15004 ms. The edited session moved to the top.
+- Passed. The live event arrived in 15000 ms. The edited session moved to the top.
 
 ## Fake agent held
 
 ~~~~text
 Prepare the release notes | Capturing | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
-/gcontext | Open | 1 part
-Check the release date | Open | 2 parts
-The old budget was twelve buttons. | Open | 2 parts
-Review the setup | Open | 3 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
+/gcontext | Not ended yet | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
+Review the setup | Not ended yet | 3 parts
+The old budget was twelve buttons. | Not ended yet | 2 parts
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
@@ -66,13 +66,13 @@ To do: 0
 
 ~~~~text
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
-/gcontext | Open | 1 part
-Check the release date | Open | 2 parts
-The old budget was twelve buttons. | Open | 2 parts
-Review the setup | Open | 3 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
+/gcontext | Not ended yet | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
+Review the setup | Not ended yet | 3 parts
+The old budget was twelve buttons. | Not ended yet | 2 parts
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
@@ -84,13 +84,13 @@ To do: 0
 
 ~~~~text
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
-/gcontext | Open | 1 part
-Check the release date | Open | 2 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
+/gcontext | Not ended yet | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
+Review the setup | Not ended yet | 3 parts
 The new schedule needs a review. | Nothing added | 1 part
-Review the setup | Open | 3 parts
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
@@ -101,13 +101,13 @@ To do: 0
 
 ~~~~text
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
-/gcontext | Open | 1 part
-Check the release date | Open | 2 parts
-The new schedule needs a review. | Nothing added | 1 part
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
+/gcontext | Not ended yet | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
 Check the project guide. | Capturing | 2 parts
+The new schedule needs a review. | Nothing added | 1 part
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
@@ -118,31 +118,31 @@ To do: 0
 
 ~~~~text
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
-/gcontext | Open | 1 part
-Check the release date | Open | 2 parts
-The new schedule needs a review. | Nothing added | 1 part
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
+/gcontext | Not ended yet | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
 Check the project guide. | Nothing added | 2 parts
+The new schedule needs a review. | Nothing added | 1 part
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
 To do: 0
 ~~~~
-- Passed. The setup row showed Capturing and its result within 389 ms of stopping its process.
+- Passed. The setup row showed Capturing and its result within 361 ms of stopping its process.
 
 ## Setup end signal after exit
 
 ~~~~text
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
-/gcontext | Open | 1 part
-Check the release date | Open | 2 parts
-The new schedule needs a review. | Nothing added | 1 part
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
+/gcontext | Not ended yet | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
 Check the project guide. | Nothing added | 2 parts
+The new schedule needs a review. | Nothing added | 1 part
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
@@ -155,13 +155,13 @@ To do: 0
 
 ~~~~text
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
 /gcontext | Nothing added | 1 part
-Check the release date | Open | 2 parts
-The new schedule needs a review. | Nothing added | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
 Check the project guide. | Nothing added | 2 parts
+The new schedule needs a review. | Nothing added | 1 part
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
@@ -172,15 +172,15 @@ To do: 0
 ## Missing chat retrying
 
 ~~~~text
-Session of 29 Nov, 19:18 | Capturing | 0 parts
+Session of 1 Dec, 09:30 | Capturing | 0 parts
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
 /gcontext | Nothing added | 1 part
-Check the release date | Open | 2 parts
-The new schedule needs a review. | Nothing added | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
 Check the project guide. | Nothing added | 2 parts
+The new schedule needs a review. | Nothing added | 1 part
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
@@ -190,15 +190,15 @@ To do: 0
 ## Missing chat after eight tries
 
 ~~~~text
-Session of 29 Nov, 19:18 | Not captured | 0 parts
+Session of 1 Dec, 09:30 | Not captured | 0 parts
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
 /gcontext | Nothing added | 1 part
-Check the release date | Open | 2 parts
-The new schedule needs a review. | Nothing added | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
 Check the project guide. | Nothing added | 2 parts
+The new schedule needs a review. | Nothing added | 1 part
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Added to product/decisions.md | 1 part
@@ -208,15 +208,15 @@ To do: 1
 ## Earlier change undone
 
 ~~~~text
-Session of 29 Nov, 19:18 | Not captured | 0 parts
+Session of 1 Dec, 09:30 | Not captured | 0 parts
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
 /gcontext | Nothing added | 1 part
-Check the release date | Open | 2 parts
-The new schedule needs a review. | Nothing added | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
+Check the release date | Not ended yet | 2 parts
 Check the project guide. | Nothing added | 2 parts
+The new schedule needs a review. | Nothing added | 1 part
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Undone | 1 part
@@ -229,14 +229,14 @@ To do: 1
 
 ~~~~text
 Check the release date | Nothing added | 3 parts
-Session of 29 Nov, 19:18 | Not captured | 0 parts
+Session of 1 Dec, 09:30 | Not captured | 0 parts
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
 /gcontext | Nothing added | 1 part
-The new schedule needs a review. | Nothing added | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
 Check the project guide. | Nothing added | 2 parts
+The new schedule needs a review. | Nothing added | 1 part
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Undone | 1 part
@@ -247,19 +247,19 @@ To do: 1
 ## Resumed without a start signal
 
 ~~~~text
-The old budget was twelve buttons. | Open | 3 parts
+The old budget was twelve buttons. | Not ended yet | 3 parts
 /code-review | Nothing added | 1 part
 /model | Nothing added | 1 part
 /gtask continue the import | Nothing added | 1 part
 Check the release date | Nothing added | 3 parts
-Session of 29 Nov, 19:18 | Not captured | 0 parts
+Session of 1 Dec, 09:30 | Not captured | 0 parts
 Prepare the release notes | Added to product/decisions-second.md | 3 parts
-Set up gcontext in this repo. | Open | 1 part
-/clean-mac | Open | 1 part
-We are doing this, here is the plan. | Open | 2 parts
+/clean-mac | Not ended yet | 1 part
+Set up gcontext in this repo. | Not ended yet | 1 part
 /gcontext | Nothing added | 1 part
-The new schedule needs a review. | Nothing added | 1 part
+We are doing this, here is the plan. | Not ended yet | 2 parts
 Check the project guide. | Nothing added | 2 parts
+The new schedule needs a review. | Nothing added | 1 part
 Delivery takes two days. | Nothing added | 1 part
 The review date is Thursday. | Nothing added | 1 part
 Product decisions need an owner. | Undone | 1 part
@@ -267,10 +267,10 @@ To do: 1
 ~~~~
 - Passed. A later append created a second period. The first result and the new open text both have a row.
 - Passed. The same open row survived a partial line and an empty chat, then showed the first message on the next read.
-- Passed. A start signal answered in 84 ms during the 30 MB chat read (limit 2000 ms).
+- Passed. A start signal answered in 79 ms during the 30 MB chat read (limit 2000 ms).
 - Passed. The end accepted during the read kept its final package when the scan finished.
 - Passed. Repeated scans opened each rollout header once, including the rollout of another project.
-- Passed. All helper and viewer processes stopped (46752, 46985, 47075, 47035).
+- Passed. All helper and viewer processes stopped (79712, 80053, 80121, 80092).
 
 Result: passed.
-Fixture workers stopped: 46642, 46666.
+Fixture workers stopped: 79622, 79626.

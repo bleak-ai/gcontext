@@ -340,6 +340,19 @@ async function main(): Promise<number> {
     return command || flags.help ? 0 : 2;
   }
   switch (command) {
+    // The command of /gcontext-show (src/local/commands/gcontext-show.md). Its one line goes to stdout, also on a
+    // failure, because the agent answers with that line.
+    case "show": {
+      expect(command, words, flags, 0, []);
+      const { showSession } = await import("../local/show.js");
+      try {
+        out(showSession());
+        return 0;
+      } catch (error) {
+        out(error instanceof Error ? error.message : String(error));
+        return 1;
+      }
+    }
     case "doctor": {
       expect(command, words, flags, 0, []);
       const result = await doctor();

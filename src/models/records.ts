@@ -6,20 +6,27 @@ import type { ModelReply, ModelRequest, ModelRunner } from "./runner.js";
 import { callSpan } from "../gateway/timings.js";
 
 // The runner input is saved before execution. Each retry is a separate record.
+export type ModelExecution = {
+  command: "claude -p" | "codex exec";
+  cwd: string;
+  tools: string[] | null;
+};
 export type ModelRecord = {
   id: string; label: string; provider: string; started: string; state: "running" | "done" | "failed";
-  request: ModelRequest; reply?: ModelReply; error?: string; durationMs?: number;
+  request: ModelRequest; execution?: ModelExecution; reply?: ModelReply; error?: string; durationMs?: number;
 };
 type Scope = { folder?: string; records?: ModelRecord[]; changed?: () => void };
 const scopes = new AsyncLocalStorage<Scope>();
+const activeExecution = new AsyncLocalStorage<(execution: ModelExecution) => void>();
 export const withModelRecords = <T>(scope: Scope, run: () => T): T => scopes.run(scope, run);
+export const recordModelExecution = (execution: ModelExecution): void => activeExecution.getStore()?.(execution);
 
 export function observedRunner(runner: ModelRunner): ModelRunner {
   function begin(request: ModelRequest) {
     // The call span of the timings of a capture (gateway/timings.ts), with or without a scope of records.
     const span = callSpan(request, runner.name);
     const scope = scopes.getStore();
-    if (!scope) return (reply?: ModelReply, error?: unknown) => span(reply, error);
+    if (!scope) return { finish: span, started: () => {} };
     const record: ModelRecord = { id: randomUUID(), label: request.label, provider: runner.name, started: new Date().toISOString(), state: "running", request: { ...request } };
     const started = Date.now();
     const file = scope.folder && resolve(scope.folder, `${record.started.replace(/[:.]/g, "-")}-${record.id}.json`);
@@ -33,7 +40,7 @@ export function observedRunner(runner: ModelRunner): ModelRunner {
     };
     scope.records?.push(record);
     save();
-    return (reply?: ModelReply, error?: unknown) => {
+    const finish = (reply?: ModelReply, error?: unknown) => {
       span(reply, error);
       record.durationMs = Date.now() - started;
       record.state = error || reply?.error || reply?.answer === null ? "failed" : "done";
@@ -42,18 +49,19 @@ export function observedRunner(runner: ModelRunner): ModelRunner {
       else if (reply?.error) record.error = reply.error;
       save();
     };
+    return { finish, started(execution: ModelExecution) { record.execution = execution; save(); } };
   }
   return {
     name: runner.name,
     ...(runner.systemApart && { systemApart: true }),
     async run(request) {
-      const finish = begin(request);
-      try { const reply = await runner.run(request); finish(reply); return reply; }
+      const { finish, started } = begin(request);
+      try { const reply = await activeExecution.run(started, () => runner.run(request)); finish(reply); return reply; }
       catch (error) { finish(undefined, error); throw error; }
     },
     runSync(request) {
-      const finish = begin(request);
-      try { const reply = runner.runSync(request); finish(reply); return reply; }
+      const { finish, started } = begin(request);
+      try { const reply = activeExecution.run(started, () => runner.runSync(request)); finish(reply); return reply; }
       catch (error) { finish(undefined, error); throw error; }
     },
   };

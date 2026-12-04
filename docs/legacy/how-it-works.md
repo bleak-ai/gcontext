@@ -87,7 +87,7 @@ A capture of a normal session makes 2 model calls: one extraction and one propos
 
 ## Ask the handbook
 
-The page **Handbook** of the viewer has a box **Change the handbook** above **Find a file**. Write the change that you want, for example "Remove the line about the weekly laptop restart", and click **Ask**. The click is your yes for one model call.
+The page **Handbook** of the viewer has a **Change** button that opens the **Change the handbook** dialog. Write the change that you want, for example "Remove the line about the weekly laptop restart", and click **Propose changes** to start a proposal for review in Sessions.
 
 1. **The request.** Ask keeps your words as a session in the text folder of the handbook, `<state folder>/text/<session>.json`, with `"kind": "request"`. The viewer goes to **Sessions**. The request is a new row with the mark **Request**, and its first line is the title. Its capture starts at once and shows its progress there.
 2. **No Preanalyse, no extraction.** Your words are the one contribution, as they are. Your Keep and Drop lines do not apply: you decide.

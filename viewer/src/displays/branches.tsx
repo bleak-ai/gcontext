@@ -128,7 +128,7 @@ function VisualPanel({ folder, label, crumbs, composed, own, picture, missing, k
         : missing ? <><button type="button" className="display-branches-generate" disabled>Generate visual representation</button><span className="display-branches-hint" data-branches-wait>Generate the visual of {missing} first. A subfolder builds on the visual of its parent.</span></>
         : <><button type="button" className={cn("display-branches-generate", !own && "display-branches-primary")} disabled={busy} onClick={onGenerate} data-branches-generate={folder.path}>
             {busy ? "Reading the folder" : own ? "Generate again" : "Generate visual representation"}</button>
-          <span className="display-branches-hint">{own ? `Made ${own.time.slice(0, 10)}. Jev: ${options}.${own.note ? ` ${own.note}` : ""}` : "One Jev call with the current contents of this folder and its subfolders."}</span></>}
+          <span className="display-branches-hint">{own ? `Made ${own.time.slice(0, 10)}. Jev: ${options}.${own.note ? ` ${own.note}` : ""}` : "gcontext reads titles, headings, and opening lines in this folder and its subfolders to pick a picture."}</span></>}
       {problem && <p role="alert" className="display-branches-error">{problem}</p>}
     </div>
   </aside>;
@@ -538,7 +538,7 @@ function BranchesDisplay({ files, all, filter, clearFilter, shown, openFile, nam
       {!calm && showVisuals && name && (run?.running
         ? <span className="display-branches-all" data-branches-all-run>Generating {run.done} of {run.total}<button type="button" className="display-branches-extra" onClick={() => { stopAll.current = true; }}>Stop</button></span>
         : confirmAll
-          ? <span className="display-branches-all">Make {missingAll.length} visuals, one Jev call each?<button type="button" className="display-branches-extra" data-branches-all-yes onClick={() => void generateAll()}>Yes</button><button type="button" className="display-branches-extra" onClick={() => setConfirmAll(false)}>No</button></span>
+          ? <span className="display-branches-all">Read the folder contents and make {missingAll.length} missing visuals?<button type="button" className="display-branches-extra" data-branches-all-yes onClick={() => void generateAll()}>Yes</button><button type="button" className="display-branches-extra" onClick={() => setConfirmAll(false)}>No</button></span>
           : <span className="display-branches-all">
               {missingAll.length > 0 && <button type="button" className="display-branches-extra" data-branches-all disabled={!!busy} onClick={() => setConfirmAll(true)}>Generate all ({missingAll.length})</button>}
               {run && <span className="display-branches-hint" title={run.failed.join("\n")}>{run.done - run.failed.length} made{run.failed.length ? `, ${run.failed.length} not made` : ""}</span>}

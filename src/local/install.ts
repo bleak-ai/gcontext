@@ -239,20 +239,28 @@ function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) 
     const after = JSON.stringify(cfg, null, 2) + "\n";
     files.push({ change: { path, before, after, hash: sha(after), commands }, restore });
   }
-  const shortcut = host === "claude" ? join(configRoot(host), "commands/gcontext.md") : join(homedir(), ".agents/skills/gcontext/SKILL.md");
-  outside(project, shortcut);
-  const original = existsSync(shortcut) ? readFileSync(shortcut, "utf8") : null;
-  const template = readFileSync(new URL(host === "claude" ? "./commands/gcontext.md" : "../../skills/gcontext/SKILL.md", import.meta.url), "utf8");
-  const [prefix, suffix] = template.split("{{command}}") as [string, string];
-  if (original === null || owned.some((f) => f.path === shortcut) ||
-      original.length >= prefix.length + suffix.length && original.startsWith(prefix) && original.endsWith(suffix)) {
-    const after = prefix + [node, cli, "captures"].map(quote).join(" ") + suffix;
-    files.push({ change: { path: shortcut, before: original, after, hash: sha(after) }, restore: null });
+  // The shortcuts: /gcontext (and $gcontext in Codex) opens the captures, /gcontext-show opens show-context for the
+  // session. A file that gcontext did not write and that does not have the form of its template stays as it is.
+  const shortcuts = host === "claude"
+    ? claudeCommands.map((name) => ({ path: join(configRoot(host), "commands", name), template: new URL("./commands/" + name, import.meta.url) }))
+    : [{ path: join(homedir(), ".agents/skills/gcontext/SKILL.md"), template: new URL("../../skills/gcontext/SKILL.md", import.meta.url) }];
+  for (const { path: shortcut, template: url } of shortcuts) {
+    outside(project, shortcut);
+    const original = existsSync(shortcut) ? readFileSync(shortcut, "utf8") : null;
+    const [prefix, suffix] = readFileSync(url, "utf8").split("{{command}}") as [string, string];
+    if (original === null || owned.some((f) => f.path === shortcut) ||
+        original.length >= prefix.length + suffix.length && original.startsWith(prefix) && original.endsWith(suffix)) {
+      const word = shortcut.endsWith("/gcontext-show.md") ? "show" : "captures";
+      const after = prefix + [node, cli, word].map(quote).join(" ") + suffix;
+      files.push({ change: { path: shortcut, before: original, after, hash: sha(after) }, restore: null });
+    }
   }
   return files;
 }
+// The Claude Code commands that setup writes in <config>/commands/, each from its template in ./commands/.
+const claudeCommands = ["gcontext.md", "gcontext-show.md"];
 function entryHost(f: Owned): Host {
-  return f.path.endsWith("/settings.json") || f.path.endsWith("/commands/gcontext.md") ? "claude" : "codex";
+  return f.path.endsWith("/settings.json") || claudeCommands.some((name) => f.path.endsWith("/commands/" + name)) ? "claude" : "codex";
 }
 export function installAgentEntries(project: string, inst: Install, made: Owned[], onFault: (host: Host, fault: Fault) => void) {
   const files = [...inst.files];

@@ -261,9 +261,9 @@ function WhyBody({ instance, dir, target, store, onPick, onClose }: { instance: 
     <div className="mark-row"><button type="button" className="mark-plain" disabled={!edited} onClick={() => prompt && setText(prompt.instructions)}>Reset to default</button></div>
   </>;
   const promptLink = <button type="button" className="mark-plain" disabled={!prompt} onClick={() => setEditing((value) => !value)} data-edit-prompt="">{editing ? "Hide prompt" : edited ? "Prompt, edited" : "Edit prompt"}</button>;
-  if (busy) return <p className="mark-wait" role="status"><span className="dock-spinner" aria-hidden="true" />Asking the model</p>;
+  if (busy) return <p className="mark-wait" role="status"><span className="dock-spinner" aria-hidden="true" />Checking why this was proposed</p>;
   if (!answer) return <>
-    <p className="mark-text">The model reads the session and the rules of this capture, and says why it proposed this. One model call.</p>
+    <p className="mark-text">gcontext checks the selected text against the session and the capture rules to explain why it was proposed.</p>
     {promptField}
     {error && <p className="mark-refused" role="alert">{error}</p>}
     <div className="mark-row">{promptLink}<span className="inspect-spacer" /><button type="button" className="mark-primary" disabled={!prompt || !!problem} onClick={() => void ask()} data-ask=""><MessageCircleQuestion size={16} aria-hidden="true" />Ask</button></div>

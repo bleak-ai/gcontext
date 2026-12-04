@@ -1,9 +1,29 @@
 import type { CaptureLink, Preview as BasePreview } from "../../src/readers/capture-selection.js";
+import type { ModelExecution, ModelRecord } from "../../src/models/records.js";
+import type { ToolCall } from "../../src/models/types.js";
 export type InspectorCall = {
   id: string; label: string; provider: string | null; model: string | null; started: string | null;
   state: string; durationMs: number | null; input: string | null; system: string | null;
   inputKind: "exact" | "parts" | "missing"; answer: string | null; answerKind?: "raw" | "processed"; error: string | null; details: unknown;
+  execution?: ModelExecution;
+  toolsUsed?: ToolCall[];
 };
+export function recordedModelCall(record: ModelRecord, label = record.label): InspectorCall {
+  const init = record.provider === "claude" && record.reply?.events?.find((event): event is { type: "system"; subtype: "init"; cwd: string; tools?: unknown } => {
+    const info = event as { type?: unknown; subtype?: unknown; cwd?: unknown } | null;
+    return info?.type === "system" && info.subtype === "init" && typeof info.cwd === "string";
+  });
+  const execution: ModelExecution | undefined = record.execution ?? (init ? {
+    command: "claude -p", cwd: init.cwd,
+    tools: Array.isArray(init.tools) && init.tools.every(tool => typeof tool === "string") ? init.tools : null,
+  } : undefined);
+  return {
+    id: record.id, label, provider: record.provider, model: record.reply?.model ?? record.request.model,
+    started: record.started, state: record.state, durationMs: record.durationMs ?? null,
+    input: record.request.prompt, system: record.request.system ?? null, inputKind: "exact",
+    execution, toolsUsed: record.reply?.tools, answer: record.reply?.answer ?? null, error: record.error ?? null, details: record,
+  };
+}
 // trace: the address of the trace of the capture in Phoenix, only when the server has GCONTEXT_PHOENIX_URL
 // (src/gateway/phoenix.ts).
 export type CaptureInspection = {

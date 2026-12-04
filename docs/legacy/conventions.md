@@ -145,7 +145,7 @@ A folder with no file after a move or a remove goes too. The write tools have th
 
 Each change has a record in `~/.gcontext/<name>/changes/<id>/`: `change.json` (the time, the agent, the kind: new, changed, moved, or removed, and the paths) and the files before and after the change. The server saves the record before the files change. The button **Changes** of the Handbook tab lists them by day, newest first, with the accepted proposals, and each direct change has **Undo**. An accepted proposal has no Undo. Undo of one change works only while its files are still as that change left it. Else it says: "Changed again later. Undo the newer change first."
 
-A move or a remove updates the fact index with no model call, when no capture or build runs at that moment. Else the next build reads those files. When the fact index is behind after direct changes, the Handbook tab offers its build: "Update the fact index: N calls". Accept works as before: a proposal whose lines moved fails at Accept.
+A move or a remove updates the fact index with no model call, when no capture or build runs at that moment. Else the next build reads those files. When the fact index is behind after direct changes, the Handbook tab offers **Update the fact index** to read the changed files again. Accept works as before: a proposal whose lines moved fails at Accept.
 
 ## 3. Send
 

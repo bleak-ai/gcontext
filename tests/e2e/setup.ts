@@ -61,6 +61,7 @@ await proof("flow", (scope) => {
       "~/Library/LaunchAgents/ai.gcontext.capture.plist",
       "~/.claude/settings.json",
       "~/.claude/commands/gcontext.md",
+      "~/.claude/commands/gcontext-show.md",
       "~/.codex/hooks.json",
       "~/.agents/skills/gcontext/SKILL.md",
       "~/.gcontext/.local/",

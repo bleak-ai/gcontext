@@ -12,7 +12,7 @@ import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 //  6. The proposal of the request is not a normal proposal: no diff, the operations do not apply, or the status is not proposed.
 //  7. Accept does not write the file, or the fact index keeps the old fact, or loses the superseded one.
 //  8. A request with no related line makes a model call, or ends as failed or as a proposal, not "Nothing to change".
-//  9. The Ask dialog is missing its title, its text, Cancel, or Ask, or it shows extra text. After Ask, the new row in
+//  9. The Ask dialog is missing its title, its text, Cancel, or Propose changes, or it shows extra text. After Ask, the new row in
 //     Sessions does not say that it is the request and that the proposal comes there (viewer review, item 8).
 // 10. The proof writes outside its temporary folder.
 //
@@ -214,7 +214,7 @@ const rowNote = (html: string) => (html.match(/data-request-note=""[^>]*>([^<]*)
 check([9], "After Ask, the new row says: Your request. The proposal comes here. A captured request row does not",
   JSON.stringify(rowNote(listed)) === JSON.stringify(["Your request. The proposal comes here."]) && JSON.stringify(rowNote(capturing)) === JSON.stringify(["Your request. The proposal comes here."]) && /data-status="Capturing"/.test(capturing),
   `${JSON.stringify(rowNote(listed))} ${JSON.stringify(rowNote(capturing))}`);
-check([9], "The Ask dialog has only the title, the textarea with its placeholder, Cancel, and Ask", markup.includes(">Change the handbook</h2>") && markup.includes("<textarea") && /data-ask-cancel[^>]*>Cancel</.test(markup) && /data-ask-button[^>]*>Ask</.test(markup) && !markup.includes("model call") && markup.includes('placeholder="What should change in the handbook?"'), markup.slice(0, 300));
+check([9], "The Ask dialog has only the title, the textarea with its placeholder, Cancel, and Propose changes", markup.includes(">Change the handbook</h2>") && markup.includes("<textarea") && /data-ask-cancel[^>]*>Cancel</.test(markup) && /data-ask-button[^>]*>Propose changes</.test(markup) && !markup.includes("model call") && markup.includes('placeholder="What should change in the handbook?"'), markup.slice(0, 300));
 
 // 8. The proof stays in its folder.
 const paths = [asked.path, second.path, dir, nothing.dir, folder, state].filter(Boolean) as string[];

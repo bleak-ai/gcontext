@@ -1,6 +1,6 @@
 # When viewer actions start or wait
 
-Automatic actions start only when enabled. **Capture and accept by itself** reads new messages when the agent says a session is ready, then applies handbook changes without review. In [Context Health](dashboard.md), **Analyze when a Claude Code session ends** starts an analysis when a session ends. Manual actions such as Capture, Ask why, and Ask in the Change dialog start when you choose them. The [model call reference](../../development/checks/model-calls.md) lists which actions use a model.
+Automatic actions start only when enabled. **Capture and accept by itself** reads new messages when the agent says a session is ready, then applies handbook changes without review. In [Context Health](dashboard.md), **Analyze when a Claude Code session ends** starts an analysis when a session ends. Manual actions such as Capture, Ask why, and Propose changes start when you choose them. The [model call reference](../../development/checks/model-calls.md) lists which actions use a model.
 
 ## An action that must wait
 

@@ -3,7 +3,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { captureDir } from "../../src/gateway/capture-flow.js";
 import { traceUrl } from "../../src/gateway/phoenix.js";
 import type { ModelRecord } from "../../src/models/records.js";
-import type { CaptureInspection, InspectorCall } from "./contract.js";
+import { recordedModelCall, type CaptureInspection, type InspectorCall } from "./contract.js";
 
 export function inspectCapture(instance: string, raw: string): CaptureInspection {
   const dir = captureDir(instance, raw);
@@ -16,12 +16,7 @@ export function inspectCapture(instance: string, raw: string): CaptureInspection
   };
   const list = (folder: string) => existsSync(resolve(dir, folder)) ? readdirSync(resolve(dir, folder)).filter(name => name.endsWith(".json")).sort() : [];
   const records = list("ai-calls").map(name => read(`ai-calls/${name}`) as ModelRecord);
-  const current: InspectorCall[] = records.map(record => ({
-    id: record.id, label: record.label, provider: record.provider, model: record.reply?.model ?? record.request.model,
-    started: record.started, state: record.state, durationMs: record.durationMs ?? null,
-    input: record.request.prompt, system: record.request.system ?? null, inputKind: "exact",
-    answer: record.reply?.answer ?? null, error: record.error ?? null, details: record,
-  }));
+  const current = records.map(record => recordedModelCall(record));
   const calls: InspectorCall[] = [];
   // Older captures keep provider input parts. These are not exact runner input.
   for (const name of list("calls")) {

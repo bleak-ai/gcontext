@@ -8,7 +8,7 @@
   "where": "A script that sends text when it runs",
   "line": "A script sends text. It does not read the handbook.",
   "write": { "text": "The script sends text when it runs", "via": "via one HTTP call: POST /text", "call": "send",
-    "off": { "text": "the server keeps nothing that the script sends", "more": "Each POST /text answers 403. Sessions shows no new session from this agent." } },
+    "off": { "text": "the server keeps nothing that the script sends", "more": "Each POST /text answers 403. No new session from this agent shows up." } },
   "mark": { "paths": ["M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"] },
   "calls": [
     { "method": "POST", "address": "/agents/<name>", "does": "registers", "kind": "register" },

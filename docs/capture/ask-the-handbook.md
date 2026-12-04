@@ -1,6 +1,6 @@
 # Ask the handbook
 
-The page Handbook of the viewer has the button **Change**. It opens a dialog with one text. Write the change you want, for example "Remove the line about the weekly laptop restart", and click **Ask**. The click is your yes for one model call.
+The page Handbook of the viewer has the button **Change**. It opens a dialog with one text. Write the change you want, for example "Remove the line about the weekly laptop restart", and click **Propose changes** to start a proposal for review in Sessions.
 
 1. **The request.** Ask keeps your words as a session in the text folder of the handbook, `<state folder>/text/<session>.json`, with `"kind": "request"`. The row in Sessions has the mark **Request**, and its capture starts at once.
 2. **No Preanalyse and no extraction.** Your words are the one contribution. Your Keep and Drop lines do not apply: you decide.

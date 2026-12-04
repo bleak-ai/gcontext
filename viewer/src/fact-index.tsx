@@ -82,7 +82,7 @@ const minutes = (seconds: number) => `about ${Math.max(1, Math.ceil(seconds / 60
 const duration = (seconds: number) => seconds < 60 ? `${Math.round(seconds)} s` : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
 const thousands = (n: number) => n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 const label = (files: string[]) => `${files[0] ?? ""}${files.length > 1 ? ` + ${files.length - 1}` : ""}`;
-const costLine = (cost: IndexCost) => `${plural(cost.files, "file", "files")} · ${plural(cost.calls, "call", "calls")} · ${minutes(cost.estimateSeconds)}`;
+const costLine = (cost: IndexCost) => `Read ${plural(cost.files, "handbook file", "handbook files")} · ${minutes(cost.estimateSeconds)}`;
 function when(iso: string) {
   const date = new Date(iso), now = new Date();
   const clock = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -145,7 +145,7 @@ function CostLine({ index }: { index: FactIndex }) {
   return index.cost ? <div className="text-muted-foreground tabular-nums" data-fact-index-cost>{costLine(index.cost)}</div> : null;
 }
 
-// A build button that asks in place: "Build the fact index?", the calls and the time, then Cancel and Start. Start is
+// A build button that asks in place, shows what it will do, then offers Cancel and Start. Start is
 // the yes of the person for the model calls of the build.
 export function BuildConfirm({ index, label: text, extra }: { index: FactIndex; label: string; extra?: ReactNode }) {
   const [asking, setAsking] = useState(false);
@@ -154,7 +154,7 @@ export function BuildConfirm({ index, label: text, extra }: { index: FactIndex; 
   return (
     <div className="index-confirm" data-fact-index-confirm>
       <div className="font-medium">Build the fact index?</div>
-      {index.cost && <div className="text-muted-foreground tabular-nums">{plural(index.cost.calls, "call", "calls")} · {minutes(index.cost.estimateSeconds)}</div>}
+      <div className="text-muted-foreground">Save facts from the handbook so captures can find related text.</div>
       <div className="index-actions">
         <button type="button" className="index-btn" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
         <button type="button" className="index-btn main" disabled={busy} onClick={() => { setBusy(true); void index.start().finally(() => { setBusy(false); setAsking(false); }); }} data-fact-index-start>Start</button>
@@ -213,7 +213,7 @@ function Built({ state, onReport }: { state: IndexState; onReport: (() => void) 
   );
 }
 
-// Failed: the count of failed files, each with its reason, Report, and Build again with the calls of the retry.
+// Failed: the count of failed files, each with its reason, Report, and Build again.
 function Failed({ index, onReport }: { index: FactIndex; onReport: (() => void) | null }) {
   const report = index.state?.build?.report;
   const failed = report?.failed ?? index.state?.build?.status.groups.filter((group) => group.state === "failed").flatMap((group) => group.files.map((file) => ({ file, reason: group.reason ?? "" }))) ?? [];
@@ -225,7 +225,7 @@ function Failed({ index, onReport }: { index: FactIndex; onReport: (() => void) 
       {failed.length > 0 && <div className="index-list">
         {failed.map((item) => <div key={item.file} className="index-row"><span className="index-path">{item.file}</span><span className="index-st text-bad">failed</span>{item.reason && <span className="index-why">{item.reason}</span>}</div>)}
       </div>}
-      <BuildConfirm index={index} label={index.cost ? `Build again · ${plural(index.cost.calls, "call", "calls")}` : "Build again"}
+      <BuildConfirm index={index} label="Build again"
         extra={onReport && <button type="button" className="index-btn" onClick={onReport} data-fact-index-report>Report</button>} />
     </>
   );
@@ -269,7 +269,7 @@ function Rows({ rows, first }: { rows: { key: string; path: string; status: Reac
   );
 }
 
-// The Capture screen before the first build: only "Build the fact index first", the cost, and Build with the same
+// The Capture screen before the first build: only "Build the fact index first", the estimate, and Build with the same
 // confirm. Once the build started, the same body as the panel. onReady: the first build is done.
 export function FirstIndexGate({ instance, onReady }: { instance: string; onReady: () => void }) {
   const index = useFactIndex(instance, true);

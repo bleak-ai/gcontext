@@ -126,12 +126,11 @@ function useFlows(instance: string, block: ConnectionBlock, changed: () => void)
 
 // Where the Undo of a direct change is. One place for the words, so a move of the list changes one line.
 export const UNDO_PLACE = "Handbook, Changes";
-// The texts of the three switches. Only Automatic capture says that model calls run: a flip of it starts captures with
-// no click (the maintainer, 2026-11-15: "Only on the switch").
+// The texts of the three switches. Automatic capture names the agent's triggers and the changes it applies.
 export const SWITCH_TEXT = {
   automatic: {
     name: "Capture and accept by itself",
-    on: (reasons: string[]) => `gcontext captures each session of this agent and accepts the changes. No review. Model calls run on the server. It starts when ${list(reasons.map(startWords))}.`,
+    on: (reasons: string[]) => `gcontext reads new messages and uses the handbook rules to decide what to keep. It applies the changes without review. It starts when ${list(reasons.map(startWords))}.`,
     off: "You capture and accept each session in Sessions.",
   },
   changeFiles: {

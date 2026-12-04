@@ -1445,7 +1445,7 @@ try {
     } finally { await vite.close(); }
     const mac = plainOf(out.mac!);
     const allow = mac.slice(mac.indexOf("You allow"));
-    ensure(allow === "You allow Capture and accept by itself on gcontext captures each session of this agent and accepts the changes. No review. Model calls run on the server. It starts when the conversation ends, after compaction, and after 100 new messages. Change files directly on The agent writes handbook files at once, with no proposal. Each change has an Undo in Handbook, Changes. Copy in the project folder off No copy of the handbook in the project folder."
+    ensure(allow === "You allow Capture and accept by itself on gcontext reads new messages and uses the handbook rules to decide what to keep. It applies the changes without review. It starts when the conversation ends, after compaction, and after 100 new messages. Change files directly on The agent writes handbook files at once, with no proposal. Each change has an Undo in Handbook, Changes. Copy in the project folder off No copy of the handbook in the project folder."
       && (out.mac!.match(/role="switch"/g) ?? []).length === 5 && !/[↻✎⇣]|Auto |Handbook copy|Change files:/.test(mac) && /<div class="conn-allow" data-allow="">/.test(out.mac!), `the switches of mac-cards: ${allow}`);
     ensure(plainOf(out.app!).includes("You allow Change files directly off The agent only reads the handbook. Its changes come as proposals.") && !plainOf(out.app!).includes("Model calls")
       && !out.chat!.includes("data-allow") && !out.chat!.includes("change-files")

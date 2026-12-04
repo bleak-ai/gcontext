@@ -25,7 +25,7 @@ import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 //  9. A move or a remove does not update the fact index by code while the lock is free: the facts of a moved file stay
 //     at the old path, the facts of a removed file stay, or other facts change. With the lock busy, the tool call waits,
 //     or the fact index changes, or the record does not say skipped.
-// 10. The Handbook tab line counts the wrong files, the planned call count of the build is missing, or the dry run makes
+// 10. The Handbook tab line counts the wrong files, the purpose of the build is unclear, or the dry run makes
 //     a call or changes the fact index.
 // 11. Accept is refused while an agent has the switch on.
 // 12. The viewer misses a word of the mock: the switch row on and off, the two links of the Change dialog, Edit with an
@@ -369,7 +369,7 @@ const behind = await act("direct-changes", { instance: name });
 check([10], "The fact index is behind, and the Handbook tab line counts the 4 files of the direct changes that it does not know: house/a.md, house/b.md, house/c.md, crisis/norway.md", needsIndexUpdate(name) && behind.behind === 4, `${behind.behind}`);
 const ledgerText = read(ledgerFile);
 const cost = await indexCost(name);
-check([10], "The dry run of the build plans the calls: the number on the button", cost.calls > 0, `${cost.calls} calls for ${cost.files} files`);
+check([10], "The dry run of the build plans the work needed for the changed files", cost.calls > 0, `${cost.calls} calls for ${cost.files} files`);
 check([10, 13], "The dry run makes no model call and does not change the fact index", calls() === 0 && read(ledgerFile) === ledgerText);
 const viaViewer = await act("index-cost", { instance: name });
 check([10], "The viewer action index-cost gives the same count", viaViewer.calls === cost.calls);
@@ -461,7 +461,7 @@ try {
   markup.rows = renderToStaticMarkup(h(views.ChangeList, { changes: sample, busy: false, now, onOpen: none, onUndo: none }));
   markup.all = renderToStaticMarkup(h(views.ChangeList, { changes: viewChanges, busy: false, now, onOpen: none, onUndo: none }));
   markup.empty = renderToStaticMarkup(h(views.ChangeList, { changes: [], busy: false, onOpen: none, onUndo: none }));
-  markup.line = renderToStaticMarkup(h(views.BehindText, { files: 3, calls: 3, building: false, onUpdate: none }));
+  markup.line = renderToStaticMarkup(h(views.BehindText, { files: 3, building: false, onUpdate: none }));
   markup.switchOff = renderToStaticMarkup(h(card.AllowGroup, { instance: name, block: { key: `agent:${AGENT}`, changeFiles: { on: false } }, changed: none }));
   markup.switchOn = renderToStaticMarkup(h(card.AllowGroup, { instance: name, block: { key: `agent:${AGENT}`, changeFiles: { on: true } }, changed: none }));
   dayWords = [views.dayLabel(now.toISOString(), now), views.dayLabel(yesterday.toISOString(), now), views.dayLabel("2026-11-01T12:00:00.000Z", now)];
@@ -472,8 +472,8 @@ const at = (time: string) => { const date = new Date(time); return `${String(dat
 check([12], "The switch row under You allow: Change files directly off, The agent only reads the handbook. Its changes come as proposals.", plain(markup.switchOff) === "You allow Change files directly off The agent only reads the handbook. Its changes come as proposals." && /aria-checked="false"/.test(markup.switchOff ?? "") && !/Write|✎/.test(markup.switchOff ?? ""), markup.error ?? plain(markup.switchOff));
 check([12, 14], "The switch row on: it says where the Undo is now, Handbook, Changes", plain(markup.switchOn) === "You allow Change files directly on The agent writes handbook files at once, with no proposal. Each change has an Undo in Handbook, Changes." && /aria-checked="true"/.test(markup.switchOn ?? ""), plain(markup.switchOn));
 const askText = plain(markup.ask);
-check([12, 14], "The Change dialog: the text, then the link Edit with an agent, then Cancel and Ask. No link Direct changes", askText === "Change the handbook Edit with an agent Cancel Ask", askText);
-check([12], "Edit with an agent opens inside the Change dialog, under its buttons", plain(markup.askEdit) === "Change the handbook Edit with an agent Cancel Ask the panel" && /aria-expanded="true"[^>]*data-edit-start|data-edit-start[^>]*aria-expanded="true"/.test(markup.askEdit ?? ""), plain(markup.askEdit));
+check([12, 14], "The Change dialog: the text, then the link Edit with an agent, then Cancel and Propose changes. No link Direct changes", askText === "Change the handbook Edit with an agent Cancel Propose changes", askText);
+check([12], "Edit with an agent opens inside the Change dialog, under its buttons", plain(markup.askEdit) === "Change the handbook Edit with an agent Cancel Propose changes the panel" && /aria-expanded="true"[^>]*data-edit-start|data-edit-start[^>]*aria-expanded="true"/.test(markup.askEdit ?? ""), plain(markup.askEdit));
 check([14], "The Changes row of the accepted capture: the time, you accepted, the file with +3, the link to its session, and no Undo",
   plain(markup.acceptRow) === `Today ${at(acceptRow?.time ?? made[0].time)} you accepted accepted.md +3 ${acceptRow?.session?.title}` && !(markup.acceptRow ?? "").includes("data-change-undo") && (markup.acceptRow ?? "").includes("data-change-session"), plain(markup.acceptRow));
 check([14], "The who of each row: gcontext, automatic; you asked; claude.ai, direct with its Undo. Only the direct row has an Undo",
@@ -493,7 +493,7 @@ check([12], "The history rows: the day, the time, the kind, the path with the ag
 check([12], "The whole history renders every record, all undone now, with no Undo button", (markup.all ?? "").split('class="change ').length - 1 === viewChanges.length && !(markup.all ?? "").includes("data-change-undo"), `${viewChanges.length} records`);
 check([12], "The days: Today, Yesterday, then the date", JSON.stringify(dayWords) === JSON.stringify(["Today", "Yesterday", "1 November 2026"]), dayWords.join(", "));
 check([12], "The empty history: No direct change yet.", plain(markup.empty) === "No direct change yet.");
-check([12], "The Handbook tab line: N files changed directly. Moves and removals are already in the fact index. Update the fact index: N calls", plain(markup.line) === "3 files changed directly. Moves and removals are already in the fact index. Update the fact index: 3 calls", plain(markup.line));
+check([12], "The Handbook tab line: N files changed directly, with an explanation and a button to update the fact index", plain(markup.line) === "3 files changed directly. Update reads changed files so captures can find the latest facts. Update the fact index", plain(markup.line));
 
 // ---------- 10. the proof stays in its folder ----------
 
@@ -529,7 +529,7 @@ ${EXPECTED.map((row) => `- ${row.kind}: ${"from" in row ? `${row.from} -> ${row.
 
 - Moved and removed by code with the lock free: ${made.slice(3).map((item) => item.index).join(", ")}. The facts dropped: ${droppedCount}.
 - With the lock busy: ${busyRecords.map((item) => item.index).join(", ")}.
-- After the Undo of every change: ${behind.behind} files behind, and the dry run plans ${cost.calls} calls: "Update the fact index: ${cost.calls} calls".
+- After the Undo of every change: ${behind.behind} files behind, and the dry run plans ${cost.calls} calls: "Update the fact index".
 
 ## The door calls
 

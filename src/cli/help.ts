@@ -2,7 +2,7 @@ import { shared } from "../local/messages.js";
 import { clientCommands } from "./client-commands.js";
 import { loadHelp } from "./load.js";
 
-const publicCommands = new Set(["setup", "log", "undo", "on", "off", "doctor", "uninstall", "viewer", "remember", "version", "reset", "restore", "serve"]);
+const publicCommands = new Set(["setup", "log", "undo", "on", "off", "doctor", "uninstall", "viewer", "show", "remember", "version", "reset", "restore", "serve"]);
 
 export function commandHelp(name: string): string | undefined {
   if (publicCommands.has(name)) return shared("help-" + name);

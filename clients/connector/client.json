@@ -10,7 +10,7 @@
   "read": { "text": "The chat opens the files it needs", "via": "via the MCP tools list, read, search of the connector", "call": "read",
     "off": { "text": "the chat gets nothing from the handbook", "more": "The connector stays connected with no read tools." } },
   "write": { "text": "You ask, and the chat sends a report", "via": "via the MCP tool report of the connector, after your OK", "call": "send",
-    "off": { "text": "the chat sends no report", "more": "The connector has no tool report after it reconnects. Sessions shows no new report from this agent." } },
+    "off": { "text": "the chat sends no report", "more": "The connector has no tool report after it reconnects. No new report from this agent shows up." } },
   "mark": { "paths": ["M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0z", "M12 16v5"], "hue": 240 },
   "calls": [
     { "method": "POST", "address": "/agents/<name>", "does": "registers", "kind": "register" },
@@ -27,7 +27,7 @@
     { "title": "Add the connector in claude.ai on the web",
       "note": "Settings, Connectors, Add custom connector. Paste the address, click Add, then Connect. A Google sign-in opens, one time for each connector. Only the allowed emails of the server pass. The Claude app on the phone gets the connector too." },
     { "title": "Turn on the connector in a chat",
-      "note": "The chat reads the handbook with list, read, and search. At the end, ask it to send a report. Claude asks before it sends. The report shows in Sessions." }
+      "note": "The chat reads the handbook with list, read, and search. At the end, ask it to send a report. Claude asks before it sends. The report then shows with the sessions of the handbook." }
   ],
   "command": "",
   "off": "In claude.ai: Settings, Connectors, remove the connector of <name>.",

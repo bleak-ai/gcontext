@@ -12,7 +12,7 @@ Click a folder: the side panel shows its picture, a short caption, and its subfo
 | Deeper | The plain folder sign | None |
 
 - A subfolder needs the picture of its parent first. Generate makes only the selected folder, because the person did not ask for the others.
-- **Generate all** (in the settings row) makes each missing picture of the first three levels, top folders first. It asks first: "Make N visuals, one Jev call each?". Stop ends it after the call in progress.
+- **Generate all** (in the settings row) makes each missing picture of the first three levels, top folders first. It asks first: "Read the folder contents and make N missing visuals?". Stop ends it after the call in progress.
 - In the tree, a folder shows only its own part. The full picture is in the side panel. The full picture at tree size was "not visible enough".
 - A weak pick gives the fallback: a box for a base below 0.4, no addition below 0.3. These limits and the caption rule are first values. The maintainer left them: "we'll make this more precise later". Do not reopen them unless he asks.
 

@@ -44,7 +44,7 @@ Run `gcontext off` to stop gcontext for this project in Claude Code and Codex. R
 gcontext uninstall
 ```
 
-This stops and removes the Mac helper. It restores the Claude Code and Codex hook settings, removes the gcontext command and skill, and moves gcontext-owned data into its recoverable `.removed/` folder. The `handbook/` folder stays in your repo.
+This stops and removes the Mac helper. It restores the Claude Code and Codex hook settings, removes the gcontext commands and skill, and moves gcontext-owned data into its recoverable `.removed/` folder. The `handbook/` folder stays in your repo.
 
 ## Read more
 

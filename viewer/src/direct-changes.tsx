@@ -243,15 +243,15 @@ export function BehindLine({ instance, files, index, onDone }: { instance: strin
   // The build ended: the direct changes read again, and the line goes when the fact index caught up.
   useEffect(() => { if (was.current && !building) onDone(); was.current = building; }, [building, onDone]);
   if (!cost || cost.calls < 1) return null;
-  return <BehindText files={files} calls={cost.calls} building={building} onUpdate={() => void index.start()} />;
+  return <BehindText files={files} building={building} onUpdate={() => void index.start()} />;
 }
-export function BehindText({ files, calls, building, onUpdate }: { files: number; calls: number; building: boolean; onUpdate: () => void }) {
+export function BehindText({ files, building, onUpdate }: { files: number; building: boolean; onUpdate: () => void }) {
   return (
     <div className="edit-line" data-changes-behind>
       <span>{files === 1 ? "1 file changed directly." : `${files} files changed directly.`}</span>
-      <span className="text-muted-foreground">Moves and removals are already in the fact index.</span>
+      <span className="text-muted-foreground">Update reads changed files so captures can find the latest facts.</span>
       <span className="flex-1" />
-      <Button variant="outline" disabled={building} onClick={onUpdate} data-changes-update>{calls ? `Update the fact index: ${plural(calls, "call", "calls")}` : "Update the fact index"}</Button>
+      <Button variant="outline" disabled={building} onClick={onUpdate} data-changes-update>Update the fact index</Button>
     </div>
   );
 }

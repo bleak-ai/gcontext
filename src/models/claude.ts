@@ -4,6 +4,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import type { ModelReply, ModelRequest, ModelRunner } from "./runner.js";
+import { recordModelExecution } from "./records.js";
 import type { Tokens, ToolCall } from "./types.js";
 import { killProcessTree, spawnSyncWithGroupTimeout } from "../process-timeout.js";
 
@@ -85,6 +86,7 @@ export const claudeRunner: ModelRunner = {
   runSync(request) {
     const started = Date.now();
     const { args, env } = setup(request);
+    recordModelExecution({ command: "claude -p", cwd: request.cwd, tools: request.tools });
     const run = spawnSyncWithGroupTimeout("claude", args, { cwd: request.cwd, env, input: request.prompt, maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs() });
     const timed = run.status === 124 || (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
     return replyOf(request, { stdout: run.stdout ?? "", stderr: run.stderr ?? "", ...((run.error || timed) && { startError: timed ? `timed out after ${timeoutMs()} ms` : run.error!.message }) }, started);
@@ -93,6 +95,7 @@ export const claudeRunner: ModelRunner = {
     const started = Date.now();
     const { args, env } = setup(request);
     return new Promise((done) => {
+      recordModelExecution({ command: "claude -p", cwd: request.cwd, tools: request.tools });
       const child = spawn("claude", args, { cwd: request.cwd, env });
       let stdout = "";
       let stderr = "";
