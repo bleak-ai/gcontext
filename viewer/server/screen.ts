@@ -28,13 +28,14 @@ function run(args: string[], timeout = 120000): Promise<unknown> {
 
 // ---------- the long jobs ----------
 
-type Job = { kind: "check" | "prepare"; id?: string; state: "running" | "done" | "failed"; at: string; error?: string; child?: ChildProcess };
+type Job = { kind: "check" | "prepare" | "questions"; id?: string; state: "running" | "done" | "failed"; at: string; error?: string; child?: ChildProcess };
 const jobs = new Map<string, Job>();
 function startJob(key: string, root: string, kind: Job["kind"], args: string[], id?: string): Job {
   const running = jobs.get(key);
   if (running?.state === "running") {
     if (running.kind === kind && running.id === id) return running;
-    throw new Error(running.kind === "check" ? "A check of the new sessions is running. Wait for it to finish." : "An agent is preparing another change. Wait for it to finish.");
+    throw new Error(running.kind === "check" ? "A check of the new sessions is running. Wait for it to finish."
+      : running.kind === "questions" ? "The questions are running. Wait for them to finish." : "An agent is preparing another change. Wait for it to finish.");
   }
   const tool = healthCommand();
   if (!tool) throw new Error("The health tool is not on this machine.");
@@ -103,6 +104,29 @@ export function screenProjects() {
 export function screenCheck(body: unknown) {
   const { root, key } = target(body);
   return jobView(startJob(key, root, "check", ["check", root, "--yes"]));
+}
+
+// Run the questions with no result, on the current files and on the map from before the fixes (model calls, Sonnet).
+export function screenQuestionsRun(body: unknown) {
+  if ((body as { confirmed?: unknown } | null)?.confirmed !== true) throw new Error("Confirm the run before it makes model calls.");
+  const { root, key } = target(body);
+  return jobView(startJob(key, root, "questions", ["questions-run", root, "--yes"]));
+}
+
+// Add a question: words or a file as the expected answer. A question from a session keeps the session and its goal.
+export async function screenQuestionAdd(body: unknown) {
+  const request = HealthRequest.extend({
+    question: z.string().trim().min(1, "Write a question.").max(1000),
+    expected: z.string().trim().max(240).optional(),
+    expectedFile: z.string().trim().max(1024).optional(),
+    session: z.string().regex(/^[0-9a-f-]{8,64}:[A-Za-z0-9_-]{1,40}$/).optional(),
+    goal: z.string().max(500).optional(),
+  }).parse(body);
+  if (!request.expected && !request.expectedFile) throw new Error("Give the expected answer: a few words or a file.");
+  const { root } = target(request);
+  return run(["question-add", root, `--question=${request.question}`,
+    ...(request.expectedFile ? [`--expected-file=${request.expectedFile}`] : [`--expected=${request.expected}`]),
+    ...(request.session ? [`--session=${request.session}`, `--goal=${request.goal ?? ""}`] : [])]);
 }
 
 export function screenJob(body: unknown) {
