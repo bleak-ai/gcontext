@@ -1,0 +1,370 @@
+// The project screen: one object with everything the view of one project shows, top to bottom.
+//   header:   the score (always, with how many sessions it comes from), the tokens the checks used, the last check
+//   failing:  problems, worst first. Each has one sentence, the evidence, and a fix.
+//   working:  rules that agents obey, to keep as is
+//   watching: fixes that were applied, with "held" or "came back"
+// It reads the saved report (report.json, summary.json), the saved rule checks (rule-check.mjs), the stale pointer check
+// (stale-pointers.mjs), and the state of the screen (screen-state.json: applied fixes and items marked "not a problem").
+// It makes no model call. Only `rules --yes` and `check --yes` call the model, and they record the tokens.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { parseArgs } from 'node:util';
+import { dataRootOf, projectKey, readJson } from './data-folder.mjs';
+import { projectSessions, readSession, ruleCheck, ruleFiles, savedRuleChecks, usedTokens } from './rule-check.mjs';
+import { stalePointers } from './stale-pointers.mjs';
+
+const print = value => process.stdout.write(JSON.stringify(value) + '\n');
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const day = at => at ? String(at).slice(0, 10) : null;
+
+// ---------- the state of the screen ----------
+
+const statePath = outDir => path.join(outDir, 'screen-state.json');
+export const readState = outDir => ({ dismissed: {}, applied: [], ...readJson(statePath(outDir), {}) });
+function writeState(outDir, state) {
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(statePath(outDir), JSON.stringify(state, null, 2) + '\n');
+}
+
+// ---------- rules ----------
+
+// When each line of a project file was written, by git blame. A line that is not committed yet counts as written now.
+// A session that started before a rule was written cannot break or obey it.
+function lineDates(root, label) {
+  if (label.startsWith('~')) return null;
+  const out = spawnSync('git', ['blame', '--line-porcelain', '--', label], { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  if (out.status !== 0) return null;
+  const dates = [];
+  let time = null;
+  for (const line of out.stdout.split('\n')) {
+    if (line.startsWith('author-time ')) time = Number(line.slice(12)) * 1000;
+    else if (line.startsWith('\t')) dates.push(time);
+  }
+  return dates;
+}
+
+// The verdicts of all checked sessions, by rule (its file and line).
+function ruleItems(answers, root) {
+  const blame = new Map();
+  const writtenAt = (file, line) => {
+    if (!blame.has(file)) blame.set(file, lineDates(root, file));
+    const time = blame.get(file)?.[line - 1];
+    return time ? new Date(time).toISOString() : null;
+  };
+  const byKey = new Map();
+  for (const answer of answers) {
+    if (!answer.ok) continue;
+    for (const rule of answer.rules) {
+      const key = `${rule.file}:${rule.line}`;
+      const item = byKey.get(key) ?? { key, file: rule.file, line: rule.line, rule: rule.rule, broken: [], obeyed: [], sharper: null };
+      const seen = { sessionId: answer.sessionId, startedAt: answer.startedAt, times: rule.times ?? 1, evidence: rule.evidence ?? [], why: rule.why ?? '' };
+      (rule.verdict === 'broken' ? item.broken : item.obeyed).push(seen);
+      if (rule.verdict === 'broken' && rule.sharper && !item.sharper) item.sharper = rule.sharper;
+      byKey.set(key, item);
+    }
+  }
+  for (const item of byKey.values()) for (const list of [item.broken, item.obeyed]) list.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+  // Two lines that say the same thing are broken by the same steps: they become one item, with both lines.
+  const items = [], same = new Map();
+  for (const item of byKey.values()) {
+    const quote = item.broken[0]?.evidence?.[0]?.quote;
+    const mark = item.broken.length ? `${item.file}|${item.broken.map(seen => seen.sessionId).join(',')}|${(quote ?? '').slice(0, 40)}` : null;
+    const first = mark && quote ? same.get(mark) : null;
+    if (first) { first.also.push(item.line); continue; }
+    item.also = [];
+    if (mark && quote) same.set(mark, item);
+    items.push(item);
+  }
+  return items.filter(item => item.broken.length || item.obeyed.length);
+}
+
+// The line of the rule as it is in the file now (the model gives a short form).
+function ruleLine(files, label, line) {
+  const file = files.find(item => item.label === label);
+  const text = file?.lines[line - 1]?.trim();
+  return text ? text.replace(/^[-*]\s+/, '') : null;
+}
+
+// The instructions file of the project that an agent loads first: CLAUDE.md, else AGENTS.md.
+const projectFile = root => existsSync(path.join(root, 'CLAUDE.md')) ? 'CLAUDE.md' : existsSync(path.join(root, 'AGENTS.md')) ? 'AGENTS.md' : 'CLAUDE.md';
+const HEADING = '## Rules agents must follow';
+
+// The fix of a broken rule: say it closer and more exactly. A rule of a project file is rewritten in place. A rule of
+// the global file is added to the instructions file of the project, which the agent reads closer to the work.
+function ruleFix(root, item, files) {
+  const sentence = (item.sharper ?? item.text).replace(/\s+/g, ' ').trim();
+  const inProject = !item.file.startsWith('~');
+  if (inProject) {
+    const file = path.join(root, item.file);
+    const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n') : [];
+    const old = lines[item.line - 1] ?? '';
+    const bullet = old.match(/^\s*[-*]\s+/)?.[0] ?? '';
+    const next = `${bullet}${sentence}`;
+    return { file: item.file, edits: [{ kind: 'replace', line: item.line, old, new: next }],
+      diff: `--- ${item.file}\n+++ ${item.file}\n@@ line ${item.line} @@\n-${old}\n+${next}\n`, watch: [`${item.file}:${item.line}`] };
+  }
+  const target = projectFile(root);
+  const text = existsSync(path.join(root, target)) ? readFileSync(path.join(root, target), 'utf8') : '';
+  const lines = text.split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  const add = lines.includes(HEADING) ? [`- ${sentence}`] : ['', HEADING, '', `- ${sentence}`];
+  const at = lines.length + add.length;
+  return { file: target, edits: [{ kind: 'append', lines: add }],
+    diff: `--- ${target}\n+++ ${target}\n@@ end of file @@\n${add.map(line => `+${line}`).join('\n')}\n`, watch: [item.key, `${target}:${at}`] };
+}
+
+function rulePrompt(root, item, fix) {
+  const sessions = item.broken.map(seen => `- session ${seen.sessionId.slice(0, 8)} (${day(seen.startedAt)}): ${seen.evidence.map(e => `"${e.quote}"`).join('; ')}`).join('\n');
+  return `In the project ${root}, agents broke this rule: "${item.text}" (${item.file}, line ${item.line}). The rule was loaded in these sessions:\n${sessions}\n\n` +
+    `Make the rule harder to miss. Proposed change in ${fix.file}:\n${fix.diff}\n` +
+    `If the rule can be checked by a command, also consider a Claude Code hook (PreToolUse on Bash) that blocks the forbidden command and says what to run instead.`;
+}
+
+// ---------- the report ----------
+
+const fixTitle = fix => {
+  const files = fix.files ?? [], first = files[0], others = files.length > 1 ? ` and ${plural(files.length - 1, 'other file')}` : '';
+  const rule = /"([^"]+)"/.exec(fix.text)?.[1];
+  return fix.kind === 'root' ? `No file of the project loads at the start of a session`
+    : fix.kind === 'told' ? (rule ? `You had to type this rule: ${rule}` : 'You had to type a rule that no file holds')
+    : fix.kind === 'searched' ? `Agents searched for ${first ?? 'files'}${others} instead of following a link`
+    : fix.kind === 'one-source' ? `Two files give different values for the same fact (${fix.target})`
+    : fix.kind === 'no-route' ? `No link leads to ${first ?? 'a file'}${others}, and agents needed it`
+    : fix.text.split('. ')[0];
+};
+
+// The sessions of the report that needed one of the files.
+function sessionsNeeding(report, files) {
+  const set = new Set(files), out = new Map();
+  for (const session of report.needs?.sessions ?? []) {
+    for (const intent of session.intents ?? []) for (const need of intent.needs ?? []) {
+      if (need.path && set.has(need.path)) {
+        const seen = out.get(session.sessionId) ?? { sessionId: session.sessionId, paths: new Set(), how: new Set() };
+        seen.paths.add(need.path);
+        if (need.how) seen.how.add(need.how);
+        out.set(session.sessionId, seen);
+      }
+    }
+  }
+  const started = new Map((report.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt]));
+  return [...out.values()].map(seen => ({ sessionId: seen.sessionId, startedAt: started.get(seen.sessionId) ?? null,
+    quote: `needed ${[...seen.paths].slice(0, 3).join(', ')}${seen.how.size ? ` (${[...seen.how].join(', ')})` : ''}` }));
+}
+
+// ---------- the screen ----------
+
+const sampleOf = summary => {
+  const analysed = summary?.analysed ?? 0;
+  if (summary?.shown === 'score') return { early: false, text: plural(analysed, 'session'), why: null };
+  const need = /\((\d+) sessions and (\d+) needs are necessary\)/.exec(summary?.headline ?? '');
+  return { early: true, text: `early, ${plural(analysed, 'session')}`,
+    why: need ? `The score comes from ${plural(analysed, 'session')}. It gets steady from ${need[1]} sessions, so it can still move a lot.`
+      : `The score comes from ${plural(analysed, 'session')}, so it can still move a lot.` };
+};
+
+export async function buildScreen({ root, home, outDir }) {
+  const summary = readJson(path.join(outDir, 'summary.json'), null);
+  const report = readJson(path.join(outDir, 'report.json'), null);
+  const state = readState(outDir);
+  const files = ruleFiles(root, home);
+  const answers = savedRuleChecks(outDir);
+  const recent = projectSessions(root, home, 10).map(item => ({ id: item.id, ...readSession(item.file) }));
+  const stale = await stalePointers({ root, outDir, sessions: recent });
+
+  const failing = [], working = [];
+  for (const item of ruleItems(answers, root)) {
+    item.text = ruleLine(files, item.file, item.line) ?? item.rule;
+    const evidence = (list) => list.slice(0, 4).map(seen => ({ sessionId: seen.sessionId, startedAt: seen.startedAt, times: seen.times,
+      quotes: seen.evidence.map(e => e.quote).filter(Boolean).slice(0, 3), why: seen.why }));
+    // What counts is how the rule does now: when the two newest sessions that show it obeyed it, it works, also with
+    // an older break.
+    const judged = [...item.broken.map(seen => ({ ...seen, verdict: 'broken' })), ...item.obeyed.map(seen => ({ ...seen, verdict: 'obeyed' }))]
+      .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+    const worksNow = judged.length >= 2 && judged[0].verdict === 'obeyed' && judged[1].verdict === 'obeyed';
+    if (item.broken.length && !worksNow) {
+      const fix = ruleFix(root, item, files);
+      const times = item.broken.reduce((sum, seen) => sum + (seen.times || 1), 0);
+      failing.push({ id: `rule:${item.key}`, kind: 'rule', weight: 100 + item.broken.length * 10 + times,
+        title: `Agents broke the rule "${item.text}"`,
+        sentence: `The rule is in ${item.file} (line ${item.line}${item.also.length ? `, also line ${item.also.join(', ')}` : ''}) and was loaded, but agents broke it in ${plural(item.broken.length, 'session')}${times > item.broken.length ? ` (${times} times)` : ''}.`,
+        evidence: evidence(item.broken), fix: { how: 'diff', ...fix, prompt: rulePrompt(root, item, fix) } });
+    } else if (worksNow) {
+      const older = item.broken[0];
+      working.push({ id: `rule:${item.key}`, kind: 'rule', title: item.text,
+        sentence: older ? `Obeyed in the ${plural(item.obeyed.filter(seen => seen.startedAt > older.startedAt).length, 'session')} since it was last broken (${day(older.startedAt)}, session ${older.sessionId.slice(0, 8)}). Keep as is.`
+          : `Obeyed in ${plural(item.obeyed.length, 'session')}, never broken. Keep as is.`,
+        where: `${item.file}, line ${item.line}`, evidence: evidence(item.obeyed) });
+    }
+  }
+  for (const item of stale) {
+    const question = item.questions[0];
+    const removed = item.removed.find(r => r.file?.endsWith('index.md')) ?? item.removed[0];
+    const evidence = [
+      { kind: 'git', text: `Moved from ${item.from} to ${item.to} on ${item.moved.at} (commit ${item.moved.commit}).` },
+      ...(item.mark ? [{ kind: 'quote', text: `${item.mark.file}, line ${item.mark.line}: "${item.mark.text.replace(/^[-*]\s+/, '')}"` }] : []),
+      ...(removed ? [{ kind: 'git', text: `The link "${removed.text.replace(/^[-*]\s+/, '')}" was taken out of ${removed.file} in commit ${removed.commit}.` }] : []),
+      ...item.questions.map(q => ({ kind: 'question', text: `The question "${q.question}" was last answered on ${q.answeredAt}, on the saved map "${q.version}", which still had the link "${q.link?.text ?? item.from}" in ${q.link?.file ?? 'a file'}.` })),
+      ...item.files.map(file => ({ kind: 'file', text: `${file} still names the old path ${item.from}.` })),
+      ...item.sessions.map(s => ({ kind: 'session', sessionId: s.id, startedAt: s.startedAt, text: 'This session opened the old file.' })),
+    ];
+    failing.push({ id: item.id, kind: 'stale', weight: 90,
+      title: question ? `The question "${question.question}" was answered through an old link` : `Pointers still lead to ${item.from}, which moved`,
+      sentence: `${item.to} ${item.mark ? 'is marked as old' : 'moved'}${item.mark ? '' : ` from ${item.from}`}, so ${question ? 'the last answer of this question does not test the context you have now' : 'what points to it leads agents to an old place'}.`,
+      evidence,
+      fix: question
+        ? { how: 'rerun', questionId: question.questionId,
+            text: 'Save the current files as a new map, so the question runs again on what is true now. Then run it from Questions, or change its expected answer if the source moved.',
+            prompt: `In ${root}, the benchmark question "${question.question}" (expected "${question.expected}") was last answered on a map that still linked ${item.from}. That file moved to ${item.to} and is marked old. Find the file that now holds the answer, and update the question's expected answer if needed.` }
+        : { how: 'prompt', text: `Change these files so they point to the file that is the source now: ${item.files.join(', ')}.`,
+            prompt: `In ${root}, ${item.files.join(', ')} still point to ${item.from}, which moved to ${item.to}${item.mark ? ' and is marked old' : ''}. Point them to the file that is the source now.` } });
+  }
+  for (const fix of report?.fixes?.list ?? []) {
+    failing.push({ id: `report:${fix.kind}:${(fix.files ?? []).join(',') || fix.target}`, kind: 'report', reportId: fix.id, weight: Math.min(80, 20 + (fix.needs ?? 0) * 5),
+      title: fixTitle(fix), sentence: fix.text.length > 260 ? `${fix.text.slice(0, 257)}…` : fix.text,
+      evidence: sessionsNeeding(report, fix.files ?? []).slice(0, 4).map(s => ({ sessionId: s.sessionId, startedAt: s.startedAt, quotes: [s.quote] })),
+      fix: { how: 'agent', files: fix.files ?? [], target: fix.target ?? null, text: 'An agent prepares the change in a copy of the project. You see the diff, then write the files.', prompt: fix.text } });
+  }
+
+  // Applied fixes leave Failing and are watched. Items marked "not a problem" leave too.
+  const applied = new Map(state.applied.map(item => [item.id, item]));
+  const shownFailing = failing.filter(item => !state.dismissed[item.id] && !applied.has(item.id)).sort((a, b) => b.weight - a.weight);
+  const ids = new Set(failing.map(item => item.id));
+  const watching = state.applied.map(item => watchStatus(item, { answers, failingIds: ids, stale, outDir, summary, report }));
+
+  const checkedAt = [summary?.at, ...answers.map(a => a.at)].filter(Boolean).sort().at(-1) ?? null;
+  const screen = {
+    name: path.basename(root), root, key: path.basename(outDir),
+    header: {
+      score: Number.isFinite(summary?.score) ? summary.score : null, label: summary?.label ?? null,
+      sample: sampleOf(summary), tokens: usedTokens(outDir), checkedAt,
+      sessions: { checked: answers.filter(a => a.ok).length, waiting: answers.filter(a => a.waiting).length },
+    },
+    failing: shownFailing, working: working.sort((a, b) => b.evidence.length - a.evidence.length), watching,
+    dismissed: failing.filter(item => state.dismissed[item.id]).map(item => ({ id: item.id, title: item.title, at: state.dismissed[item.id] })),
+  };
+  writeFileSync(path.join(outDir, 'screen-summary.json'), JSON.stringify({ at: new Date().toISOString(), score: screen.header.score,
+    label: screen.header.label, toFix: shownFailing.length, sample: screen.header.sample.text, early: screen.header.sample.early }) + '\n');
+  return screen;
+}
+
+// Held or came back, from the checks that ran after the fix.
+// The answer of a question on one saved map, or null.
+function questionRun(outDir, versionId, questionId) {
+  const file = path.join(outDir, 'map-versions', 'versions.sqlite');
+  if (!versionId || !questionId || !existsSync(file)) return null;
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const row = db.prepare('SELECT data FROM results WHERE versionId = ? AND questionId = ?').get(versionId, questionId);
+    return row ? JSON.parse(row.data) : null;
+  } catch { return null; } finally { db.close(); }
+}
+
+function watchStatus(item, { answers, failingIds, stale, outDir, summary, report }) {
+  const base = { id: item.id, kind: item.kind, title: item.title, appliedAt: item.at, files: item.files ?? [] };
+  if (item.kind === 'rule') {
+    const after = answers.filter(a => a.ok && a.startedAt && a.startedAt > item.at).sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
+    const back = after.find(a => a.rules.some(rule => rule.verdict === 'broken' && item.watch.includes(`${rule.file}:${rule.line}`)));
+    if (back) return { ...base, status: 'came-back', text: `Came back in session ${back.sessionId.slice(0, 8)} (${day(back.startedAt)}).`, sessionId: back.sessionId };
+    return after.length ? { ...base, status: 'held', text: `Held in ${plural(after.length, 'session')} since ${day(item.at)}.` }
+      : { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. No session checked since then yet.` };
+  }
+  if (item.kind === 'stale') {
+    if (stale.some(found => found.id === item.id && found.questions.length)) return { ...base, status: 'came-back', text: 'The question was answered again through the old link.' };
+    const ran = questionRun(outDir, item.versionId, item.questionId);
+    if (!ran) return { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. Run the question from Questions to check it.` };
+    return { ...base, status: 'held', text: `Held: the question ran on the current files${ran.status ? ` (${ran.status})` : ''}, with no old link.` };
+  }
+  // A fix from the report: does a newer report find the same problem again?
+  if (!summary?.at || summary.at < item.at) return { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. The next check will say if it held.` };
+  if (failingIds.has(item.id)) return { ...base, status: 'came-back', text: `Came back in the check of ${day(summary.at)}.` };
+  const later = (report?.sessions?.list ?? []).filter(s => s.startedAt && s.startedAt > item.at).length;
+  return { ...base, status: 'held', text: later ? `Held in ${plural(later, 'session')} since ${day(item.at)}.` : `Held in the check of ${day(summary.at)}.` };
+}
+
+// ---------- the actions ----------
+
+function applyEdits(root, fix) {
+  const file = path.join(root, fix.file);
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const lines = text.split('\n');
+  for (const edit of fix.edits) {
+    if (edit.kind === 'replace') {
+      if (lines[edit.line - 1] !== edit.old) throw new Error(`${fix.file} changed: line ${edit.line} is no longer the rule. Check again first.`);
+      lines[edit.line - 1] = edit.new;
+    } else {
+      if (lines.at(-1) === '') lines.pop();
+      lines.push(...edit.lines, '');
+    }
+  }
+  writeFileSync(file, lines.join('\n'));
+}
+
+async function apply({ root, home, outDir, toolRoot, id, files }) {
+  const screen = await buildScreen({ root, home, outDir });
+  const item = screen.failing.find(entry => entry.id === id);
+  if (!item) throw new Error('This problem is not in the list any more. Reload the page.');
+  const record = { id, kind: item.kind, title: item.title, at: new Date().toISOString() };
+  if (item.kind === 'rule') {
+    applyEdits(root, item.fix);
+    Object.assign(record, { files: [item.fix.file], watch: item.fix.watch, diff: item.fix.diff });
+  } else if (item.kind === 'stale') {
+    const { createVersion } = await import('./ui/map-versions.mjs');
+    const result = createVersion({ dir: outDir, root, name: `Current files ${new Date().toISOString().slice(0, 16).replace('T', ' ')}` });
+    Object.assign(record, { versionId: result.createdVersionId, questionId: item.fix.questionId });
+  } else {
+    const { applyFix, readyFix } = await import('./fix-worktree.mjs');
+    if (!readyFix(outDir)) throw new Error('Prepare the change first.');
+    const result = applyFix({ root, outDir, files });
+    if (result.conflicts.length) throw new Error(`These files changed after the change was prepared: ${result.conflicts.join(', ')}`);
+    Object.assign(record, { files });
+  }
+  const state = readState(outDir);
+  state.applied = [...state.applied.filter(entry => entry.id !== id), record];
+  writeState(outDir, state);
+  return { applied: record };
+}
+
+// Run the report and the rule check on the new sessions. calls: false uses only what is saved.
+async function check({ root, home, outDir, toolRoot, calls, sessions }) {
+  const args = [path.join(toolRoot, 'bin', 'context-health.mjs'), root, '--no-open', calls ? '--yes' : '--no-calls'];
+  const code = await new Promise(resolve => {
+    const child = spawn(process.execPath, args, { stdio: ['ignore', 'ignore', 'inherit'] });
+    child.on('exit', resolve);
+    child.on('error', () => resolve(1));
+  });
+  const rules = await ruleCheck({ root, home, outDir, limit: sessions, calls, log: line => console.error(line) });
+  return { report: code === 0 ? 'ok' : 'failed', rules: { sessions: rules.answers.length, checked: rules.answers.filter(a => a.ok).length }, tokens: usedTokens(outDir) };
+}
+
+export async function screenCommand(command, argv, { toolRoot, home }) {
+  let values, positionals;
+  try {
+    ({ values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
+      yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: '10' }, id: { type: 'string' },
+      file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false } } }));
+    const root = realpathSync(path.resolve(positionals[0] ?? '.'));
+    const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));
+    const sessions = Math.max(1, Number(values.sessions) || 10);
+    if (command === 'screen') print(await buildScreen({ root, home, outDir }));
+    else if (command === 'rules') {
+      const result = await ruleCheck({ root, home, outDir, limit: sessions, calls: values.yes, log: line => console.error(line) });
+      print({ sessions: result.answers.length, checked: result.answers.filter(a => a.ok).length, tokens: usedTokens(outDir) });
+    } else if (command === 'check') print(await check({ root, home, outDir, toolRoot, calls: values.yes, sessions }));
+    else if (command === 'apply') {
+      if (!values.id) throw new Error('Give --id.');
+      print(await apply({ root, home, outDir, toolRoot, id: values.id, files: values.file ?? [] }));
+    } else if (command === 'dismiss') {
+      if (!values.id) throw new Error('Give --id.');
+      const state = readState(outDir);
+      if (values.undo) delete state.dismissed[values.id]; else state.dismissed[values.id] = new Date().toISOString();
+      writeState(outDir, state);
+      print({ ok: true });
+    }
+    return 0;
+  } catch (error) {
+    print({ error: error.message });
+    return 1;
+  }
+}

@@ -187,9 +187,11 @@ async function startAuto(cwd: string, waitMs: number): Promise<void> {
   if (!data || !command) return;
   const all = autoAll(data);
   let root = resolve(cwd);
-  // The nearest folder that has a choice counts: a folder that is off is not passed for a folder above it.
-  while (typeof all[healthKey(root)]?.on !== "boolean") { const up = dirname(root); if (up === root) return; root = up; }
-  if (all[healthKey(root)]!.on !== true) return;
+  // The nearest folder that has a choice or a report counts: a folder that is off is not passed for a folder above it.
+  // The check is on by default: a project with a report and no choice is checked.
+  const known = (dir: string) => typeof all[healthKey(dir)]?.on === "boolean" || existsSync(join(data, healthKey(dir), "settings.json"));
+  while (!known(root)) { const up = dirname(root); if (up === root) return; root = up; }
+  if (all[healthKey(root)]?.on === false) return;
   if (!(await psAnswers())) return;
   const key = healthKey(root), mark = healthMark(data, key);
   // The file of the run is there before the command starts (an empty file is a run that starts this instant), and the
@@ -198,10 +200,11 @@ async function startAuto(cwd: string, waitMs: number): Promise<void> {
   let child: ReturnType<typeof spawn> | undefined, named = false;
   try {
     await startOnce(mark, () => {
-      if (autoOf(key).on !== true) return false;
+      if (autoOf(key).on === false) return false;
       if (liveRun(mark, root, PS_MS)) return false;
       writeFileSync(mark, "");
-      child = spawn(process.execPath, [command, root, "--yes", "--no-open"], { detached: true, stdio: "ignore", env: { ...process.env, GCONTEXT_BACKGROUND: "1" } });
+      // check: the report and the rule check of the new sessions (health/src/screen.mjs).
+      child = spawn(process.execPath, [command, "check", root, "--yes"], { detached: true, stdio: "ignore", env: { ...process.env, GCONTEXT_BACKGROUND: "1" } });
       const made = child;
       made.on("error", () => { try { unlinkSync(mark); } catch { /* gone */ } });
       made.unref();

@@ -18,7 +18,7 @@ import { cn } from "./lib/utils.ts";
 export type InstanceMode = "sessions" | "handbook" | "history" | "rules" | "gcontext" | "connection";
 const MODES: InstanceMode[] = ["sessions", "handbook", "history", "rules", "gcontext", "connection"];
 export type Route =
-  | { screen: "instances" }
+  | { screen: "instances"; classic?: boolean }
   | { screen: "new" }
   | { screen: "home"; name: string; tab?: "rules" | "dashboard" }
   | { screen: "project"; key: string; view?: "map" | "history" | "session"; id?: string; transcript?: boolean; invalidLocator?: boolean; readId?: string; message?: number; version?: string; file?: string; files?: boolean; mapSession?: string; fullReport?: boolean }
@@ -52,6 +52,12 @@ export function parseRoute(hash: string): Route {
     return { screen: "capture", instance, dir, piece: params.get("piece"), step };
   }
   if (path === "/new") return { screen: "new" };
+  // The older list of handbooks, under Details of a handbook project.
+  if (path === "/handbooks") return { screen: "instances", classic: true };
+  // The short link of the status line hint: #/p/<key>, the project screen.
+  const short = /^\/p\/([^/]+)$/.exec(path);
+  const shortKey = short ? decoded(short[1]!) : null;
+  if (shortKey) return { screen: "project", key: shortKey };
   const recent = /^\/captures\/([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(path);
   if (recent) return { screen: "instance", instance: recent[1]! };
   const home = /^\/home\/([A-Za-z0-9][A-Za-z0-9._-]*)(?:\/(rules|dashboard))?$/.exec(path);
@@ -89,7 +95,7 @@ function decoded(part: string): string | null {
 }
 
 export function routeHash(route: Route): string {
-  if (route.screen === "instances") return "#/instances";
+  if (route.screen === "instances") return route.classic ? "#/handbooks" : "#/instances";
   if (route.screen === "new") return "#/new";
   if (route.screen === "home") return `#/home/${route.name}${route.tab ? `/${route.tab}` : ""}`;
   if (route.screen === "project") {

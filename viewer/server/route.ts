@@ -116,6 +116,10 @@ for (const action of ["health-root", "health-estimate"]) { actions.add(action); 
 // health-check counts the files of a project again with the context-health command, with no model call and no save,
 // in a folder of the temp folder (health.ts). In process: it waits for the command, one check of a project at a time.
 actions.add("health-check"); IN_PROCESS.add("health-check");
+// The project screen (screen.ts): reads and short writes, in process. The long jobs (screen-check, screen-prepare) start
+// a child process and answer at once.
+const SCREEN = ["screen", "screen-projects", "screen-check", "screen-job", "screen-prepare", "screen-draft", "screen-apply", "screen-dismiss", "screen-auto", "screen-file"];
+for (const action of SCREEN) { actions.add(action); IN_PROCESS.add(action); }
 const HEALTH_RUN = new Set(["health-run", "health-job", "health-stop"]);
 for (const action of ["health-estimate", "session-read", ...HEALTH_RUN]) actions.add(action);
 for (const action of benchActions) actions.add(action);
@@ -130,7 +134,7 @@ function acceptsInspectHost(header: string | undefined) {
   });
 }
 actions.add("dashboard-open");
-const HEALTH = new Set(["dashboard-open", "health", "health-projects", "health-auto", "health-map", "health-history", "session-view", "health-root", "health-estimate", "health-check", "session-read", ...HEALTH_RUN]);
+const HEALTH = new Set([...SCREEN, "dashboard-open", "health", "health-projects", "health-auto", "health-map", "health-history", "session-view", "health-root", "health-estimate", "health-check", "session-read", ...HEALTH_RUN]);
 const otherRun = liveRun;
 // The end of a run: its whole process group, so the model calls that it started end too. Else the process alone.
 function endGroup(pid: number | undefined) {

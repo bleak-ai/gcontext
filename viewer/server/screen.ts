@@ -1,0 +1,146 @@
+// The project screen of the viewer (src/simple.tsx): one JSON object from `context-health screen <folder>`
+// (health/src/screen.mjs), and its actions. The long actions (check new sessions, prepare a change with an agent) run as
+// child processes that this server keeps by project, so the page can ask how they stand.
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join } from "node:path";
+import { z } from "zod";
+import { autoOf, healthCommand, setAuto } from "../../src/local/health-tool.js";
+import { projects } from "../../src/local/registry.js";
+import { dataRoot, json, projectKey, rootOf, HealthRequest } from "./health.js";
+
+const tilde = (path: string) => path.startsWith(homedir() + "/") ? "~" + path.slice(homedir().length) : path;
+
+function run(args: string[], timeout = 120000): Promise<unknown> {
+  const tool = healthCommand();
+  if (!tool) return Promise.reject(new Error("The health tool is not on this machine."));
+  return new Promise((done, fail) => execFile(process.execPath, [tool, ...args], { maxBuffer: 64 * 1024 * 1024, timeout }, (error, stdout) => {
+    const line = stdout.trim().split("\n").at(-1) ?? "";
+    let value: { error?: string } | undefined;
+    try { value = JSON.parse(line); } catch { value = undefined; }
+    if (value?.error) return fail(new Error(value.error));
+    if (error || !value) return fail(new Error("The health tool did not answer."));
+    done(value);
+  }));
+}
+
+// ---------- the long jobs ----------
+
+type Job = { kind: "check" | "prepare"; id?: string; state: "running" | "done" | "failed"; at: string; error?: string; child?: ChildProcess };
+const jobs = new Map<string, Job>();
+function startJob(key: string, kind: Job["kind"], args: string[], id?: string): Job {
+  const running = jobs.get(key);
+  if (running?.state === "running") return running;
+  const tool = healthCommand();
+  if (!tool) throw new Error("The health tool is not on this machine.");
+  const job: Job = { kind, id, state: "running", at: new Date().toISOString() };
+  let errorText = "";
+  const child = spawn(process.execPath, [tool, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+  child.stderr?.on("data", (part) => { errorText = (errorText + part).slice(-2000); });
+  child.on("exit", (code) => {
+    job.state = code === 0 ? "done" : "failed";
+    if (code !== 0) job.error = errorText.trim().split("\n").filter(Boolean).at(-1) ?? "The job stopped.";
+    job.child = undefined;
+  });
+  child.on("error", (error) => { job.state = "failed"; job.error = error.message; });
+  job.child = child;
+  jobs.set(key, job);
+  return job;
+}
+const jobView = (job?: Job) => job ? { kind: job.kind, id: job.id ?? null, state: job.state, at: job.at, error: job.error ?? null } : null;
+
+// ---------- the actions ----------
+
+const Target = HealthRequest;
+const ItemRequest = HealthRequest.extend({ id: z.string().min(1).max(600) });
+
+function target(body: unknown) {
+  const request = Target.parse(body);
+  const { root, handbook } = rootOf(request);
+  return { root, handbook, key: projectKey(root) };
+}
+
+// The project screen. edition: "handbook" when the project has a handbook of gcontext.
+export async function screenView(body: unknown) {
+  const { root, handbook, key } = target(body);
+  const screen = await run(["screen", root]) as Record<string, unknown>;
+  const auto = autoOf(key);
+  return { ...screen, edition: handbook ? "handbook" : "basic", handbook, auto: auto.on !== false, path: tilde(root), job: jobView(jobs.get(key)) };
+}
+
+// The projects screen: one row per project that has a report, with the numbers of its last screen.
+export function screenProjects() {
+  const data = dataRoot();
+  if (!data || !existsSync(data)) return { projects: [] };
+  const handbooks = new Map(projects().map((item) => [item.project, item.name]));
+  const rows = readdirSync(data, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).flatMap((entry) => {
+    const root = json<{ root?: string }>(join(data, entry.name, "settings.json"))?.root;
+    if (!root || projectKey(root) !== entry.name || !existsSync(root)) return [];
+    const summary = json<{ at?: string; score?: number | null; label?: string | null; fixes?: number; analysed?: number; shown?: string }>(join(data, entry.name, "summary.json"));
+    const screen = json<{ at?: string; score?: number | null; label?: string | null; toFix?: number; sample?: string }>(join(data, entry.name, "screen-summary.json"));
+    const analysed = summary?.analysed ?? 0;
+    return [{ key: entry.name, name: basename(root), path: tilde(root), handbook: handbooks.get(root) ?? null,
+      score: screen?.score ?? summary?.score ?? null, label: screen?.label ?? summary?.label ?? null,
+      toFix: screen?.toFix ?? summary?.fixes ?? 0,
+      sample: screen?.sample ?? (summary?.shown === "score" ? `${analysed} sessions` : `early, ${analysed} session${analysed === 1 ? "" : "s"}`),
+      at: summary?.at ?? null }];
+  }).sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+  return { projects: rows };
+}
+
+// Check new sessions: the report and the rule check, with model calls (the person clicked the button).
+export function screenCheck(body: unknown) {
+  const { root, key } = target(body);
+  return jobView(startJob(key, "check", ["check", root, "--yes"]));
+}
+
+export function screenJob(body: unknown) {
+  const { key } = target(body);
+  return jobView(jobs.get(key));
+}
+
+// A problem from the report needs an agent to prepare the change in a copy of the project. The diff is then in fix.json.
+export function screenPrepare(body: unknown) {
+  const request = ItemRequest.extend({ reportId: z.string().regex(/^[a-z0-9-]{1,40}$/i) }).parse(body);
+  const { root, key } = target(request);
+  return jobView(startJob(key, "prepare", ["fix", root, "--headless", "--finding", request.reportId, "--no-open"], request.id));
+}
+
+// The prepared change: its files and their patches.
+export function screenDraft(body: unknown) {
+  const { key } = target(body);
+  const data = dataRoot();
+  const fix = data ? json<{ status?: string; files?: Array<{ path: string; patch: string; status: string }>; findings?: Array<{ id: string }> }>(join(data, key, "fix.json")) : undefined;
+  if (!fix || fix.status !== "ready") return { ready: false, files: [] };
+  return { ready: true, files: (fix.files ?? []).map(({ path, patch, status }) => ({ path, patch, status })), findings: (fix.findings ?? []).map((item) => item.id) };
+}
+
+export async function screenApply(body: unknown) {
+  const request = ItemRequest.extend({ files: z.array(z.string().max(1000)).max(200).optional() }).parse(body);
+  const { root } = target(request);
+  return run(["apply", root, "--id", request.id, ...(request.files ?? []).flatMap((file) => ["--file", file])]);
+}
+
+export async function screenDismiss(body: unknown) {
+  const request = ItemRequest.extend({ undo: z.boolean().optional() }).parse(body);
+  const { root } = target(request);
+  return run(["dismiss", root, "--id", request.id, ...(request.undo ? ["--undo"] : [])]);
+}
+
+// The check after each session, on or off for one project. It is on unless the person turned it off.
+export async function screenAuto(body: unknown) {
+  const request = HealthRequest.extend({ on: z.boolean() }).parse(body);
+  const { key } = target(request);
+  await setAuto(key, { on: request.on });
+  return { on: request.on };
+}
+
+// The text of a file of the project, for the diff of a fix (only a markdown file inside the project).
+export function screenFile(body: unknown) {
+  const request = HealthRequest.extend({ file: z.string().max(1000) }).parse(body);
+  const { root } = target(request);
+  if (!/\.mdx?$/.test(request.file) || request.file.includes("..")) throw new Error("Only a markdown file of the project.");
+  const file = join(root, request.file);
+  return { text: existsSync(file) ? readFileSync(file, "utf8") : "" };
+}

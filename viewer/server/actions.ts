@@ -37,6 +37,7 @@ import type { AcceptPreview, ClientsView, ConnectionCheck, ConnectionView, Creat
 import { explain, proposeRule, reviewPrompt } from "../../src/gateway/review/requests.js";
 import { saveRule, retryRule, compare as reviewCompare } from "../../src/gateway/review/lifecycle.js";
 import { gcontextTexts, handbookTexts } from "./texts.js";
+import { screenApply, screenAuto, screenCheck, screenDismiss, screenDraft, screenFile, screenJob, screenPrepare, screenProjects, screenView } from "./screen.js";
 import { rulesExamples, rulesView, saveRules } from "./rules.js";
 import { agentSwitches, clientsView, connectionCheck, connectionView } from "./connection.js";
 import { createHandbook } from "./create.js";
@@ -361,6 +362,16 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
   }
   if (action === "home-undo") return homeUndo(body);
   // The Dashboard of a project (health.ts). Reads of the report that context-health saved.
+  if (action === "screen") return screenView(body);
+  if (action === "screen-projects") return screenProjects();
+  if (action === "screen-check") return screenCheck(body);
+  if (action === "screen-job") return screenJob(body);
+  if (action === "screen-prepare") return screenPrepare(body);
+  if (action === "screen-draft") return screenDraft(body);
+  if (action === "screen-apply") return screenApply(body);
+  if (action === "screen-dismiss") return screenDismiss(body);
+  if (action === "screen-auto") return screenAuto(body);
+  if (action === "screen-file") return screenFile(body);
   if (action === "health") return healthView(body);
   if (action === "health-projects") return healthProjects();
   if (action === "health-auto") return healthAuto(body);

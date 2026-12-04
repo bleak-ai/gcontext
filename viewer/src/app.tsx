@@ -21,6 +21,7 @@ import { HomeScreen } from "./home.tsx";
 import { InspectionWorkspace } from "./inspection-workspace.tsx";
 import { usePlaceKeeper } from "./keep-place.ts";
 import { shortName } from "./page-kit.tsx";
+import { ProjectView, ProjectsScreen } from "./simple.tsx";
 
 // The title of the browser tab: the project and the page. A page that knows a better name sets it after its data
 // loads (the Dashboard sets the name of the folder of its project). The key of a project is the name of its folder and
@@ -45,7 +46,8 @@ export function App() {
       {route.screen === "home" ? route.tab === "dashboard"
         ? <HandbookDashboard key={route.name} name={route.name} />
         : <HomeScreen key={route.name} name={route.name} tab={route.tab} />
-        : route.screen === "project" ? <ProjectScreen key={route.key} route={route} project={route.key} />
+        : route.screen === "project" ? (route.view ? <ProjectScreen key={route.key} route={route} project={route.key} /> : <ProjectView key={route.key} project={route.key} />)
+        : route.screen === "instances" && !route.classic ? <ProjectsScreen />
         : <InspectionWorkspace route={route} />}
       <WaitNotice />
     </TooltipProvider>
