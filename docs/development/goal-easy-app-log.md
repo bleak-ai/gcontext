@@ -34,7 +34,13 @@ The goal is in [goal-easy-app.md](goal-easy-app.md). This file says what is done
 - The rule checks used 495,843 tokens over five runs (the check changed between runs). Model calls stopped there.
 - Apply fix and Fixed, watching were tested on a copy of Faithmap in the scratch folder, with a separate data folder, so the real files did not change. Held and came back were tested with two made-up later sessions in that copy.
 
-## Still open
+## Checks of the final state
+
+- Apply fix of case 2 ran on the real Faithmap data (2026-12-04): it saved a new map, case 2 left Failing, and Fixed, watching showed it as waiting for a run of the question. No project file changed. The benchmark store and the screen state were then put back from a copy, so case 2 is under Failing again for the owner to apply.
+- Both screens were rendered on the server with the real Faithmap data: the project screen has no tabs; the basic edition has Failing, Working, Fixed watching, Questions and Details; the handbook edition adds Your handbook. Cases 1 to 3 are in their sections.
+- A fresh viewer started from the final commit on port 4599 and served the pages and the screen data.
+
+## Still open (not part of "Done when")
 
 - The npm package does not carry health/ and show-context/ yet.
 - Dreaming.
