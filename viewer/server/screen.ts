@@ -131,6 +131,14 @@ export async function screenQuestionAdd(body: unknown) {
     ...(request.session ? [`--session=${request.session}`, `--goal=${request.goal ?? ""}`] : [])]);
 }
 
+// Delete a question and its results. Not while the questions run: the run would write a result for it.
+export async function screenQuestionRemove(body: unknown) {
+  const request = ItemRequest.parse(body);
+  const { root, key } = target(request);
+  if (jobs.get(key)?.kind === "questions" && jobs.get(key)?.state === "running") throw new Error("The questions are running. Delete it when the run is over.");
+  return run(["question-remove", root, `--id=${request.id}`]);
+}
+
 export function screenJob(body: unknown) {
   const { key } = target(body);
   return jobView(jobs.get(key));

@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resultsOf, verdictOf } from './bench.mjs';
 import { addTokens } from './rule-check.mjs';
-import { addQuestion, createVersion, mapWorkingState, projectContents, readSnapshot } from './ui/map-versions.mjs';
+import { addQuestion, createVersion, mapWorkingState, projectContents, readSnapshot, removeQuestion } from './ui/map-versions.mjs';
 
 const SESSION = 'session:';
 const byTime = (a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0);
@@ -234,6 +234,12 @@ export function uniqueName(versions) {
   let name = base;
   for (let n = 2; names.has(name); n++) name = `${base} (${n})`;
   return name;
+}
+
+// Delete a question and its results on every saved map. The measure then counts one question less, before and now.
+export function removeScreenQuestion({ outDir, id }) {
+  removeQuestion({ dir: outDir, questionId: id });
+  return { ok: true };
 }
 
 // Run the questions that have no result: on the current files (saved as a new map when they changed) and on the map

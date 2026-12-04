@@ -65,6 +65,17 @@ export function QuestionsView({ project, questions, files, running, failed, chos
     try { await workspace("screen-question-add", { project, ...body }); return true; }
     catch (failure) { setProblem(errorText(failure)); return false; }
   };
+  const remove = async (id: string) => {
+    setProblem(null);
+    const at = rows.findIndex((item) => item.id === id);
+    try {
+      await workspace("screen-question-remove", { project, id });
+      // The question after it opens, or the one before when it was the last.
+      const next = rows.filter((item) => item.id !== id)[Math.max(0, Math.min(at, rows.length - 2))];
+      onChoose(next?.id ?? null);
+      await onChanged("Question deleted, with its results.");
+    } catch (failure) { setProblem(errorText(failure)); }
+  };
   const fromSession = (item: Suggestion, question = item.question) => ({ question, expectedFile: item.expectedFile, session: `${item.sessionId}:${item.intentId}`, goal: item.goal ?? "" });
   const addAll = async () => {
     let added = 0;
@@ -106,14 +117,16 @@ export function QuestionsView({ project, questions, files, running, failed, chos
           <span className="p-row-text"><span className="p-row-kind p-suggested">Suggested from a session</span><b>{item.suggestion!.question}</b></span>
         </>} />}
       detail={current === NEW || !row ? <AddQuestion files={files} onAdd={async (body) => { if (await add(body)) { await onChanged("Question added. Run it to measure."); return true; } return false; }} />
-        : row.question ? <QuestionDetail q={row.question} before={!!questions.before} openSession={openSession} />
+        : row.question ? <QuestionDetail key={row.id} q={row.question} before={!!questions.before} running={running} openSession={openSession} onDelete={() => remove(row.id)} />
         : <SuggestionDetail key={row.id} item={row.suggestion!} openSession={openSession}
             onAdd={async (text) => { if (await add(fromSession(row.suggestion!, text))) await onChanged("Question added. Run it to measure."); }} />} />
     {!rows.length && <Empty title="No question yet.">A question is something an agent must be able to answer from your context files. Your sessions suggest some after the first check.</Empty>}
   </div>;
 }
 
-function QuestionDetail({ q, before, openSession }: { q: Question; before: boolean; openSession: (id: string) => void }) {
+function QuestionDetail({ q, before, running, openSession, onDelete }: { q: Question; before: boolean; running: boolean; openSession: (id: string) => void; onDelete: () => Promise<void> }) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
   return <article className="p-detail" data-question={q.id}>
     <header className="p-detail-head"><div>
       <span className="p-row-kind">{q.origin === "session" ? "From a session" : q.origin === "generated" ? "Written by a model" : "Written by you"}</span>
@@ -131,6 +144,15 @@ function QuestionDetail({ q, before, openSession }: { q: Question; before: boole
     {q.from && <section className="p-block"><h3>Where it comes from</h3>
       <p>{q.from.goal ?? "A past session."} <button type="button" className="p-session" onClick={() => openSession(q.from!.sessionId)}>Session {q.from.sessionId.slice(0, 8)}</button></p>
     </section>}
+    <footer className="p-actions">
+      {!confirm ? <button type="button" className="s-button s-button-quiet" disabled={running} onClick={() => setConfirm(true)} data-delete-question>Delete question</button>
+        : <>
+          <span className="p-confirm-text">Delete this question and its results on every map? The measure then counts one question less.</span>
+          <button type="button" className="s-button s-button-danger" disabled={busy} onClick={async () => { setBusy(true); await onDelete(); setBusy(false); }} data-confirm-delete>Delete</button>
+          <button type="button" className="s-button s-button-quiet" onClick={() => setConfirm(false)}>Cancel</button>
+        </>}
+      {running && <span className="s-muted s-small">You can delete it when the questions finish running.</span>}
+    </footer>
   </article>;
 }
 

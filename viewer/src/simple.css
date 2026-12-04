@@ -41,6 +41,8 @@
 .s-button:disabled { opacity: 0.45; cursor: default; }
 .s-button-quiet { background: transparent; color: var(--foreground); border-color: var(--line-strong); }
 .s-button-quiet:hover:not(:disabled) { background: var(--muted); opacity: 1; }
+.s-button-danger { background: var(--bad); border-color: var(--bad); color: var(--background); }
+.p-confirm-text { flex-basis: 100%; font-size: 13px; }
 .s-link { border: 0; background: none; padding: 0; color: var(--route); font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--route) 40%, transparent); text-underline-offset: 2px; }
 .s-switch { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); cursor: pointer; font-size: 12.5px; }
 .s-switch input { accent-color: var(--route); }

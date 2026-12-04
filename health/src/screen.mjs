@@ -15,7 +15,7 @@ import { parseArgs } from 'node:util';
 import { dataRootOf, projectKey, readJson } from './data-folder.mjs';
 import { projectSessions, readSession, ruleCheck, ruleFiles, savedRuleChecks, usedTokens } from './rule-check.mjs';
 import { stalePointers } from './stale-pointers.mjs';
-import { addScreenQuestion, questionsAndMap, runQuestions, uniqueName } from './screen-questions.mjs';
+import { addScreenQuestion, questionsAndMap, removeScreenQuestion, runQuestions, uniqueName } from './screen-questions.mjs';
 
 const print = value => process.stdout.write(JSON.stringify(value) + '\n');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -412,6 +412,9 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
       if (!values.question) throw new Error('Write a question.');
       if (!values.expected && !values['expected-file']) throw new Error('Give the expected answer: a few words or a file.');
       print(addScreenQuestion({ root, outDir, question: values.question, expected: values.expected, expectedFile: values['expected-file'], session: values.session, goal: values.goal }));
+    } else if (command === 'question-remove') {
+      if (!values.id) throw new Error('Give --id.');
+      print(removeScreenQuestion({ outDir, id: values.id }));
     } else if (command === 'questions-run') {
       if (!values.yes) throw new Error('Running the questions makes model calls (Sonnet). Add --yes.');
       const expect = values.expect === undefined ? undefined : Number(values.expect);

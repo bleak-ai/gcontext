@@ -37,7 +37,7 @@ import type { AcceptPreview, ClientsView, ConnectionCheck, ConnectionView, Creat
 import { explain, proposeRule, reviewPrompt } from "../../src/gateway/review/requests.js";
 import { saveRule, retryRule, compare as reviewCompare } from "../../src/gateway/review/lifecycle.js";
 import { gcontextTexts, handbookTexts } from "./texts.js";
-import { screenApply, screenAuto, screenCheck, screenDismiss, screenDraft, screenFile, screenJob, screenPrepare, screenProjects, screenQuestionAdd, screenQuestionsRun, screenView } from "./screen.js";
+import { screenApply, screenAuto, screenCheck, screenDismiss, screenDraft, screenFile, screenJob, screenPrepare, screenProjects, screenQuestionAdd, screenQuestionRemove, screenQuestionsRun, screenView } from "./screen.js";
 import { rulesExamples, rulesView, saveRules } from "./rules.js";
 import { agentSwitches, clientsView, connectionCheck, connectionView } from "./connection.js";
 import { createHandbook } from "./create.js";
@@ -374,6 +374,7 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
   if (action === "screen-file") return screenFile(body);
   if (action === "screen-questions-run") return screenQuestionsRun(body);
   if (action === "screen-question-add") return screenQuestionAdd(body);
+  if (action === "screen-question-remove") return screenQuestionRemove(body);
   if (action === "health") return healthView(body);
   if (action === "health-projects") return healthProjects();
   if (action === "health-auto") return healthAuto(body);

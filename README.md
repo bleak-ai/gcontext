@@ -53,7 +53,7 @@ Under it, one section at a time. Each section is a list on the left and the chos
 - **To fix**: each problem, worst first and numbered. The chosen one shows the route an agent takes to its files from the start files (or that no link reaches them), the evidence from your sessions, and a fix. **Apply fix** shows the change, then writes it, and the next problem opens. **Copy prompt for my agent** lets your agent do it instead. **Not a problem** hides it.
 - **Watching**: each fix you applied, with "held in 3 sessions" or "came back in session X", and what it did to the questions.
 - **Working**: rules your agents obey. Keep them as they are.
-- **Questions**: questions an agent must be able to answer from your context files, with a few words or a file as the answer. Your sessions suggest them: each file an agent had to search for. **Run** answers them with a model on the map from before your fixes and on the current files, so you see "4 of 8 found, against 3 of 8 before your fixes".
+- **Questions**: questions an agent must be able to answer from your context files, with a few words or a file as the answer. Your sessions suggest them: each file an agent had to search for. **Delete question** removes one with its results. **Run** answers them with a model on the map from before your fixes and on the current files, so you see "4 of 8 found, against 3 of 8 before your fixes".
 - **Map**: each context file, by how many links an agent follows from the files loaded at the start, with a numbered pin on the files of each problem, and a switch to the map from before your fixes.
 
 The handbook edition adds the tabs **Handbook** (what your sessions added to it, with undo) and **Rules** to the top bar.
