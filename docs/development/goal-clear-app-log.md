@@ -9,7 +9,7 @@ The goal is in [goal-clear-app.md](goal-clear-app.md). This file says what is do
 3. [x] Actions: add a question (words or a file), run the questions on the map before the fixes and on the current files with one button. health/src/screen.mjs, viewer/server/screen.ts.
 4. [x] The new screen: header, map, failing, watching, questions, working, details. viewer/src/simple.tsx and simple.css, with the frontend-design skill.
 5. [ ] Faithmap: add questions from its sessions, one question run, and check every part of the screen with the real data.
-6. [ ] Docs: workflow.md, next.md, the README if a line became untrue.
+6. [x] Docs: workflow.md, next.md, the README if a line became untrue.
 7. [ ] Final check: typecheck, a fresh viewer, one review and its fixes.
 
 ## Decisions

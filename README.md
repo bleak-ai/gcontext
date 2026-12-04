@@ -48,11 +48,13 @@ context 67 · 5 to fix · early, 4 sessions · view and fix
 
 The score goes from 0 to 100. "early, 4 sessions" means the score comes from few sessions and can still move a lot. Click **view and fix**, or type `/gcontext`, to open the project screen. It reads from top to bottom:
 
-- **The score**, how many sessions it comes from, the tokens the checks used, and a **Check new sessions** button.
-- **Failing**: each problem in one sentence, the evidence from your sessions (open any session to see what the agent read and did), and a fix. **Apply fix** shows the change, then writes it. **Copy prompt for my agent** lets your agent do it instead. **Not a problem** hides it.
+- **The header**: one sentence that says the state, the score and its change, the questions found now and before your fixes, how many items fail, work and are watched, the sessions checked, the tokens the checks used, and the one next step. **Check new sessions** reads the sessions that ended since the last check.
+- **The context map**: each context file, by how many links an agent follows from the files loaded at the start. A numbered pin marks the files of each failing item. A switch shows the map from before your fixes.
+- **Failing**: each problem in one sentence, numbered as on the map. Open it for the evidence from your sessions (open any session to see what the agent read and did) and a fix. **Apply fix** shows the change, then writes it. **Copy prompt for my agent** lets your agent do it instead. **Not a problem** hides it.
+- **Fixed, watching**: each fix you applied, with "held in 3 sessions" or "came back in session X", and what it did to the questions.
+- **Questions**: questions an agent must be able to answer from your context files, with a few words or a file as the answer. Your sessions suggest them: each file an agent had to search for. **Run** answers them with a model on the map from before your fixes and on the current files, so you see "3 of 8 found, against 1 of 8 before your fixes".
 - **Working**: rules your agents obey. Keep them as they are.
-- **Fixed, watching**: each fix you applied, with "held in 3 sessions" or "came back in session X".
-- Folded at the end: **Questions** (questions a good context must answer, to test a change before new sessions arrive) and **Details**.
+- Folded at the end: **Details**.
 
 The handbook edition adds one folded section, **Your handbook**: what your sessions added to it, with undo, and its rules.
 

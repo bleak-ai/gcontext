@@ -46,7 +46,7 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 
 | What | Mark | Now |
 | --- | --- | --- |
-| Score with Good/Mixed/Poor | loop | On the project screen, in the header. |
+| Score with Good/Mixed/Poor | loop | On the project screen, in the header, with its change since the check before. The header also gives the questions now and before your fixes, the failing, working and watching counts, the sessions checked, the last check, the tokens used, and the one next step. |
 | Score hidden as "Early findings", "Awaiting evidence", "Not scored yet", "Estimate" | broken | Fixed: the score is always shown, with "early, N sessions" and one sentence of why. |
 | "How this is scored" with the arithmetic | extra | Under Details (Context map, full report). |
 | "What is wrong" groups: needed but not found, far, broken links, rules missing from files, start files never used | loop | On the project screen: each one is an item of Failing. |
@@ -61,11 +61,11 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 | Settings: session limit, old folders, auto analysis | loop | The check switch is in the header. Session limit and old folders stay in the saved settings, with no button yet. |
 | Settings: model choice, exclude personal instructions or skills | extra | Hidden. |
 | Activity dialog, job list, Inspect requests | extra | Hidden. |
-| Context map tab: explorer, zoom, map key, distance groups, largest files | extra | Under Details. |
+| Context map tab: explorer, zoom, map key, distance groups, largest files | loop (the map), extra (the rest) | The map is on the project screen (goal [clear app](../development/goal-clear-app.md)): each context file in a lane by its distance from the start files, a numbered pin on the files of each failing item, and a switch to the map from before your fixes. The explorer, zoom and largest files stay under Details. |
 | History tab: score chart, moves, sessions by week, reports list | extra | Under Details. |
 | Map versions: save version, update saved files, version select, refactor context, review struggles wizard | extra | Under Details (Context map). |
-| Benchmarks: add question (phrase or file), run, grade by expected file | loop | Questions (folded): add on the screen; run from the Context map under Details. |
-| Benchmarks: generate from project (Opus), generate from intents, import trials, copy prompt to pick questions, compare versions | extra | Under Details (Context map). Still open: "Suggest questions from sessions" on the screen. |
+| Benchmarks: add question (phrase or file), run, grade by expected file | loop | On the project screen: Questions. Add a question with a few words or a file as the answer, and run all missing answers with one button. They run on the map from before your fixes and on the current files, so the screen says "3 of 8 found, against 1 of 8 before your fixes". Each watched fix shows its effect on them. |
+| Benchmarks: generate from project (Opus), generate from intents, import trials, copy prompt to pick questions, compare versions | extra | Under Details (Context map). Added: on the screen, questions suggested from the sessions, free: each file agents needed and had to search for becomes a question with the file as its answer. |
 | The React Dashboard in `viewer/src/dashboard*.tsx` | broken | Still not mounted. The new screens are viewer/src/simple.tsx. |
 
 ### Show context
@@ -99,7 +99,7 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 
 1. **Install once.** One install and one setup step, done by the user's agent from a pasted sentence. It turns on the check after each session and adds the hint to the status line. The user never learns a command name.
 2. **Work as usual.** The status line shows the hint: `context 62 · 2 failing · 8 sessions`.
-3. **Open the view.** Click the link, or type `/gcontext`. The view has three lists: **Failing**, **Working**, **Fixed, watching**.
+3. **Open the view.** Click the link, or type `/gcontext`. The header says the whole state and the next step. The map shows where each failing item sits. Then come three lists, **Failing**, **Fixed, watching** and **Working**, and the **Questions** that measure the context.
 4. **Fix.** Each failing item shows what fails, the evidence from the sessions, and a proposed fix. Click **Apply fix** (gcontext edits the files and shows the diff first), or **Copy prompt for my agent**, or **Not a problem**.
 5. **Check.** The fixed item moves to **Fixed, watching**. After each later session it says "held in N sessions" or "came back in session X". If you do not want to wait for sessions, run its benchmark question.
 

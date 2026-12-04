@@ -204,7 +204,8 @@ button.h-stat:hover { background: var(--card); }
 .q-table td:first-child { display: flex; flex-direction: column; gap: 3px; }
 .q-table td small { color: var(--faint); font-size: 12px; overflow-wrap: anywhere; }
 .q-table .q-answer { color: var(--muted-foreground); }
-.q-table td:nth-child(2) { max-width: 280px; overflow-wrap: anywhere; color: var(--muted-foreground); }
+.q-table td:nth-child(2) { width: 34%; max-width: 380px; color: var(--muted-foreground); }
+.q-table td:nth-child(2) code { overflow-wrap: anywhere; }
 .q-table th:nth-last-child(-n+2), .q-table td:nth-last-child(-n+2) { width: 108px; }
 .q-chip { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .q-chip.q-found { background: var(--route-soft); color: var(--route); }

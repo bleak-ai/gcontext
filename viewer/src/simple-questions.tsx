@@ -58,7 +58,6 @@ export function QuestionsSection({ project, questions, files, running, openSessi
     try { await workspace("screen-question-add", { project, ...body }); await onChanged(note); return true; }
     catch (failure) { setProblem(errorText(failure)); return false; }
   };
-  const maps = questions.before ? "on the map before your fixes and on the current files" : "on the current files";
 
   return <div className="q">
     <div className="q-measure">
@@ -70,7 +69,7 @@ export function QuestionsSection({ project, questions, files, running, openSessi
           : !confirm ? <button type="button" className="s-button" disabled={!toRun || busy} onClick={() => setConfirm(true)} data-run-questions>
             {toRun ? `Run ${toRun} missing answer${toRun === 1 ? "" : "s"}` : "All answers are up to date"}</button>
           : <div className="q-confirm" role="group" aria-label="Confirm the run">
-            <p>An agent (Sonnet) answers {toRun} question{toRun === 1 ? "" : "s"} {maps}, using only the context files. About {toRun} to {toRun * 7} model calls.</p>
+            <p>An agent (Sonnet) gives {toRun} answer{toRun === 1 ? "" : "s"}, using only the context files: {questions.toRun.now} on the current files{questions.before ? `, ${questions.toRun.before} on the map before your fixes` : ""}. About {toRun} to {toRun * 7} model calls.</p>
             <button type="button" className="s-button" disabled={busy} onClick={run}>Run now</button>
             <button type="button" className="s-button s-button-quiet" onClick={() => setConfirm(false)}>Cancel</button>
           </div>}
