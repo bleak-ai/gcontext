@@ -1,0 +1,17 @@
+{
+  "name": "show-context",
+  "version": "0.3.0",
+  "description": "Use /show-context to inspect Claude Code's latest answer and the sources it read.",
+  "author": {
+    "name": "Bernat Sampera"
+  },
+  "homepage": "https://github.com/bernatsampera/show-context#readme",
+  "repository": "https://github.com/bernatsampera/show-context.git",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "context",
+    "tokens"
+  ],
+  "icon": "./.claude-plugin/icon.png"
+}

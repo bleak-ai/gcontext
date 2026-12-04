@@ -1,0 +1,14 @@
+{
+  "name": "bernatsampera",
+  "owner": {
+    "name": "Bernat Sampera"
+  },
+  "description": "Tools that explain what Claude Code read.",
+  "plugins": [
+    {
+      "name": "show-context",
+      "source": "./",
+      "description": "Use /show-context to inspect Claude Code's latest answer and the sources it read."
+    }
+  ]
+}
