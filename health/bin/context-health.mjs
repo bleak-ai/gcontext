@@ -52,8 +52,8 @@ if (process.argv[2] === 'bench') {
   await new Promise(resolve => process.stdout.write('', resolve)); // a pipe gets all of the JSON before the exit
   process.exit(code);
 }
-// rules, screen, check, apply, dismiss: the checks and the actions of the project screen (src/screen.mjs). They print JSON.
-if (['rules', 'screen', 'check', 'apply', 'dismiss'].includes(process.argv[2])) {
+// rules, screen, check, apply, dismiss, question-add, questions-run: the checks and the actions of the project screen (src/screen.mjs). They print JSON.
+if (['rules', 'screen', 'check', 'apply', 'dismiss', 'question-add', 'questions-run'].includes(process.argv[2])) {
   const { screenCommand } = await import('../src/screen.mjs');
   const code = await screenCommand(process.argv[2], process.argv.slice(3), { toolRoot, home: os.homedir() });
   await new Promise(resolve => process.stdout.write('', resolve));

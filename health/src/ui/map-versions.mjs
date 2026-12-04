@@ -401,6 +401,9 @@ function compareWorking(db, contents) {
   return { current, working };
 }
 
+// The context files, start files and links of the project as they are now, in the form of a saved map. Free.
+export const projectContents = ({ dir, root }) => readProjectMap({ dir, root }).contents;
+
 export function mapWorkingState({ dir, root }) {
   return store(dir, false, (db) => {
     const saved = state(db);

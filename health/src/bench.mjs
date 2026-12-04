@@ -53,7 +53,7 @@ function resultView(result) {
 }
 
 // The result of each question on each version. A result of older files of the version does not count.
-function resultsOf(saved) {
+export function resultsOf(saved) {
   const revisions = new Map(saved.versions.map(v => [v.id, v.revision]));
   const byPair = new Map();
   for (const r of saved.results) if (revisions.get(r.versionId) === r.revision) byPair.set(r.versionId + '\n' + r.questionId, r);

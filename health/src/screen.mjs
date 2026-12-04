@@ -2,7 +2,8 @@
 //   header:   the score (always, with how many sessions it comes from), the tokens the checks used, the last check
 //   failing:  problems, worst first. Each has one sentence, the evidence, and a fix.
 //   working:  rules that agents obey, to keep as is
-//   watching: fixes that were applied, with "held" or "came back"
+//   watching: fixes that were applied, with "held" or "came back", and their effect on the questions
+//   questions, map: the measure of the context, now and before the fixes (screen-questions.mjs)
 // It reads the saved report (report.json, summary.json), the saved rule checks (rule-check.mjs), the stale pointer check
 // (stale-pointers.mjs), and the state of the screen (screen-state.json: applied fixes and items marked "not a problem").
 // It makes no model call. Only `rules --yes` and `check --yes` call the model, and they record the tokens.
@@ -14,6 +15,7 @@ import { parseArgs } from 'node:util';
 import { dataRootOf, projectKey, readJson } from './data-folder.mjs';
 import { projectSessions, readSession, ruleCheck, ruleFiles, savedRuleChecks, usedTokens } from './rule-check.mjs';
 import { stalePointers } from './stale-pointers.mjs';
+import { addScreenQuestion, questionsAndMap, runQuestions } from './screen-questions.mjs';
 
 const print = value => process.stdout.write(JSON.stringify(value) + '\n');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -199,7 +201,7 @@ export async function buildScreen({ root, home, outDir }) {
     if (item.broken.length && !worksNow) {
       const fix = ruleFix(root, item, files);
       const times = item.broken.reduce((sum, seen) => sum + (seen.times || 1), 0);
-      failing.push({ id: `rule:${item.key}`, kind: 'rule', weight: 100 + item.broken.length * 10 + times,
+      failing.push({ id: `rule:${item.key}`, kind: 'rule', weight: 100 + item.broken.length * 10 + times, files: [item.file],
         title: `Agents broke the rule "${item.text}"`,
         sentence: `The rule is in ${item.file} (line ${item.line}${item.also.length ? `, also line ${item.also.join(', ')}` : ''}) and was loaded, but agents broke it in ${plural(item.broken.length, 'session')}${times > item.broken.length ? ` (${times} times)` : ''}.`,
         evidence: evidence(item.broken), fix: { how: 'diff', ...fix, prompt: rulePrompt(root, item, fix) } });
@@ -222,7 +224,7 @@ export async function buildScreen({ root, home, outDir }) {
       ...item.files.map(file => ({ kind: 'file', text: `${file} still names the old path ${item.from}.` })),
       ...item.sessions.map(s => ({ kind: 'session', sessionId: s.id, startedAt: s.startedAt, text: 'This session opened the old file.' })),
     ];
-    failing.push({ id: item.id, kind: 'stale', weight: 90,
+    failing.push({ id: item.id, kind: 'stale', weight: 90, files: [...new Set([item.from, item.to, ...item.files])],
       title: question ? `The question "${question.question}" was answered through an old link` : `Pointers still lead to ${item.from}, which moved`,
       sentence: `${item.to} ${item.mark ? 'is marked as old' : 'moved'}${item.mark ? '' : ` from ${item.from}`}, so ${question ? 'the last answer of this question does not test the context you have now' : 'what points to it leads agents to an old place'}.`,
       evidence,
@@ -234,7 +236,7 @@ export async function buildScreen({ root, home, outDir }) {
             prompt: `In ${root}, ${item.files.join(', ')} still point to ${item.from}, which moved to ${item.to}${item.mark ? ' and is marked old' : ''}. Point them to the file that is the source now.` } });
   }
   for (const fix of report?.fixes?.list ?? []) {
-    failing.push({ id: `report:${fix.kind}:${(fix.files ?? []).join(',') || fix.target}`, kind: 'report', reportId: fix.id, weight: Math.min(80, 20 + (fix.needs ?? 0) * 5),
+    failing.push({ id: `report:${fix.kind}:${(fix.files ?? []).join(',') || fix.target}`, kind: 'report', reportId: fix.id, weight: Math.min(80, 20 + (fix.needs ?? 0) * 5), files: fix.files?.length ? fix.files : [fix.target].filter(Boolean),
       title: fixTitle(fix), sentence: fix.text.length > 260 ? `${fix.text.slice(0, 257)}…` : fix.text,
       evidence: sessionsNeeding(report, fix.files ?? []).slice(0, 4).map(s => ({ sessionId: s.sessionId, startedAt: s.startedAt, quotes: [s.quote] })),
       fix: { how: 'agent', files: fix.files ?? [], target: fix.target ?? null, text: 'An agent prepares the change in a copy of the project. You see the diff, then write the files.', prompt: fix.text } });
@@ -244,7 +246,9 @@ export async function buildScreen({ root, home, outDir }) {
   const applied = new Map(state.applied.map(item => [item.id, item]));
   const shownFailing = failing.filter(item => !state.dismissed[item.id] && !applied.has(item.id)).sort((a, b) => b.weight - a.weight);
   const ids = new Set(failing.map(item => item.id));
-  const watching = state.applied.map(item => watchStatus(item, { answers, failingIds: ids, stale, outDir, summary, report }));
+  const measured = questionsAndMap({ root, outDir, report, applied: state.applied });
+  const watching = state.applied.map(item => ({ ...watchStatus(item, { answers, failingIds: ids, stale, outDir, summary, report }), effect: measured.effectOf(item.at) }));
+  const workingNow = working.sort((a, b) => b.evidence.length - a.evidence.length);
 
   const checkedAt = [summary?.at, ...answers.map(a => a.at)].filter(Boolean).sort().at(-1) ?? null;
   const screen = {
@@ -252,15 +256,45 @@ export async function buildScreen({ root, home, outDir }) {
     header: {
       score: Number.isFinite(summary?.score) ? summary.score : null, label: summary?.label ?? null,
       sample: sampleOf(summary), tokens: usedTokens(outDir), checkedAt,
-      sessions: { checked: answers.filter(a => a.ok).length, waiting: answers.filter(a => a.waiting).length },
+      sessions: { checked: answers.filter(a => a.ok).length, waiting: answers.filter(a => a.waiting).length, total: sessionsChecked(report, answers) },
+      trend: trendOf(outDir, summary),
+      counts: { failing: shownFailing.length, working: workingNow.length, watching: watching.length },
+      next: nextAction({ failing: shownFailing, watching, questions: measured.questions }),
     },
-    failing: shownFailing, working: working.sort((a, b) => b.evidence.length - a.evidence.length), watching,
+    failing: shownFailing, working: workingNow, watching, questions: measured.questions, map: measured.map,
     dismissed: failing.filter(item => state.dismissed[item.id]).map(item => ({ id: item.id, title: item.title, at: state.dismissed[item.id] })),
   };
   mkdirSync(outDir, { recursive: true });
   writeFileSync(path.join(outDir, 'screen-summary.json'), JSON.stringify({ at: new Date().toISOString(), score: screen.header.score,
     label: screen.header.label, toFix: shownFailing.length, sample: screen.header.sample.text, early: screen.header.sample.early }) + '\n');
   return screen;
+}
+
+// The sessions that a check has read: by the report (what each session needed) or by the rule check.
+function sessionsChecked(report, answers) {
+  const ids = new Set(answers.filter(a => a.ok).map(a => a.sessionId));
+  for (const session of report?.intents?.sessions ?? []) if (session.status === 'ok') ids.add(session.sessionId);
+  return ids.size;
+}
+
+// The score of the check before this one, when it was different.
+function trendOf(outDir, summary) {
+  if (!Number.isFinite(summary?.score)) return null;
+  const history = readJson(path.join(outDir, 'history.json'), []);
+  const older = (Array.isArray(history) ? history : []).filter(entry => Number.isFinite(entry.score) && entry.at < summary.at).sort((a, b) => (a.at < b.at ? 1 : -1));
+  const previous = older[0];
+  return previous ? { previous: previous.score, at: previous.at, delta: summary.score - previous.score } : null;
+}
+
+// The one thing to do now. Questions come first, so that a fix can be measured.
+function nextAction({ failing, watching, questions }) {
+  if (!questions.list.length) return { kind: 'add-questions', text: questions.suggestions.length
+    ? `Add questions from your sessions: ${plural(questions.suggestions.length, 'file')} agents had to search for. They measure if a fix helps.`
+    : 'Add a few questions an agent must be able to answer. They measure if a fix helps.' };
+  if (questions.toRun.now + questions.toRun.before) return { kind: 'run-questions', text: `Run the questions: ${plural(questions.toRun.now + questions.toRun.before, 'answer')} missing.` };
+  if (failing.length) return { kind: 'fix', id: failing[0].id, text: `Fix the worst problem: ${failing[0].title}` };
+  if (watching.some(item => item.status === 'waiting')) return { kind: 'wait', text: 'Work as usual. The next sessions show if your fixes held.' };
+  return { kind: 'check', text: 'Nothing to fix. Check new sessions after your next work.' };
 }
 
 // Held or came back, from the checks that ran after the fix.
@@ -362,7 +396,8 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
   try {
     ({ values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
       yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: '10' }, id: { type: 'string' },
-      file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' } } }));
+      file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' },
+      question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' } } }));
     const root = path.resolve(positionals[0] ?? '.');
     const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));
     const sessions = Math.max(1, Number(values.sessions) || 10);
@@ -371,7 +406,14 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
       const result = await ruleCheck({ root, home, outDir, limit: sessions, calls: values.yes, log: line => console.error(line) });
       print({ sessions: result.answers.length, checked: result.answers.filter(a => a.ok).length, tokens: usedTokens(outDir) });
     } else if (command === 'check') print(await check({ root, home, outDir, toolRoot, calls: values.yes, sessions }));
-    else if (command === 'apply') {
+    else if (command === 'question-add') {
+      if (!values.question) throw new Error('Write a question.');
+      if (!values.expected && !values['expected-file']) throw new Error('Give the expected answer: a few words or a file.');
+      print(addScreenQuestion({ root, outDir, question: values.question, expected: values.expected, expectedFile: values['expected-file'], session: values.session, goal: values.goal }));
+    } else if (command === 'questions-run') {
+      if (!values.yes) throw new Error('Running the questions makes model calls (Sonnet). Add --yes.');
+      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, log: line => console.error(line) }));
+    } else if (command === 'apply') {
       if (!values.id) throw new Error('Give --id.');
       print(await apply({ root, home, outDir, toolRoot, id: values.id, files: values.file ?? [], shown: values.shown }));
     } else if (command === 'dismiss') {
