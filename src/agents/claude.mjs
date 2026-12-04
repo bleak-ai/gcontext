@@ -1,21 +1,25 @@
 import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
 
 export const name = 'claude';
 
-export async function ask({ sessionId, cwd, prompt, signal }) {
+export async function ask({ prompt, signal }) {
   const binary = process.env.SHOW_CONTEXT_CLAUDE_BIN || 'claude';
   const args = [
-    '--resume', sessionId,
-    '--fork-session',
+    '--safe-mode',
+    '--strict-mcp-config',
     '--no-session-persistence',
     '--print',
     '--output-format', 'json',
     '--tools', '',
-    '--max-turns', '1',
-    prompt
+    '--max-turns', '1'
   ];
   return await new Promise((resolve, reject) => {
-    const child = spawn(binary, args, { cwd: cwd || process.cwd(), signal, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(binary, args, { cwd: tmpdir(), signal, stdio: ['pipe', 'pipe', 'pipe'] });
+    child.stdin.on('error', error => {
+      if (error.code !== 'EPIPE') reject(error);
+    });
+    child.stdin.end(prompt);
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', chunk => { stdout += chunk; });

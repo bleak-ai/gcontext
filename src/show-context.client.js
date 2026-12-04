@@ -74,7 +74,8 @@ function indexSources() {
     readByRef.set(read.ref, read);
     for (const file of read.files || []) ALL.set(file.ref, { ...file, kind: read.kind, rowRef: read.ref });
   }
-  $('total').textContent = `${DATA.reads.length} reads · ${fmt(DATA.totalReadTokens)} tokens`;
+  $('total').textContent = DATA.latestInputTokens == null
+    ? 'Latest model input unknown' : `Latest model input · ${fmt(DATA.latestInputTokens)} tokens`;
 }
 indexSources();
 
@@ -243,7 +244,7 @@ function messageHtml(item) {
 }
 conv.innerHTML = DATA.conversation.map(messageHtml).join('');
 
-const startRows = DATA.startLoad.parts.flatMap(part => [
+const getStartRows = () => DATA.startLoad.parts.flatMap(part => [
   {
     kind: 'start-part',
     key: part.key,
@@ -251,6 +252,8 @@ const startRows = DATA.startLoad.parts.flatMap(part => [
     name: part.name,
     detail: part.detail,
     size: part.size,
+    estimated: part.estimated,
+    unmeasured: part.unmeasured,
     text: part.text
   },
   ...(part.items || []).map(item => ({
@@ -259,17 +262,22 @@ const startRows = DATA.startLoad.parts.flatMap(part => [
     ref: item.ref,
     name: item.name,
     size: item.size,
+    estimated: item.estimated,
+    unmeasured: item.unmeasured,
     text: item.text
   }))
 ]);
-const MAX = Math.max(1, ...DATA.reads.map(read => read.size), ...startRows.map(row => row.size));
 const SCALE = 1000;
-const KNOTS = [
-  [0, 0],
-  [150, Math.min(2000, MAX)],
-  [350, Math.min(4000, MAX)],
-  [SCALE, MAX]
-];
+let startRows, sourceGroups, MAX, KNOTS;
+function updateReadScale() {
+  startRows = getStartRows();
+  sourceGroups = groupSources(DATA.reads);
+  MAX = [DATA.reads, sourceGroups, startRows].reduce((max, rows) =>
+    rows.reduce((largest, row) => Math.max(largest, row.size || 0), max), 1);
+  KNOTS = [[0, 0], [150, Math.min(2000, MAX)], [350, Math.min(4000, MAX)], [SCALE, MAX]];
+  $('max-end').textContent = fmt(MAX);
+}
+updateReadScale();
 const between = (value, key, other) => {
   for (let index = 1; index < KNOTS.length; index += 1) {
     const [a, b] = [KNOTS[index - 1], KNOTS[index]];
@@ -285,7 +293,6 @@ const toPosition = tokens => Math.round(between(Math.max(0, tokens), 1, 0));
 const slider = $('min');
 const amount = $('amount');
 slider.max = String(SCALE);
-$('max-end').textContent = fmt(MAX);
 const wanted = Number(new URLSearchParams(location.search).get('min') ?? store.get('show-context-min-v3') ?? 2000);
 let min = Math.min(MAX, Math.max(0, Number.isFinite(wanted) ? wanted : 0));
 const stack = $('stack');
@@ -521,7 +528,7 @@ function startRow(row) {
         <span class="name">${esc(row.name)}</span>
         <span class="start-detail">${esc(row.detail || '')}</span>
         <span class="cite-slot"></span>
-        <span class="size">${fmt(row.size)}</span>
+        <span class="size">${sizeLabel(row)}</span>
       </div>
     </div>`;
   const body = segment.querySelector('.body');
@@ -532,20 +539,23 @@ function startRow(row) {
     addTextRow(segment, body, row.text, key);
   }
 }
-function readRow(read, running) {
+function readRow(read, index) {
   const explore = read.kind === 'explore';
   const height = explore ? 30 : Math.round(Math.min(110, Math.max(44, 44 + 14 * Math.log2(read.size / 500))));
   const segment = document.createElement('div');
   segment.className = explore ? 'seg explore' : 'seg';
+  const asked = answer?.tool && (answer.mark.dataset.rowRef || answer.mark.dataset.ref) === read.ref;
+  if (asked) segment.classList.add('asked-row');
   segment.dataset.ref = read.ref;
+  segment.dataset.kind = read.kind;
   segment.style.setProperty('--c', `var(--${read.kind})`);
-  segment.innerHTML = `<div class="axis">${fmt(running)}</div>
+  segment.innerHTML = `<div class="axis" aria-label="Read ${index + 1}">${index + 1}</div>
     <div class="body" style="min-height:${height}px" tabindex="0" role="button" aria-expanded="false">
       <div class="line1">
         ${ICON[read.kind]}<span class="name">${esc(read.name)}</span>
         ${explore && read.location ? `<span class="explore-where">${esc(read.location)}</span>` : ''}
-        <span class="cite-slot"></span>
-        <span class="size">${fmt(read.size)}</span>
+        ${asked ? '<span class="asked-tag">You asked about this call</span>' : ''}<span class="cite-slot"></span>
+        <span class="size">${sizeLabel(read)}</span>
       </div>
       ${read.location && !explore ? `<div class="where">${esc(read.location)}</div>` : ''}
       ${read.items ? `<div class="items">${read.items.map(esc).join(' · ')}</div>` : ''}
@@ -553,7 +563,7 @@ function readRow(read, running) {
   addReadRow(segment, segment.querySelector('.body'), read, read.ref);
 }
 function visible(entry) {
-  return entry.size >= min || forceRefs.has(entry.ref);
+  return min === 0 || entry.size >= min || forceRefs.has(entry.ref);
 }
 function groupSources(reads) {
   const groups = new Map();
@@ -640,30 +650,46 @@ function sourceList(target, groups, selectedRef) {
   }
   target.append(list);
 }
+function displayCount(visibleCount, total, noun) {
+  $('read-count').textContent = `${visibleCount === total ? total : visibleCount + ' of ' + total} ${noun}${total === 1 ? '' : 's'}`;
+  $('show-all').hidden = visibleCount === total;
+}
 function renderContext() {
   slider.value = String(toPosition(min));
   slider.style.setProperty('--p', `${(toPosition(min) / SCALE) * 100}%`);
   if (document.activeElement !== amount) amount.value = String(min);
   store.set('show-context-min-v3', String(min));
   stack.textContent = '';
+  if ($('sort').value === 'largest' && !document.body.classList.contains('mode-split')) {
+    const groups = sourceGroups.filter(visible);
+    displayCount(groups.length, sourceGroups.length, 'source');
+    sourceList(stack, groups);
+    return;
+  }
+  displayCount(DATA.reads.filter(visible).length, DATA.reads.length, 'read');
+  if (startRows.some(row => !visible(row))) $('show-all').hidden = false;
   stack.insertAdjacentHTML(
     'beforeend',
-    `<div class="start-label"><b>Loaded at start</b><span class="size">${fmt(DATA.startLoadTokens)}</span></div>`
+    `<div class="start-label"><b>Loaded at start</b><span class="size">${DATA.startLoadTokens == null ? 'Size unknown' : fmt(DATA.startLoadTokens)}</span></div>`
   );
   for (const row of startRows) if (visible(row)) startRow(row);
   stack.insertAdjacentHTML('beforeend', '<div class="start-end"></div>');
-  let running = DATA.startLoadTokens;
-  DATA.reads.forEach(read => {
-    if (visible(read)) readRow(read, running);
-    running += read.size;
+  let nextBoundary = 0;
+  const boundaries = DATA.compactions || [];
+  const addBoundaries = recordIndex => {
+    while (nextBoundary < boundaries.length && boundaries[nextBoundary].recordIndex <= recordIndex) {
+      stack.insertAdjacentHTML('beforeend', '<div class="compact">Conversation compacted</div>');
+      nextBoundary++;
+    }
+  };
+  DATA.reads.forEach((read, index) => {
+    addBoundaries(read.recordIndex);
+    if (visible(read)) readRow(read, index);
   });
-  stack.insertAdjacentHTML(
-    'beforeend',
-    `<div class="now">
-      <div class="axis">${fmt(running)}</div>
-      <div class="label"><b>Now</b> · ${fmt(running)} in context</div>
-    </div>`
-  );
+  addBoundaries(Infinity);
+  const partial = DATA.reads.some(read => read.unmeasured);
+  const total = `${fmt(DATA.totalReadTokens)}${partial ? '+' : ''} tokens`;
+  stack.insertAdjacentHTML('beforeend', `<div class="read-total">Recorded reads · ${total}</div>`);
 }
 slider.addEventListener('input', () => {
   min = toTokens(Number(slider.value));
@@ -675,12 +701,24 @@ amount.addEventListener('input', () => {
   renderContext();
 });
 renderContext();
+$('filter').onclick = () => {
+  const panel = $('filter-panel');
+  panel.hidden = !panel.hidden;
+  $('filter').setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) amount.focus();
+};
+$('show-all').onclick = () => {
+  min = 0;
+  renderContext();
+  $('filter').focus();
+};
+$('sort').onchange = renderContext;
 
 function setMode(mode, remember = true) {
   const wasSplit = document.body.classList.contains('mode-split');
   document.body.classList.remove('mode-conv', 'mode-context', 'mode-split');
   document.body.classList.add(mode);
-  if (answer?.data && wasSplit !== (mode === 'mode-split')) renderContext();
+  if (wasSplit !== (mode === 'mode-split')) renderContext();
   $('m-conv').setAttribute('aria-pressed', String(mode !== 'mode-context'));
   $('m-context').setAttribute('aria-pressed', String(mode === 'mode-context'));
   if (remember && mode !== 'mode-split')
@@ -777,7 +815,120 @@ $('whole-session').onclick = () => {
   origin?.focus({ preventScroll: true });
   (origin || message)?.scrollIntoView({ block: 'nearest' });
 };
+const latestAnswer = () => DATA.conversation.findLast(item => item.isAnswer);
 if (linkedRead) focusLinkedRead();
+else if (location.hash === '#latest' || DATA.openLatest) focusMessage(latestAnswer());
+
+function preserveReadPosition() {
+  const pane = $('reads-pane');
+  const top = pane.getBoundingClientRect().top;
+  const scrollTop = pane.scrollTop;
+  const header = [...stack.querySelectorAll('.seg > .body, .source-list > details > summary')]
+    .find(node => node.getBoundingClientRect().bottom > top);
+  const ref = header?.parentElement.dataset.ref || header?.parentElement.dataset.source;
+  const offset = header?.getBoundingClientRect().top;
+  const viewers = new Map([...stack.querySelectorAll('.viewer-scroll')].map(node =>
+    [node.closest('.viewer').dataset.fileRef, [node.scrollTop, node.scrollLeft]]));
+  return () => {
+    for (const node of stack.querySelectorAll('.viewer-scroll')) {
+      const saved = viewers.get(node.closest('.viewer').dataset.fileRef);
+      if (saved) node.scrollTo(saved[1], saved[0]);
+    }
+    pane.scrollTop = scrollTop;
+    if (!ref || scrollTop === 0 || !pane.clientHeight) return;
+    const key = CSS.escape(ref);
+    const next = stack.querySelector(`.seg[data-ref="${key}"] > .body, details[data-source="${key}"] > summary`);
+    if (next) pane.scrollTop += next.getBoundingClientRect().top - offset;
+  };
+}
+function loadSnapshot({ model, revision }) {
+  if (revision === DATA.revision) return;
+  const restorePosition = preserveReadPosition();
+  const old = DATA.conversation;
+  let keep = 0;
+  while (keep < old.length && keep < model.conversation.length &&
+    JSON.stringify(old[keep]) === JSON.stringify(model.conversation[keep])) keep++;
+  // Keep the existing message elements so an open tool or selected sentence survives an append.
+  if (answer && ![...conv.children].slice(0, keep).some(node => node.contains(answer.mark))) closeAnswer();
+  while (conv.children.length > keep) conv.lastElementChild.remove();
+  Object.assign(DATA, model, { revision });
+  indexSources();
+  updateReadScale();
+  min = Math.min(MAX, min);
+  conv.insertAdjacentHTML('beforeend', DATA.conversation.slice(keep).map(messageHtml).join(''));
+  if (linkedRead) {
+    if (!DATA.readFocus && !DATA.messageFocus && focusedMessage) {
+      focusedMessage = null;
+      conv.classList.remove('focused-conversation');
+      conv.querySelector('.focused')?.classList.remove('focused');
+      $('turn-reads').hidden = true;
+      $('turn-reads').replaceChildren();
+    }
+    focusLinkedRead();
+  } else if (focusedMessage && !conv.querySelector('.focused')) {
+    const replacement = DATA.conversation.find(item => item.recordIndex === focusedMessage.recordIndex
+      && item.text === focusedMessage.text);
+    if (replacement) focusMessage(replacement);
+    else $('whole-session').click();
+  }
+  renderContext();
+  restorePosition();
+  redraw();
+}
+if (DATA.live) {
+  const button = $('refresh');
+  const status = $('refresh-error');
+  let checking = false;
+  let showLatest = false;
+  async function checkUpdates() {
+    if (document.hidden || checking || button.disabled) return;
+    const since = DATA.revision;
+    checking = true;
+    try {
+      const query = new URLSearchParams(location.search);
+      query.set('since', since);
+      const response = await fetch(`updates?${query}`);
+      if (!response.ok) return;
+      const update = await response.json();
+      if (DATA.revision === since && update.hasNewAnswer && update.revision !== since) {
+        showLatest = false;
+        button.textContent = 'New answer available';
+        button.hidden = false;
+      }
+    } catch {
+      // The displayed report remains usable when the local server is offline.
+    } finally {
+      checking = false;
+    }
+  }
+  button.onclick = async () => {
+    if (showLatest) {
+      linkedRead = false;
+      focusMessage(latestAnswer());
+      button.hidden = true;
+      $('whole-session').focus();
+      return;
+    }
+    button.disabled = true;
+    status.hidden = true;
+    button.textContent = 'Loading...';
+    try {
+      const response = await fetch(`snapshot${location.search}`);
+      if (!response.ok) throw new Error('The report could not be updated.');
+      loadSnapshot(await response.json());
+      showLatest = true;
+      button.textContent = 'View latest answer';
+    } catch {
+      button.textContent = 'Retry update';
+      status.textContent = 'Could not load the latest answer.';
+      status.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  setInterval(checkUpdates, 6000);
+  document.addEventListener('visibilitychange', checkUpdates);
+}
 
 const ask = $('ask');
 let pending = null;
@@ -881,7 +1032,8 @@ function placeMenu() {
   const width = ask.offsetWidth;
   ask.style.left = `${Math.max(12, Math.min(innerWidth - width - 12, rect.left + rect.width / 2 - width / 2))}px`;
   const above = rect.top - ask.offsetHeight - 10;
-  ask.style.top = `${above > 60 ? above : rect.bottom + 10}px`;
+  const top = above > 60 ? above : rect.bottom + 10;
+  ask.style.top = `${Math.max(8, Math.min(innerHeight - ask.offsetHeight - 8, top))}px`;
 }
 function showMenu() {
   const found = readSelection();
@@ -938,6 +1090,7 @@ $('ask-input').addEventListener('keydown', event => {
 });
 
 function clearAnswer() {
+  answer?.controller?.abort();
   for (const cite of answer?.data?.citations || []) viewerStates.delete(cite.rowRef);
   if (answer?.tool) answer.mark.classList.remove('asked');
   else for (const mark of answer?.marks || []) mark.replaceWith(...mark.childNodes);
@@ -951,8 +1104,11 @@ function clearAnswer() {
   $('wires').innerHTML = '';
 }
 function closeAnswer() {
+  const origin = answer?.mark?.closest('.msg');
   clearAnswer();
   setMode('mode-conv');
+  const next = focusedMessage ? $('whole-session') : origin?.querySelector('.view-reads, summary');
+  next?.focus({ preventScroll: true });
 }
 function cardHeading(question, count = 0) {
   const stepper = count ? `<div class="source-stepper">
@@ -970,31 +1126,41 @@ function waitingCard(question, label) {
   const card = $('answer');
   card.innerHTML = `${cardHeading(question)}
     <div class="a-sel">${esc(label)}</div>
-    <div class="a-wait"><i></i>Asking a fork of this session...</div>`;
+    <div class="a-wait" role="status"><i></i>Asking Claude...</div>`;
   card.querySelector('.a-close').onclick = closeAnswer;
+  card.querySelector('.a-close').setAttribute('aria-label', 'Cancel question');
   card.classList.add('on');
   setMode('mode-split', false);
+  card.querySelector('.a-close').focus({ preventScroll: true });
 }
 async function runAsk(body, label, question) {
-  if (!DATA.live) {
-    $('answer').innerHTML = `${cardHeading(question)}
-      <p>Asking needs the live page. Run show-context without --static.</p>`;
-    $('answer').querySelector('.a-close').onclick = closeAnswer;
-    return;
-  }
+  const active = answer;
+  const controller = new AbortController();
+  active.controller = controller;
+  waitingCard(question, label);
   try {
     const response = await fetch('ask', {
       method: 'POST',
+      signal: controller.signal,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ...body, revision: DATA.revision })
     });
     const data = await response.json();
+    if (answer !== active) return;
     if (!response.ok) throw new Error(data.error || `Ask failed with status ${response.status}.`);
     showAnswer(data, label, question);
   } catch (error) {
+    if (answer !== active || controller.signal.aborted) return;
+    const message = error instanceof TypeError
+      ? 'The live page could not reach show-context. Run show-context again if the server has stopped.'
+      : error.message || String(error);
     $('answer').innerHTML = `${cardHeading(question)}
-      <p class="a-error">${esc(error.message || error)}</p>`;
+      <div class="a-sel">${esc(label)}</div>
+      <p class="a-error" role="alert">${esc(message)}</p><button class="action retry" type="button">Retry</button>`;
     $('answer').querySelector('.a-close').onclick = closeAnswer;
+    $('answer').querySelector('.retry').onclick = () => runAsk(body, label, question);
+  } finally {
+    if (active.controller === controller) active.controller = null;
   }
 }
 function submit(found, question) {
@@ -1002,7 +1168,6 @@ function submit(found, question) {
   clearAnswer();
   const marks = wrapOffsets(found.container, found.start, found.end);
   answer = { mark: marks.at(-1), marks, tool: false };
-  waitingCard(question, `“${text}”`);
   runAsk(
     { kind: 'text', question, text, messageIndex: Number(found.container.closest('.msg').dataset.msg) },
     text,
@@ -1016,20 +1181,11 @@ function askTool(tool, question) {
   answer = { mark: tool, tool: true };
   const ref = tool.dataset.rowRef || tool.dataset.ref;
   if (ref) forceRefs.add(ref);
-  renderContext();
-  const row = ref ? stack.querySelector(`.seg[data-ref="${CSS.escape(ref)}"]`) : null;
-  if (row) {
-    row.classList.add('asked-row');
-    row
-      .querySelector('.cite-slot')
-      .insertAdjacentHTML('beforebegin', '<span class="asked-tag">You asked about this call</span>');
-  }
   const label = `${tool.querySelector('.verb').textContent} ${tool.querySelector('.arg').textContent}`;
-  waitingCard(question, label);
   runAsk({ kind: 'tool', question, toolUseId: tool.dataset.toolUseId }, label, question);
 }
 function go(question) {
-  if (!pending) return;
+  if (!pending || !DATA.live) return;
   const found = pending;
   pending = null;
   ask.classList.remove('on');
@@ -1097,11 +1253,9 @@ function showAnswer(data, label, question) {
       </li>`;
     })
     .join('');
-  const sessionId = esc(DATA.sessionId.slice(0, 8));
   const seconds = (data.durationMs / 1000).toFixed(1);
   const cost = Number(data.costUsd).toFixed(4);
-  const footer = `Answered by a fork of session ${sessionId} in ${seconds} s, $${cost}. ` +
-    'The original session does not change.';
+  const footer = `Answered by Claude in ${seconds} s · $${cost}`;
   card.innerHTML = `${cardHeading(question, data.citations.length)}
     <div class="a-sel">${esc(label)}</div>
     <p class="a-sum">${esc(data.summary)}</p>
@@ -1160,6 +1314,7 @@ function draw() {
   }
   const color = getComputedStyle(document.documentElement).getPropertyValue('--now').trim();
   const card = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
+  const ink = getComputedStyle(document.documentElement).getPropertyValue('--now-ink').trim() || '#fff';
   const convRect = $('conv-pane').getBoundingClientRect();
   const readsRect = $('reads-pane').getBoundingClientRect();
   const rects = answer.mark.getClientRects();
@@ -1183,7 +1338,8 @@ function draw() {
     const dash = inferred ? 'stroke-dasharray="5 4"' : '';
     if (last && !pin) {
       const fromX = last.right + 3;
-      const fromY = Math.max(convRect.top + 6, Math.min(convRect.bottom - 6, last.top + last.height / 2));
+      // The wire starts on the underline of the selection, so it does not cross out the rest of the line.
+      const fromY = Math.max(convRect.top + 6, Math.min(convRect.bottom - 6, last.bottom - 1));
       const endX = x - 10;
       const bend = Math.min(Math.max(fromX, convRect.right - 18), endX);
       const mid = (bend + endX) / 2;
@@ -1193,7 +1349,7 @@ function draw() {
         <line x1="${x + 10}" y1="${y}" x2="${rect.left}" y2="${center}" stroke="${color}" ${dash}/>
       </g>`;
     }
-    const fill = inferred ? color : '#fff';
+    const fill = inferred ? color : ink;
     const arrow = pin ? `<text x="${x + 16}" y="${y + 4}" fill="${color}">${pin === 'up' ? '↑' : '↓'}</text>` : '';
     svg += `<g class="wire-badge" data-n="${n}" data-pin="${pin}" role="button" tabindex="0"
       aria-label="Go to source ${n}" opacity="${pin ? 0.5 : opacity}">
@@ -1233,6 +1389,18 @@ document.addEventListener('keydown', event => {
     }
   }
   if (event.key !== 'Escape') return;
-  const close = stack.querySelector('.seg.open + .full-wrap .viewer-close');
+  if (ask.classList.contains('on')) {
+    ask.classList.remove('on');
+    window.CSS?.highlights?.delete('pending');
+    pending = null;
+    return;
+  }
+  const close = event.target.closest?.('.viewer')?.querySelector('.viewer-close')
+    ?? stack.querySelector('.seg.open + .full-wrap .viewer-close');
   if (close) close.click();
+  else if (answer) closeAnswer();
+  else if (!$('filter-panel').hidden) {
+    $('filter').click();
+    $('filter').focus();
+  }
 });

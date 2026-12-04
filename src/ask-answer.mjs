@@ -23,7 +23,7 @@ function parseResult(value) {
   const text = String(value || '').trim();
   const fenced = text.match(/^```json\s*([\s\S]*?)\s*```$/i);
   try { return JSON.parse(fenced ? fenced[1] : text); }
-  catch { throw new Error('The fork returned invalid answer JSON.'); }
+  catch { throw new Error('Claude returned an unreadable answer.'); }
 }
 
 function normalizedMatch(source, quote) {
@@ -53,13 +53,13 @@ function normalizedMatch(source, quote) {
 export function validateAskAnswer(raw, model, meta = {}) {
   const value = parseResult(raw);
   if (!value || typeof value.summary !== 'string' || !Array.isArray(value.citations)) {
-    throw new Error('The fork answer has an invalid shape.');
+    throw new Error('Claude returned an incomplete source explanation.');
   }
   const items = sourceItems(model);
   const order = new Map([...items.keys()].map((ref, index) => [ref, index]));
   const citations = [];
   for (const citation of value.citations.slice(0, 5)) {
-    if (!citation || !items.has(citation.ref) || typeof citation.quote !== 'string') continue;
+    if (!citation || !items.has(citation.ref) || typeof citation.quote !== 'string' || !citation.quote.trim()) continue;
     if (!['copied', 'inferred'].includes(citation.kind) || typeof citation.explanation !== 'string') continue;
     const item = items.get(citation.ref);
     let file;
@@ -113,7 +113,9 @@ export function validateAskAnswer(raw, model, meta = {}) {
       || a.matchStart - b.matchStart;
   });
   return {
-    summary: value.summary,
+    summary: model.selection && !citations.some(citation => citation.quoteFound)
+      ? `No matching source found before this ${model.selection.kind === 'tool' ? 'tool call' : 'answer'}.`
+      : value.summary,
     citations,
     costUsd: Number(meta.costUsd) || 0,
     durationMs: Number(meta.durationMs) || 0

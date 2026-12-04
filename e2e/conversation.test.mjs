@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { access, chmod, copyFile, mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { access, appendFile, chmod, copyFile, mkdir, mkdtemp, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import os from 'node:os';
 import path from 'node:path';
@@ -272,7 +272,7 @@ test('multi-file shell reads split into addressable files without guessing chang
     kind: 'text',
     question: 'Where?',
     text: 'Beta cited line',
-    messageIndex: 2
+    messageIndex: splitModel.conversation.at(-1).messageIndex
   });
   for (const file of split.files) {
     assert.match(prompt, new RegExp(`${file.ref.replace('.', '\\.') }\\s+Bash\\s+`));
@@ -342,25 +342,94 @@ test('fake Claude receives exact flags, cwd, selection, and refs', async () => {
     ]
   );
   const lines = (await readFile(log, 'utf8')).trim().split('\n').map(JSON.parse);
-  assert.deepEqual(lines[0].argv.slice(0, 10), [
-    '--resume',
-    sessionId,
-    '--fork-session',
-    '--no-session-persistence',
-    '--print',
-    '--output-format',
-    'json',
-    '--tools',
-    '',
-    '--max-turns'
-  ]);
-  assert.equal(lines[0].argv[10], '1');
-  assert.equal(lines[0].cwd, '/private/tmp/show-context-conversation');
+  assert.equal(lines[0].argv.includes('--resume'), false);
+  assert.ok(lines[0].argv.includes('--safe-mode'));
+  assert.ok(lines[0].argv.includes('--strict-mcp-config'));
+  assert.equal(lines[0].cwd, await realpath(os.tmpdir()));
+  assert.ok(lines[0].argv.includes('--no-session-persistence'));
+  assert.equal(lines[0].argv[lines[0].argv.indexOf('--tools') + 1], '');
+  assert.equal(lines[0].argv[lines[0].argv.indexOf('--max-turns') + 1], '1');
+  assert.doesNotMatch(lines[1].prompt, /conversation-split|Beta cited line/);
+  assert.match(lines[1].prompt, /Alpha citation one/);
   assert.match(lines[1].prompt, /Alpha source/);
   assert.match(lines[1].prompt, /r0\.1\s+Read\s+\/private\/tmp\/show-context-conversation\/alpha\.mjs/);
   assert.match(lines[1].prompt, /r0\.2\s+Read\s+\/private\/tmp\/show-context-conversation\/beta\.mjs/);
   assert.match(lines[1].prompt, /r0\.3\s+Read\s+\/private\/tmp\/show-context-conversation\/gamma\.mjs/);
   assert.doesNotMatch(lines[1].prompt, /^r0\s+Read/m);
+});
+
+test('the live report scopes evidence to the selected answer or tool and separates turns after compaction', async () => {
+  const id = 'ffffeeee-5555-4555-8555-555555555555';
+  const read = (id, file) => ({ type: 'tool_use', id, name: 'Read', input: { file_path: `/tmp/${file}` } });
+  const result = (id, content) => ({ type: 'tool_result', tool_use_id: id, content });
+  const user = content => ({ type: 'user', message: { content } });
+  const assistant = (id, input_tokens, content) => ({ type: 'assistant', message: { id, usage: { input_tokens }, content } });
+  const say = text => ({ type: 'text', text });
+  const data = [
+    { type: 'attachment', isSidechain: true, attachment: { type: 'instructions',
+      files: [{ path: 'other-agent.md', content: 'Private to another agent.' }] } },
+    user('What is the status?'),
+    assistant('missing-usage', undefined, [{ type: 'thinking', thinking: 'Look up the status.' }]),
+    assistant('a', 1000, [read('early', 'status.txt')]),
+    user([result('early', 'Original passage.')]),
+    assistant('b', 1200, [say('First answer.')]),
+    assistant('b', 1200, [say('Still the first answer.')]),
+    user('Check again.'),
+    assistant('c', 1500, [read('repeat', 'status.txt'), read('later', 'later.txt')]),
+    user([result('repeat', 'Revised passage.'), result('later', 'Future-only evidence.')]),
+    { type: 'system', subtype: 'compact_boundary' },
+    { type: 'assistant', message: { ...assistant('d', 700, [say('Second answer.')]).message, stop_reason: null } },
+    { type: 'assistant', message: { id: 'd', content: [], stop_reason: 'end_turn' } },
+    { type: 'assistant', message: { id: 'interrupted', content: [say('Unfinished...')], stop_reason: null } },
+    user('[Request interrupted by user]'),
+    { type: 'assistant', isApiErrorMessage: true, message: { id: 'error', model: '<synthetic>',
+      usage: { input_tokens: 0 }, content: [say('Request failed.')] } }
+  ];
+  await writeFile(path.join(path.dirname(sessionFile), `${id}.jsonl`), data.map(jsonLine).join(''));
+  const fakeReply = path.join(temp, 'future-answer.json');
+  await writeFile(fakeReply, JSON.stringify({ summary: 'This explanation used a later read.',
+    citations: [{ ref: 'r1.2', quote: 'Future-only evidence.', kind: 'copied', explanation: 'Later.' }] }));
+  const log = path.join(temp, 'scope.log');
+  const run = start([], { SHOW_CONTEXT_CLAUDE_BIN: fake, SHOW_CONTEXT_FAKE_LOG: log,
+    SHOW_CONTEXT_FAKE_ANSWER: fakeReply, SHOW_CONTEXT_IDLE_MS: '2000' }, id);
+  const url = await waitForUrl(run);
+  const html = await (await fetch(url)).text();
+  const model = JSON.parse(html.match(/<script id="show-context-data" type="application\/json">([^<]+)<\/script>/)[1]);
+  assert.equal(model.latestInputTokens, 700);
+  assert.equal(model.startLoadTokens, null);
+  assert.ok(model.startLoad.parts.every(part => part.unmeasured));
+  assert.deepEqual(model.compactions.map(c => c.recordIndex), [10]);
+  const answers = model.conversation.filter(m => m.isAnswer);
+  assert.deepEqual(answers.map(m => [m.turnIndex, m.readRefs]), [[0, ['r0']], [1, ['r1']]]);
+  assert.equal(answers[0].text, 'First answer.\n\nStill the first answer.');
+  assert.equal(model.conversation.at(-1).turnIndex, 1);
+  const [early, later] = model.reads;
+  assert.equal(early.files[0].sourceKey, later.files[0].sourceKey);
+  assert.notEqual(later.files[0].sourceKey, later.files[1].sourceKey);
+  assert.ok(early.files[0].estimated);
+  assert.ok(later.unmeasured);
+  assert.ok(later.files.every(f => f.unmeasured));
+  for (const body of [
+    { kind: 'text', messageIndex: answers[0].messageIndex, text: 'First answer.' },
+    { kind: 'tool', toolUseId: 'repeat' }
+  ]) {
+    const res = await fetch(`${url}ask`, { method: 'POST', headers: {
+      'content-type': 'application/json', origin: new URL(url).origin
+    }, body: JSON.stringify({ ...body, question: 'Where?' }) });
+    assert.equal(res.status, 200);
+    const answer = await res.json();
+    assert.deepEqual(answer.citations, []);
+    assert.match(answer.summary, /No matching source found before this/);
+  }
+  const prompts = (await readFile(log, 'utf8')).trim().split('\n').map(JSON.parse).filter(x => x.prompt);
+  assert.equal(prompts.length, 2);
+  for (const { prompt } of prompts) {
+    assert.match(prompt, /Original passage/);
+    assert.doesNotMatch(prompt, /Future-only evidence|Revised passage|later\.txt|Private to another agent/);
+  }
+  const artifacts = path.join(repo, 'e2e/.local/report');
+  await mkdir(artifacts, { recursive: true });
+  await writeFile(path.join(artifacts, 'scoped-evidence.html'), html);
 });
 
 test('server rejects a second ask and exits when idle', async () => {
@@ -449,8 +518,8 @@ test('split Markdown tabs render and citation navigation opens source', async t 
 
     await cdp.evaluate(`(() => {
       document.getElementById('m-conv').click();
-      const tool = document.querySelector('.tool[data-tool-use-id="conversation-split"]');
-      const node = tool.querySelector('.verb').firstChild;
+      const node = Array.from(document.querySelectorAll('.msg.assistant .text p'))
+        .find(p => p.textContent === 'Read the files.').firstChild;
       const range = document.createRange();
       range.selectNodeContents(node);
       const selection = getSelection();
@@ -670,6 +739,8 @@ test('ask screenshot artifact exists after Chrome E2E', async t => {
     await cdp.evaluate(`(() => {
       document.querySelector('.a-close').click();
       document.getElementById('m-context').click();
+      const showAll = document.getElementById('show-all');
+      if (!showAll.hidden) showAll.click();
       const row = document.querySelector('.seg[data-ref="r0"] .body');
       row.click();
       return true;
@@ -715,15 +786,9 @@ test('ask screenshot artifact exists after Chrome E2E', async t => {
       })()`
     );
     await waitForValue(cdp, 'document.getElementById("ask").classList.contains("on")');
-    await cdp.evaluate('document.getElementById("ask-why").click()');
-    assert.match(
-      await waitForValue(
-        cdp,
-        'document.getElementById("answer").textContent.includes("Asking needs") && ' +
-          'document.getElementById("answer").textContent'
-      ),
-      /Asking needs the live page/
-    );
+    assert.match(await cdp.evaluate('document.getElementById("ask").textContent'), /Asking needs the live page/);
+    assert.equal(await cdp.evaluate('document.getElementById("ask-why").disabled'), true);
+    assert.equal(await cdp.evaluate('document.getElementById("ask-chat").disabled'), true);
     assert.deepEqual(cdp.exceptions, []);
   } finally {
     cdp.socket.close();
@@ -756,12 +821,12 @@ test('demo answer resolves every citation and produces the public ask screenshot
     await waitForValue(cdp, 'document.readyState === "complete" && Boolean(document.getElementById("m-conv"))');
     await cdp.evaluate(`(() => {
       document.getElementById('m-conv').click();
-      const message = document.querySelector('.msg.assistant[data-msg="17"] .text');
+      const message = [...document.querySelectorAll('.msg.assistant .text')].at(-1);
       message.scrollIntoView({ block: 'center' });
       return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     })()`);
     const selected = await cdp.evaluate(`(() => {
-      const message = document.querySelector('.msg.assistant[data-msg="17"] .text');
+      const message = [...document.querySelectorAll('.msg.assistant .text')].at(-1);
       const node = message.firstElementChild || message;
       const range = document.createRange();
       range.selectNodeContents(node);
@@ -823,6 +888,66 @@ test('demo answer resolves every citation and produces the public ask screenshot
       await copyFile(reportScreenshot, publicScreenshot);
       assert.deepEqual(await readFile(publicScreenshot), png);
     }
+  } finally {
+    cdp.socket.close();
+    cdp.child.kill('SIGTERM');
+  }
+});
+
+test('a live report retries the same selection and loads a new answer on request', async t => {
+  if (!chrome) return t.skip('Chrome was not found.');
+  const id = 'cccccccc-3333-4333-8333-333333333333';
+  const transcript = path.join(projects, 'fixture', `${id}.jsonl`);
+  const responseFile = path.join(temp, 'retry-answer.json');
+  await copyFile(demoFixture, transcript);
+  await writeFile(responseFile, 'Invalid answer');
+  const run = start([], { SHOW_CONTEXT_CLAUDE_BIN: fake, SHOW_CONTEXT_FAKE_ANSWER: responseFile,
+    SHOW_CONTEXT_IDLE_MS: '20000' }, id);
+  const url = await waitForUrl(run);
+  const cdp = await openCdp(url);
+  try {
+    await waitForValue(cdp, "document.readyState === 'complete' && Boolean(document.querySelector('[data-view-reads]'))");
+    await cdp.evaluate("document.getElementById('m-conv').click(); document.querySelector('[data-view-reads]').click()");
+    const selected = await cdp.evaluate(`(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector('.msg.focused .text p'));
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      return range.toString();
+    })()`);
+    await waitForValue(cdp, "document.getElementById('ask').classList.contains('on')");
+    await cdp.evaluate("document.getElementById('ask-why').click()");
+    await waitForValue(cdp, "Boolean(document.querySelector('#answer .retry'))");
+    assert.equal(await cdp.evaluate("document.querySelector('#answer .a-sel').textContent"), selected);
+    await copyFile(demoAnswer, responseFile);
+    await cdp.evaluate("document.querySelector('#answer .retry').click()");
+    await waitForValue(cdp, "document.querySelectorAll('#answer .cite').length === 3");
+    const asks = cdp.requests.filter(request => request.method === 'POST').map(request => JSON.parse(request.postData));
+    assert.equal(asks.length, 2);
+    assert.deepEqual(asks[1], asks[0]);
+    await cdp.evaluate("document.querySelector('.a-close').click(); document.querySelector('#turn-reads summary').click()");
+    await waitForValue(cdp, "Boolean(document.querySelector('#turn-reads .viewer'))");
+    await appendFile(transcript, '\n' + [
+      { type: 'user', message: { content: 'Is there another answer?' } },
+      { type: 'assistant', message: { id: 'another-answer', content: [{ type: 'text', text: 'Another answer.' }],
+        usage: { input_tokens: 76000 } } }
+    ].map(jsonLine).join(''));
+    await cdp.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+    await waitForValue(cdp, "!document.getElementById('refresh').hidden", 12000);
+    const newAnswer = "document.getElementById('conv').textContent.includes('Another answer.')";
+    assert.equal(await cdp.evaluate(newAnswer), false);
+    await cdp.evaluate("document.getElementById('refresh').click()");
+    await waitForValue(cdp, newAnswer);
+    assert.equal(await cdp.evaluate("document.querySelector('.msg.focused .text').textContent"), selected);
+    assert.equal(await cdp.evaluate("document.querySelector('#turn-reads details').open"), true);
+    await cdp.evaluate("document.getElementById('refresh').click()");
+    const latest = await waitForValue(cdp, "document.querySelector('.msg.focused .text').textContent");
+    assert.equal(latest, 'Another answer.');
+    assert.deepEqual(cdp.exceptions, []);
+    const reportDir = path.join(repo, 'e2e/.local/report');
+    await mkdir(reportDir, { recursive: true });
+    await writeFile(path.join(reportDir, 'live-report-flow.json'), JSON.stringify({ selected, attempts: asks.length, latest }, null, 2));
   } finally {
     cdp.socket.close();
     cdp.child.kill('SIGTERM');

@@ -4,7 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { agentFor } from './agents/index.mjs';
 import { validateAskAnswer } from './ask-answer.mjs';
-import { buildAskPrompt } from './ask-prompt.mjs';
+import { buildAskPrompt, scopeForAsk } from './ask-prompt.mjs';
 import { parseTranscript, resolveReadTarget } from './show-context.mjs';
 import { renderShowContextPage } from './show-context-page.mjs';
 
@@ -35,8 +35,9 @@ function liveTranscript(file, sessionId, agentId) {
     const { readTargets, ...model } = parseTranscript(source, {
       sessionId, agentId, allowUnfinishedRow: true, includeReadTargets: true
     });
+    const answer = model.conversation.findLast(message => message.isAnswer);
     const revision = createHash('sha256').update(agentId || '').update('\0').update(source).digest('hex');
-    current = { model, revision, readTargets };
+    current = { model, revision, answer, readTargets };
     signature = next;
     return current;
   }
@@ -125,13 +126,18 @@ export async function startServer({ transcript, sessionId, workspaceParent, work
     } : {};
     if (workspaceParent && request.method === 'HEAD' && requestUrl.pathname === root)
       return send(response, 200, '', 'text/html; charset=utf-8', workspaceHeaders);
-    if (request.method === 'GET' && [root, `${root}snapshot`].includes(requestUrl.pathname)) {
+    if (request.method === 'GET' && [root, `${root}updates`, `${root}snapshot`].includes(requestUrl.pathname)) {
       try {
         const target = parseReadTarget(requestUrl);
         const agent = target?.agentId ? await agentSnapshot(target.agentId).catch(() => null) : null;
         const agentFocus = agent ? resolveReadTarget(agent.model, agent.readTargets, target) : null;
         const snapshot = agentFocus ? agent : await latest();
-        const { model, revision, readTargets } = snapshot;
+        const { model, revision, answer, readTargets } = snapshot;
+        if (requestUrl.pathname === `${root}updates`) {
+          const previous = displayed.get(requestUrl.searchParams.get('since'))?.answer;
+          const hasNewAnswer = Boolean(answer && (answer.recordIndex !== previous?.recordIndex || answer.text !== previous?.text));
+          return send(response, 200, { revision, hasNewAnswer });
+        }
         remember(snapshot);
         const display = requestUrl.searchParams.has('read') ? {
           ...model,
@@ -169,10 +175,13 @@ export async function startServer({ transcript, sessionId, workspaceParent, work
       }
       const snapshot = body.revision == null ? await latest() : displayed.get(body.revision);
       if (!snapshot) return send(response, 409, { error: 'This report is out of date. Refresh the page and select the passage again.' });
-      const model = snapshot.model;
-      const prompt = buildAskPrompt(model, body);
-      const result = await agentFor().ask({ sessionId: model.sessionId, cwd: model.cwd, prompt, signal: controller.signal });
-      const answer = validateAskAnswer(result.result, model, {
+      const scoped = scopeForAsk(snapshot.model, body);
+      const prompt = buildAskPrompt(scoped, body);
+      const result = await agentFor().ask({
+        prompt,
+        signal: controller.signal
+      });
+      const answer = validateAskAnswer(result.result, scoped, {
         costUsd: result.totalCostUsd,
         durationMs: result.durationMs
       });

@@ -17,11 +17,12 @@ const demoId = 'dddddddd-4444-4444-8444-444444444444';
 const fixtureProjectSlug = '-Users-example-projects-demo';
 const expectedHelp = `Show a Claude Code conversation and the context it read.
 
-Usage: show-context [session-id-or-prefix] [--no-open] [--static]
+Usage: show-context [session-id-or-prefix] [--no-open] [--static] [--latest]
 
 Flags:
   --no-open       Do not open the report.
   --static        Write a static report without a live server.
+  --latest        Open at the latest completed answer.
   -h, --help      Show this help.
   -v, --version   Show the version.
 
@@ -461,7 +462,56 @@ test('generated page runs without script errors and renders every segment', asyn
     new RegExp(`data-explore-count="${model.reads.filter(read => read.category === 'Explore').length}"`)
   );
   assert.match(dom, /data-explore-height="30"/);
-  assert.ok(dom.includes(`${model.reads.length} reads · ${formatTokens(model.totalReadTokens)} tokens`));
+  assert.ok(dom.includes(`${formatTokens(model.latestInputTokens)} tokens`));
+});
+
+test('latest answer, local source inspection and whole-session filters work together', async t => {
+  if (!chrome) return t.skip('Chrome was not found.');
+  const result = await run(root, [demoId, '--static']);
+  assert.equal(result.code, 0, result.stdout);
+  const html = await readFile(result.out, 'utf8');
+  const probe = `<script>(async () => {
+    const report = {};
+    const click = selector => document.querySelector(selector).click();
+    report.latest = document.querySelector('.msg.focused .text').textContent;
+    const firstRead = document.querySelector('#turn-reads details');
+    const opened = new Promise(resolve => firstRead.addEventListener('toggle', resolve, { once: true }));
+    firstRead.querySelector('summary').click();
+    await opened;
+    report.firstSource = firstRead.textContent;
+    click('#whole-session');
+    click('#m-context');
+    report.filtered = document.getElementById('read-count').textContent;
+    click('#show-all');
+    report.all = document.getElementById('read-count').textContent;
+    const sort = document.getElementById('sort');
+    sort.value = 'largest';
+    sort.dispatchEvent(new Event('change'));
+    report.largest = document.querySelector('#stack details summary').textContent;
+    click('#m-conv');
+    click('[data-view-reads]');
+    report.local = document.getElementById('turn-reads').textContent.includes('README.md');
+    report.staticAskDisabled = document.getElementById('ask-why').disabled;
+    document.documentElement.dataset.report = JSON.stringify(report);
+  })()</script>`;
+  const file = path.join(temp, 'latest-answer.html');
+  await writeFile(file, html.replace('<head>', `<head>${scriptErrorProbe}`).replace('</body>', `${probe}</body>`));
+  const dom = await chromeDom(`${file}#latest`, 'chrome-latest-profile');
+  assert.doesNotMatch(dom, /<html[^>]*data-script-error=/);
+  const encoded = dom.match(/data-report="([^"]+)"/)?.[1];
+  assert.ok(encoded);
+  const report = JSON.parse(encoded.replaceAll('&quot;', '"').replaceAll('&amp;', '&'));
+  assert.match(report.latest, /request enters the server/);
+  assert.match(report.firstSource, /README\.md/);
+  assert.match(report.firstSource, /Todo API/);
+  assert.equal(report.filtered, '8 of 15 reads');
+  assert.equal(report.all, '15 reads');
+  assert.match(report.largest, /README\.md/);
+  assert.equal(report.local, true);
+  assert.equal(report.staticAskDisabled, true);
+  const reportDir = path.join(repo, 'e2e/.local/report');
+  await mkdir(reportDir, { recursive: true });
+  await writeFile(path.join(reportDir, 'report-navigation.json'), JSON.stringify(report, null, 2));
 });
 
 test('size filter hides rows under 2k tokens by default, start parts included', async t => {

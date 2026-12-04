@@ -6,8 +6,10 @@ if (log) await appendFile(log, `${JSON.stringify({ argv: process.argv.slice(2), 
 if (process.env.SHOW_CONTEXT_FAKE_WAIT_MS) {
   await new Promise(resolve => setTimeout(resolve, Number(process.env.SHOW_CONTEXT_FAKE_WAIT_MS)));
 }
-let prompt = process.argv.at(-1) || '';
-if (prompt === '-' || !prompt) prompt = await readFile(0, 'utf8');
+let prompt = '';
+process.stdin.setEncoding('utf8');
+for await (const chunk of process.stdin) prompt += chunk;
+if (!prompt) prompt = process.argv.at(-1) || '';
 if (log) await appendFile(log, `${JSON.stringify({ prompt })}\n`);
 const answerFile = process.env.SHOW_CONTEXT_FAKE_ANSWER;
 if (answerFile) {
@@ -17,7 +19,7 @@ if (answerFile) {
     duration_ms: 1250
   }));
 } else {
-  const splitRef = prompt.includes('Tool use id: conversation-split')
+  const splitRef = prompt.includes('"""Read the files."""')
     ? prompt.match(/^(r\d+\.\d+)\s+Bash\s+.*\/b\.md$/m)?.[1]
     : '';
   let citations = splitRef

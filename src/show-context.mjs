@@ -45,6 +45,8 @@ function conversationText(value) {
 }
 
 function totalUsage(usage = {}) {
+  if (![usage.input_tokens, usage.cache_read_input_tokens, usage.cache_creation_input_tokens]
+    .some(value => typeof value === 'number' && Number.isFinite(value))) return null;
   return (Number(usage.input_tokens) || 0)
     + (Number(usage.cache_read_input_tokens) || 0)
     + (Number(usage.cache_creation_input_tokens) || 0);
@@ -172,7 +174,8 @@ function distribute(events, growth) {
   }
   for (const share of shares) {
     share.event.size = share.size;
-    share.event.estimated = events.length > 1;
+    // Even for one result, input growth can include messages and tool descriptions.
+    share.event.estimated = true;
   }
 }
 
@@ -197,6 +200,7 @@ function mergeSavedOutputs(reads, home) {
     source.shellOutput = read.text;
     source.size += read.size;
     source.estimated ||= read.estimated;
+    source.unmeasured ||= read.unmeasured;
     source.charCount += read.charCount;
     source.toolUseIds = [...new Set([...(source.toolUseIds || []), ...(read.toolUseIds || [])])];
     removed.add(read);
@@ -224,7 +228,8 @@ function mergeSavedOutputs(reads, home) {
         : entry.path === 'other output' ? JSON.stringify([read.toolUseIds[0], entry.name])
         : JSON.stringify([`file\0${entry.path}\0`]);
       entry.recordIndex = read.recordIndex;
-      entry.estimated = read.estimated || files.length > 1;
+      entry.unmeasured = read.unmeasured;
+      entry.estimated = !entry.unmeasured && (read.estimated || files.length > 1);
     }
     const { savedPath, loadedPath, charCount, sourceFiles, shellOutput, toolCwd, ...publicRead } = read;
     return { ...publicRead, files };
@@ -367,7 +372,8 @@ function groupFiles(reads) {
         text: group.map(read => read.text).join('\n\n'),
         files: group.flatMap(read => read.files),
         toolUseIds: group.flatMap(read => read.toolUseIds || []),
-        estimated: group.some(read => read.estimated)
+        estimated: group.some(read => read.estimated),
+        unmeasured: group.some(read => read.unmeasured)
       });
     }
     index = end;
@@ -394,6 +400,7 @@ function toolPresentation(tool, result, source, home) {
     result: result ? conversationText(result.content) : '',
     size: file?.size ?? read?.size ?? 0,
     estimated: file?.estimated ?? read?.estimated ?? false,
+    unmeasured: file?.unmeasured ?? read?.unmeasured ?? false,
     isRead: Boolean(read)
   };
 }
@@ -499,12 +506,16 @@ function collectReads(records, { home }) {
   const reads = [];
   let pending = [];
   let previousTotal = null;
-  let startLoadTokens = 0;
+  let startLoadTokens = null;
+  let firstResponseId;
   let promptIndex = -1;
   const waitingSkills = [];
+  const unmeasured = new Set();
   const timeline = [];
   const compactions = [];
   const responseStarts = new Map();
+  let compactVersion = 0;
+  let previousCompactVersion = 0;
   let readGroup = 0;
   let recordIndex = 0;
   let cwd = '';
@@ -520,7 +531,7 @@ function collectReads(records, { home }) {
     const resultChars = rawText.length || JSON.stringify(result.content ?? '').length;
     const event = {
       ...info, tool: tool.name, size: 0, estimated: false, text, rawText: image ? text : parsed.rawText,
-      promptIndex: tool.promptIndex, turnIndex: tool.promptIndex, recordIndex, readGroup,
+      promptIndex: tool.promptIndex, turnIndex: tool.promptIndex, recordIndex, readGroup, compactVersion: tool.compactVersion,
       charCount: Math.max(1, resultChars),
       savedPath, loadedPath: inputPath, toolCwd: tool.cwd, toolUseIds: [tool.id],
       ...(info.sourceFiles?.length > 1 ? { shellOutput: rawText } : {}),
@@ -542,30 +553,41 @@ function collectReads(records, { home }) {
     if (record.type === 'assistant') promptIndex = Math.max(0, promptIndex);
     timeline[index] = { turnIndex: promptIndex, scopeIndex: index };
     if (isCompaction(record)) {
+      compactVersion += 1;
       readGroup += 1;
       compactions.push({ recordIndex: index });
       continue;
     }
     if (record.type === 'assistant') {
       const messageId = record.message?.id || record.uuid || index;
+      if (!isSyntheticReply(record)) firstResponseId ??= messageId;
       if (!responseStarts.has(messageId)) responseStarts.set(messageId, index);
       timeline[index].scopeIndex = responseStarts.get(messageId);
       const content = blocksOf(record);
       if (content.some(block => block?.type === 'text' && block.text?.trim())) readGroup += 1;
-      if (record.message?.usage && !usageSeen.has(messageId)) {
+      const currentTotal = isSyntheticReply(record) ? null : totalUsage(record.message?.usage ?? {});
+      if (currentTotal !== null && !usageSeen.has(messageId)) {
         usageSeen.add(messageId);
-        const currentTotal = totalUsage(record.message.usage);
-        if (previousTotal == null) startLoadTokens = currentTotal;
-        else distribute(pending, currentTotal - previousTotal);
+        if (previousTotal == null) {
+          if (messageId === firstResponseId) startLoadTokens = currentTotal;
+          for (const read of pending) unmeasured.add(read);
+        } else {
+          const growth = currentTotal - previousTotal;
+          if (growth <= 0 || pending.some(read => read.compactVersion !== compactVersion)
+            || previousCompactVersion !== compactVersion) {
+            for (const read of pending) unmeasured.add(read);
+          } else distribute(pending, growth);
+        }
         pending = [];
         previousTotal = currentTotal;
+        previousCompactVersion = compactVersion;
       }
       for (const block of content) {
         if (block?.type !== 'tool_use' || !block.id || toolUseSeen.has(block.id)) continue;
         toolUseSeen.add(block.id);
         const tool = {
           id: block.id, name: block.name || '', input: block.input || {}, promptIndex,
-          cwd
+          cwd, compactVersion
         };
         tools.set(block.id, tool);
         if (tool.name === 'Skill') waitingSkills.push(tool);
@@ -586,13 +608,15 @@ function collectReads(records, { home }) {
     }
   }
 
-  return { reads, startLoadTokens, compactions, timeline };
+  for (const read of pending) unmeasured.add(read);
+  for (const read of reads) read.unmeasured = unmeasured.has(read);
+  return { reads, unmeasured, startLoadTokens, latestInputTokens: previousTotal, compactions, timeline };
 }
 
 export function parseTranscript(source, options = {}) {
   const records = transcriptRecords(source, options);
   const home = options.home || process.env.HOME || '';
-  const { reads, startLoadTokens, compactions, timeline } = collectReads(records, { home });
+  const { reads, startLoadTokens, latestInputTokens, compactions, timeline } = collectReads(records, { home });
   const readTargets = options.includeReadTargets ? transcriptReadTargets(records, reads, home) : null;
   const merged = groupFiles(mergeSavedOutputs(reads.filter(read => !read.discard), home));
   merged.forEach((read, index) => {
@@ -601,6 +625,7 @@ export function parseTranscript(source, options = {}) {
       file.ref = read.files.length === 1 ? read.ref : `${read.ref}.${fileIndex + 1}`;
     });
     delete read.readGroup;
+    delete read.compactVersion;
   });
   const startLoad = buildStartLoad(records, startLoadTokens, { home });
   const cwd = records.find(record => record.cwd)?.cwd
@@ -612,6 +637,7 @@ export function parseTranscript(source, options = {}) {
     cwd,
     startLoadTokens,
     startLoad,
+    latestInputTokens,
     compactions,
     totalReadTokens: merged.reduce((sum, read) => sum + read.size, 0),
     reads: merged,
@@ -673,10 +699,29 @@ export function resolveReadTarget(model, candidates, target) {
   };
 }
 
+const PARTIAL_TOOLS = new Set([
+  'Grep', 'Glob', 'LS', 'NotebookRead', 'Agent', 'Task', 'PowerShell',
+  'ReadMcpResourceTool', 'ReadMcpResourceDirTool'
+]);
+const PARTIAL_ATTACHMENTS = new Set([
+  'file', 'directory', 'pdf_reference', 'mcp_resource', 'compact_file_reference',
+  'selected_lines_in_ide'
+]);
+
 function recordTimestamp(record) {
   if (typeof record.timestamp === 'number') return record.timestamp;
   const value = Date.parse(record.timestamp || '');
   return Number.isFinite(value) ? value : null;
+}
+
+function safeSourceName(value) {
+  const clean = String(value || '')
+    .replaceAll(/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))/g, '')
+    .replaceAll(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '')
+    .replaceAll(/\s+/g, ' ').trim();
+  if (!clean) return 'source';
+  const points = [...clean];
+  return points.length <= 32 ? clean : `${points.slice(0, 29).join('')}...`;
 }
 
 function absoluteFilePath(filePath, cwd, home) {
@@ -699,4 +744,63 @@ function summaryParts(read, home) {
     parts.set(key, { key, name: file.path ? path.basename(filePath) : read.name });
   }
   return [...parts.values()];
+}
+
+function summarySources(reads, unmeasured, home) {
+  const sources = new Set();
+  const groups = new Map();
+  const savedOutputs = new Map();
+  let hasUnmeasured = false;
+  for (const read of reads) {
+    if (read.discard) continue;
+    const measured = !unmeasured.has(read);
+    if (!measured) hasUnmeasured = true;
+    const loaded = read.loadedPath && absoluteFilePath(read.loadedPath, read.toolCwd, home);
+    const parts = savedOutputs.get(loaded) || summaryParts(read, home);
+    if (read.savedPath) savedOutputs.set(absoluteFilePath(read.savedPath, read.toolCwd, home), parts);
+    const amount = measured ? read.size : 0;
+    for (const part of parts) sources.add(part.key);
+    // One read of several files has one measured size, so the files stay together.
+    const key = parts.map(part => part.key).join('\0\0');
+    const group = groups.get(key) || { name: parts.length > 1 ? `${parts.length} files` : parts[0].name, tokens: 0 };
+    group.tokens += amount;
+    groups.set(key, group);
+  }
+  return { count: sources.size, groups: [...groups.values()], hasUnmeasured };
+}
+
+export function summarizeLastTurn(source, { since, home = process.env.HOME || '' } = {}) {
+  const records = parseRecords(source, { allowUnfinishedRow: true });
+  let boundary = -1;
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index];
+    const timestamp = recordTimestamp(record);
+    if (record.isSidechain !== true && record.type === 'assistant' && timestamp != null && timestamp < since) {
+      boundary = index;
+    }
+  }
+  const turn = records.slice(boundary + 1);
+  const { reads, unmeasured } = collectReads(turn, { home });
+  const { count, groups, hasUnmeasured } = summarySources(reads, unmeasured, home);
+  let partial = false;
+  for (const record of turn) {
+    if (record.isSidechain === true) continue;
+    // A finished background agent starts a turn of its own.
+    if (record.type === 'user' && record.origin?.kind === 'task-notification') partial = true;
+    if (record.type === 'attachment' && PARTIAL_ATTACHMENTS.has(record.attachment?.type)) partial = true;
+    if (record.type === 'assistant') {
+      for (const block of blocksOf(record)) {
+        if (block?.type === 'tool_use' && PARTIAL_TOOLS.has(block.name)) partial = true;
+      }
+    }
+  }
+  const tokens = hasUnmeasured ? null : groups.reduce((sum, group) => sum + group.tokens, 0);
+  const biggestSource = tokens == null || !count ? null : groups.sort((a, b) => b.tokens - a.tokens)[0];
+  return {
+    complete: true,
+    sources: count,
+    partial,
+    tokens,
+    biggest: biggestSource ? { name: safeSourceName(biggestSource.name), tokens: biggestSource.tokens } : null
+  };
 }

@@ -1,23 +1,22 @@
 #!/usr/bin/env node
-import { execFile, spawn } from 'node:child_process';
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { mkdir, open, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import { parseTranscript } from '../src/show-context.mjs';
+import { parseTranscript, summarizeLastTurn } from '../src/show-context.mjs';
+import { openTarget } from '../src/open-url.mjs';
 import { renderShowContextPage } from '../src/show-context-page.mjs';
 import { startServer } from '../src/server.mjs';
 
-const runFile = promisify(execFile);
-const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const help = `Show a Claude Code conversation and the context it read.
 
-Usage: show-context [session-id-or-prefix] [--no-open] [--static]
+Usage: show-context [session-id-or-prefix] [--no-open] [--static] [--latest]
 
 Flags:
   --no-open       Do not open the report.
   --static        Write a static report without a live server.
+  --latest        Open at the latest completed answer.
   -h, --help      Show this help.
   -v, --version   Show the version.
 
@@ -36,6 +35,7 @@ Example:
 function projectsRoot() {
   return path.resolve(process.env.SHOW_CONTEXT_PROJECTS
     || process.env.CONTEXT_LENS_ROOT
+    || (process.env.CLAUDE_CONFIG_DIR && path.join(process.env.CLAUDE_CONFIG_DIR, 'projects'))
     || path.join(os.homedir(), '.claude/projects'));
 }
 
@@ -92,7 +92,7 @@ async function selectSession(root, idArgument) {
 
 function parseArguments(args) {
   const values = { positional: [] };
-  const flags = new Set(['--no-open', '--static', '--no-file']);
+  const flags = new Set(['--no-open', '--static', '--latest', '--no-file', '--json', '--last-turn']);
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === '--transcript') {
@@ -103,7 +103,7 @@ function parseArguments(args) {
     else values.positional.push(argument);
   }
   if (values.positional.length > 1) {
-    throw new Error('usage: show-context [session-id-or-prefix] [--no-open] [--static]');
+    throw new Error('usage: show-context [session-id-or-prefix] [--no-open] [--static] [--latest]');
   }
   if (values.transcript && values.positional.length) throw new Error('--transcript cannot be combined with a session id');
   if (values.no_file && values.static) throw new Error('--no-file is only valid with the live server');
@@ -113,6 +113,95 @@ function parseArguments(args) {
 function explicitSession(file) {
   const resolved = path.resolve(file);
   return { id: path.basename(resolved, '.jsonl'), file: resolved, project: '', mtimeMs: 0 };
+}
+
+async function readStdinJson() {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of process.stdin) {
+    size += chunk.length;
+    if (size > 4 * 1024 * 1024) throw new Error('invalid last-turn input');
+    chunks.push(chunk);
+  }
+  let value;
+  try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw new Error('invalid last-turn input'); }
+  if (!value || !Number.isFinite(value.since) || typeof value.answer !== 'string') {
+    throw new Error('invalid last-turn input');
+  }
+  return value;
+}
+
+const normalized = value => String(value || '').replaceAll(/\s+/g, ' ').trim();
+
+async function readTail(file) {
+  const details = await stat(file);
+  const length = Math.min(details.size, 4 * 1024 * 1024);
+  const handle = await open(file, 'r');
+  try {
+    const buffer = Buffer.alloc(length);
+    await handle.read(buffer, 0, length, details.size - length);
+    let text = buffer.toString('utf8');
+    if (details.size > length) text = text.slice(text.indexOf('\n') + 1);
+    return { text, details };
+  } finally {
+    await handle.close();
+  }
+}
+
+function tailIsSettled(text, since, answer) {
+  const endsInNewline = text.endsWith('\n');
+  const lines = text.split('\n');
+  if (!endsInNewline) {
+    try { JSON.parse(lines.at(-1)); } catch { return false; }
+  }
+  const records = [];
+  for (const [index, row] of lines.entries()) {
+    if (!row.trim()) continue;
+    try { records.push(JSON.parse(row)); }
+    catch { throw new Error(`cannot read transcript line ${index + 1}`); }
+  }
+  const groups = new Map();
+  let lastId = '';
+  for (const record of records) {
+    if (record.isSidechain === true || record.type !== 'assistant') continue;
+    const id = record.message?.id || record.uuid;
+    if (!id) continue;
+    lastId = id;
+    const group = groups.get(id) || { timestamp: null, texts: [] };
+    const time = typeof record.timestamp === 'number' ? record.timestamp : Date.parse(record.timestamp || '');
+    if (Number.isFinite(time)) group.timestamp = group.timestamp == null ? time : Math.max(group.timestamp, time);
+    const content = Array.isArray(record.message?.content) ? record.message.content : [];
+    for (const block of content) if (block?.type === 'text' && typeof block.text === 'string') group.texts.push(block.text);
+    groups.set(id, group);
+  }
+  const group = groups.get(lastId);
+  if (!group || group.timestamp == null || group.timestamp < since) return false;
+  return normalized(group.texts.join('\n')) === normalized(answer)
+    || normalized(group.texts.at(-1)) === normalized(answer);
+}
+
+async function settledSummary(file, input) {
+  const waitMs = Number(process.env.SHOW_CONTEXT_SETTLE_MS ?? 2000);
+  const deadline = Date.now() + (Number.isFinite(waitMs) ? Math.max(0, waitMs) : 2000);
+  let signature = '';
+  while (true) {
+    try {
+      const tail = await readTail(file);
+      const next = `${tail.details.size}:${tail.details.mtimeMs}`;
+      if (next !== signature) {
+        signature = next;
+        if (tailIsSettled(tail.text, input.since, input.answer)) {
+          const source = await readFile(file, 'utf8');
+          return summarizeLastTurn(source, { since: input.since, home: os.homedir() });
+        }
+      }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
+    }
+    if (Date.now() >= deadline) return { complete: false };
+    await new Promise(resolve => setTimeout(resolve, Math.min(50, Math.max(1, deadline - Date.now()))));
+  }
 }
 
 async function main() {
@@ -129,13 +218,23 @@ async function main() {
     return;
   }
   if (args.includes('--version') || args.includes('-v')) {
+    const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
     process.stdout.write(`${packageJson.version}\n`);
     return;
   }
   const options = parseArguments(args);
-  const { session, guessed } = options.transcript
+  if (options.last_turn && !options.transcript && !options.positional[0]) {
+    throw new Error('--last-turn requires --transcript or a session id');
+  }
+  const selected = options.transcript
     ? { session: explicitSession(options.transcript), guessed: false }
     : await selectSession(projectsRoot(), options.positional[0]);
+  const { session, guessed } = selected;
+  if (options.last_turn) {
+    const input = await readStdinJson();
+    process.stdout.write(`${JSON.stringify(await settledSummary(session.file, input))}\n`);
+    return;
+  }
   let source;
   try { source = await readFile(session.file, 'utf8'); }
   catch { throw new Error(`cannot read transcript: ${session.id}`); }
@@ -146,8 +245,9 @@ async function main() {
     process.env.SHOW_CONTEXT_OUT || path.join(os.homedir(), '.cache/show-context/show-context.html')
   );
   if (!options.no_file) {
+    const html = renderShowContextPage(options.latest ? { ...model, openLatest: true } : model);
     await mkdir(path.dirname(output), { recursive: true, mode: 0o700 });
-    await writeFile(output, renderShowContextPage(model), { mode: 0o600 });
+    await writeFile(output, html, { mode: 0o600 });
   }
   let target = output;
   if (!options.static) {
@@ -170,18 +270,30 @@ async function main() {
     });
     child.stdout.destroy();
     child.unref();
+    if (options.latest) target += '#latest';
   }
-  if (!options.no_open) await runFile('open', [target]);
+  const opened = options.no_open ? false : await openTarget(target);
+  if (options.json) {
+    process.stdout.write(`${JSON.stringify({ url: target, opened })}\n`);
+    return;
+  }
   const note = guessed ? ' · guessed: newest session in this folder' : '';
   console.log(
     `show-context: ${model.reads.length} reads, ${model.totalReadTokens} tokens` +
     ` · ${session.id.slice(0, 8)}${note} · ${target} · ${output}`
   );
+  if (!options.no_open && !opened) console.log(`show-context: no browser opened. Open this: ${target}`);
 }
 
-try {
-  await main();
-} catch (error) {
-  console.log(`show-context: ${String(error?.message || error).replaceAll(/\s+/g, ' ').trim()}`);
+const nodeVersion = process.versions.node;
+if (Number(nodeVersion.split('.')[0]) < 22) {
+  process.stdout.write(`show-context: Node.js 22 or later is required (found ${nodeVersion}).\n`);
   process.exitCode = 1;
+} else {
+  try {
+    await main();
+  } catch (error) {
+    console.log(`show-context: ${String(error?.message || error).replaceAll(/\s+/g, ' ').trim()}`);
+    process.exitCode = 1;
+  }
 }

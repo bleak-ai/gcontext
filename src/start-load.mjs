@@ -214,11 +214,15 @@ export function buildStartLoad(records, total, options = {}) {
   if (instructions?.items?.length) exactShares(instructions.items, instructions.size);
   for (const part of parts) {
     part.ref = `s-${part.key}`;
+    part.estimated = total != null;
+    part.unmeasured = total == null;
     delete part.charCount;
     for (const [index, item] of (part.items || []).entries()) {
       item.ref = `s-${part.key}-${index}`;
+      item.estimated = part.estimated;
+      item.unmeasured = part.unmeasured;
       delete item.charCount;
     }
   }
-  return { total: Math.max(0, Math.round(total)), parts };
+  return { total: total == null ? null : Math.max(0, Math.round(total)), parts };
 }

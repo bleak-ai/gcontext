@@ -1,6 +1,20 @@
 import { readFileSync } from 'node:fs';
 
-const css = readFileSync(new URL('./show-context.css', import.meta.url), 'utf8');
+// Geist and Geist Mono (SIL Open Font License, src/fonts/LICENSE) go into the page, so it looks the same offline.
+// Without the font files the page uses the system fonts of the font stack.
+function font(family, file) {
+  try {
+    const data = readFileSync(new URL(`./fonts/${file}`, import.meta.url)).toString('base64');
+    return `@font-face { font-family: '${family}'; font-style: normal; font-display: swap; font-weight: 100 900; ` +
+      `src: url(data:font/woff2;base64,${data}) format('woff2'); }\n`;
+  } catch {
+    return '';
+  }
+}
+const css =
+  font('Geist', 'geist.woff2') +
+  font('Geist Mono', 'geist-mono.woff2') +
+  readFileSync(new URL('./show-context.css', import.meta.url), 'utf8');
 const client = readFileSync(new URL('./show-context.client.js', import.meta.url), 'utf8');
 
 function safeJson(value) {
@@ -26,6 +40,8 @@ ${css}</style>
     <button id="m-context" type="button" aria-pressed="true">Show context</button>
   </div>
   <div class="legend" id="legend"></div>
+  <button id="refresh" class="action" type="button" hidden>New answer available</button>
+  <span id="refresh-error" role="status" hidden></span>
   <button class="theme" id="theme" type="button">Dark theme</button>
 </header>
 <div class="app">
@@ -36,22 +52,29 @@ ${css}</style>
     <div id="turn-reads" hidden></div>
     <p class="hint">${data.live ? 'Select text in an answer or tool call to ask Claude about it.' : 'To ask Claude about a passage, open this session with show-context without --static.'}</p>
   </div></section>
-  <section class="pane" id="reads-pane"><div class="inner"><div class="stack" id="stack"></div></div></section>
-</div>
-<aside id="filter-panel">
-    <p class="panel-title">Hide everything smaller than</p>
-    <label class="amount">
-      <input id="amount" inputmode="numeric" aria-label="Minimum tokens" value="0">
-      <span>tokens</span>
-    </label>
-    <div class="range">
-      <span class="end">0</span>
-      <input class="slider" id="min" type="range" min="0" max="1000" step="1" value="0" aria-label="Minimum tokens">
-      <span class="end" id="max-end"></span>
+  <section class="pane" id="reads-pane" aria-label="Session context"><div class="inner">
+    <div class="read-toolbar">
+      <span id="read-count" role="status"></span>
+      <button type="button" class="text-action" id="show-all" hidden>Show all</button>
+      <select id="sort" aria-label="Sort reads">
+        <option value="time">Timeline</option><option value="largest">Largest first</option>
+      </select>
+      <button class="action" id="filter" type="button" aria-expanded="false" aria-controls="filter-panel">Filter</button>
     </div>
-</aside>
+    <div id="filter-panel" hidden>
+      <label class="amount">Minimum tokens <input id="amount" inputmode="numeric" value="0"></label>
+      <div class="range">
+        <span>0</span>
+        <input class="slider" id="min" type="range" min="0" max="1000" step="1" value="0" aria-label="Minimum tokens">
+        <span id="max-end"></span>
+      </div>
+    </div>
+    <div class="stack" id="stack"></div>
+  </div></section>
+</div>
 <div class="ask" id="ask">
-  <button class="why" id="ask-why" type="button">
+  <span class="ask-info">${data.live ? 'Ask Claude · uses tokens' : 'Asking needs the live page. Run show-context without --static.'}</span>
+  <button class="why" id="ask-why" type="button"${data.live ? '' : ' disabled'}>
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
       <circle cx="7" cy="7" r="4.6"/>
       <path d="m10.4 10.4 3.4 3.4"/>
@@ -59,7 +82,7 @@ ${css}</style>
     <span id="ask-label">Where did this come from?</span>
   </button>
   <span class="sep"></span>
-  <button class="chat" id="ask-chat" type="button" aria-label="Ask your own question" title="Ask your own question">
+  <button class="chat" id="ask-chat" type="button" aria-label="Ask your own question" title="Ask your own question"${data.live ? '' : ' disabled'}>
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
       <path d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z"/>
     </svg>
