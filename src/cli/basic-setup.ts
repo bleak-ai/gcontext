@@ -14,7 +14,7 @@ import { healthCommand, healthData, healthKey, healthToolRoot, setAuto } from ".
 
 const q = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
 
-type Settings = { hooks?: Record<string, Array<{ matcher?: string; hooks: Array<{ type: string; command: string }> }>>; statusLine?: { type: string; command: string } } & Record<string, unknown>;
+type Settings = { hooks?: Record<string, Array<{ matcher?: string; hooks?: Array<{ type: string; command?: string }> }>>; statusLine?: { type: string; command?: string } } & Record<string, unknown>;
 
 export async function basicSetup(cwd: string): Promise<string> {
   const root = gitRoot(cwd);
@@ -29,7 +29,7 @@ export async function basicSetup(cwd: string): Promise<string> {
   let changed = false;
   for (const event of ["SessionStart", "SessionEnd"]) {
     const list = settings.hooks[event] ??= [];
-    if (list.some((group) => group.hooks.some((hook) => hook.command.includes(`'local-event' 'claude' '${event}'`)))) continue;
+    if (list.some((group) => (group.hooks ?? []).some((hook) => hook.command?.includes(`'local-event' 'claude' '${event}'`)))) continue;
     list.push({ hooks: [{ type: "command", command: [node, cli, "local-event", "claude", event].map(q).join(" ") }] });
     changed = true;
   }
@@ -42,7 +42,7 @@ export async function basicSetup(cwd: string): Promise<string> {
     settings.statusLine = { type: "command", command: line };
     changed = true;
     said.push("The status line shows the health of the context, with a link to view and fix it.");
-  } else if (line && !settings.statusLine?.command.includes("line.mjs") && !settings.statusLine?.command.includes("gcontext-statusline")) {
+  } else if (line && !settings.statusLine?.command?.includes("line.mjs") && !settings.statusLine?.command?.includes("gcontext-statusline")) {
     said.push(`You already have a status line. To show the health of the context in it, add the output of this command to it (it reads the same input): ${line}`);
   } else said.push("The status line already shows the health of the context.");
   if (changed) {
@@ -53,11 +53,14 @@ export async function basicSetup(cwd: string): Promise<string> {
   // 2. /gcontext
   const command = join(homedir(), ".claude", "commands", "gcontext.md");
   const text = `Run \`${[node, cli, "captures"].map(q).join(" ")}\` in this project. Copy only the text between the marker lines, word for word. Omit the markers and write nothing else. On failure, copy the marked error and stop.\n`;
-  if (!existsSync(command) || readFileSync(command, "utf8") !== text) {
+  // A /gcontext command that gcontext did not write (it names no gcontext.js) stays as it is.
+  const before = existsSync(command) ? readFileSync(command, "utf8") : null;
+  if (before === null || before !== text && before.includes("gcontext.js")) {
     mkdirSync(dirname(command), { recursive: true });
     writeFileSync(command, text);
-  }
-  said.push("Type /gcontext in Claude Code to open the health of this project.");
+    said.push("Type /gcontext in Claude Code to open the health of this project.");
+  } else if (before !== text) said.push(`You already have your own /gcontext command, so it stays. To open the health of this project from Claude Code, add a command that runs: ${[node, cli, "captures"].map(q).join(" ")}`);
+  else said.push("Type /gcontext in Claude Code to open the health of this project.");
 
   // 4. the first report, and the check on
   const data = healthData(), health = healthCommand();

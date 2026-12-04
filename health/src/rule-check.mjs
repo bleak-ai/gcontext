@@ -230,7 +230,8 @@ export async function ruleCheck({ root, home, outDir, limit = 10, calls = false,
     log(`rule check: session ${id.slice(0, 8)}`);
     // No rule in the context of the session: nothing to judge, and no call.
     const result = rules.loaded.length ? await callModel({ model, input, label: `Rule check ${id.slice(0, 8)}` }) : { ok: true, rules: [], tokens: 0 };
-    result.rules = result.rules.filter(rule => rules.loaded.includes(`${rule.file}:${rule.line}`));
+    result.rules = result.rules.filter(rule => rules.loaded.includes(`${rule.file}:${rule.line}`))
+      .map(rule => ({ ...rule, text: files.find(item => item.label === rule.file)?.lines[rule.line - 1]?.trim() ?? null }));
     const answer = { sessionId: id, startedAt: session.startedAt, key, at: new Date().toISOString(), model, ok: result.ok,
       tokens: result.tokens, rules: result.rules, loaded: rules.loaded, file };
     writeFileSync(saved, JSON.stringify(answer, null, 2));

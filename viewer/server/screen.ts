@@ -4,9 +4,10 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { z } from "zod";
-import { autoOf, healthCommand, setAuto } from "../../src/local/health-tool.js";
+import { mkdirSync, unlinkSync } from "node:fs";
+import { autoOf, healthCommand, healthMark, liveRun, markHealthRun, setAuto } from "../../src/local/health-tool.js";
 import { projects } from "../../src/local/registry.js";
 import { dataRoot, json, projectKey, rootOf, HealthRequest } from "./health.js";
 
@@ -29,11 +30,18 @@ function run(args: string[], timeout = 120000): Promise<unknown> {
 
 type Job = { kind: "check" | "prepare"; id?: string; state: "running" | "done" | "failed"; at: string; error?: string; child?: ChildProcess };
 const jobs = new Map<string, Job>();
-function startJob(key: string, kind: Job["kind"], args: string[], id?: string): Job {
+function startJob(key: string, root: string, kind: Job["kind"], args: string[], id?: string): Job {
   const running = jobs.get(key);
-  if (running?.state === "running") return running;
+  if (running?.state === "running") {
+    if (running.kind === kind && running.id === id) return running;
+    throw new Error(running.kind === "check" ? "A check of the new sessions is running. Wait for it to finish." : "An agent is preparing another change. Wait for it to finish.");
+  }
   const tool = healthCommand();
   if (!tool) throw new Error("The health tool is not on this machine.");
+  // The same run file as the check after each session (health-tool.ts): one run of a project at a time.
+  const data = dataRoot();
+  const mark = data && kind === "check" ? healthMark(data, key) : null;
+  if (mark && liveRun(mark, root)) throw new Error("A check of this project is already running in the background. Wait for it to finish.");
   const job: Job = { kind, id, state: "running", at: new Date().toISOString() };
   let errorText = "";
   const child = spawn(process.execPath, [tool, ...args], { stdio: ["ignore", "pipe", "pipe"] });
@@ -45,6 +53,8 @@ function startJob(key: string, kind: Job["kind"], args: string[], id?: string): 
   });
   child.on("error", (error) => { job.state = "failed"; job.error = error.message; });
   job.child = child;
+  if (mark) { try { mkdirSync(dirname(mark), { recursive: true }); markHealthRun(mark, child.pid, true); } catch { /* the run goes on without its file */ } }
+  child.on("exit", () => { if (mark) { try { unlinkSync(mark); } catch { /* gone */ } } });
   jobs.set(key, job);
   return job;
 }
@@ -92,7 +102,7 @@ export function screenProjects() {
 // Check new sessions: the report and the rule check, with model calls (the person clicked the button).
 export function screenCheck(body: unknown) {
   const { root, key } = target(body);
-  return jobView(startJob(key, "check", ["check", root, "--yes"]));
+  return jobView(startJob(key, root, "check", ["check", root, "--yes"]));
 }
 
 export function screenJob(body: unknown) {
@@ -104,7 +114,7 @@ export function screenJob(body: unknown) {
 export function screenPrepare(body: unknown) {
   const request = ItemRequest.extend({ reportId: z.string().regex(/^[a-z0-9-]{1,40}$/i) }).parse(body);
   const { root, key } = target(request);
-  return jobView(startJob(key, "prepare", ["fix", root, "--headless", "--finding", request.reportId, "--no-open"], request.id));
+  return jobView(startJob(key, root, "prepare", ["fix", root, "--headless", "--finding", request.reportId, "--no-open"], request.id));
 }
 
 // The prepared change: its files and their patches.
@@ -117,9 +127,9 @@ export function screenDraft(body: unknown) {
 }
 
 export async function screenApply(body: unknown) {
-  const request = ItemRequest.extend({ files: z.array(z.string().max(1000)).max(200).optional() }).parse(body);
+  const request = ItemRequest.extend({ files: z.array(z.string().max(1000)).max(200).optional(), shown: z.string().max(200000).optional() }).parse(body);
   const { root } = target(request);
-  return run(["apply", root, "--id", request.id, ...(request.files ?? []).flatMap((file) => ["--file", file])]);
+  return run(["apply", root, "--id", request.id, ...(request.files ?? []).flatMap((file) => ["--file", file]), ...(request.shown !== undefined ? ["--shown", request.shown] : [])]);
 }
 
 export async function screenDismiss(body: unknown) {

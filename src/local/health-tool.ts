@@ -190,7 +190,10 @@ async function startAuto(cwd: string, waitMs: number): Promise<void> {
   // The nearest folder that has a choice or a report counts: a folder that is off is not passed for a folder above it.
   // The check is on by default: a project with a report and no choice is checked.
   const known = (dir: string) => typeof all[healthKey(dir)]?.on === "boolean" || existsSync(join(data, healthKey(dir), "settings.json"));
-  while (!known(root)) { const up = dirname(root); if (up === root) return; root = up; }
+  // It does not go above the git root of the session: a report of a parent folder does not check every repo below it.
+  let top = "";
+  try { top = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, encoding: "utf8", timeout: 1000 }).trim(); } catch { /* not a git folder */ }
+  while (!known(root)) { const up = dirname(root); if (up === root || root === top) return; root = up; }
   if (all[healthKey(root)]?.on === false) return;
   if (!(await psAnswers())) return;
   const key = healthKey(root), mark = healthMark(data, key);

@@ -240,7 +240,7 @@ function FailingItem({ item, project, job, openSession, onDone, onDismiss }: {
   }, [prepared, draft, project]);
   const apply = async (files?: string[]) => {
     setBusy(true); setProblem(null);
-    try { await workspace("screen-apply", { project, id: item.id, ...(files && { files }) }); await onDone("Fix applied. It moved to Fixed, watching."); }
+    try { await workspace("screen-apply", { project, id: item.id, ...(files && { files }), ...(fix?.how === "diff" && fix.diff && { shown: fix.diff }) }); await onDone("Fix applied. It moved to Fixed, watching."); }
     catch (failure) { setProblem(errorText(failure)); }
     finally { setBusy(false); }
   };

@@ -7,7 +7,7 @@
 // (stale-pointers.mjs), and the state of the screen (screen-state.json: applied fixes and items marked "not a problem").
 // It makes no model call. Only `rules --yes` and `check --yes` call the model, and they record the tokens.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
@@ -46,7 +46,17 @@ function lineDates(root, label) {
 }
 
 // The verdicts of all checked sessions, by rule (its file and line).
-function ruleItems(answers, root) {
+function ruleItems(answers, root, files) {
+  // A verdict names a line of the file as it was when the session was checked. When the file changed since, the verdict
+  // goes to the line that holds the same text now, or is dropped: it never lands on another rule.
+  const lineNow = (label, line, text) => {
+    const lines = files.find(item => item.label === label)?.lines;
+    if (!lines) return null;
+    if (!text) return lines[line - 1] !== undefined ? line : null;
+    if (lines[line - 1]?.trim() === text) return line;
+    const at = lines.findIndex(item => item.trim() === text);
+    return at < 0 ? null : at + 1;
+  };
   const blame = new Map();
   const writtenAt = (file, line) => {
     if (!blame.has(file)) blame.set(file, lineDates(root, file));
@@ -56,7 +66,10 @@ function ruleItems(answers, root) {
   const byKey = new Map();
   for (const answer of answers) {
     if (!answer.ok) continue;
-    for (const rule of answer.rules) {
+    for (const found of answer.rules) {
+      const line = lineNow(found.file, found.line, found.text);
+      if (!line) continue;
+      const rule = { ...found, line };
       const key = `${rule.file}:${rule.line}`;
       const item = byKey.get(key) ?? { key, file: rule.file, line: rule.line, rule: rule.rule, broken: [], obeyed: [], sharper: null };
       const seen = { sessionId: answer.sessionId, startedAt: answer.startedAt, times: rule.times ?? 1, evidence: rule.evidence ?? [], why: rule.why ?? '' };
@@ -174,7 +187,7 @@ export async function buildScreen({ root, home, outDir }) {
   const stale = await stalePointers({ root, outDir, sessions: recent });
 
   const failing = [], working = [];
-  for (const item of ruleItems(answers, root)) {
+  for (const item of ruleItems(answers, root, files)) {
     item.text = ruleLine(files, item.file, item.line) ?? item.rule;
     const evidence = (list) => list.slice(0, 4).map(seen => ({ sessionId: seen.sessionId, startedAt: seen.startedAt, times: seen.times,
       quotes: seen.evidence.map(e => e.quote).filter(Boolean).slice(0, 3), why: seen.why }));
@@ -244,6 +257,7 @@ export async function buildScreen({ root, home, outDir }) {
     failing: shownFailing, working: working.sort((a, b) => b.evidence.length - a.evidence.length), watching,
     dismissed: failing.filter(item => state.dismissed[item.id]).map(item => ({ id: item.id, title: item.title, at: state.dismissed[item.id] })),
   };
+  mkdirSync(outDir, { recursive: true });
   writeFileSync(path.join(outDir, 'screen-summary.json'), JSON.stringify({ at: new Date().toISOString(), score: screen.header.score,
     label: screen.header.label, toFix: shownFailing.length, sample: screen.header.sample.text, early: screen.header.sample.early }) + '\n');
   return screen;
@@ -264,11 +278,14 @@ function questionRun(outDir, versionId, questionId) {
 function watchStatus(item, { answers, failingIds, stale, outDir, summary, report }) {
   const base = { id: item.id, kind: item.kind, title: item.title, appliedAt: item.at, files: item.files ?? [] };
   if (item.kind === 'rule') {
-    const after = answers.filter(a => a.ok && a.startedAt && a.startedAt > item.at).sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
+    // Only a session that had the rule in its context tests the fix.
+    const tested = a => (a.loaded ?? []).some(key => item.watch.includes(key)) || a.rules.some(rule => item.watch.includes(`${rule.file}:${rule.line}`));
+    const after = answers.filter(a => a.ok && a.startedAt && a.startedAt > item.at && tested(a))
+      .sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
     const back = after.find(a => a.rules.some(rule => rule.verdict === 'broken' && item.watch.includes(`${rule.file}:${rule.line}`)));
     if (back) return { ...base, status: 'came-back', text: `Came back in session ${back.sessionId.slice(0, 8)} (${day(back.startedAt)}).`, sessionId: back.sessionId };
     return after.length ? { ...base, status: 'held', text: `Held in ${plural(after.length, 'session')} since ${day(item.at)}.` }
-      : { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. No session checked since then yet.` };
+      : { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. No session since then had this rule in its context yet.` };
   }
   if (item.kind === 'stale') {
     if (stale.some(found => found.id === item.id && found.questions.length)) return { ...base, status: 'came-back', text: 'The question was answered again through the old link.' };
@@ -301,10 +318,11 @@ function applyEdits(root, fix) {
   writeFileSync(file, lines.join('\n'));
 }
 
-async function apply({ root, home, outDir, toolRoot, id, files }) {
+async function apply({ root, home, outDir, toolRoot, id, files, shown }) {
   const screen = await buildScreen({ root, home, outDir });
   const item = screen.failing.find(entry => entry.id === id);
   if (!item) throw new Error('This problem is not in the list any more. Reload the page.');
+  if (item.kind === 'rule' && shown !== undefined && shown !== item.fix.diff) throw new Error('The fix changed since the page showed it. Reload the page and look at it again.');
   const record = { id, kind: item.kind, title: item.title, at: new Date().toISOString() };
   if (item.kind === 'rule') {
     applyEdits(root, item.fix);
@@ -335,7 +353,8 @@ async function check({ root, home, outDir, toolRoot, calls, sessions }) {
     child.on('error', () => resolve(1));
   });
   const rules = await ruleCheck({ root, home, outDir, limit: sessions, calls, log: line => console.error(line) });
-  return { report: code === 0 ? 'ok' : 'failed', rules: { sessions: rules.answers.length, checked: rules.answers.filter(a => a.ok).length }, tokens: usedTokens(outDir) };
+  if (code !== 0) throw new Error('The report of the new sessions failed. Run the check again; if it fails again, run context-health in the project folder to see why.');
+  return { report: 'ok', rules: { sessions: rules.answers.length, checked: rules.answers.filter(a => a.ok).length }, tokens: usedTokens(outDir) };
 }
 
 export async function screenCommand(command, argv, { toolRoot, home }) {
@@ -343,8 +362,8 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
   try {
     ({ values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
       yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: '10' }, id: { type: 'string' },
-      file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false } } }));
-    const root = realpathSync(path.resolve(positionals[0] ?? '.'));
+      file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' } } }));
+    const root = path.resolve(positionals[0] ?? '.');
     const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));
     const sessions = Math.max(1, Number(values.sessions) || 10);
     if (command === 'screen') print(await buildScreen({ root, home, outDir }));
@@ -354,7 +373,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
     } else if (command === 'check') print(await check({ root, home, outDir, toolRoot, calls: values.yes, sessions }));
     else if (command === 'apply') {
       if (!values.id) throw new Error('Give --id.');
-      print(await apply({ root, home, outDir, toolRoot, id: values.id, files: values.file ?? [] }));
+      print(await apply({ root, home, outDir, toolRoot, id: values.id, files: values.file ?? [], shown: values.shown }));
     } else if (command === 'dismiss') {
       if (!values.id) throw new Error('Give --id.');
       const state = readState(outDir);
@@ -365,6 +384,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
     return 0;
   } catch (error) {
     print({ error: error.message });
+    console.error(error.message);
     return 1;
   }
 }

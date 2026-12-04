@@ -284,7 +284,9 @@ async function main(): Promise<number> {
       const { dirname, join, resolve } = await import("node:path");
       let root: string;
       try { root = current().project; } catch {
-        root = resolve(process.cwd());
+        // The git root of the folder: a report of a parent folder would check every project below it.
+        const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: process.cwd(), encoding: "utf8" });
+        root = top.status === 0 && top.stdout.trim() ? top.stdout.trim() : resolve(process.cwd());
         const data = healthData();
         for (let dir = root; data; dir = dirname(dir)) {
           if (existsSync(join(data, healthKey(dir), "settings.json"))) { root = dir; break; }
