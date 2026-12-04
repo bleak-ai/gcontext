@@ -4,6 +4,7 @@ Scope: **g** is gcontext (each handbook), **c** one client. A `.md` file here is
 
 | Text | What it tells | A change reaches |
 | --- | --- | --- |
+| `src/local/start.md` | g. The start text of a handbook made by `gcontext setup`: read the handbook, write in it during a session only when the user clearly asks, else gcontext adds what matters when the session ends | The next session of each such handbook, after the new package is installed |
 | `src/readers/claude-code/load/context.md` | g. The local start text | The next session of each local handbook with the hooks |
 | `src/readers/claude-code/load/setup.md`, `src/cli/load-setup.md` | g. The setup line of a new handbook | The next session, or the next `init` |
 | `src/cli/setup/guide.md`, `src/cli/setup/texts.md`, `src/cli/setup/brief.md` | g. The setup guide that the setup sentence points to, the step messages, and the organizing instructions | The next setup with this package, in Claude Code or Codex |
