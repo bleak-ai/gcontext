@@ -64,7 +64,9 @@ The check after each session makes model calls: it finds what each session neede
 gcontext uninstall
 ```
 
-This removes the hooks, the `/gcontext` command and the Mac helper. Your context files and the `handbook/` folder stay in your repo.
+This removes what the handbook setup installed: the hooks, the `/gcontext` command and the Mac helper. Your context files and the `handbook/` folder stay in your repo.
+
+Basic setup adds three things, which you remove by hand: the two `gcontext.js 'local-event'` hooks and the `line.mjs` status line in `~/.claude/settings.json`, and `~/.claude/commands/gcontext.md`.
 
 ## Read more
 
