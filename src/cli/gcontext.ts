@@ -279,7 +279,7 @@ async function main(): Promise<number> {
       // not looked at yet gets a first report with no model call, so the screen has its files and its sessions.
       const { healthCommand, healthData, healthKey } = await import("../local/health-tool.js");
       const { openProject } = await import("./open.js");
-      const { execFileSync } = await import("node:child_process");
+      const { spawnSync } = await import("node:child_process");
       const { existsSync } = await import("node:fs");
       const { dirname, join, resolve } = await import("node:path");
       let root: string;
@@ -292,8 +292,13 @@ async function main(): Promise<number> {
         }
       }
       const data = healthData(), tool = healthCommand();
-      if (data && tool && !existsSync(join(data, healthKey(root), "settings.json")))
-        execFileSync(process.execPath, [tool, root, "--no-calls", "--no-open"], { stdio: "ignore", timeout: 120000 });
+      if (data && tool && !existsSync(join(data, healthKey(root), "settings.json"))) {
+        const run = spawnSync(process.execPath, [tool, root, "--no-calls", "--no-open"], { encoding: "utf8", timeout: 120000 });
+        const output = `${run.stdout ?? ""}\n${run.stderr ?? ""}`;
+        // The command can refuse and still end well (for example a data folder inside the project): it says why.
+        const said = existsSync(join(data, healthKey(root), "settings.json")) ? null : output.trim().split("\n").at(-1) || "The first check of this project failed.";
+        if (said) { out(marked(said)); return 1; }
+      }
       out(await openProject(healthKey(root), REPO));
     } catch {
       out(marked(say("captures-failed")));
@@ -325,6 +330,12 @@ async function main(): Promise<number> {
     await worker(process.argv.includes("--once"), async (p, e, parts) => {
       await captureEnd(p, e, parts, process.env.GCONTEXT_HELPER_LABEL === "ai.gcontext.capture.check" ? 2 : Infinity);
     });
+    return 0;
+  }
+  // Basic gcontext: health and show context, no handbook (basic-setup.ts).
+  if (process.argv[2] === "setup" && process.argv[3] === "--basic") {
+    const { basicSetup } = await import("./basic-setup.js");
+    out(await basicSetup(process.cwd()));
     return 0;
   }
   if (["setup", "restore", "reset", "uninstall"].includes(process.argv[2] ?? "")) {
