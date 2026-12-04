@@ -124,7 +124,7 @@ function suggestionsOf({ root, report, questions, files }) {
   return [...byFile.values()].sort((a, b) => b.seen.length - a.seen.length || a.file.localeCompare(b.file)).slice(0, 8).map(item => {
     const first = item.seen[0];
     return { key: item.file, question: `Which file explains ${topicOf(root, item.file, name)}?`, expectedFile: item.file,
-      sessions: item.seen.length, sessionId: first.sessionId, startedAt: first.startedAt, goal: first.goal,
+      sessions: item.seen.length, sessionId: first.sessionId, intentId: first.intentId, startedAt: first.startedAt, goal: first.goal,
       why: first.how === 'search' ? 'The agent had to search for this file: no link led to it.' : 'No file links to it, and the agent needed it.' };
   });
 }
