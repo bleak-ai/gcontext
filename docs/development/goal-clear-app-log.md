@@ -19,6 +19,8 @@ The goal is in [goal-clear-app.md](goal-clear-app.md). This file says what is do
 - The map counts distance the same way for the map before and the map now: from the start files, one step per link, no step for an @ import. So a change in distance comes from the files, not from the method.
 - A question run also adds its tokens (read from the recorded traces of the run) to tokens.jsonl, so the header counts them with the checks.
 
+- The review at the end found seven problems, all fixed: a run could answer more than the confirmation showed (the run now gets the confirmed count and refuses when it changed); the trend and the effect of a fix compared different sets of questions (they now count only the questions answered on both maps); two files with the same heading gave one question that could not be added twice; two saved maps made in one minute got the same name; the first screen of a new project had no map; a store that could not be read asked to add questions; and a suggestion said "no link led to it" for a file that a link does reach.
+
 ## Faithmap results (2026-12-04)
 
 - The six questions suggested from the sessions were added with the "Add all" button (one click added three, because the test browser closed early; a second click added the other three). Faithmap has 8 questions: 2 by hand from before, 6 from sessions.

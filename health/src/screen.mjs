@@ -15,7 +15,7 @@ import { parseArgs } from 'node:util';
 import { dataRootOf, projectKey, readJson } from './data-folder.mjs';
 import { projectSessions, readSession, ruleCheck, ruleFiles, savedRuleChecks, usedTokens } from './rule-check.mjs';
 import { stalePointers } from './stale-pointers.mjs';
-import { addScreenQuestion, questionsAndMap, runQuestions } from './screen-questions.mjs';
+import { addScreenQuestion, questionsAndMap, runQuestions, uniqueName } from './screen-questions.mjs';
 
 const print = value => process.stdout.write(JSON.stringify(value) + '\n');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -288,6 +288,7 @@ function trendOf(outDir, summary) {
 
 // The one thing to do now. Questions come first, so that a fix can be measured.
 function nextAction({ failing, watching, questions }) {
+  if (questions.problem) return { kind: 'problem', text: `The questions and the map could not be read: ${questions.problem}` };
   if (!questions.list.length) return { kind: 'add-questions', text: questions.suggestions.length
     ? `Add questions from your sessions: ${plural(questions.suggestions.length, 'file')} agents had to search for. They measure if a fix helps.`
     : 'Add a few questions an agent must be able to answer. They measure if a fix helps.' };
@@ -363,7 +364,8 @@ async function apply({ root, home, outDir, toolRoot, id, files, shown }) {
     Object.assign(record, { files: [item.fix.file], watch: item.fix.watch, diff: item.fix.diff });
   } else if (item.kind === 'stale') {
     const { createVersion } = await import('./ui/map-versions.mjs');
-    const result = createVersion({ dir: outDir, root, name: `Current files ${new Date().toISOString().slice(0, 16).replace('T', ' ')}` });
+    const { mapState } = await import('./ui/map-versions.mjs');
+    const result = createVersion({ dir: outDir, root, name: uniqueName(mapState({ dir: outDir }).versions) });
     Object.assign(record, { versionId: result.createdVersionId, questionId: item.fix.questionId });
   } else {
     const { applyFix, readyFix } = await import('./fix-worktree.mjs');
@@ -397,7 +399,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
     ({ values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
       yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: '10' }, id: { type: 'string' },
       file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' },
-      question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' } } }));
+      question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' }, expect: { type: 'string' } } }));
     const root = path.resolve(positionals[0] ?? '.');
     const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));
     const sessions = Math.max(1, Number(values.sessions) || 10);
@@ -412,7 +414,8 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
       print(addScreenQuestion({ root, outDir, question: values.question, expected: values.expected, expectedFile: values['expected-file'], session: values.session, goal: values.goal }));
     } else if (command === 'questions-run') {
       if (!values.yes) throw new Error('Running the questions makes model calls (Sonnet). Add --yes.');
-      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, log: line => console.error(line) }));
+      const expect = values.expect === undefined ? undefined : Number(values.expect);
+      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, expect, log: line => console.error(line) }));
     } else if (command === 'apply') {
       if (!values.id) throw new Error('Give --id.');
       print(await apply({ root, home, outDir, toolRoot, id: values.id, files: values.file ?? [], shown: values.shown }));

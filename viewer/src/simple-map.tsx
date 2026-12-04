@@ -37,7 +37,9 @@ function layout(map: MapData, lanes: Lane[]) {
 export function ContextMap({ map, pins, outside, onPin }: {
   map: ScreenMap; pins: Map<string, number[]>; outside: Array<{ path: string; numbers: number[] }>; onPin: (number: number) => void;
 }) {
-  const [view, setView] = useState<"now" | "before">("now");
+  const [chosen, setView] = useState<"now" | "before">("now");
+  // A reload can take the map from before away: the view then falls back to now.
+  const view = map.before ? chosen : "now";
   const [focus, setFocus] = useState<string | null>(null);
   const shown = view === "before" && map.before ? map.before : map.now;
   const other = view === "before" ? map.now : map.before;

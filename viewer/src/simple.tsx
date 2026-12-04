@@ -13,10 +13,10 @@ import "./simple.css";
 type Evidence = { sessionId?: string; startedAt?: string | null; times?: number; quotes?: string[]; why?: string; kind?: string; text?: string };
 type Fix = { how: "diff" | "rerun" | "agent" | "prompt"; file?: string; diff?: string; text?: string; prompt: string; questionId?: string; files?: string[] };
 type Item = { id: string; kind: "rule" | "stale" | "report"; reportId?: string; title: string; sentence: string; where?: string; files?: string[]; evidence: Evidence[]; fix?: Fix };
-type Effect = { before: { found: number; answered: number }; after: { found: number; answered: number } } | null;
+type Effect = { before: { found: number; answered: number }; after: { found: number; answered: number }; left?: number } | null;
 type Watch = { id: string; kind: string; title: string; appliedAt: string; status: "held" | "came-back" | "waiting"; text: string; sessionId?: string; effect?: Effect };
 type Job = { kind: "check" | "prepare" | "questions"; id: string | null; state: "running" | "done" | "failed"; at: string; error: string | null } | null;
-type Next = { kind: "add-questions" | "run-questions" | "fix" | "wait" | "check"; text: string; id?: string };
+type Next = { kind: "add-questions" | "run-questions" | "fix" | "wait" | "check" | "problem"; text: string; id?: string };
 type Screen = {
   name: string; root: string; key: string; path: string; edition: "basic" | "handbook"; handbook: string | null; auto: boolean; job: Job;
   header: {
@@ -160,7 +160,7 @@ export function ProjectView({ project, initial }: { project: string; initial?: S
           <div>
             <h3>{item.title}</h3>
             <p>{item.text} <span className="s-muted">Applied on {day(item.appliedAt)}.</span></p>
-            {item.effect && <p className="w-effect" data-effect>Questions: {item.effect.before.found} of {item.effect.before.answered} found before this fix, {item.effect.after.found} of {item.effect.after.answered} after.</p>}
+            {item.effect && <p className="w-effect" data-effect>Questions: {item.effect.before.found} of {item.effect.before.answered} found before this fix, {item.effect.after.found} of {item.effect.after.answered} after{item.effect.left ? ` (${plural(item.effect.left, "question")} not run on both maps yet)` : ""}.</p>}
             {item.sessionId && <button type="button" className="s-link" onClick={() => openSession(item.sessionId!)}>Open session {item.sessionId.slice(0, 8)}</button>}
           </div>
         </li>)}</ul>
@@ -209,13 +209,16 @@ function verdict(screen: Screen) {
   const { header, questions } = screen;
   const level = header.score == null ? "No score yet" : `${LABEL[header.label ?? ""] ?? "Scored"} context`;
   if (!questions?.list.length) return `${level}. Add questions to measure whether a fix helps.`;
-  const now = score(questions.now), before = questions.before ? score(questions.before) : null;
+  const now = score(questions.now);
   if (!now.answered) return `${level}. The questions have not run on the current files yet.`;
-  const share = (s: { found: number; answered: number }) => s.answered ? s.found / s.answered : 0;
   const found = `${now.found} of ${plural(now.answered, "question")} found`;
-  if (!before?.answered) return `${level}: ${found}.`;
-  const move = share(now) > share(before) ? "getting better" : share(now) < share(before) ? "getting worse" : "holding steady";
-  return `${level}, ${move}: ${found}, against ${before.found} of ${before.answered} before your fixes.`;
+  // The trend counts only the questions with an answer on both maps, so both numbers measure the same questions.
+  const both = questions.before ? questions.list.filter((q) => q.now !== "not-run" && q.before && q.before !== "not-run") : [];
+  if (!both.length) return `${level}: ${found}.`;
+  const was = both.filter((q) => q.before === "found").length, is = both.filter((q) => q.now === "found").length;
+  const move = is > was ? "getting better" : is < was ? "getting worse" : "holding steady";
+  const same = both.length === now.answered ? "" : ` (on the ${both.length} questions run on both)`;
+  return `${level}, ${move}: ${found}, against ${was} of ${both.length} before your fixes${same}.`;
 }
 
 function Header({ screen, onCheck, onAuto, onShow }: { screen: Screen; onCheck: () => void; onAuto: (on: boolean) => void; onShow: (id: string) => void }) {

@@ -5,7 +5,7 @@
 //   map:       the context files, their links and their distance from the start files, now and before the fixes.
 // The questions run with `context-health questions-run <folder> --yes` (one bench run for each map, paid).
 import { spawn } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resultsOf, verdictOf } from './bench.mjs';
 import { addTokens } from './rule-check.mjs';
@@ -118,22 +118,31 @@ function suggestionsOf({ root, report, questions, files }) {
     if (!['search', 'no_path'].includes(need.state) || need.scope !== 'project' || !need.exists || !onMap.has(need.path) || asked.has(need.path)) continue;
     const item = byFile.get(need.path) ?? { file: need.path, seen: [] };
     if (!item.seen.some(seen => seen.sessionId === session.sessionId)) item.seen.push({ sessionId: session.sessionId, startedAt: started.get(session.sessionId) ?? null,
-      intentId: intent.intentId, goal: goals.get(`${session.sessionId}:${intent.intentId}`) ?? null, how: need.state });
+      intentId: intent.intentId, goal: goals.get(`${session.sessionId}:${intent.intentId}`) ?? null, how: need.state, linked: need.map?.reach === 'path' });
     byFile.set(need.path, item);
   }
   const name = path.basename(root);
-  return [...byFile.values()].sort((a, b) => b.seen.length - a.seen.length || a.file.localeCompare(b.file)).slice(0, 8).map(item => {
+  const list = [...byFile.values()].sort((a, b) => b.seen.length - a.seen.length || a.file.localeCompare(b.file)).slice(0, 8).map(item => {
     const first = item.seen[0];
     return { key: item.file, question: `Which file explains ${topicOf(root, item.file, name)}?`, expectedFile: item.file,
       sessions: item.seen.length, sessionId: first.sessionId, intentId: first.intentId, startedAt: first.startedAt, goal: first.goal,
-      why: first.how === 'search' ? 'The agent had to search for this file: no link led to it.' : 'No file links to it, and the agent needed it.' };
+      why: first.how === 'no_path' ? 'No file links to it, and the agent needed it.'
+        : first.linked ? 'A link leads to it, but the agent searched for it instead.' : 'The agent had to search for this file: no link led to it.' };
   });
+  // Two files with the same heading would give the same question, which the store refuses: the file names it then.
+  const taken = new Set(questions.map(q => q.question.trim().toLowerCase()));
+  return list.map(item => {
+    const text = taken.has(item.question.toLowerCase()) ? `${item.question.slice(0, -1)} (${item.expectedFile})?` : item.question;
+    taken.add(text.toLowerCase());
+    return { ...item, question: text };
+  }).filter(item => !questions.some(q => q.question.trim().toLowerCase() === item.question.toLowerCase()));
 }
 
 // The questions and the map for the project screen.
 export function questionsAndMap({ root, outDir, report, applied }) {
   let working = null, saved = { versions: [], questions: [], results: [] }, contents = null, problem = null;
   try {
+    mkdirSync(outDir, { recursive: true });
     ({ saved, working } = mapWorkingState({ dir: outDir, root }));
     contents = projectContents({ dir: outDir, root });
   } catch (error) { problem = error.message; }
@@ -142,6 +151,9 @@ export function questionsAndMap({ root, outDir, report, applied }) {
   const baseline = baselineOf(versions, applied);
   const nowId = working?.versionId ?? null;
   const filesChanged = !working || working.filesChanged;
+  // A run saves the current files as a new map when they changed, so the map before the fixes is then a map of its own
+  // even when it is the closest saved map now.
+  const before = baseline && (baseline.id !== nowId || filesChanged) ? baseline : null;
   const questions = saved.questions;
   const verdict = (versionId, id) => versionId ? verdictOf(result(versionId, id)) : 'not-run';
   const list = questions.map(q => {
@@ -150,7 +162,7 @@ export function questionsAndMap({ root, outDir, report, applied }) {
     const [sessionId, intentId] = origin === 'session' ? q.intentId.slice(SESSION.length).split(':') : [];
     return { id: q.id, question: q.question, expected: q.grading === 'source' ? null : q.expected, expectedFile: q.grading === 'source' ? q.expectedFile : q.source ?? null,
       origin, from: origin === 'session' ? { sessionId, intentId, goal: q.intentLabel } : null,
-      now: verdict(nowId, q.id), before: baseline && baseline.id !== nowId ? verdict(baseline.id, q.id) : null,
+      now: verdict(nowId, q.id), before: before ? verdict(before.id, q.id) : null,
       answer: now ? (now.finding?.quote ?? now.answer ?? null) || null : null, citedFile: now?.source || null, route: now?.evidence?.route ?? null };
   });
   const nowMap = contents ? mapOf(contents) : null;
@@ -160,20 +172,25 @@ export function questionsAndMap({ root, outDir, report, applied }) {
     questions: {
       problem, filesChanged,
       now: { ...tally(questions, result, nowId), name: working?.name ?? null },
-      before: baseline && baseline.id !== nowId ? { ...tally(questions, result, baseline.id), name: baseline.name, at: baseline.createdAt } : null,
+      before: before ? { ...tally(questions, result, before.id), name: before.name, at: before.createdAt } : null,
       list,
       suggestions: contents ? suggestionsOf({ root, report, questions, files: contents.files.map(file => file.path) }) : [],
       // The questions that a run would answer: on the current files (all of them when the files changed) and before.
       toRun: { now: filesChanged ? questions.length : list.filter(q => q.now === 'not-run').length,
-        before: baseline && baseline.id !== nowId ? list.filter(q => q.before === 'not-run').length : 0 },
+        before: before ? list.filter(q => q.before === 'not-run').length : 0 },
     },
     map: nowMap && { now: nowMap, before: beforeMap, beforeName: baseline?.name ?? null, beforeAt: baseline?.createdAt ?? null, changes: compare(beforeMap, nowMap) },
     // The result of the questions on the map just before a fix and on the newest map after it.
+    // Only the questions with a result on both maps count, so the two numbers measure the same questions.
     effectOf(at) {
-      const answered = version => tally(questions, result, version.id);
-      const before = versions.filter(v => v.createdAt <= at).reverse().map(answered).find(t => t.total - t.notRun > 0);
-      const after = versions.filter(v => v.createdAt > at).reverse().map(answered).find(t => t.total - t.notRun > 0);
-      return before && after ? { before: { found: before.found, answered: before.total - before.notRun }, after: { found: after.found, answered: after.total - after.notRun } } : null;
+      const ran = version => questions.some(q => verdictOf(result(version.id, q.id)) !== 'not-run');
+      const before = versions.filter(v => v.createdAt <= at).reverse().find(ran);
+      const after = versions.filter(v => v.createdAt > at).reverse().find(ran);
+      if (!before || !after) return null;
+      const both = questions.filter(q => verdictOf(result(before.id, q.id)) !== 'not-run' && verdictOf(result(after.id, q.id)) !== 'not-run');
+      if (!both.length) return null;
+      const found = version => both.filter(q => verdictOf(result(version.id, q.id)) === 'found').length;
+      return { before: { found: found(before), answered: both.length }, after: { found: found(after), answered: both.length }, left: questions.length - both.length };
     },
   };
 }
@@ -183,6 +200,7 @@ export function questionsAndMap({ root, outDir, report, applied }) {
 // A question by hand (words or a file as the answer) or from a suggestion of the sessions (--session <id>:<intent>).
 export function addScreenQuestion({ root, outDir, question, expected, expectedFile, session, goal }) {
   if (expectedFile && !existsSync(path.join(root, expectedFile))) throw new Error(`${expectedFile} is not a file of the project.`);
+  mkdirSync(outDir, { recursive: true });
   const from = session ? { intentId: `${SESSION}${session}`, intentLabel: goal || 'A past session' } : {};
   addQuestion({ dir: outDir, root, question, ...(expectedFile ? { expectedFile } : { expected }), ...from });
   return { ok: true };
@@ -209,14 +227,27 @@ export function runTokens(outDir, since) {
   return tokens;
 }
 
+// "Current files 2026-12-04 15:20:07": a saved map name must be unique, and a fix and a run can save two in one minute.
+export function uniqueName(versions) {
+  const base = `Current files ${new Date().toISOString().slice(0, 19).replace('T', ' ')}`;
+  const names = new Set(versions.map(version => version.name));
+  let name = base;
+  for (let n = 2; names.has(name); n++) name = `${base} (${n})`;
+  return name;
+}
+
 // Run the questions that have no result: on the current files (saved as a new map when they changed) and on the map
 // from before the fixes. One bench run for each map. Paid: Sonnet.
-export async function runQuestions({ root, outDir, toolRoot, applied, log }) {
+export async function runQuestions({ root, outDir, toolRoot, applied, expect, log }) {
+  // The run answers what the screen showed and the person confirmed, never more.
+  if (expect !== undefined) {
+    const shown = questionsAndMap({ root, outDir, report: null, applied }).questions.toRun;
+    if (shown.now + shown.before !== expect) throw new Error('The questions changed since the page showed them. Reload the page and run again.');
+  }
   let { saved, working } = mapWorkingState({ dir: outDir, root });
   if (!saved.questions.length) throw new Error('Add a question first.');
   if (!working || working.filesChanged) {
-    const name = `Current files ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;
-    createVersion({ dir: outDir, root, name, matchWorking: true });
+    createVersion({ dir: outDir, root, name: uniqueName(saved.versions), matchWorking: true });
     ({ saved, working } = mapWorkingState({ dir: outDir, root }));
   }
   const baseline = baselineOf(saved.versions, applied);

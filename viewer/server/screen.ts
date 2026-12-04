@@ -110,7 +110,9 @@ export function screenCheck(body: unknown) {
 export function screenQuestionsRun(body: unknown) {
   if ((body as { confirmed?: unknown } | null)?.confirmed !== true) throw new Error("Confirm the run before it makes model calls.");
   const { root, key } = target(body);
-  return jobView(startJob(key, root, "questions", ["questions-run", root, "--yes"]));
+  const expect = (body as { expect?: unknown } | null)?.expect;
+  if (!Number.isSafeInteger(expect) || (expect as number) < 0) throw new Error("Reload the page and run again.");
+  return jobView(startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`]));
 }
 
 // Add a question: words or a file as the expected answer. A question from a session keeps the session and its goal.

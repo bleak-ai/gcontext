@@ -49,7 +49,7 @@ export function QuestionsSection({ project, questions, files, running, openSessi
   const toRun = questions.toRun.now + questions.toRun.before;
   const run = async () => {
     setBusy(true); setProblem(null);
-    try { await workspace("screen-questions-run", { project, confirmed: true }); setConfirm(false); await onChanged("The questions are running. The page updates by itself when they finish."); }
+    try { await workspace("screen-questions-run", { project, confirmed: true, expect: toRun }); setConfirm(false); await onChanged("The questions are running. The page updates by itself when they finish."); }
     catch (failure) { setProblem(errorText(failure)); }
     finally { setBusy(false); }
   };
