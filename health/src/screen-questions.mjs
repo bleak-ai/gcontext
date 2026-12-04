@@ -5,9 +5,10 @@
 //   map:       the context files, their links and their distance from the start files, now and before the fixes.
 // The questions run with `context-health questions-run <folder> --yes` (one bench run for each map, paid).
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resultsOf, verdictOf } from './bench.mjs';
+import { addTokens } from './rule-check.mjs';
 import { addQuestion, createVersion, mapWorkingState, projectContents, readSnapshot } from './ui/map-versions.mjs';
 
 const SESSION = 'session:';
@@ -187,6 +188,27 @@ export function addScreenQuestion({ root, outDir, question, expected, expectedFi
   return { ok: true };
 }
 
+// The tokens of the benchmark runs that started at or after `since`, from their recorded traces (traces/runs).
+export function runTokens(outDir, since) {
+  const folder = path.join(outDir, 'traces', 'runs');
+  if (!existsSync(folder)) return 0;
+  let tokens = 0;
+  for (const name of readdirSync(folder)) {
+    if (!name.includes('_run-benchmark-questions_') || !name.endsWith('.jsonl')) continue;
+    const lines = readFileSync(path.join(folder, name), 'utf8').split('\n').filter(Boolean);
+    let run = null;
+    try { run = JSON.parse(lines[0]); } catch { continue; }
+    if (run?.type !== 'run' || !(run.startedAt >= since)) continue;
+    for (const line of lines) {
+      let event;
+      try { event = JSON.parse(line); } catch { continue; }
+      const usage = event.type === 'call.end' ? event.usage : null;
+      if (usage) tokens += (usage.input || 0) + (usage.output || 0) + (usage.cacheRead || 0) + (usage.cacheWrite || 0);
+    }
+  }
+  return tokens;
+}
+
 // Run the questions that have no result: on the current files (saved as a new map when they changed) and on the map
 // from before the fixes. One bench run for each map. Paid: Sonnet.
 export async function runQuestions({ root, outDir, toolRoot, applied, log }) {
@@ -200,6 +222,7 @@ export async function runQuestions({ root, outDir, toolRoot, applied, log }) {
   const baseline = baselineOf(saved.versions, applied);
   const targets = [...new Set([working.versionId, baseline?.id].filter(Boolean))];
   let failed = 0;
+  const started = new Date().toISOString();
   for (const versionId of targets) {
     log(`Running the questions on ${saved.versions.find(v => v.id === versionId)?.name ?? versionId}`);
     const code = await new Promise(resolve => {
@@ -210,6 +233,8 @@ export async function runQuestions({ root, outDir, toolRoot, applied, log }) {
     });
     if (code !== 0) failed += 1;
   }
+  // The header counts these tokens with the tokens of the checks.
+  addTokens(outDir, 'questions', runTokens(outDir, started));
   if (failed) throw new Error('A run of the questions failed. Run them again; the questions that have a result do not run twice.');
   return { ran: targets.length };
 }
