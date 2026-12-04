@@ -4,8 +4,10 @@
 // Input: the status line JSON of Claude Code on stdin (cwd or workspace.current_dir), else the current folder.
 // --plain: no colors and no link, at most 50 characters (for claude-hud --extra-cmd, which strips both).
 // No report for the folder or a folder above it: it prints nothing, so the status line stays clean.
-// The link opens the dashboard of the project. When the dashboard is not running, or does not know the project yet,
-// the hint starts `context-health ui <root> --no-open` in the background (at most once every 30 seconds).
+// The link opens the project screen of gcontext through its door (127.0.0.1:47800/p/<key>, GCONTEXT_DOOR_PORT), which
+// starts the viewer when it is not running. With no door, it opens the dashboard of the health tool: when that is not
+// running, or does not know the project yet, the hint starts `context-health ui <root> --no-open` in the background (at
+// most once every 30 seconds).
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
@@ -90,12 +92,21 @@ async function main() {
   const sample = summary.shown === 'score' ? `${count(analysed, 'session')}` : `early, ${count(analysed, 'session')}`;
   const parts = [score == null ? 'context: no score yet' : `context ${score}`, `${toFix} to fix`, sample];
 
+  // A summary of the project screen counts the same problems as the screen (rules, stale pointers, the report).
+  const screenCount = readJson(path.join(dataRoot, key, 'screen-summary.json'), null)?.toFix;
+  if (Number.isFinite(screenCount)) parts[1] = `${screenCount} to fix`;
   if (plain) { process.stdout.write(parts.join(' · ').slice(0, 50) + '\n'); return; }
 
   const color = { good: '32', mixed: '33', poor: '31' }[summary.label] ?? '0';
   const dim = text => `\x1b[2m${text}\x1b[0m`;
   let text = `\x1b[${color}m${parts[0]}\x1b[0m ${dim('·')} ${toFix ? `\x1b[33m${parts[1]}\x1b[0m` : dim(parts[1])} ${dim('· ' + parts[2])}`;
 
+  const door = Number(process.env.GCONTEXT_DOOR_PORT || 47800);
+  if (await portOpen(door)) {
+    const url = `http://127.0.0.1:${door}/p/${encodeURIComponent(key)}`;
+    process.stdout.write(`${text} ${dim('·')} \x1b]8;;${url}\x1b\\\x1b[4mview and fix\x1b[24m\x1b]8;;\x1b\\\n`);
+    return;
+  }
   const port = await dashboardPort(dataRoot);
   const up = port ? await portOpen(port) : false;
   if (openDashboard(dataRoot, root, key, up ? port : null)) {

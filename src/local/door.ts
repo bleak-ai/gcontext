@@ -1,4 +1,4 @@
-import { hasDashboard } from "./health-tool.js";
+import { hasDashboard, healthData, healthKey } from "./health-tool.js";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
@@ -35,10 +35,13 @@ function destination(code: string) {
 export function projectDestination(segment: string) {
   let name: string;
   try { name = decodeURIComponent(segment); } catch { return "/"; }
-  // The first page of a project is its Dashboard (viewer/src/dashboard.tsx). Without the context analysis on this machine
-  // the Dashboard says so and gives the sentence that installs it.
-  if (!projects().some(p => p.name === name)) return "/";
-  return hasDashboard() ? "/#/home/" + encodeURIComponent(name) + "/dashboard" : "/#/instance?instance=" + encodeURIComponent(name);
+  // The first page of a project is its project screen (viewer/src/simple.tsx). The segment is the name of a handbook or
+  // the key of a project that the health tool checked.
+  const handbook = projects().find(p => p.name === name);
+  if (handbook) return hasDashboard() ? "/#/p/" + encodeURIComponent(healthKey(handbook.project)) : "/#/instance?instance=" + encodeURIComponent(name);
+  const data = healthData();
+  if (data && !/[/\\]/.test(name) && existsSync(join(data, name, "settings.json"))) return "/#/p/" + encodeURIComponent(name);
+  return "/";
 }
 
 function forward(req: IncomingMessage, res: ServerResponse, port: number) {

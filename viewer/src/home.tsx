@@ -141,14 +141,12 @@ export function HomeTop({ name, title, traces, tab, running, dashboard = false, 
     <a className="inspect-brand" href={routeHash({ screen: "instances" })}>gcontext</a>
     <span className="home-where"><ProjectsLink /><a className="home-name" href={routeHash(dashboard && project ? { screen: "project", key: project } : { screen: "home", name, ...(dashboard && { tab: "dashboard" as const }) })} title={name} data-project-name="">{title ?? shortName(name)}</a></span>
     <nav aria-label="Main navigation" ref={tabs} data-more-left={edges.left ? "" : undefined} data-more-right={edges.right ? "" : undefined}>
-      {dashboard && link("Dashboard", routeHash(project ? { screen: "project", key: project } : { screen: "home", name, tab: "dashboard" }), tab === "dashboard", { "data-dashboard-link": "" })}
-      {dashboard && project && link("Context map", routeHash({ screen: "project", key: project, view: "map" }), tab === "map", { "data-map-link": "" })}
-      {dashboard && project && link("History", routeHash({ screen: "project", key: project, view: "history" }), tab === "history", { "data-history-link": "" })}
+      {/* Three tabs: the project screen, the handbook, its rules. Context map, History, Review and Agents are under
+          Details of the project screen (simple.tsx). */}
+      {dashboard && link("Project", routeHash(project ? { screen: "project", key: project } : { screen: "home", name, tab: "dashboard" }), tab === "dashboard" || tab === "map" || tab === "history", { "data-dashboard-link": "" })}
       {link("Handbook", routeHash({ screen: "home", name }), !tab, { "data-handbook-link": "" })}
-      {traces && link(<>Review{count ? <span className="inspect-count" data-todo-count=""><span className="visually-hidden">, </span>{count}<span className="visually-hidden"> to do</span></span> : null}</>,
-        routeHash({ screen: "instance", instance: traces }), tab === "review", { "data-review-link": "" })}
       {link("Rules", routeHash({ screen: "home", name, tab: "rules" }), tab === "rules", { "data-rules-link": "" })}
-      {traces && link("Agents", routeHash({ screen: "instance", instance: traces, mode: "connection" }), tab === "agents", { "data-agents-link": "" })}
+      {traces && count ? <a href={routeHash({ screen: "instance", instance: traces })} aria-current={tab === "review" ? "page" : undefined} data-review-link="">{count} to review</a> : null}
     </nav>
     <span className="inspect-spacer" />
     <span className="home-now" role="status">{running && <><i aria-hidden="true" />Reading your last session</>}</span>

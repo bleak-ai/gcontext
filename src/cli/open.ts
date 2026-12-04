@@ -43,6 +43,16 @@ export async function openHandbook(names: string[], repo: string, screen="home")
   return [...names.map((name) => `Handbook ${name}: ${short(String(rawSettings(join(dataDirectory(), name))?.handbook ?? ""))}`), page].join("\n");
 }
 
+// The project screen of one project (viewer/src/simple.tsx), through the door when it runs, else on the viewer.
+export async function openProject(key: string, repo: string): Promise<string> {
+  const { respondingDoor, address } = await import("../local/door-address.js");
+  const door = await respondingDoor();
+  const page = door ? address(door) + "/p/" + encodeURIComponent(key) : address(await viewerPort(repo)) + "/#/p/" + encodeURIComponent(key);
+  if (hasBrowser()) browser(page);
+  const say = messages(new URL("../local/messages.md", import.meta.url));
+  return marked(say("captures-address", { url: page })) + "\n" + say("copy-marked");
+}
+
 // The viewer with no browser, for the start of a session (wakesViewer).
 export const wakeViewer = async (repo: string): Promise<void> => { await viewerPort(repo); };
 

@@ -275,7 +275,26 @@ async function main(): Promise<number> {
     const { marked, messages } = await import("../local/messages.js");
     const say = messages(new URL("../local/messages.md", import.meta.url));
     try {
-      out(await openHandbook([current().name], REPO, "captures"));
+      // /gcontext: the project screen of this project, with or without a handbook. A project that the health tool has
+      // not looked at yet gets a first report with no model call, so the screen has its files and its sessions.
+      const { healthCommand, healthData, healthKey } = await import("../local/health-tool.js");
+      const { openProject } = await import("./open.js");
+      const { execFileSync } = await import("node:child_process");
+      const { existsSync } = await import("node:fs");
+      const { dirname, join, resolve } = await import("node:path");
+      let root: string;
+      try { root = current().project; } catch {
+        root = resolve(process.cwd());
+        const data = healthData();
+        for (let dir = root; data; dir = dirname(dir)) {
+          if (existsSync(join(data, healthKey(dir), "settings.json"))) { root = dir; break; }
+          if (dirname(dir) === dir) break;
+        }
+      }
+      const data = healthData(), tool = healthCommand();
+      if (data && tool && !existsSync(join(data, healthKey(root), "settings.json")))
+        execFileSync(process.execPath, [tool, root, "--no-calls", "--no-open"], { stdio: "ignore", timeout: 120000 });
+      out(await openProject(healthKey(root), REPO));
     } catch {
       out(marked(say("captures-failed")));
       return 1;
