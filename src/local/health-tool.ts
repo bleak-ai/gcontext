@@ -6,12 +6,16 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { withLock } from "../gateway/state/lock.js";
 
 const command = (root: string) => join(root, "bin", "context-health.mjs");
 export function healthToolRoot(): string | null {
   const named = process.env.GCONTEXT_HEALTH_TOOL;
   if (named) return existsSync(command(named)) ? resolve(named) : null;
+  // The health/ folder of this repo comes first, when gcontext runs from its checkout.
+  const own = fileURLToPath(new URL("../../health", import.meta.url));
+  if (existsSync(command(own))) return own;
   // A relative folder of PATH would resolve against the folder where the viewer started: it does not count.
   for (const dir of (process.env.PATH ?? "").split(":")) {
     if (!dir || !isAbsolute(dir)) continue;
@@ -89,7 +93,7 @@ export function healthData(): string | null {
   if (process.env.CONTEXT_HEALTH_HOME) return resolve(process.env.CONTEXT_HEALTH_HOME);
   const tool = healthToolRoot();
   if (!tool) return null;
-  return existsSync(join(tool, ".git")) ? join(tool, "out") : join(homedir(), ".context-health");
+  return existsSync(join(tool, ".git")) || existsSync(join(tool, "..", ".git")) ? join(tool, "out") : join(homedir(), ".context-health");
 }
 export const healthKey = (root: string) => `${basename(root)}-${createHash("sha256").update(root).digest("hex").slice(0, 6)}`;
 // The file of a run is beside the report folders, not in one: context-health renames an old report folder only when

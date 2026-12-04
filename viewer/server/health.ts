@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { z } from "zod";
 import { autoOf, healthCommand, healthData, healthToolRoot, setAuto } from "../../src/local/health-tool.js";
@@ -971,6 +971,9 @@ export const companionsMissing = (): Companion[] => [...(healthToolRoot() ? [] :
 // command leads to a checkout of the tool, which holds bin/show-context.mjs, so another file of the same name is never
 // taken for it (the same guard as healthToolRoot of src/local/health-tool.ts).
 export function showContext(): string | null {
+  // The show-context/ folder of this repo comes first, when gcontext runs from its checkout.
+  const own = fileURLToPath(new URL("../../show-context/bin/show-context.mjs", import.meta.url));
+  if (existsSync(own)) return own;
   for (const dir of (process.env.PATH ?? "").split(":")) {
     // A relative folder of PATH would resolve against the folder where the viewer started: it does not count.
     if (!dir || !isAbsolute(dir)) continue;

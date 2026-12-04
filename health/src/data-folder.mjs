@@ -7,10 +7,10 @@ import path from 'node:path';
 
 export const readJson = (file, fallback) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return fallback; } };
 
-// out/ in a git checkout of this tool, ~/.context-health/ in an npm install. CONTEXT_HEALTH_HOME replaces both.
+// out/ in a git checkout of this tool (also as health/ of gcontext), ~/.context-health/ in an npm install. CONTEXT_HEALTH_HOME replaces both.
 export function dataRootOf(toolRoot, home) {
   if (process.env.CONTEXT_HEALTH_HOME) return path.resolve(process.env.CONTEXT_HEALTH_HOME);
-  return existsSync(path.join(toolRoot, '.git')) ? path.join(toolRoot, 'out') : path.join(home, '.context-health');
+  return existsSync(path.join(toolRoot, '.git')) || existsSync(path.join(toolRoot, '..', '.git')) ? path.join(toolRoot, 'out') : path.join(home, '.context-health');
 }
 
 export const projectKey = root => `${path.basename(root)}-${createHash('sha256').update(root).digest('hex').slice(0, 6)}`;
