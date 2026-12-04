@@ -1,7 +1,7 @@
 // The context map of the project screen: every context file in a lane by its distance from the start files, the links
 // that lead from one lane to the next, and a numbered pin on each file of a failing item (the numbers of the Failing
 // list). With a saved map from before the fixes, a switch shows that map, and each file slides to its lane there.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export type MapFile = { path: string; steps: number | null; tokens: number };
 export type MapLink = { from: string; to: string; via: string };
@@ -34,9 +34,15 @@ function layout(map: MapData, lanes: Lane[]) {
   return { placed, height: Math.max(...heights, TOP + NODE_H) };
 }
 
-export function ContextMap({ map, pins, outside, onPin }: {
-  map: ScreenMap; pins: Map<string, number[]>; outside: Array<{ path: string; numbers: number[] }>; onPin: (number: number) => void;
+// marked: a file to show, from "Show on the map" of an item: it gets a ring and comes into view.
+export function ContextMap({ map, pins, outside, marked, onPin }: {
+  map: ScreenMap; pins: Map<string, number[]>; outside: Array<{ path: string; numbers: number[] }>; marked?: string | null; onPin: (number: number) => void;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!marked) return;
+    box.current?.querySelector(`[data-file="${CSS.escape(marked)}"]`)?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+  }, [marked]);
   const [chosen, setView] = useState<"now" | "before">("now");
   // A reload can take the map from before away: the view then falls back to now.
   const view = map.before ? chosen : "now";
@@ -62,7 +68,7 @@ export function ContextMap({ map, pins, outside, onPin }: {
   const changes = map.changes;
   const beforeDay = map.beforeAt ? new Date(map.beforeAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
 
-  return <div className="m-wrap" data-map={view}>
+  return <div className="m-wrap" data-map={view} ref={box}>
     <div className="m-bar">
       {map.before ? <div className="m-switch" role="group" aria-label="Which map">
         <button type="button" aria-pressed={view === "before"} onClick={() => setView("before")}>Before your fixes</button>
@@ -102,7 +108,7 @@ export function ContextMap({ map, pins, outside, onPin }: {
           const folder = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/") + 1) : "";
           const name = file.path.slice(folder.length);
           const classes = ["m-node", shown.entries.includes(file.path) && "is-start", numbers.length && "is-fail", isNew && (view === "now" ? "is-new" : "is-gone"),
-            near && !near.has(file.path) && "is-dim", focus === file.path && "is-focus"].filter(Boolean).join(" ");
+            near && !near.has(file.path) && "is-dim", focus === file.path && "is-focus", marked === file.path && "is-marked"].filter(Boolean).join(" ");
           return <g key={file.path} className={classes} style={{ transform: `translate(${x}px, ${y}px)` }} data-file={file.path}
             onMouseEnter={() => setFocus(file.path)} onMouseLeave={() => setFocus(null)} onFocus={() => setFocus(file.path)} onBlur={() => setFocus(null)}
             tabIndex={0} role="button" aria-label={`${file.path}, ${linksAway(file.steps)}${numbers.length ? `, failing item ${numbers.join(", ")}` : ""}`}

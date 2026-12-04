@@ -37,3 +37,8 @@ The goal is in [goal-clear-app.md](goal-clear-app.md). This file says what is do
 - `npm run check` passes with 0 errors on the final commit.
 - A fresh viewer started from the final commit on port 4599, served the project screen of Faithmap, and showed the header ("Mixed context, getting better: 4 of 8 questions found, against 3 of 8 before your fixes"), the map with the pins and the before view, and the watched fix with "Questions: 3 of 8 found before this fix, 4 of 8 after."
 - `screen` on a new project with an empty data folder shows its map on the first call. `questions-run` with a count other than the confirmed one stops before any model call.
+
+## After the goal (2026-12-04)
+
+- The owner asked for the project screen in the dark shell of the app, with one top bar on every page of a project. Every project route now renders ProjectScreen (project-screen.tsx) with HomeTop, also with no handbook; the screen is its body (ProjectBody). The top bar remembers what it showed last for a project, so it no longer changes form between tabs.
+- The owner found the long page hard to use. The screen is now a workspace: a short header, tabs (To fix, Watching, Working, Questions, Map), and in each tab a list with the chosen item next to it. The arrow keys move the choice; Apply fix opens the next problem; the tab and the chosen item are kept in the browser tab (sessionStorage), so a visit to a session comes back to the same place. Each problem shows the route an agent takes to its files. Checked in a browser on Faithmap (keyboard, back from a session, Add a question, Show on the map, a pin to its problem, a phone width); Apply fix was not run there, so the step to the next problem was not seen live.

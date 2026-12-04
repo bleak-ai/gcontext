@@ -1,8 +1,10 @@
 // The questions of the project screen: the measure of the context. Each question must be answerable from the context
 // files, with a few words or a file as the expected answer. They run on the current files and on the map from before
 // the fixes, so one number says if the fixes helped. New questions come from the sessions (files agents had to search
-// for) or are written by hand.
-import { useState } from "react";
+// for) or are written by hand. The list holds your questions and the suggestions; the pane on the right shows one.
+import { useEffect, useState } from "react";
+import { Empty, Panes, RowList } from "./simple-items.tsx";
+import { day, errorText, plural } from "./simple-types.ts";
 import { workspace } from "./workspace.tsx";
 
 export type Verdict = "found" | "missed" | "waiting" | "not-run";
@@ -19,16 +21,15 @@ export type Questions = {
 };
 
 const VERDICT: Record<Verdict, string> = { found: "Found", missed: "Missed", waiting: "Needs a judge", "not-run": "Not run" };
-const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const ROUTE: Record<string, string> = { entry: "in a start file", link: "by following links", search: "by searching", guess: "by guessing the path" };
+const NEW = "new";
 
 // "3 of 8 found", over the questions that have a result on that map.
 export function score(tally: Tally) {
-  const answered = tally.total - tally.notRun;
-  return { found: tally.found, answered };
+  return { found: tally.found, answered: tally.total - tally.notRun };
 }
 
-export function Bar({ tally, label, faint }: { tally: Tally; label: string; faint?: boolean }) {
+function Bar({ tally, label, faint }: { tally: Tally; label: string; faint?: boolean }) {
   const { found, answered } = score(tally);
   const part = (n: number) => `${tally.total ? (n / tally.total) * 100 : 0}%`;
   return <div className={faint ? "q-bar q-bar-faint" : "q-bar"}>
@@ -40,23 +41,35 @@ export function Bar({ tally, label, faint }: { tally: Tally; label: string; fain
   </div>;
 }
 
-export function QuestionsSection({ project, questions, files, running, openSession, onChanged }: {
-  project: string; questions: Questions; files: string[]; running: boolean; openSession: (id: string) => void; onChanged: (note: string) => Promise<void>;
+type Row = { id: string; question?: Question; suggestion?: Suggestion };
+
+export function QuestionsView({ project, questions, files, running, failed, chosen, onChoose, openSession, onChanged }: {
+  project: string; questions: Questions; files: string[]; running: boolean; failed: string | null; chosen: string | null; onChoose: (id: string | null) => void;
+  openSession: (id: string) => void; onChanged: (note: string) => Promise<void>;
 }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const toRun = questions.toRun.now + questions.toRun.before;
+  const rows: Row[] = [...questions.list.map((q) => ({ id: q.id, question: q })), ...questions.suggestions.map((s) => ({ id: `s:${s.key}`, suggestion: s }))];
+  const current = chosen === NEW ? NEW : rows.find((row) => row.id === chosen)?.id ?? rows[0]?.id ?? NEW;
+  const row = rows.find((item) => item.id === current);
   const run = async () => {
     setBusy(true); setProblem(null);
     try { await workspace("screen-questions-run", { project, confirmed: true, expect: toRun }); setConfirm(false); await onChanged("The questions are running. The page updates by itself when they finish."); }
     catch (failure) { setProblem(errorText(failure)); }
     finally { setBusy(false); }
   };
-  const add = async (body: Record<string, unknown>, note: string) => {
+  const add = async (body: Record<string, unknown>) => {
     setProblem(null);
-    try { await workspace("screen-question-add", { project, ...body }); await onChanged(note); return true; }
+    try { await workspace("screen-question-add", { project, ...body }); return true; }
     catch (failure) { setProblem(errorText(failure)); return false; }
+  };
+  const fromSession = (item: Suggestion, question = item.question) => ({ question, expectedFile: item.expectedFile, session: `${item.sessionId}:${item.intentId}`, goal: item.goal ?? "" });
+  const addAll = async () => {
+    let added = 0;
+    for (const item of questions.suggestions) if (await add(fromSession(item))) added += 1;
+    await onChanged(`Added ${plural(added, "question")} from your sessions. Run them to measure.`);
   };
 
   return <div className="q">
@@ -67,81 +80,108 @@ export function QuestionsSection({ project, questions, files, running, openSessi
       <div className="q-run">
         {running ? <button type="button" className="s-button" disabled data-run-questions>Running the questions…</button>
           : !confirm ? <button type="button" className="s-button" disabled={!toRun || busy} onClick={() => setConfirm(true)} data-run-questions>
-            {toRun ? `Run ${toRun} missing answer${toRun === 1 ? "" : "s"}` : "All answers are up to date"}</button>
+            {toRun ? `Run ${plural(toRun, "missing answer")}` : "All answers are up to date"}</button>
           : <div className="q-confirm" role="group" aria-label="Confirm the run">
-            <p>An agent (Sonnet) gives {toRun} answer{toRun === 1 ? "" : "s"}, using only the context files: {questions.toRun.now} on the current files{questions.before ? `, ${questions.toRun.before} on the map before your fixes` : ""}. About {toRun} to {toRun * 7} model calls.</p>
+            <p>An agent (Sonnet) gives {plural(toRun, "answer")}, using only the context files: {questions.toRun.now} on the current files{questions.before ? `, ${questions.toRun.before} on the map before your fixes` : ""}. About {toRun} to {toRun * 7} model calls.</p>
             <button type="button" className="s-button" disabled={busy} onClick={run}>Run now</button>
             <button type="button" className="s-button s-button-quiet" onClick={() => setConfirm(false)}>Cancel</button>
           </div>}
       </div>
     </div>
+    {failed && <p className="s-error">The last run failed: {failed}</p>}
     {problem && <p className="s-error">{problem}</p>}
     {questions.problem && <p className="s-error">{questions.problem}</p>}
 
-    {questions.list.length > 0 && <table className="q-table">
-      <thead><tr><th>Question</th><th>Expected answer</th>{questions.before && <th>Before</th>}<th>Now</th></tr></thead>
-      <tbody>{questions.list.map((q) => <tr key={q.id} data-question={q.id}>
-        <td>
-          <b>{q.question}</b>
-          <small>{q.origin === "session" && q.from ? <>From <button type="button" className="s-link" onClick={() => openSession(q.from!.sessionId)}>session {q.from.sessionId.slice(0, 8)}</button>{q.from.goal ? `: ${q.from.goal}` : ""}</>
-            : q.origin === "generated" ? "Written by a model from your sessions" : "Written by you"}</small>
-          {q.now !== "not-run" && (q.citedFile || q.answer) && <small className="q-answer">The agent answered {q.citedFile && <>with <code>{q.citedFile}</code></>}{q.route && ROUTE[q.route] ? `, found ${ROUTE[q.route]}` : ""}{q.answer && !q.citedFile ? `: "${q.answer.slice(0, 160)}"` : ""}.</small>}
-        </td>
-        <td>{q.expectedFile ? <code>{q.expectedFile}</code> : <span>"{q.expected}"</span>}</td>
-        {questions.before && <td><span className={`q-chip q-${q.before ?? "not-run"}`}>{VERDICT[q.before ?? "not-run"]}</span></td>}
-        <td><span className={`q-chip q-${q.now}`}>{VERDICT[q.now]}</span></td>
-      </tr>)}</tbody>
-    </table>}
-    {!questions.list.length && <div className="s-empty"><p><b>No question yet.</b> A question is something an agent must be able to answer from your context files. Start with the ones your sessions suggest below.</p></div>}
-
-    {questions.suggestions.length > 0 && <div className="q-suggest" data-suggestions>
-      <div className="q-suggest-head">
-        <h3>Suggested from your sessions</h3>
-        <button type="button" className="s-button s-button-quiet" onClick={async () => {
-          let added = 0;
-          for (const item of questions.suggestions) if (await add({ question: item.question, expectedFile: item.expectedFile, session: `${item.sessionId}:${item.intentId}`, goal: item.goal ?? "" }, "")) added += 1;
-          await onChanged(`Added ${added} question${added === 1 ? "" : "s"} from your sessions.`);
-        }}>Add all {questions.suggestions.length}</button>
-      </div>
-      <p className="s-muted s-small">Files agents needed but did not reach through a link. Each one becomes a question with the file as its answer. You can change the words first.</p>
-      <ul>{questions.suggestions.map((item) => <SuggestionRow key={item.key} item={item} openSession={openSession}
-        onAdd={(question) => add({ question, expectedFile: item.expectedFile, session: `${item.sessionId}:${item.intentId}`, goal: item.goal ?? "" }, "Question added.")} />)}</ul>
-    </div>}
-
-    <AddQuestion files={files} onAdd={(body) => add(body, "Question added.")} />
+    <Panes showing={chosen !== null} onBack={() => onChoose(null)}
+      list={<RowList label="Questions" rows={rows} chosen={current === NEW ? null : current} onChoose={onChoose}
+        head={<div className="p-list-head">
+          <button type="button" className={current === NEW ? "s-button" : "s-button s-button-quiet"} onClick={() => onChoose(NEW)}>Add a question</button>
+          {questions.suggestions.length > 0 && <button type="button" className="s-button s-button-quiet" onClick={addAll} data-add-all>Add the {questions.suggestions.length} suggested</button>}
+        </div>}
+        row={(item) => item.question ? <>
+          <span className="p-row-text"><b>{item.question.question}</b><small>{item.question.expectedFile ?? `"${item.question.expected}"`}</small></span>
+          <span className="q-verdicts"><span className={`q-chip q-${item.question.now}`}>{VERDICT[item.question.now]}</span>
+            {item.question.before && item.question.before !== "not-run" && item.question.before !== item.question.now && <small>was {VERDICT[item.question.before]}</small>}</span>
+        </> : <>
+          <span className="p-row-text"><span className="p-row-kind p-suggested">Suggested from a session</span><b>{item.suggestion!.question}</b></span>
+        </>} />}
+      detail={current === NEW || !row ? <AddQuestion files={files} onAdd={async (body) => { if (await add(body)) { await onChanged("Question added. Run it to measure."); return true; } return false; }} />
+        : row.question ? <QuestionDetail q={row.question} before={!!questions.before} openSession={openSession} />
+        : <SuggestionDetail key={row.id} item={row.suggestion!} openSession={openSession}
+            onAdd={async (text) => { if (await add(fromSession(row.suggestion!, text))) await onChanged("Question added. Run it to measure."); }} />} />
+    {!rows.length && <Empty title="No question yet.">A question is something an agent must be able to answer from your context files. Your sessions suggest some after the first check.</Empty>}
   </div>;
 }
 
-function SuggestionRow({ item, openSession, onAdd }: { item: Suggestion; openSession: (id: string) => void; onAdd: (question: string) => Promise<boolean> }) {
+function QuestionDetail({ q, before, openSession }: { q: Question; before: boolean; openSession: (id: string) => void }) {
+  return <article className="p-detail" data-question={q.id}>
+    <header className="p-detail-head"><div>
+      <span className="p-row-kind">{q.origin === "session" ? "From a session" : q.origin === "generated" ? "Written by a model" : "Written by you"}</span>
+      <h2>{q.question}</h2>
+      <p>Expected answer: {q.expectedFile ? <code>{q.expectedFile}</code> : <q>{q.expected}</q>}</p>
+    </div></header>
+    <section className="p-block"><h3>Result</h3>
+      <div className="q-results">
+        {before && <div><span className="s-muted">Before your fixes</span><span className={`q-chip q-${q.before ?? "not-run"}`}>{VERDICT[q.before ?? "not-run"]}</span></div>}
+        <div><span className="s-muted">Now</span><span className={`q-chip q-${q.now}`}>{VERDICT[q.now]}</span></div>
+      </div>
+      {q.now !== "not-run" && (q.citedFile || q.answer) ? <p className="q-answer">The agent answered{q.citedFile && <> with <code>{q.citedFile}</code></>}{q.route && ROUTE[q.route] ? `, found ${ROUTE[q.route]}` : ""}{q.answer ? <>: <q>{q.answer.slice(0, 300)}</q></> : "."}</p>
+        : <p className="s-muted">Not run on the current files yet.</p>}
+    </section>
+    {q.from && <section className="p-block"><h3>Where it comes from</h3>
+      <p>{q.from.goal ?? "A past session."} <button type="button" className="p-session" onClick={() => openSession(q.from!.sessionId)}>Session {q.from.sessionId.slice(0, 8)}</button></p>
+    </section>}
+  </article>;
+}
+
+function SuggestionDetail({ item, openSession, onAdd }: { item: Suggestion; openSession: (id: string) => void; onAdd: (question: string) => Promise<void> }) {
   const [text, setText] = useState(item.question);
   const [busy, setBusy] = useState(false);
-  return <li data-suggestion={item.key}>
-    <input aria-label={`Question for ${item.expectedFile}`} value={text} onChange={(event) => setText(event.target.value)} />
-    <span className="q-suggest-file">Answer: <code>{item.expectedFile}</code></span>
-    <small>{item.why} <button type="button" className="s-link" onClick={() => openSession(item.sessionId)}>Session {item.sessionId.slice(0, 8)}</button>{item.sessions > 1 ? ` and ${item.sessions - 1} more` : ""}{item.goal ? `: ${item.goal}` : ""}</small>
-    <button type="button" className="s-button s-button-quiet" disabled={busy || !text.trim()} onClick={async () => { setBusy(true); await onAdd(text.trim()); setBusy(false); }}>Add</button>
-  </li>;
+  return <article className="p-detail" data-suggestion={item.key}>
+    <header className="p-detail-head"><div>
+      <span className="p-row-kind p-suggested">Suggested from a session</span>
+      <h2>{item.question}</h2>
+      <p>{item.why}</p>
+    </div></header>
+    <section className="p-block"><h3>The question</h3>
+      <form className="q-form" onSubmit={async (event) => { event.preventDefault(); setBusy(true); await onAdd(text.trim()); setBusy(false); }}>
+        <label>Words<input value={text} onChange={(event) => setText(event.target.value)} /></label>
+        <p className="s-muted s-small">Expected answer: <code>{item.expectedFile}</code>, the file the session needed.</p>
+        <div className="p-actions"><button type="submit" className="s-button" disabled={busy || !text.trim()}>Add question</button></div>
+      </form>
+    </section>
+    <section className="p-block"><h3>Where it comes from</h3>
+      <p>{item.goal ?? "A past session."} <button type="button" className="p-session" onClick={() => openSession(item.sessionId)}>Session {item.sessionId.slice(0, 8)}{item.startedAt ? `, ${day(item.startedAt)}` : ""}</button>
+        {item.sessions > 1 && <span className="s-muted"> and {plural(item.sessions - 1, "other session")}</span>}</p>
+    </section>
+  </article>;
 }
 
 function AddQuestion({ files, onAdd }: { files: string[]; onAdd: (body: Record<string, unknown>) => Promise<boolean> }) {
   const [question, setQuestion] = useState("");
   const [kind, setKind] = useState<"file" | "words">("file");
   const [answer, setAnswer] = useState("");
-  return <form className="q-add" onSubmit={async (event) => {
-    event.preventDefault();
-    if (await onAdd({ question: question.trim(), ...(kind === "file" ? { expectedFile: answer.trim() } : { expected: answer.trim() }) })) { setQuestion(""); setAnswer(""); }
-  }}>
-    <h3>Add a question</h3>
-    <input aria-label="Question" placeholder="For example: how do I run the tests?" value={question} onChange={(event) => setQuestion(event.target.value)} />
-    <div className="q-add-answer">
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setAnswer(""); }, [kind]);
+  return <article className="p-detail">
+    <header className="p-detail-head"><div>
+      <h2>Add a question</h2>
+      <p>Something an agent must be able to answer from your context files. The answer is a file, or a few words the answer must contain.</p>
+    </div></header>
+    <form className="q-form" onSubmit={async (event) => {
+      event.preventDefault(); setBusy(true);
+      if (await onAdd({ question: question.trim(), ...(kind === "file" ? { expectedFile: answer.trim() } : { expected: answer.trim() }) })) { setQuestion(""); setAnswer(""); }
+      setBusy(false);
+    }}>
+      <label>Question<input placeholder="For example: how do I run the tests?" value={question} onChange={(event) => setQuestion(event.target.value)} /></label>
       <div className="m-switch" role="group" aria-label="Kind of answer">
-        <button type="button" aria-pressed={kind === "file"} onClick={() => setKind("file")}>A file</button>
-        <button type="button" aria-pressed={kind === "words"} onClick={() => setKind("words")}>A few words</button>
+        <button type="button" aria-pressed={kind === "file"} onClick={() => setKind("file")}>The answer is a file</button>
+        <button type="button" aria-pressed={kind === "words"} onClick={() => setKind("words")}>The answer has these words</button>
       </div>
-      <input aria-label="Expected answer" list={kind === "file" ? "q-files" : undefined} value={answer} onChange={(event) => setAnswer(event.target.value)}
-        placeholder={kind === "file" ? "The file that holds the answer" : "Words the answer must contain"} />
+      <label>{kind === "file" ? "File" : "Words"}<input list={kind === "file" ? "q-files" : undefined} value={answer} onChange={(event) => setAnswer(event.target.value)}
+        placeholder={kind === "file" ? "Start typing a path, for example handbook/index.md" : "A few words, for example npm test"} /></label>
       <datalist id="q-files">{files.map((file) => <option key={file} value={file} />)}</datalist>
-      <button type="submit" className="s-button s-button-quiet" disabled={!question.trim() || !answer.trim()}>Add question</button>
-    </div>
-  </form>;
+      <div className="p-actions"><button type="submit" className="s-button" disabled={busy || !question.trim() || !answer.trim()}>Add question</button></div>
+    </form>
+  </article>;
 }
