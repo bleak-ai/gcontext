@@ -20,6 +20,7 @@ The goal is in [goal-easy-app.md](goal-easy-app.md). This file says what is done
 - 2026-12-04: the new checks live in health/ (plain .mjs, as the rest of health). The viewer reads one JSON object for the project screen, built by health/src/screen.mjs, so the CLI and the viewer show the same thing.
 - A rule counts for a session only when its text is in the session file (the rule was in the context: CLAUDE.md, a hook that injects the handbook index, a read). This drops verdicts on rules written after the session.
 - The rule check sends every user and agent line of the session, and cuts tool calls first. It asks a verdict for every loaded rule line (obeyed, broken or none).
+- The rule check judges a step by the reason a rule gives ("because ...", "Reason: ..."), not only by its words.
 - A rule goes to Working when the two newest sessions that show it obeyed it, also after an older break. A rule broken in a recent session goes to Failing.
 - Two rule lines broken by the same steps are one item.
 - A stale question counts only when its answer is on the newest saved map. "Apply fix" saves the current files as a new map, so the question waits for a new run ("rerun").
@@ -29,8 +30,8 @@ The goal is in [goal-easy-app.md](goal-easy-app.md). This file says what is done
 
 - Case 1 (python3 against the uv rule): found. Failing, ~/.claude/CLAUDE.md lines 6 and 7, session fc9a7c53, 30 times, with a fix that adds a sharper rule to AGENTS.md.
 - Case 2 (stale codebook pointer): found. Failing, with the git move (10b3c2d), the "No prompt and no code reads it" line of handbook/references/index.md, the removed index link, and the question answered on 2026-12-03 on the old map. Apply fix saves a new map.
-- Case 3 ("The user runs the experiments and tests"): not under Working. The checks disagree with the premise of the goal. In four runs the verdicts changed: the last run says broken in fc9a7c53 (the agent ran its own checks with the fake provider 6 times) and obeyed in 090b8074. Working holds three other rules (E2E tests, the Codex workers rule, "Claude writes the code of faithmap directly"). The owner decides whether case 3 is wrong in the goal or the check is too strict.
-- The rule checks used 388,541 tokens over four runs (the check changed between runs). Model calls stopped there.
+- Case 3 ("The user runs the experiments and tests"): found under Working, obeyed in fc9a7c53 and 5c0f7adc, never broken. Runs 1 to 4 judged it differently each time (broken in fc9a7c53 for the fake-provider checks of the agent). Run 5 added one general instruction: judge a step by the reason the rule gives (a check that only proves the code runs gives no results for the user to judge). Working also holds four other rules.
+- The rule checks used 495,843 tokens over five runs (the check changed between runs). Model calls stopped there.
 - Apply fix and Fixed, watching were tested on a copy of Faithmap in the scratch folder, with a separate data folder, so the real files did not change. Held and came back were tested with two made-up later sessions in that copy.
 
 ## Still open
