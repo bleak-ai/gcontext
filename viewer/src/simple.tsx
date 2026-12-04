@@ -33,8 +33,9 @@ function Top({ name }: { name?: string }) {
 
 // ---------- the projects ----------
 
-export function ProjectsScreen() {
-  const [rows, setRows] = useState<ProjectRow[] | null>(null);
+// initial: data to show at once (a render on the server, for a check of the page).
+export function ProjectsScreen({ initial }: { initial?: ProjectRow[] } = {}) {
+  const [rows, setRows] = useState<ProjectRow[] | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -72,8 +73,8 @@ function Score({ score, label, small }: { score: number | null; label: string | 
 
 // ---------- one project ----------
 
-export function ProjectView({ project }: { project: string }) {
-  const [screen, setScreen] = useState<Screen | null>(null);
+export function ProjectView({ project, initial }: { project: string; initial?: Screen }) {
+  const [screen, setScreen] = useState<Screen | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const load = useCallback(async () => {
