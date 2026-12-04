@@ -14,7 +14,7 @@ import { workspace } from "./workspace.tsx";
 // The first screen of a handbook of the local version (option B): where
 // the handbook is, the map on the left (the Branches display), and the changes on the right, each with its files and Undo.
 // It is live: the server sends an event when something changed (server/events.ts), and the screen reads again. Every
-// page of the project has the one top bar HomeTop: Dashboard, Context map, History, Handbook, Review, Rules, Agents.
+// page of a project has the one top bar HomeTop: Project, and with a handbook Handbook, Rules and the count to review.
 
 const PAGE = 10;
 
@@ -120,13 +120,14 @@ export { shortName, useHandbookTodo };
 // pages of inspection-workspace.tsx). No tab: Handbook.
 export type ProjectTab = "dashboard" | "map" | "history" | "review" | "rules" | "agents";
 
-// The one top bar of a project that has a handbook. title: the name of the folder of the project, when the Dashboard
-// knows it. project: the report folder of the project, for the ways to its context map and its history. dashboard: the
+// The one top bar of a project, on every page of it: the project screen, its older views, and with a handbook the
+// handbook pages. name: the handbook, when the project has one (else no Handbook, Rules or review tabs). title: the
+// name of the folder of the project, when the Dashboard knows it. project: the report folder of the project, for the ways to its context map and its history. dashboard: the
 // Dashboard pages exist (a local viewer), with or without context-health on this machine. todo: the count
 // on Review; with no todo the bar reads it. The bar has the same parts in the same place on each page, so nothing moves
 // when the person goes from one tab to the next.
-export function HomeTop({ name, title, traces, tab, running, dashboard = false, project, todo, stamp }: { name: string; title?: string; traces?: string; tab?: ProjectTab; running: boolean; dashboard?: boolean; project?: string; todo?: number | null; stamp?: string }) {
-  const read = useHandbookTodo(todo === undefined && traces ? name : null, stamp);
+export function HomeTop({ name, title, traces, tab, running, dashboard = false, project, todo, stamp }: { name?: string; title?: string; traces?: string; tab?: ProjectTab; running: boolean; dashboard?: boolean; project?: string; todo?: number | null; stamp?: string }) {
+  const read = useHandbookTodo(todo === undefined && traces && name ? name : null, stamp);
   const count = todo === undefined ? read : todo;
   const link = (label: ReactNode, href: string, on: boolean, data: Record<`data-${string}`, string> = {}) => <a href={href} aria-current={on ? "page" : undefined} {...data}>{label}</a>;
   // In a narrow window the tabs scroll sideways: the current tab is in view, and a fade shows at each side that has
@@ -139,13 +140,13 @@ export function HomeTop({ name, title, traces, tab, running, dashboard = false, 
   }, [tab, dashboard, project]);
   return <header className="home-top">
     <a className="inspect-brand" href={routeHash({ screen: "instances" })}>gcontext</a>
-    <span className="home-where"><ProjectsLink /><a className="home-name" href={routeHash(dashboard && project ? { screen: "project", key: project } : { screen: "home", name, ...(dashboard && { tab: "dashboard" as const }) })} title={name} data-project-name="">{title ?? shortName(name)}</a></span>
+    <span className="home-where"><ProjectsLink /><a className="home-name" href={routeHash(project && (dashboard || !name) ? { screen: "project", key: project } : { screen: "home", name: name ?? "", ...(dashboard && { tab: "dashboard" as const }) })} title={name ?? title} data-project-name="">{title ?? shortName(name ?? "")}</a></span>
     <nav aria-label="Main navigation" ref={tabs} data-more-left={edges.left ? "" : undefined} data-more-right={edges.right ? "" : undefined}>
       {/* Three tabs: the project screen, the handbook, its rules. Context map, History, Review and Agents are under
           Details of the project screen (simple.tsx). */}
-      {dashboard && link("Project", routeHash(project ? { screen: "project", key: project } : { screen: "home", name, tab: "dashboard" }), tab === "dashboard" || tab === "map" || tab === "history", { "data-dashboard-link": "" })}
-      {link("Handbook", routeHash({ screen: "home", name }), !tab, { "data-handbook-link": "" })}
-      {link("Rules", routeHash({ screen: "home", name, tab: "rules" }), tab === "rules", { "data-rules-link": "" })}
+      {dashboard && link("Project", routeHash(project ? { screen: "project", key: project } : { screen: "home", name: name ?? "", tab: "dashboard" }), tab === "dashboard" || tab === "map" || tab === "history", { "data-dashboard-link": "" })}
+      {name && link("Handbook", routeHash({ screen: "home", name }), !tab, { "data-handbook-link": "" })}
+      {name && link("Rules", routeHash({ screen: "home", name, tab: "rules" }), tab === "rules", { "data-rules-link": "" })}
       {traces && count ? <a href={routeHash({ screen: "instance", instance: traces })} aria-current={tab === "review" ? "page" : undefined} data-review-link="">{count} to review</a> : null}
     </nav>
     <span className="inspect-spacer" />

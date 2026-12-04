@@ -1,10 +1,12 @@
-// The two screens of gcontext: the projects, and one project. A project screen follows the loop: the header says the
+// The two screens of gcontext: the projects, and the body of one project (under the top bar of project-screen.tsx).
+// A project screen follows the loop: the header says the
 // whole state and the one next action; the map shows where each failing item sits, now and before the fixes; then what
 // fails (with the evidence and a fix), the fixes that are watched, the questions that measure the context, what works,
 // and the details. The data comes from `context-health screen` (health/src/screen.mjs) through the viewer server
 // (server/screen.ts).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { go, routeHash } from "./common.tsx";
+import { BrandBar } from "./home.tsx";
 import { ContextMap, type ScreenMap } from "./simple-map.tsx";
 import { QuestionsSection, score, type Questions } from "./simple-questions.tsx";
 import { workspace } from "./workspace.tsx";
@@ -43,13 +45,6 @@ const time = (at?: string | null) => at ? new Date(at).toLocaleString("en-GB", {
 const tokens = (n: number) => n >= 1000 ? `${Math.round(n / 1000).toLocaleString("en-US")}k tokens` : `${n} tokens`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-function Top({ name }: { name?: string }) {
-  return <header className="s-top">
-    <a className="s-brand" href={routeHash({ screen: "instances" })}><i aria-hidden />gcontext</a>
-    {name && <><span className="s-sep">/</span><span>{name}</span></>}
-  </header>;
-}
-
 // ---------- the projects ----------
 
 // initial: data to show at once (a render on the server, for a check of the page).
@@ -61,9 +56,9 @@ export function ProjectsScreen({ initial }: { initial?: ProjectRow[] } = {}) {
     workspace<{ projects: ProjectRow[] }>("screen-projects").then((answer) => { if (live) setRows(answer.projects); }, (failure) => { if (live) setError(errorText(failure)); });
     return () => { live = false; };
   }, []);
-  return <div className="s-app">
-    <Top />
-    <main className="s-main">
+  return <div className="inspection-app home-app">
+    <BrandBar />
+    <main className="s-app s-main">
       <h1 className="s-title">Your projects</h1>
       <p className="s-lead">Each project gets a score for how well agents find and use its context. Open one to see what fails and fix it.</p>
       {error && <p className="s-error">{error}</p>}
@@ -92,7 +87,7 @@ function Score({ score, label, small }: { score: number | null; label: string | 
 
 // ---------- one project ----------
 
-export function ProjectView({ project, initial }: { project: string; initial?: Screen }) {
+export function ProjectBody({ project, initial }: { project: string; initial?: Screen }) {
   const [screen, setScreen] = useState<Screen | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -109,7 +104,6 @@ export function ProjectView({ project, initial }: { project: string; initial?: S
     const timer = window.setInterval(() => void load(), 4000);
     return () => window.clearInterval(timer);
   }, [running, load]);
-  useEffect(() => { if (screen) document.title = `${screen.name} · gcontext`; }, [screen]);
   // The pins of the map: each file of a failing item gets the number of the item in the list.
   const pins = useMemo(() => {
     const out = new Map<string, number[]>();
@@ -117,7 +111,7 @@ export function ProjectView({ project, initial }: { project: string; initial?: S
     return out;
   }, [screen]);
 
-  if (!screen) return <div className="s-app"><Top /><main className="s-main">{error ? <p className="s-error">{error}</p> : <p className="s-muted">Reading the project…</p>}</main></div>;
+  if (!screen) return <main className="s-app s-main">{error ? <p className="s-error">{error}</p> : <p className="s-muted">Reading the project…</p>}</main>;
   const act = async (action: string, body: Record<string, unknown>, done: string) => {
     setNote(null);
     try { await workspace(action, { project, ...body }); setNote(done); await load(); }
@@ -132,9 +126,7 @@ export function ProjectView({ project, initial }: { project: string; initial?: S
   const outside = [...pins.entries()].filter(([file]) => !onFiles.has(file)).map(([path, numbers]) => ({ path, numbers }));
   const check = () => act("screen-check", {}, "Checking the new sessions. This takes a few minutes; the page updates by itself.");
 
-  return <div className="s-app">
-    <Top name={screen.name} />
-    <main className="s-main">
+  return <main className="s-app s-main">
       <Header screen={screen} onCheck={check} onShow={show}
         onAuto={(on) => act("screen-auto", { on }, on ? "The check after each session is on." : "The check after each session is off.")} />
       {note && <p className="s-note" role="status">{note}</p>}
@@ -200,8 +192,7 @@ export function ProjectView({ project, initial }: { project: string; initial?: S
             <button type="button" className="s-link" onClick={() => act("screen-dismiss", { id: item.id, undo: true }, "It is back under Failing.")}>Put back</button></li>)}</ul>
         </>}
       </Fold>
-    </main>
-  </div>;
+  </main>;
 }
 
 // One sentence that says the state: the level of the score and what the questions say about the fixes.
