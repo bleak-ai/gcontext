@@ -18,6 +18,12 @@ type Screen = {
 };
 type ProjectRow = { key: string; name: string; path: string; handbook: string | null; score: number | null; label: string | null; toFix: number; sample: string; at: string | null };
 
+// How gcontext found an item, in one line, so the person knows what to trust.
+const FOUND: Record<Item["kind"], string> = {
+  rule: "How it was found: after each session, a model (Sonnet) reads what the agent did and checks it against each rule that was loaded in that session.",
+  stale: "How it was found: from git, with no model. A file moved or is marked old, and a link or a question still points to the old place.",
+  report: "How it was found: a model lists what each session needed, then code measures whether a link led the agent to the file or it had to search.",
+};
 const LABEL: Record<string, string> = { good: "Good", mixed: "Mixed", poor: "Poor" };
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const day = (at?: string | null) => at ? new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
@@ -118,6 +124,7 @@ export function ProjectView({ project, initial }: { project: string; initial?: S
           <h3>{item.title}</h3>
           <p>{item.sentence}</p>
           {item.where && <p className="s-muted">In {item.where}</p>}
+          <p className="s-muted s-small">{FOUND[item.kind]}</p>
           <EvidenceList evidence={item.evidence} openSession={openSession} />
         </article>)}
       </Section>
@@ -254,6 +261,7 @@ function FailingItem({ item, project, job, openSession, onDone, onDismiss }: {
   return <article className="s-item s-item-bad" data-failing={item.id}>
     <h3>{item.title}</h3>
     <p>{item.sentence}</p>
+    <p className="s-muted s-small">{FOUND[item.kind]}</p>
     <EvidenceList evidence={item.evidence} openSession={openSession} />
     {fix && <div className="s-fix">
       <h4>The fix</h4>

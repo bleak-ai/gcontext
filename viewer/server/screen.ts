@@ -129,7 +129,7 @@ export function screenDraft(body: unknown) {
 export async function screenApply(body: unknown) {
   const request = ItemRequest.extend({ files: z.array(z.string().max(1000)).max(200).optional(), shown: z.string().max(200000).optional() }).parse(body);
   const { root } = target(request);
-  return run(["apply", root, "--id", request.id, ...(request.files ?? []).flatMap((file) => ["--file", file]), ...(request.shown !== undefined ? ["--shown", request.shown] : [])]);
+  return run(["apply", root, "--id", request.id, ...(request.files ?? []).flatMap((file) => ["--file", file]), ...(request.shown !== undefined ? [`--shown=${request.shown}`] : [])]);
 }
 
 export async function screenDismiss(body: unknown) {
