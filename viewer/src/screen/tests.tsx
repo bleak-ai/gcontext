@@ -241,7 +241,7 @@ function AddForm({ onClose, onAdded }: { onClose: () => void; onAdded: () => voi
   const files = (data.map?.files ?? []).map((file) => file.path).sort();
   const [question, setQuestion] = useState("");
   const [intent, setIntent] = useState("");
-  const [file, setFile] = useState(files.find((path) => /(^|\/)index\.md$/.test(path) && path.includes("/")) ?? files[0] ?? "");
+  const [file, setFile] = useState(files.slice().sort((a, b) => a.split("/").length - b.split("/").length).find((path) => path.endsWith("/index.md")) ?? files[0] ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
