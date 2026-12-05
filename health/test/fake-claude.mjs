@@ -140,7 +140,8 @@ if (stdin.startsWith('{')) {
     emit({ result: JSON.stringify(verdict), modelUsage: { 'fixture-sonnet': {} } });
   }
   if (task.task === 'context-health-map-benchmark-v1') {
-    if (control.pauseBenchmark) await new Promise(resolve => setTimeout(resolve, 15000));
+    // pauseBenchmark: true waits 15 seconds, a number waits that many milliseconds.
+    if (control.pauseBenchmark) await new Promise(resolve => setTimeout(resolve, typeof control.pauseBenchmark === 'number' ? control.pauseBenchmark : 15000));
     if ([true, 'login', 'login-success-exit', 'generic'].includes(control.failBenchmark)) {
       emit({ subtype: 'success', is_error: ['login', 'login-success-exit'].includes(control.failBenchmark),
         result: 'Please run /login \u00b7 API Error: 401 fixture private error detail' }, control.failBenchmark === 'login-success-exit' ? 0 : 1);

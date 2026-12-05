@@ -15,3 +15,9 @@
 .ps .ps-opened li span.ps-file { margin-left: 0; color: var(--muted); }
 /* What the agent did: the agent-trace viewer under the result. */
 .ps .ps-trace agent-trace { display: block; margin-top: 8px; }
+/* Its colors are the colors of this screen, so it is not a light box in the dark page. */
+.ps agent-trace {
+  --agent-trace-bg: var(--surface); --agent-trace-fg: var(--fg); --agent-trace-muted: var(--faint); --agent-trace-border: var(--line);
+  --agent-trace-accent: var(--accent); --agent-trace-ok: var(--ok); --agent-trace-warn: var(--warn); --agent-trace-bad: var(--bad);
+  --agent-trace-code-bg: var(--bg); --agent-trace-font: var(--sans); --agent-trace-mono: var(--mono);
+}

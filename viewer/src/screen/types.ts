@@ -1,7 +1,7 @@
 // The data of the project screen. health/src/screen.mjs writes it, viewer/server/screen.ts passes it on.
 // The plan: one shared contract, so the engine and the views can be built at the same time.
 
-export type Job = { kind: "check" | "prepare" | "questions"; id: string | null; state: "running" | "done" | "failed"; at: string; error: string | null } | null;
+export type Job = { kind: "check" | "prepare" | "questions"; id: string | null; state: "running" | "done" | "failed"; at: string; error: string | null; traceRunId?: string | null } | null;
 
 export type Moment = {
   kind: "asked" | "explained" | "read";

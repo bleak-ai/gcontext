@@ -34,11 +34,12 @@ export function traceStore(dir) {
 const LABELS = { analysis: 'Analyze sessions', benchmark: 'Run benchmark questions', intents: 'Generate from intents',
   generate: 'Generate from project', fix: 'Draft edits' };
 
-// Record every model call of task as one run of the project.
-export function traceRun({ dir, root, operation, versionId, revision }, task) {
+// Record every model call of task as one run of the project. id: the run id, when the caller must know it before the
+// run starts (the bench writes it in bench-run.json, so the page can follow the run live).
+export function traceRun({ dir, root, operation, versionId, revision, id }, task) {
   const meta = { operation, projectRoot: realpathSync(root), ...(versionId && { versionId }),
     ...(revision != null && { revision: String(revision) }) };
-  return withRun(LABELS[operation] ?? operation, task, { store: traceStore(dir), meta });
+  return withRun(LABELS[operation] ?? operation, task, { store: traceStore(dir), meta, ...(id && { id }) });
 }
 
 // The recorded runs of one action of the project, newest first.

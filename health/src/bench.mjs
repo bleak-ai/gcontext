@@ -8,7 +8,7 @@
 //   --estimate --version <id>                 free: the questions with no result on that version, and the least calls
 //   --run --version <id> --yes                paid: runs only the questions with no result on that version
 //   --run --version <id> --question-id <id> --yes  paid: runs that one question, also when it has a result (the new result replaces it)
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -256,12 +256,14 @@ async function run({ dir, root, versionId, questionId, hasPending }) {
     const snapshot = readSnapshot({ dir, versionId });
     if (snapshot.revision !== version.revision)
       throw new BenchError('The version changed before the benchmark started. Run it again.');
-    const info = { pid: process.pid, versionId, questions: questions.length, startedAt: new Date().toISOString() };
+    // traceRunId: the recorded run of these calls. The viewer reads it from this file while the run goes on, so the page
+    // can show the run live (viewer/server/screen.ts).
+    const info = { pid: process.pid, versionId, questions: questions.length, startedAt: new Date().toISOString(), traceRunId: randomUUID() };
     const tempFile = pidFile + '.tmp';
     writeFileSync(tempFile, JSON.stringify(info) + '\n', { mode: 0o600 });
     renameSync(tempFile, pidFile);
     print({ started: { ...info, pidFile, versionName: version.name } });
-    await traceRun({ dir, root, operation: 'benchmark', versionId, revision: snapshot.revision }, async () => {
+    await traceRun({ dir, root, operation: 'benchmark', versionId, revision: snapshot.revision, id: info.traceRunId }, async () => {
       for (const question of questions) {
         if (controller.signal.aborted) break;
         const runner = question.grading === 'find' ? runFind : runBenchmark;

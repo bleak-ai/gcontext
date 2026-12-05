@@ -86,7 +86,8 @@ export function RunTests({ versionId, label, primary = true, note }: { versionId
   const n = notRunOn(data, versionId);
   const job = data.job?.kind === "questions" ? data.job : null;
   if (job?.state === "running") {
-    return job.id === versionId || !job.id ? <Working>The tests run. Each answer comes in when it is ready. The page updates by itself.</Working> : null;
+    return job.id === versionId || !job.id ? <><Working>The tests run. Each answer comes in when it is ready. The page updates by itself.</Working>
+      {job.traceRunId && <LiveTrace project={data.key} runId={job.traceRunId} />}</> : null;
   }
   if (!n) return null;
   const calls = `${plural(n, "model call")} (Sonnet).`;
@@ -118,7 +119,8 @@ function RunOne({ test, versionId, saves }: { test: Test; versionId: string | nu
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const job = data.job?.kind === "questions" ? data.job : null;
-  if (job?.state === "running") return job.id === versionId || !job.id ? <Working>A run of the tests goes on. The result comes in when it is ready.</Working> : null;
+  if (job?.state === "running") return job.id === versionId || !job.id ? <><Working>A run of the tests goes on. The result comes in when it is ready.</Working>
+    {job.traceRunId && <LiveTrace project={data.key} runId={job.traceRunId} />}</> : null;
   const again = !!resultOn(test, versionId);
   const calls = `${plural(1, "model call")} (Sonnet).`;
   const send = async () => {
@@ -267,21 +269,44 @@ function TestDetail({ test, result, onRemove, of, run }: { test: Test; result: T
 // its call has no trace, and then nothing shows.
 function AgentTrace({ project, trace }: { project: string; trace: { runId: string; callId: string } }) {
   const [shown, setShown] = useState(false);
-  const base = `/workspace/trace/${encodeURIComponent(project)}`;
-  useEffect(() => {
-    // The viewer script defines <agent-trace> once for the page.
-    if (!shown || customElements.get("agent-trace") || document.querySelector("script[data-agent-trace]")) return;
-    const script = document.createElement("script");
-    script.type = "module"; script.src = `${base}/viewer.js`; script.dataset.agentTrace = "";
-    document.head.append(script);
-  }, [shown, base]);
+  const base = traceBase(project);
+  useTraceViewer(shown, base);
   return <div className="ps-trace" data-trace={trace.callId}>
     <div className="ps-act">
       <TextBtn tight onClick={() => setShown((now) => !now)} data={{ "data-trace-show": trace.callId }}>{shown ? "Hide what the agent did" : "See what the agent did"}</TextBtn>
       <a className="ps-text-btn tight" href={`${base}/view/${encodeURIComponent(trace.runId)}?call=${encodeURIComponent(trace.callId)}`} target="_blank" rel="noopener" data-trace-tab="">Open in a new tab</a>
     </div>
-    {shown && createElement("agent-trace", { src: base, run: trace.runId, call: trace.callId })}
+    {shown && createElement("agent-trace", { src: base, run: trace.runId, call: trace.callId, theme: "dark" })}
   </div>;
+}
+
+// The run of the tests while it goes on: the same viewer, on the recorded run that the bench writes now. The element and
+// the page of agent-trace keep a live connection while the run has not ended, so new calls and answers come in as they
+// happen. It shows only when the server knows the run id (job.traceRunId). When the job ends, the waiting line and this
+// part leave the page, and the finished result has its own links.
+function LiveTrace({ project, runId }: { project: string; runId: string }) {
+  const [shown, setShown] = useState(false);
+  const base = traceBase(project);
+  useTraceViewer(shown, base);
+  return <div className="ps-trace" data-live-trace={runId}>
+    <div className="ps-act">
+      <TextBtn tight onClick={() => setShown((now) => !now)} data={{ "data-live-show": runId }}>{shown ? "Hide the live run" : "Watch it live"}</TextBtn>
+      <a className="ps-text-btn tight" href={`${base}/view/${encodeURIComponent(runId)}`} target="_blank" rel="noopener" data-live-tab="">Open in a new tab</a>
+    </div>
+    {shown && createElement("agent-trace", { src: base, run: runId, theme: "dark" })}
+  </div>;
+}
+
+const traceBase = (project: string) => `/workspace/trace/${encodeURIComponent(project)}`;
+
+// The viewer script defines <agent-trace> once for the page, the first time a viewer opens.
+function useTraceViewer(shown: boolean, base: string) {
+  useEffect(() => {
+    if (!shown || customElements.get("agent-trace") || document.querySelector("script[data-agent-trace]")) return;
+    const script = document.createElement("script");
+    script.type = "module"; script.src = `${base}/viewer.js`; script.dataset.agentTrace = "";
+    document.head.append(script);
+  }, [shown, base]);
 }
 
 // The sentence of the result: passed, passed but slow (with what made it slow), or missed with the two files.

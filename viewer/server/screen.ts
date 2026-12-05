@@ -59,7 +59,17 @@ function startJob(key: string, root: string, kind: Job["kind"], args: string[], 
   jobs.set(key, job);
   return job;
 }
-const jobView = (job?: Job) => job ? { kind: job.kind, id: job.id ?? null, state: job.state, at: job.at, error: job.error ?? null } : null;
+// traceRunId: while the tests run, the recorded run of the model calls (agent-trace), so the page can show it live. The
+// bench writes it in map-versions/bench-run.json when its run starts and deletes the file when it ends
+// (health/src/bench.mjs). Before that, and for the other jobs, it is null.
+const TRACE_RUN_ID = /^[0-9a-f-]{36}$/;
+function liveTraceRun(key: string): string | null {
+  const data = dataRoot();
+  const id = data ? json<{ traceRunId?: unknown }>(join(data, key, "map-versions", "bench-run.json"))?.traceRunId : undefined;
+  return typeof id === "string" && TRACE_RUN_ID.test(id) ? id : null;
+}
+const jobView = (key: string, job?: Job) => job ? { kind: job.kind, id: job.id ?? null, state: job.state, at: job.at, error: job.error ?? null,
+  traceRunId: job.kind === "questions" && job.state === "running" ? liveTraceRun(key) : null } : null;
 
 // ---------- the actions ----------
 
@@ -77,7 +87,7 @@ export async function screenView(body: unknown) {
   const { root, handbook, key } = target(body);
   const screen = await run(["screen", root]) as Record<string, unknown>;
   const auto = autoOf(key);
-  return { ...screen, edition: handbook ? "handbook" : "basic", handbook, auto: auto.on !== false, path: tilde(root), job: jobView(jobs.get(key)) };
+  return { ...screen, edition: handbook ? "handbook" : "basic", handbook, auto: auto.on !== false, path: tilde(root), job: jobView(key, jobs.get(key)) };
 }
 
 // The projects screen: one row per project that has a report, with the numbers of its last screen.
@@ -104,7 +114,7 @@ export function screenProjects() {
 export function screenCheck(body: unknown) {
   if ((body as { confirmed?: unknown } | null)?.confirmed !== true) throw new Error("Confirm the check before it makes model calls.");
   const { root, key } = target(body);
-  return jobView(startJob(key, root, "check", ["check", root, "--yes"]));
+  return jobView(key, startJob(key, root, "check", ["check", root, "--yes"]));
 }
 
 // Run the questions with no result, on the current files and on the map from before the fixes (model calls, Sonnet).
@@ -122,7 +132,7 @@ export function screenQuestionsRun(body: unknown) {
   // The engine checks that the test is still saved, as the expect count protects a run of all the tests.
   const questionId = (body as { questionId?: unknown } | null)?.questionId;
   if (questionId !== undefined && (typeof questionId !== "string" || !VERSION_ID.test(questionId) || byMap)) throw new Error("Choose a saved test.");
-  return jobView(startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : []), ...(questionId ? [`--question-id=${questionId}`] : []), ...(byMap ? ["--by-map"] : [])], versionId));
+  return jobView(key, startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : []), ...(questionId ? [`--question-id=${questionId}`] : []), ...(byMap ? ["--by-map"] : [])], versionId));
 }
 
 // ---------- versions ----------
@@ -191,14 +201,14 @@ export async function screenQuestionRemove(body: unknown) {
 
 export function screenJob(body: unknown) {
   const { key } = target(body);
-  return jobView(jobs.get(key));
+  return jobView(key, jobs.get(key));
 }
 
 // A problem from the report needs an agent to prepare the change in a copy of the project. The diff is then in fix.json.
 export function screenPrepare(body: unknown) {
   const request = ItemRequest.extend({ reportId: z.string().regex(/^[a-z0-9-]{1,40}$/i) }).parse(body);
   const { root, key } = target(request);
-  return jobView(startJob(key, root, "prepare", ["fix", root, "--headless", "--finding", request.reportId, "--no-open"], request.id));
+  return jobView(key, startJob(key, root, "prepare", ["fix", root, "--headless", "--finding", request.reportId, "--no-open"], request.id));
 }
 
 // The prepared change: its files and their patches.

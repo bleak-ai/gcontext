@@ -17,7 +17,8 @@ import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 //      "Run this test" or "Run again" with its cost. The result does not keep its recorded call (run id and call id);
 //      the opened test draws no "See what the agent did" and "Open in a new tab", or draws them for a result with no
 //      recorded call; the route of the recorded runs does not answer the run, or the page of agent-trace for that run,
-//      or it answers a Host that is not this machine.
+//      or it answers a Host that is not this machine. While a test runs, the job does not carry the id of its recorded
+//      run, the Tests view draws no "Watch it live" or a link to another run, or the page of that run does not answer.
 //   6. Test on two versions, then compare: a run on version B writes over or drops the results of version A, or runs
 //      on the wrong version; Compare shows a test whose result is the same, leaves out one that differs, counts only
 //      some tests in its totals, breaks the "better" rule (a pass beats a miss, else 15 percent fewer tokens), or
@@ -287,8 +288,35 @@ try {
     && !text(oldPage).includes("See what the agent did") && !oldPage.includes("data-trace-tab") && text(oldPage).includes("Run again"));
   check("With a result on the version, the button says \"Run again\"", text(againPage).includes("Run again 1 model call (Sonnet)."));
   await new Promise((done) => setTimeout(done, 20));
+  // This run is slow on purpose (the fake model waits 2.5 seconds), to look at it while it goes on.
+  const control = join(run, "fake-control.json");
+  writeFileSync(control, JSON.stringify({ pauseBenchmark: 2500 }));
+  process.env.CONTEXT_HEALTH_FAKE_CONTROL = control;
   const again = await post("screen-questions-run", { project: key, versionId: on, questionId: one?.id, expect: 1, confirmed: true });
+  let liveJob: any = null;
+  for (let n = 0; n < 100 && !liveJob?.traceRunId && liveJob?.state !== "done"; n += 1) { liveJob = (await post("screen-job", { project: key })).body; if (!liveJob?.traceRunId) await new Promise((done) => setTimeout(done, 50)); }
+  const liveRunId = liveJob?.traceRunId as string | undefined;
+  const sLive = await post("screen", { project: key });
+  const livePage = draw(sLive.body, { tab: "tests", open: one?.id ?? "" });
+  rendered.push({ name: "tests, a test running", html: livePage });
+  const liveTab = `${base}/view/${encodeURIComponent(liveRunId ?? "")}`;
+  const liveLink = livePage.match(/<a [^>]*data-live-tab=""[^>]*>Open in a new tab<\/a>/)?.[0] ?? "";
+  check("While the test runs, the job carries the id of its recorded run, and the screen data too", liveJob?.state === "running" && /^[0-9a-f-]{36}$/.test(liveRunId ?? "") && sLive.body?.job?.traceRunId === liveRunId,
+    `${liveJob?.state ?? "no job"}, ${liveRunId ?? "no id"}`);
+  check("While the test runs, the Tests view draws \"Watch it live\" and \"Open in a new tab\" to the page of that run", text(livePage).includes("Watch it live") && livePage.includes(`data-live-trace="${liveRunId}"`)
+    && liveLink.includes(`href="${liveTab}"`) && liveLink.includes('target="_blank"'), liveLink || "no link");
+  const livePageAnswer = await get(liveTab);
+  const liveRun = await get(`${base}/runs/${encodeURIComponent(liveRunId ?? "")}`);
+  let liveRecorded: any = null;
+  try { liveRecorded = JSON.parse(liveRun.text); } catch { /* not JSON */ }
+  check("While the test runs, the page of that run answers 200, and the run is recorded and not ended yet", livePageAnswer.status === 200 && livePageAnswer.type.startsWith("text/html") && liveRun.status === 200 && !liveRecorded?.endedAt,
+    `${livePageAnswer.status}, ${liveRun.status}, ended ${liveRecorded?.endedAt ?? "no"}`);
   const againJob = await waitJob();
+  writeFileSync(control, "{}");
+  const sEnded = await post("screen", { project: key });
+  const endedPage = draw(sEnded.body, { tab: "tests", open: one?.id ?? "" });
+  check("When the run ends, the job has no run id, the live links leave the page, and the new result keeps that same run", againJob?.traceRunId === null && !endedPage.includes("data-live-trace")
+    && testOf(sEnded.body, ONE)?.results?.[on ?? ""]?.trace?.runId === liveRunId, `${againJob?.traceRunId}, ${testOf(sEnded.body, ONE)?.results?.[on ?? ""]?.trace?.runId ?? "no trace"}`);
   const s5 = await post("screen", { project: key });
   const oneLast = testOf(s5.body, ONE)?.results?.[on ?? ""];
   check("Run again replaces the result of that test, and the other test still has no result", again.status === 200 && againJob?.state === "done" && !!oneLast && !!oneAfter && oneLast.at > oneAfter.at
