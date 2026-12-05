@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { workspace } from "../workspace.tsx";
 import { useScreen } from "./index.tsx";
 import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Icon, Panel, PlusMinus, ResultWord, Row, Sub, TextBtn, day, fmtTime, fmtTok, hm, placeName, plural, shortPath, useOpenRow } from "./kit.tsx";
-import { CostLine, RunTests, better, betterCost, notRunOn, passLine, resultOn, sumLine, totals } from "./tests.tsx";
+import { CostLine, RunTests, better, betterCost, notRunOn, passLine, resultOn, sumLine, totals } from "./test-run.tsx";
 import type { Change, Problem, ScreenData, Suggestion, Test, Version } from "./types.ts";
 import "./tests.css";
 
@@ -152,7 +152,7 @@ function ChangeNote({ change }: { change: Change }) {
 }
 
 // Use this version: first the files it writes and the files that stay, then the write. It never deletes a file.
-function UseVersion({ version, tested, onUsed, cmp }: { version: Version; tested: number; onUsed: (text: string) => void; cmp: ReactNode }) {
+export function UseVersion({ version, tested, onUsed, cmp }: { version: Version; tested: number; onUsed: (text: string) => void; cmp: ReactNode }) {
   const { data, act } = useScreen();
   const { diff, error: diffError } = useVersionDiff("handbook", version.id);
   const [asking, setAsking] = useState(false);

@@ -14,6 +14,7 @@ import { Icon, day, placeName, plural, type IconName } from "./kit.tsx";
 import { IntentsView } from "./intents.tsx";
 import { ProblemsView } from "./problems.tsx";
 import { TestsView } from "./tests.tsx";
+import { TestPage } from "./test-page.tsx";
 import { VersionsView } from "./versions.tsx";
 import { LaneMapView } from "./lane-map.tsx";
 import { SessionsView } from "./sessions.tsx";
@@ -155,8 +156,8 @@ export function ProjectScreenView({ project, route, initial }: { project: string
   }, [running, load]);
 
   const place: Place = useMemo(() => {
-    const { tab, open, sub, a, b, fix, intent, mark, v } = route;
-    return Object.fromEntries(Object.entries({ tab, open, sub, a, b, fix, intent, mark, v }).filter(([, value]) => value !== undefined)) as Place;
+    const { tab, open, sub, a, b, fix, intent, mark, v, full } = route;
+    return Object.fromEntries(Object.entries({ tab, open, sub, a, b, fix, intent, mark, v, full }).filter(([, value]) => value !== undefined)) as Place;
   }, [route]);
 
   const api = useMemo<ScreenApi | null>(() => {
@@ -182,14 +183,14 @@ export function ProjectScreenView({ project, route, initial }: { project: string
   }, [data, place, project, load]);
 
   // A new tab starts at the top. An address that names a row brings that row into view.
-  const where = `${place.tab ?? ""}/${place.sub ?? ""}/${place.open ?? ""}`;
+  const where = `${place.tab ?? ""}/${place.sub ?? ""}/${place.open ?? ""}/${place.full ? "full" : ""}`;
   const shownWhere = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (!api || shownWhere.current === where) return;
     const first = shownWhere.current === null;
     shownWhere.current = where;
     const frame = requestAnimationFrame(() => {
-      const row = place.open ? document.querySelector<HTMLElement>(`[data-open-id="${CSS.escape(place.open)}"]`) : null;
+      const row = place.open && !place.full ? document.querySelector<HTMLElement>(`[data-open-id="${CSS.escape(place.open)}"]`) : null;
       if (row) row.scrollIntoView({ block: "center" });
       else if (!first) window.scrollTo(0, 0);
     });
@@ -215,14 +216,14 @@ function Shell() {
     <Cards />
     <h1 className={`ps-title${tab ? " sr" : ""}`}>{title}</h1>
     {line && <p className="ps-lede">{line}</p>}
-    <View tab={tab} />
+    <View tab={tab} place={place} />
   </main>;
 }
 
-function View({ tab }: { tab: ScreenTab | null }): ReactNode {
+function View({ tab, place }: { tab: ScreenTab | null; place: Place }): ReactNode {
   if (!tab) return <IntentsView />;
   if (tab === "problems") return <ProblemsView />;
-  if (tab === "tests") return <TestsView />;
+  if (tab === "tests") return place.full && place.open ? <TestPage id={place.open} /> : <TestsView />;
   if (tab === "versions") return <VersionsView />;
   if (tab === "lanes") return <LaneMapView />;
   if (tab === "sessions") return <SessionsView />;

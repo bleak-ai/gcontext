@@ -3,144 +3,14 @@
 // place with what we expected, what we got, and the files the agent opened. Add a test, keep a suggested one (free:
 // the files that agents searched for), remove one with Undo, run the tests that have no result, or run one opened test
 // (paid, asks first).
-// The parts that versions.tsx also uses (the pass line, the cost line, the better rule, the run button) live here.
-import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
+// The parts that versions.tsx and the page of one test also use (the pass line, the cost line, the better rule, the run
+// buttons, the viewer of agent-trace) live in test-run.tsx.
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { testedOf, useScreen } from "./index.tsx";
-import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Panel, ResultWord, Row, TextBtn, UndoBar, Working, day, fmtTime, fmtTok, placeName, plural, shortPath, useOpenRow } from "./kit.tsx";
-import type { ScreenData, Suggestion, Test, TestResult } from "./types.ts";
+import { Act, ActEnd, Btn, CardList, Cost, FileLink, Panel, ResultWord, Row, TextBtn, UndoBar, day, fmtTime, fmtTok, placeName, plural, shortPath, useOpenRow } from "./kit.tsx";
+import { AgentTrace, CostLine, RunOne, RunTests, SLOW, done, errorText, notRunOn, passLine, resultOn } from "./test-run.tsx";
+import type { Suggestion, Test, TestResult } from "./types.ts";
 import "./tests.css";
-
-// ---------- shared with versions.tsx ----------
-
-// A slow or costly answer stands out past these limits.
-export const SLOW = { seconds: 30, files: 7, tokens: 8000 };
-
-// The result of a test on a version. A waiting result has no verdict yet, so it counts as not run.
-export const resultOn = (test: Test, versionId: string | null): TestResult | null => {
-  const result = versionId ? test.results[versionId] : undefined;
-  return result ?? null;
-};
-const done = (result: TestResult | null): result is TestResult => !!result && result.verdict !== "waiting";
-
-export type Totals = { run: number; found: number; seconds: number | null; tokens: number | null };
-// The sums over the tests that ran. Time and tokens only when every result that ran has them.
-export function totals(tests: Test[], versionId: string | null): Totals {
-  const results = tests.map((test) => resultOn(test, versionId)).filter(done);
-  const sum = (pick: (result: TestResult) => number | null) => results.length && results.every((result) => pick(result) != null)
-    ? results.reduce((total, result) => total + pick(result)!, 0) : null;
-  return { run: results.length, found: results.filter((result) => result.verdict === "found").length, seconds: sum((result) => result.seconds), tokens: sum((result) => result.tokens) };
-}
-
-// Always out of all the tests, so two versions can be compared: "3 of 8 pass, 2 not run".
-export function passLine(data: ScreenData, versionId: string | null): string {
-  const all = data.tests.list.length;
-  const { run, found } = totals(data.tests.list, versionId);
-  if (!run) return "Not tested";
-  return `${found} of ${all} pass${run < all ? `, ${all - run} not run` : ""}`;
-}
-
-// "1 min 55 s · 32k tokens", or the part that is known, or nothing.
-export const sumLine = ({ seconds, tokens }: Pick<Totals, "seconds" | "tokens">) =>
-  [seconds != null ? fmtTime(seconds) : null, tokens != null ? `${fmtTok(tokens)} tokens` : null].filter(Boolean).join(" · ");
-
-// "21 s · 6 files · 1.9k tokens", each part only when the result has it, a heavy part in the warn color.
-export function CostLine({ result }: { result: TestResult }) {
-  const parts: ReactNode[] = [];
-  const heavy = (over: boolean, text: string) => <span key={text} className={over ? "ps-heavy" : undefined}>{text}</span>;
-  if (result.seconds != null) parts.push(heavy(result.seconds >= SLOW.seconds, fmtTime(result.seconds)));
-  if (result.files.length) parts.push(heavy(result.files.length >= SLOW.files, plural(result.files.length, "file")));
-  if (result.tokens != null) parts.push(heavy(result.tokens >= SLOW.tokens, `${fmtTok(result.tokens)} tokens`));
-  if (!parts.length) return null;
-  return <>{parts.flatMap((part, index) => index ? [" · ", part] : [part])}</>;
-}
-
-// Which of two results is better: -1 the first, 1 the second, 0 no real difference.
-// A pass beats a miss. Else 15 percent fewer tokens. Else 15 percent and 5 seconds less time.
-export function better(a: TestResult | null, b: TestResult | null): number {
-  if (!done(a) || !done(b)) return 0;
-  if (a.verdict !== b.verdict) return a.verdict === "found" ? -1 : 1;
-  if (a.verdict === "missed") return 0;
-  return betterCost(a, b);
-}
-export function betterCost(a: Pick<TestResult, "tokens" | "seconds">, b: Pick<TestResult, "tokens" | "seconds">): number {
-  const apart = (x: number, y: number) => Math.max(x, y) > 0 && Math.abs(x - y) / Math.max(x, y) >= 0.15;
-  if (a.tokens != null && b.tokens != null && apart(a.tokens, b.tokens)) return a.tokens < b.tokens ? -1 : 1;
-  if (a.seconds != null && b.seconds != null && apart(a.seconds, b.seconds) && Math.abs(a.seconds - b.seconds) >= 5) return a.seconds < b.seconds ? -1 : 1;
-  return 0;
-}
-
-// The tests with no result on a version: one model call each when they run.
-export const notRunOn = (data: ScreenData, versionId: string | null) =>
-  data.tests.list.filter((test) => !resultOn(test, versionId)).length;
-
-const errorText = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
-
-// The button that runs the tests with no result on one version. It says the model calls, then asks once before it
-// sends. While the run goes on, a waiting line. versionId null: the files in the handbook now, which no version holds:
-// the run saves them first as a new version, and runs every test on it.
-export function RunTests({ versionId, label, primary = true, note }: { versionId: string | null; label: string; primary?: boolean; note?: string }) {
-  const { data, act } = useScreen();
-  const [asking, setAsking] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const n = notRunOn(data, versionId);
-  const job = data.job?.kind === "questions" ? data.job : null;
-  if (job?.state === "running") {
-    return job.id === versionId || !job.id ? <><Working>The tests run. Each answer comes in when it is ready. The page updates by itself.</Working>
-      {job.traceRunId && <LiveTrace project={data.key} runId={job.traceRunId} />}</> : null;
-  }
-  if (!n) return null;
-  const calls = `${plural(n, "model call")} (Sonnet).`;
-  const send = async () => {
-    setSending(true);
-    setError(null);
-    try {
-      await act("screen-questions-run", { ...(versionId ? { versionId } : {}), expect: n, confirmed: true });
-      setAsking(false);
-    } catch (failure) { setError(errorText(failure)); }
-    setSending(false);
-  };
-  return <div data-run-tests={versionId ?? "handbook"}>
-    {asking
-      ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-go": "" }}>{sending ? "Starting" : `Run ${plural(n, "test")}`}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-          <p>A fresh agent answers {n === 1 ? "the question" : `each of the ${n} questions`} from {versionId ? "the saved files" : "the files now, saved first as a new version"}: {calls} The {placeName(data)} does not change.</p>
-        </Confirm>
-      : <Act><Btn ghost={!primary} onClick={() => setAsking(true)}>{label}</Btn><Cost>{calls}{note ? ` ${note}` : ""}</Cost></Act>}
-    {job?.state === "failed" && job.error && (job.id === versionId || !job.id) && <p className="ps-error" role="alert">The last run failed: {job.error}</p>}
-    {error && <p className="ps-error" role="alert">{error}</p>}
-  </div>;
-}
-
-// The button of one opened test: it runs only that test on the version you look at, one model call. With a result
-// there, it says Run again and the new result replaces the old one. It asks once before it sends, as RunTests does.
-function RunOne({ test, versionId, saves }: { test: Test; versionId: string | null; saves: boolean }) {
-  const { data, act } = useScreen();
-  const [asking, setAsking] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const job = data.job?.kind === "questions" ? data.job : null;
-  if (job?.state === "running") return job.id === versionId || !job.id ? <><Working>A run of the tests goes on. The result comes in when it is ready.</Working>
-    {job.traceRunId && <LiveTrace project={data.key} runId={job.traceRunId} />}</> : null;
-  const again = !!resultOn(test, versionId);
-  const calls = `${plural(1, "model call")} (Sonnet).`;
-  const send = async () => {
-    setSending(true);
-    setError(null);
-    try {
-      await act("screen-questions-run", { ...(versionId ? { versionId } : {}), questionId: test.id, expect: 1, confirmed: true });
-      setAsking(false);
-    } catch (failure) { setError(errorText(failure)); }
-    setSending(false);
-  };
-  return <div data-run-one={test.id}>
-    {asking
-      ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-one-go": "" }}>{sending ? "Starting" : again ? "Run it again" : "Run it"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-          <p>A fresh agent answers this question from {saves ? "the files now, saved first as a new version" : "the saved files"}: {calls}{again ? " The new result replaces the old one." : ""} The {placeName(data)} does not change.</p>
-        </Confirm>
-      : <Act><Btn ghost onClick={() => setAsking(true)} data={{ "data-run-one-open": "" }}>{again ? "Run again" : "Run this test"}</Btn><Cost>{calls}{saves ? " Saves the files now as a new version." : ""}</Cost></Act>}
-    {error && <p className="ps-error" role="alert">{error}</p>}
-  </div>;
-}
 
 // ---------- the view ----------
 
@@ -263,51 +133,6 @@ function TestDetail({ test, result, onRemove, of, run }: { test: Test; result: T
   </>;
 }
 
-// What the agent did: the recorded model call of the result, with the viewer of agent-trace. The viewer server serves
-// the recorded runs of the project at /workspace/trace/<project key> (viewer/server/trace.ts). Inline under the result,
-// opened on that call, or in a new tab on the page of agent-trace for that one run. A result saved before the bench kept
-// its call has no trace, and then nothing shows.
-function AgentTrace({ project, trace }: { project: string; trace: { runId: string; callId: string } }) {
-  const [shown, setShown] = useState(false);
-  const base = traceBase(project);
-  useTraceViewer(shown, base);
-  return <div className="ps-trace" data-trace={trace.callId}>
-    <div className="ps-act">
-      <TextBtn tight onClick={() => setShown((now) => !now)} data={{ "data-trace-show": trace.callId }}>{shown ? "Hide what the agent did" : "See what the agent did"}</TextBtn>
-      <a className="ps-text-btn tight" href={`${base}/view/${encodeURIComponent(trace.runId)}?call=${encodeURIComponent(trace.callId)}`} target="_blank" rel="noopener" data-trace-tab="">Open in a new tab</a>
-    </div>
-    {shown && createElement("agent-trace", { src: base, run: trace.runId, call: trace.callId, theme: "dark" })}
-  </div>;
-}
-
-// The run of the tests while it goes on: the same viewer, on the recorded run that the bench writes now. The element and
-// the page of agent-trace keep a live connection while the run has not ended, so new calls and answers come in as they
-// happen. It shows only when the server knows the run id (job.traceRunId). When the job ends, the waiting line and this
-// part leave the page, and the finished result has its own links.
-function LiveTrace({ project, runId }: { project: string; runId: string }) {
-  const [shown, setShown] = useState(false);
-  const base = traceBase(project);
-  useTraceViewer(shown, base);
-  return <div className="ps-trace" data-live-trace={runId}>
-    <div className="ps-act">
-      <TextBtn tight onClick={() => setShown((now) => !now)} data={{ "data-live-show": runId }}>{shown ? "Hide the live run" : "Watch it live"}</TextBtn>
-      <a className="ps-text-btn tight" href={`${base}/view/${encodeURIComponent(runId)}`} target="_blank" rel="noopener" data-live-tab="">Open in a new tab</a>
-    </div>
-    {shown && createElement("agent-trace", { src: base, run: runId, theme: "dark" })}
-  </div>;
-}
-
-const traceBase = (project: string) => `/workspace/trace/${encodeURIComponent(project)}`;
-
-// The viewer script defines <agent-trace> once for the page, the first time a viewer opens.
-function useTraceViewer(shown: boolean, base: string) {
-  useEffect(() => {
-    if (!shown || customElements.get("agent-trace") || document.querySelector("script[data-agent-trace]")) return;
-    const script = document.createElement("script");
-    script.type = "module"; script.src = `${base}/viewer.js`; script.dataset.agentTrace = "";
-    document.head.append(script);
-  }, [shown, base]);
-}
 
 // The sentence of the result: passed, passed but slow (with what made it slow), or missed with the two files.
 function resultSentence(test: Test, result: TestResult): string {

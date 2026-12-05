@@ -31,12 +31,14 @@ export type ProjectPart = "map" | "history" | "session" | NeedsHandbook;
 export type NeedsHandbook = "handbook" | "rules" | "review" | "agents";
 
 // The place on the project screen (viewer/src/screen/). No view and no tab is the intents. Addresses:
-// #/project/<key> (intents), /i/<intent id>, /problems/<problem id>, /tests/<test id>, /versions/<version id>,
+// #/project/<key> (intents), /i/<intent id>, /problems/<problem id>, /tests/<test id>, /test/<test id> (the page of one
+// test: tab tests, open the test, full), /versions/<version id>,
 // /versions/new?fix=<problem id>, /versions/compare/<a>/<b>, /lanes?intent=<id> or /lanes?file=<path>, /sessions, /score.
 // ?v=<version id> on any of them: the version the person looks at. No v: the version in the handbook.
 // open: the row to open (an intent on /i/, else the item of the tab), encoded as one part of the address.
+// full: the item has its own page instead of a row opened in place (only a test, at /test/<id>).
 export type ScreenTab = "problems" | "tests" | "versions" | "lanes" | "sessions" | "score";
-export type ScreenPlace = { tab?: ScreenTab; open?: string; sub?: "new" | "compare"; a?: string; b?: string; fix?: string; intent?: string; mark?: string; v?: string };
+export type ScreenPlace = { tab?: ScreenTab; open?: string; sub?: "new" | "compare"; a?: string; b?: string; fix?: string; intent?: string; mark?: string; v?: string; full?: boolean };
 
 export function parseRoute(hash: string): Route {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
@@ -75,6 +77,10 @@ export function parseRoute(hash: string): Route {
   if (recent) return { screen: "instance", instance: recent[1]! };
   const home = /^\/home\/([A-Za-z0-9][A-Za-z0-9._-]*)(?:\/(rules|dashboard))?$/.exec(path);
   if (home) return { screen: "home", name: home[1]!, ...(home[2] && { tab: home[2] as "rules" | "dashboard" }) };
+  // The page of one test.
+  const page = /^\/project\/([^/]+)\/test\/([^/]+)$/.exec(path);
+  const pageKey = page ? decoded(page[1]!) : null, pageId = page ? decodedId(page[2]!) : null;
+  if (pageKey && pageId) return { screen: "project", key: pageKey, ...screenParams(params), tab: "tests", open: pageId, full: true };
   // The tabs of the project screen, and an opened intent.
   const tabbed = /^\/project\/([^/]+)\/(i|problems|tests|versions|lanes|sessions|score)(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(path);
   const tabKey = tabbed ? decoded(tabbed[1]!) : null;
@@ -133,6 +139,7 @@ function screenPath(route: ScreenPlace, scope: URLSearchParams): string {
   let path = "";
   if (!route.tab) path = route.open ? `/i${part(route.open)}` : "";
   else if (route.tab === "versions" && route.sub === "new") { path = "/versions/new"; if (route.fix) scope.set("fix", route.fix); }
+  else if (route.tab === "tests" && route.full && route.open) path = `/test${part(route.open)}`;
   else if (route.tab === "versions" && route.sub === "compare") path = `/versions/compare${route.a ? part(route.a) : ""}${route.a && route.b ? part(route.b) : ""}`;
   else {
     const opens = route.tab === "problems" || route.tab === "tests" || route.tab === "versions";
