@@ -36,6 +36,7 @@ import { planIntents } from '../src/intents.mjs';
 import { findNeeds } from '../src/needs.mjs';
 import { buildPrompt } from '../src/prompt.mjs';
 import { render } from '../src/render.mjs';
+import { rehome } from '../src/recurring.mjs';
 import { buildRoutes } from '../src/routes.mjs';
 import { traceRun } from '../src/request-inspection.mjs';
 import { badgeStamp, sessionStamp } from '../src/ui/projects.mjs';
@@ -53,7 +54,7 @@ if (process.argv[2] === 'bench') {
   process.exit(code);
 }
 // rules, screen, check, apply, dismiss, question-add, question-remove, questions-run: the checks and the actions of the project screen (src/screen.mjs). They print JSON.
-if (['rules', 'screen', 'check', 'apply', 'dismiss', 'question-add', 'question-remove', 'questions-run'].includes(process.argv[2])) {
+if (['rules', 'screen', 'check', 'apply', 'dismiss', 'question-add', 'question-remove', 'questions-run', 'version-new', 'version-diff', 'version-map', 'version-use'].includes(process.argv[2])) {
   const { screenCommand } = await import('../src/screen.mjs');
   const code = await screenCommand(process.argv[2], process.argv.slice(3), { toolRoot, home: os.homedir() });
   await new Promise(resolve => process.stdout.write('', resolve));
@@ -270,7 +271,8 @@ function pendingCalls(model) {
   const pending = result => result.status === 'not-analysed' || (result.status === 'failed' && !/^the model input /.test(result.reason));
   const sessions = model.intents.sessions.filter(pending).length;
   const checks = model.needs.sessions.filter(entry => pending(entry.check)).length;
-  const total = sessions + checks + Number(pending(model.groups)) + Number(pending(model.duplicates.check));
+  const total = sessions + checks + Number(pending(model.groups)) + Number(pending(model.duplicates.check))
+    + Number(Boolean(model.recurring) && pending(model.recurring));
   return { sessions, total };
 }
 
@@ -285,6 +287,7 @@ function analysisState(model) {
   for (const item of model.needs.sessions) record('Correction check', item.check, item.sessionId);
   record('Intent grouping', model.groups);
   record('Duplicate check', model.duplicates.check);
+  if (model.recurring) record('Recurring intents', model.recurring);
   const { singleMessage, notSelected, tooLong } = model.intents.totals;
   return { pending: pendingCalls(model), failures, skipped: { singleMessage, notSelected, tooLong } };
 }
@@ -303,7 +306,8 @@ async function withoutIgnored({ model, collected, files, sessions, memory, check
   const { ignore } = settings;
   const next = ignoreStart(collected, { ignore, root, home });
   applyMap(next, buildMap({ root, model: next, files, sessions, config }));
-  Object.assign(next, { sessions, intents: model.intents, groups: model.groups, duplicates: ignoreDuplicates(model.duplicates, ignore) });
+  Object.assign(next, { sessions, intents: model.intents, groups: model.groups, duplicates: ignoreDuplicates(model.duplicates, ignore),
+    recurring: rehome(model.recurring, next.map) });
   const given = new Map([...checks].map(([id, item]) => [id, { ...item, results: ignoreSaved(item.results, ignore) }]));
   next.needs = await findNeeds({ model: next, memory, options: { allowCalls: false, model: settings.intentsModel, cacheDir, readOnly }, given });
   return next;

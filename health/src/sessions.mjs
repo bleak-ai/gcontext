@@ -16,6 +16,7 @@ const FOLDER_NAME_MAX = 200; // Claude Code cuts a longer folder name and adds a
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
 const SEARCH_PROGRAMS = new Set(['ls', 'find', 'grep', 'rg', 'fd', 'tree']);
+const AGENT_FIRST_CUT = 240;
 const NOT_USER_TEXT = /^(<task-notification|<local-command-|<bash-input|<bash-stdout|<bash-stderr|<system-reminder|<user-memory-input)/;
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -854,6 +855,7 @@ export function readSessions({ root, home, claudeSettingsHome, oldPaths = [], fi
   };
   const folders = findFolders(path.join(claudeSettingsHome, 'projects'), [...new Set(knownRoots)], display);
   const skipped = [];
+  const agents = [];
   const parsed = [];
   for (const folder of folders) {
     for (const file of folder.files) {
@@ -879,6 +881,7 @@ export function readSessions({ root, home, claudeSettingsHome, oldPaths = [], fi
       if (onlySet) continue;
       if (result.skip) {
         skipped.push({ folder: folder.name, file, reason: result.skip, startedAt: result.startedAt ?? null });
+        if (result.agent) agents.push(result.agent);
         continue;
       }
       parsed.push(result);
@@ -890,7 +893,9 @@ export function readSessions({ root, home, claudeSettingsHome, oldPaths = [], fi
     const entrypoints = records.map(record => record.entrypoint).filter(Boolean);
     // A skipped session keeps its start time, so the estimate can list it in time order with the others.
     const startedAt = records.map(record => record.timestamp).filter(value => typeof value === 'string').sort()[0] ?? null;
-    if (entrypoints.length && entrypoints.every(value => value === 'sdk-cli')) return { skip: 'headless', startedAt };
+    // Feature: a session that an agent started stays out of the list, but its first message and the project files it read
+    // are kept as `agent`, so the recurring intents count its reads (src/recurring.mjs).
+    const headless = entrypoints.length && entrypoints.every(value => value === 'sdk-cli');
     // A session in the exact folder whose first cwd is outside all known roots was moved (for example from the Mac).
     // Its first cwd counts as an old root for this session.
     const roots = [...knownRoots];
@@ -899,10 +904,19 @@ export function readSessions({ root, home, claudeSettingsHome, oldPaths = [], fi
       && folder.name === encode(folder.root)) roots.push(first);
     const mapPath = pathMapper({ roots, home, claudeSettingsHome });
     const result = parseSession({ sessionId, file, folder: folder.name, worktree: folder.worktree,
-      entrypoint: entrypoints.find(value => value !== 'sdk-cli') ?? null, records,
+      entrypoint: entrypoints.find(value => value !== 'sdk-cli') ?? (headless ? 'sdk-cli' : null), records,
       subagents: subagentsOf(folder.dir, sessionId, io), ctx: { mapPath, fileSet: { has: rel => io.listed(fileSet, rel) }, home,
         diskText: diskTextOf(io), targetKind: targetKindOf(io) } });
+    if (headless) return { skip: 'headless', startedAt, agent: agentOf(result.report, startedAt, io) };
     return result.report.totals.userMessages ? result : { skip: 'no-user-message', startedAt };
+  }
+  // The short form of a session that an agent started: its first message and the project files that it read.
+  function agentOf(session, startedAt, io) {
+    const first = session.messages.find(message => message.kind === 'user') ?? session.messages[0];
+    const text = String(first?.text ?? '').replace(/\s+/g, ' ').trim();
+    const reads = [...new Set(explorationEvents(session).filter(event => event.kind === 'read' && io.listed(fileSet, event.path)).map(event => event.path))].sort();
+    return { sessionId: session.sessionId, startedAt, first: text.slice(0, AGENT_FIRST_CUT), cut: text.length > AGENT_FIRST_CUT,
+      messages: session.messages.filter(message => message.kind === 'user').length, reads };
   }
   if (stale) return staleList;
   if (onlySet) return null;
@@ -919,6 +933,8 @@ export function readSessions({ root, home, claudeSettingsHome, oldPaths = [], fi
     oldPaths: [...oldPaths],
     folders: folders.map(folder => ({ name: folder.name, root: folder.display, worktree: folder.worktree, files: folder.files.length })),
     skipped,
+    // The sessions that an agent started, newest first. They are not in `list`: no score, no needs, no routes count them.
+    agents: agents.sort((a, b) => cmp(b.startedAt || '', a.startedAt || '') || cmp(a.sessionId, b.sessionId)),
     totals: { sessions: list.length, userMessages: sum('userMessages'), reads: sum('reads'), readTokens: sum('readTokens'), searches: sum('searches') },
     list
   };

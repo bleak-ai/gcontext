@@ -1030,7 +1030,7 @@ test('G4: the key order of the report, with the 2 new keys of map', () => {
     // Step 11: the new key `contextRules` is after `contextFiles`.
     ['project', 'claudeSettingsHome', 'tokenMethod', 'listing', 'totals', 'startLoad', 'later', 'contextFiles', 'contextRules', 'map', 'sessions']);
   // Step 11: the new key `fixes` is after `health`.
-  assert.deepEqual(keys.slice(keys.indexOf('sessions') + 1), ['intents', 'needs', 'groups', 'duplicates', 'analysis', 'routes', 'health', 'fixes', 'prompt', 'score']);
+  assert.deepEqual(keys.slice(keys.indexOf('sessions') + 1), ['intents', 'needs', 'groups', 'duplicates', 'recurring', 'analysis', 'routes', 'health', 'fixes', 'prompt', 'score']);
   for (const item of [main, plain, noClaudeOff]) {
     assert.deepEqual(Object.keys(item.report.map), ['rules', 'totals', 'files', 'broken', 'folderMentions', 'virtualStart']);
     assert.deepEqual(Object.keys(item.report.map.totals), ['files', 'contextFiles', 'start', 'byPath', 'none', 'noneContext', 'brokenLinks', 'maxSteps', 'bySteps']);

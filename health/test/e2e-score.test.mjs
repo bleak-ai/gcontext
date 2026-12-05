@@ -203,7 +203,7 @@ test('X17: score is the last key, sessions and intents keep the order of the ear
   assert.equal(Object.keys(r1.report).at(-1), 'score');
   // Step 8 adds groups, routes and prompt between needs and score. Step 9 adds duplicates and health.
   // Step 11 adds fixes between health and prompt.
-  assert.deepEqual(Object.keys(r1.report).slice(-9), ['needs', 'groups', 'duplicates', 'analysis', 'routes', 'health', 'fixes', 'prompt', 'score']);
+  assert.deepEqual(Object.keys(r1.report).slice(-10), ['needs', 'groups', 'duplicates', 'recurring', 'analysis', 'routes', 'health', 'fixes', 'prompt', 'score']);
   assert.deepEqual(Object.keys(sc), ['method', 'labels', 'project', 'fixFirst', 'sessions']);
   assert.equal(sc.method, 'Score = average of Found, Cheap and No missing, 0 to 100.');
   assert.deepEqual(sc.labels, { good: 75, mixed: 50 });

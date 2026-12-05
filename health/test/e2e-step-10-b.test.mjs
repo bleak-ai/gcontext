@@ -207,7 +207,7 @@ test('G4: the keys of duplicates keep their order, with needed and neededChecked
   }
   assert.deepEqual(d.facts.map(fact => fact.id), d.facts.map((_fact, k) => `f${k + 1}`));
   const keys = Object.keys(x1.report);
-  assert.deepEqual(keys.slice(keys.indexOf('groups'), keys.indexOf('groups') + 4), ['groups', 'duplicates', 'analysis', 'routes']);
+  assert.deepEqual(keys.slice(keys.indexOf('groups'), keys.indexOf('groups') + 5), ['groups', 'duplicates', 'recurring', 'analysis', 'routes']);
   assert.equal(d.promptVersion, 'duplicates-v2');
   // No session: no file is needed. All files fit, so no note names the limit.
   assert.deepEqual(d.check, { status: 'ok', reason: null, costUsd: 0.0204, checked: d.files, total: d.files, needed: 0, neededChecked: 0 });

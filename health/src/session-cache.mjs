@@ -20,7 +20,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, re
 import path from 'node:path';
 import { TOKEN_METHOD, tokens } from './collect.mjs';
 
-const VERSION = 3;
+const VERSION = 4;
 const sha = text => createHash('sha256').update(text).digest('hex');
 
 // The code of the parse: a change of it makes each saved parse old. From src/collect.mjs the parse uses only the token
@@ -107,7 +107,8 @@ const current = (saved, key, fileSet) => {
 
 // The form that readSessions needs: a skip reason, or a parse with its report and its texts.
 const isObject = value => value != null && typeof value === 'object' && !Array.isArray(value);
-const usable = value => isObject(value) && (typeof value.skip === 'string'
+// A session that an agent started keeps its short form (`agent`): an older parse without it is parsed again.
+const usable = value => isObject(value) && ((typeof value.skip === 'string' && (value.skip !== 'headless' || isObject(value.agent)))
   || (isObject(value.report) && isObject(value.report.totals) && Array.isArray(value.report.events) && Array.isArray(value.report.startLoad)
     && Array.isArray(value.report.messages) && isObject(value.memory) && typeof value.file === 'string'));
 

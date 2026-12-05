@@ -1,0 +1,9 @@
+{
+  "result": {
+    "project": "City pages about the groups of people who live in each city of Spain.",
+    "intents": [
+      { "id": "new", "name": "How the profile rule picks groups", "meaning": "The current rule is in second-iteration/direction.md, not in pipeline/METHOD.md.", "group": "knowledge", "moments": [1, 2, 3], "change": [2], "home": ["second-iteration/direction.md"] }
+    ]
+  },
+  "total_cost_usd": 0.01
+}

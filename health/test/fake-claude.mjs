@@ -6,8 +6,10 @@
 // Answer file: { "result": <text or object>, "total_cost_usd": <number> } or { "exit": <code>, "stderr": <text> }.
 // It prints the events of `claude -p --output-format stream-json --verbose --include-partial-messages`, as agent-trace
 // reads them: system init, the model (only when the answer names one model), one text delta, then the result event.
+// With CONTEXT_HEALTH_FAKE_ANSWERS set (a folder that a test writes), the answer comes first from
+// <folder>/<sessionId>.<task>.json, then from <folder>/<task>.json (one answer for any run), then from fixtures/fake-claude.
 // With CONTEXT_HEALTH_FAKE_LOG set, it appends one JSON line per call: { argv, cwd, stdin }.
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,7 +30,11 @@ function emit(envelope, code = 0) {
   if (models.length === 1) events.push({ type: 'stream_event', event: { type: 'message_start', message: { model: models[0] } } });
   if (result && !envelope.is_error) events.push({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: result } } });
   events.push({ type: 'result', subtype: 'success', is_error: false, ...envelope, ...(result !== undefined && { result }) });
-  process.stdout.write(events.map(event => JSON.stringify(event)).join('\n') + '\n');
+  // A synchronous write: process.exit right after an async write to a pipe cuts a long answer at 64 KB.
+  const data = Buffer.from(events.map(event => JSON.stringify(event)).join('\n') + '\n');
+  for (let at = 0; at < data.length;) {
+    try { at += writeSync(1, data, at); } catch (error) { if (error.code !== 'EAGAIN') throw error; }
+  }
   process.exit(code);
 }
 const controlFile = process.env.CONTEXT_HEALTH_FAKE_CONTROL;
@@ -170,7 +176,13 @@ if (stdin.startsWith('{')) {
 const head = stdin.split('\n', 1)[0].match(/^context-health (\S+) \S+ session (\S+)$/);
 if (head?.[1] === 'intents' && control.pauseAnalysis) await new Promise(resolve => setTimeout(resolve, 15000));
 if (head?.[1] === 'intents' && control.failAnalysisSession === head[2]) process.exit(1);
-const file = head && path.join(answers, `${head[2]}.${head[1]}.json`);
+const extra = process.env.CONTEXT_HEALTH_FAKE_ANSWERS;
+const file = head && [
+  ...(extra ? [path.join(extra, `${head[2]}.${head[1]}.json`), path.join(extra, `${head[1]}.json`)] : []),
+  path.join(answers, `${head[2]}.${head[1]}.json`)
+].find(item => existsSync(item));
+// The recurring intents step runs in every analysis with calls. A test that does not look at it gets an empty list.
+if ((!file || !existsSync(file)) && head?.[1] === 'recurring-intents') emit({ result: JSON.stringify({ project: null, intents: [] }), total_cost_usd: 0 });
 if (!file || !existsSync(file)) {
   process.stderr.write(`fake claude: no answer for "${stdin.split('\n', 1)[0]}"\n`);
   process.exit(2);

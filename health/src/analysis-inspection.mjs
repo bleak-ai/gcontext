@@ -8,6 +8,7 @@ import { DEFAULT_IGNORE } from './ignore.mjs';
 import { describeAnalysisRequest, findIntents, runClaude } from './intents.mjs';
 import { buildMap } from './map.mjs';
 import { findNeeds } from './needs.mjs';
+import { findRecurring } from './recurring.mjs';
 import { parseInParallel } from './session-workers.mjs';
 import { readSessions } from './sessions.mjs';
 
@@ -59,6 +60,8 @@ export async function analysisModelSteps({ model, memory, limit, checks, options
   model.needs = await findNeeds({ model, memory, options: { ...common, intentsPending }, keep: checks });
   model.groups = await findGroups({ model, options: { ...common, intentsPending } });
   model.duplicates = await findDuplicates({ model, options: { ...common, intentsPending } });
+  // The recurring intents of the project: one call per run, after the groups (src/recurring.mjs).
+  model.recurring = await findRecurring({ model, options: { ...common, intentsPending } });
   return calls;
 }
 

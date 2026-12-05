@@ -434,7 +434,7 @@ test('the runs work, and the folders above the temp folder have no instruction f
 
 test('G4: the keys of health, in their order', () => {
   // Step 11: the new key `fixes` is between `health` and `prompt`.
-  assert.deepEqual(Object.keys(R).slice(-9), ['needs', 'groups', 'duplicates', 'analysis', 'routes', 'health', 'fixes', 'prompt', 'score']);
+  assert.deepEqual(Object.keys(R).slice(-10), ['needs', 'groups', 'duplicates', 'recurring', 'analysis', 'routes', 'health', 'fixes', 'prompt', 'score']);
   for (const r of all) {
     const h = r.report.health;
     assert.deepEqual(Object.keys(h), ['method', 'weights', 'score', 'label', 'reason', 'parts', 'data', 'counts', 'v1'], r.name);
