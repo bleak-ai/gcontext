@@ -25,6 +25,8 @@ On Intents the title is one line about the project, from the step that finds the
 | Sessions | `/sessions` | The sessions by day, yours and the agents', with the same agent instruction folded into one row. A row opens the session page |
 | Score | `/score` | The score, when it was checked, from how many sessions, its three parts, and the sessions with a score |
 
+Compare shows only the tests whose result differs, and the totals always count all tests. One result is better than the other when it passed and the other missed, else when it read 15 percent fewer tokens, else when it took 15 percent less time.
+
 `?v=<version id>` on any address is the version you look at. The older Context map (`/map`), History (`/history`), and session (`/session/<id>`) pages keep their addresses.
 
 ## Which click writes, and which makes a model call
