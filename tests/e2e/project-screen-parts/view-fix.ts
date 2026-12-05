@@ -60,7 +60,11 @@ export default async function (ctx: Ctx): Promise<void> {
   });
   const cAfter = card(page(after, T26)), tAfter = ctx.text(cAfter);
   ctx.check("26 on the draft: the band says found on the draft, the after side is green", tAfter.includes("found on the draft") && /class="ps-cell hit" data-cell="after">2</.test(cAfter) && tAfter.includes("12.4k") && tAfter.includes("4 s"));
-  ctx.check("26 on the draft: Run all tests on the draft, no Run this test", /data-run-tests="v4"/.test(cAfter) && tAfter.includes("Run all 5 tests on the draft") && !/data-run-one=/.test(cAfter), tAfter.match(/Run all.{40}/)?.[0]);
+  ctx.check("26 on the draft: Run the other 4 tests on the draft (the ones with no result there), no Run this test", /data-run-tests="v4"/.test(cAfter) && tAfter.includes("Run the other 4 tests on the draft")
+    && tAfter.includes("4 to 8 model calls (Sonnet).") && !/data-run-one=/.test(cAfter), tAfter.match(/Run the other.{60}/)?.[0]);
+  // More steps on the draft with the same verdict and fewer tokens: the note of the band is not green.
+  const moreSteps = card(page(withTest(T26, (test) => { test.results.v4 = { ...test.results.v2, steps: 20, tokens: 90000, at: "2026-12-05T13:40:00.000Z" }; }), T26));
+  ctx.check("26 on the draft with more steps: the band says it in the warn color", /class="ps-band-note warn">20 steps instead of 16</.test(moreSteps), moreSteps.match(/ps-band-note[^<]*/)?.[0]);
 
   // 26 with no pick and no fix row: the question, and no fix band.
   const fresh = card(page(withTest(T26, (test) => { test.decision = null; test.fix = null; }), T26));

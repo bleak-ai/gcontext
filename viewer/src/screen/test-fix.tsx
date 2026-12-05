@@ -15,7 +15,7 @@ import { testedOf, useScreen } from "./index.tsx";
 import { Act, ActEnd, Btn, Confirm, Cost, Diff, Icon, StatusWord, TextBtn, Working, day, fmtTime, placeName, plural, shortPath } from "./kit.tsx";
 import { Band, Cells, ReportCard } from "./test-page.tsx";
 import { useExpectedEditor } from "./test-expected.tsx";
-import { LiveTrace, RunOne, RunTests, better, done, errorText, resultOn } from "./test-run.tsx";
+import { LiveTrace, RunOne, RunTests, better, done, errorText, notRunOn, resultOn } from "./test-run.tsx";
 import { UseVersion } from "./versions.tsx";
 import type { FixWork, Test, TestPick, TestResult, Version } from "./types.ts";
 import "./test-fix.css";
@@ -50,10 +50,12 @@ export function ActionCard({ test }: { test: Test }): ReactNode {
   if (!kind) return null;
   const place = placeName(data);
 
+  // The pick shows at once. When the server refuses it, the pick from before comes back with the error.
   const choose = async (next: TestPick) => {
+    const before = pick;
     setPick(next);
     setError(null);
-    try { await act("screen-test-decide", { id: test.id, pick: next }); } catch (failure) { setError(errorText(failure)); }
+    try { await act("screen-test-decide", { id: test.id, pick: next }); } catch (failure) { setPick(before); setError(errorText(failure)); }
   };
   const choice = (value: TestPick, top: string, then: string, where?: ReactNode, text?: ReactNode) =>
     <button type="button" role="radio" aria-checked={pick === value} className="ps-cell ps-fx-choice" onClick={() => void choose(value)} data-pick={value}>
@@ -276,7 +278,8 @@ function OnDraft({ test, fix, draft, parent }: { test: Test; fix: FixWork; draft
   const [closing, setClosing] = useState(false);
   const before = done(resultOn(test, fix.parentId)) ? resultOn(test, fix.parentId) : null;
   const after = done(resultOn(test, draft.id)) ? resultOn(test, draft.id) : null;
-  const all = data.tests.list.length;
+  // After this test ran on the draft, the tests with no result there are the other ones.
+  const others = notRunOn(data, draft.id);
   const tested = data.tests.list.filter((item) => done(resultOn(item, draft.id))).length;
   const discard = async () => {
     setClosing(true);
@@ -307,7 +310,7 @@ function OnDraft({ test, fix, draft, parent }: { test: Test; fix: FixWork; draft
     </div>
     <Cells wide data={{ "data-draft-run": "" }} left={<>
       <div className="ps-fx-run">
-        {after ? <RunTests versionId={draft.id} label={`Run all ${plural(all, "test")} on the draft`} primary={false} />
+        {after ? <RunTests versionId={draft.id} label={others === 1 ? "Run the other test on the draft" : `Run the other ${others} tests on the draft`} primary={false} />
           : <RunOne test={test} versionId={draft.id} saves={false} label="Run this test on the draft" />}
         <ActEnd><TextBtn onClick={() => void discard()} data={{ "data-discard": fix.id }}>{closing ? "Discarding" : "Discard the draft"}</TextBtn></ActEnd>
       </div>
@@ -325,6 +328,6 @@ function drafted(before: TestResult | null, after: TestResult | null): [string, 
   if (!before || !after) return null;
   if (before.verdict !== after.verdict) return after.verdict === "found" ? ["found on the draft", "ok"] : ["missed on the draft", "bad"];
   const turn = better(before, after);
-  if (before.steps != null && after.steps != null && before.steps !== after.steps) return [`${plural(after.steps, "step")} instead of ${before.steps}`, turn === -1 ? "bad" : "ok"];
+  if (before.steps != null && after.steps != null && before.steps !== after.steps) return [`${plural(after.steps, "step")} instead of ${before.steps}`, after.steps < before.steps ? "ok" : "warn"];
   return turn === 1 ? ["fewer tokens on the draft", "ok"] : turn === -1 ? ["more tokens on the draft", "warn"] : ["the same result", "ok"];
 }
