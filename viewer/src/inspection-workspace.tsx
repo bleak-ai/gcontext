@@ -7,7 +7,7 @@ import type { Companion, CreateReply, HandbookRemoveReply, Job, RequestReply, Wo
 import { pendingRow } from "../server/contract.ts";
 import type { RecordMap } from "../../src/gateway/preanalyse/contract.ts";
 import type { Settings } from "../../src/gateway/state/settings.ts";
-import { go, routeHash, type Route } from "./common.tsx";
+import { go, parseRoute, routeHash, type Route } from "./common.tsx";
 import { workspace } from "./workspace.tsx";
 import { useLive } from "./lib/live.ts";
 import { useInspectionData } from "./inspection-data.ts";
@@ -97,10 +97,9 @@ export function InspectionWorkspace({ route }: { route: Exclude<Route, { screen:
     return () => { window.clearInterval(timer); window.removeEventListener("focus", update); };
   }, [home]);
   const created = (reply: CreateReply) => { setMade(reply.traces); setRound(value => value + 1); };
-  // After Remove handbook: the list of handbooks, with one line that says what went. The line goes when the person
-  // opens another page.
-  const [removedText, setRemovedText] = useState<string | null>(null);
-  const removed = (reply: HandbookRemoveReply) => { setRemovedText(removedLine(reply)); setRound(value => value + 1); go({ screen: "instances" }); };
+  // After Remove handbook: the list, with one line that says what went (removedNote).
+  const [removedText, setRemovedText] = useState<string | null>(removedNote);
+  const removed = (reply: HandbookRemoveReply) => { removedNote = removedLine(reply); setRemovedText(removedNote); setRound(value => value + 1); go({ screen: "instances" }); };
   useEffect(() => { if (route.screen !== "instances") setRemovedText(null); }, [route.screen]);
   return <div className="inspection-app">
     {!catalog.data ? <><header className="inspect-top"><a className="inspect-brand" href="#/instances">gcontext</a></header><main className="inspect-startup"><ReadState loading={catalog.loading} error={catalog.error} retry={() => setRound(value => value + 1)} /></main></>
@@ -113,6 +112,13 @@ export function InspectionWorkspace({ route }: { route: Exclude<Route, { screen:
             <main className="page-main" data-handbook-missing=""><h1>Handbook</h1><PageError actions={<button type="button" className="page-act" onClick={() => setRound(value => value + 1)}>Try again</button>}>This handbook is not on this machine.</PageError></main></>}
   </div>;
 }
+
+// The line that says which handbook went, after Remove handbook. It lives out of the components: the address changes to
+// the list, and the list is a new component (ProjectsScreen, or a new InspectionWorkspace on serve). The line goes when
+// the person opens another page.
+let removedNote: string | null = null;
+export const removedNow = () => removedNote;
+if (typeof window !== "undefined") window.addEventListener("hashchange", () => { if (parseRoute(window.location.hash).screen !== "instances") removedNote = null; });
 
 // The home page (item 11): each handbook with one line, what waits
 // and the last change, in place of its path. A handbook with something to do opens on Sessions, one with nothing to do

@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import type { Workspace, WorkspaceInstance } from "../server/contract.js";
 import { go, replaceRoute, type Route } from "./common.tsx";
 import { BrandBar } from "./home.tsx";
-import { InspectionWorkspace } from "./inspection-workspace.tsx";
+import { InspectionWorkspace, removedNow } from "./inspection-workspace.tsx";
 import { CopyLine, PageLoading, message as errorText, shortName } from "./page-kit.tsx";
 import { SETUP } from "./project-health.tsx";
 import { CardList, Icon } from "./screen/kit.tsx";
@@ -56,12 +56,16 @@ export function ProjectsScreen({ initial, route = { screen: "instances" } }: { i
   const local = !!catalog?.dashboard;
   useEffect(() => { if (local && route.classic) replaceRoute({ screen: "instances" }); }, [local, route.classic]);
   if (catalog && !catalog.dashboard) return <InspectionWorkspace route={route} />;
+  // Until the catalog answers, no title: gcontext serve draws the list of handbooks, with its own title.
+  if (!catalog && !error) return <div className="inspection-app home-app"><BrandBar /><main className="ps s-list"><PageLoading /></main></div>;
   const listed = rows && catalog ? listRows(rows, catalog.instances, catalog.home) : null;
+  const removedText = removedNow();
   return <div className="inspection-app home-app">
     <BrandBar />
     <main className="ps s-list">
       <h1 className="ps-title">Your projects</h1>
       <p className="ps-lede">Each project gets a score for how well agents find and use its context. Open one to see what fails and fix it.</p>
+      {removedText && <p className="inspect-removed" role="status" data-removed-line="">{removedText}</p>}
       {error ? <p className="ps-error" role="alert">{error}</p>
         : !listed ? <PageLoading />
         : !listed.length ? <div className="s-empty" data-home-empty="">
