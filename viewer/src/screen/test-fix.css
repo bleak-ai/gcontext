@@ -1,0 +1,67 @@
+/* The look of the action card of the page of one test (test-fix.tsx), scoped to .ps like screen.css. It uses the card
+   parts of test-page.css (ps-rc, ps-band, ps-cells, ps-cell). The prototype tests-v1: choice, path, as-pre, cmp. */
+
+/* the decision: two cells to pick from */
+.ps .ps-fx-choice { display: block; width: 100%; border: 0; border-radius: 0; background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer; transition: background .15s; padding: 12px 14px 13px; }
+.ps .ps-cells > .ps-fx-choice + .ps-fx-choice { border-left: 1px solid var(--line); }
+.ps .ps-fx-choice:hover { background: var(--surface-2); }
+.ps .ps-fx-choice[aria-checked=true] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.ps .ps-fx-choice-top { display: flex; align-items: center; gap: 9px; font-weight: 550; }
+.ps .ps-fx-radio { width: 15px; height: 15px; flex: 0 0 auto; border: 1.5px solid var(--faint); border-radius: 50%; display: grid; place-items: center; }
+.ps .ps-fx-choice[aria-checked=true] .ps-fx-radio { border-color: var(--accent); }
+.ps .ps-fx-choice[aria-checked=true] .ps-fx-radio::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.ps .ps-fx-choice-where { display: block; margin: 5px 0 0 24px; color: var(--muted); font-size: 12.5px; }
+.ps .ps-fx-choice-text { display: block; margin: 7px 0 0 24px; }
+.ps .ps-fx-choice-text q { quotes: "\201C" "\201D"; }
+.ps .ps-fx-choice-then { display: block; margin: 8px 0 0 24px; color: var(--muted); font-size: 13px; }
+
+/* a line of the card */
+.ps .ps-fx-line { display: flex; gap: 9px; color: var(--muted); font-size: 13.5px; }
+.ps .ps-fx-line .ps-text-btn { font-size: 13.5px; }
+.ps .ps-fx-line.ok { color: var(--fg); }
+.ps .ps-fx-line.ok > .ps-icon { flex: 0 0 auto; width: 15px; height: 15px; margin-top: 3px; color: var(--ok); }
+
+/* the two ways to fix the context */
+.ps .ps-fx-path { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 14px 14px; }
+.ps .ps-fx-path.on { background: var(--surface-2); }
+.ps .ps-fx-path-name { font-weight: 550; }
+.ps .ps-fx-path p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.ps .ps-fx-path .ps-btn { margin-top: 6px; }
+.ps .ps-fx-path .ps-error { margin-top: 4px; }
+.ps .ps-fx-band-btn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; font: 500 12.5px var(--sans); }
+.ps .ps-fx-band-btn .ps-icon { width: 13px; height: 13px; }
+.ps .ps-fx-pre { margin: 0; padding: 14px; max-height: 520px; overflow: auto; background: var(--bg); color: var(--fg); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* the proposed changes: the diff of the kit, flat inside the card */
+.ps .ps-fx-diff .ps-diff { margin: 0; border: 0; border-radius: 0; }
+.ps .ps-fx-diff .ps-diff-head { color: var(--fg); font-weight: 600; }
+
+/* before and after */
+.ps .ps-fx-cmp-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr); }
+.ps .ps-fx-cmp-row + .ps-fx-cmp-row { border-top: 1px solid var(--line); }
+.ps .ps-fx-cmp-k { padding: 10px 14px; color: var(--muted); font-size: 13.5px; }
+.ps .ps-fx-cmp-row .ps-cell { border-left: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.ps .ps-fx-cmp-row.head { background: var(--surface-2); }
+.ps .ps-fx-cmp-row.head .ps-cell { color: var(--muted); font-size: 13px; }
+.ps .ps-fx-cmp-row.head .ps-cell b { display: block; color: var(--fg); font-size: 14px; font-weight: 550; }
+.ps .ps-fx-file { display: block; margin-top: 4px; color: var(--faint); font: 12px var(--mono); }
+.ps .ps-fx-run { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.ps .ps-fx-run > div { flex: 1 1 auto; }
+.ps .ps-fx .ps-confirm { margin-top: 0; }
+.ps .ps-fx .ps-cell > .ps-error:first-child { margin-top: 0; }
+.ps .ps-fx .ps-use-row { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* the expected answer in one cell, before and after */
+.ps .ps-fx-answer { display: block; }
+.ps .ps-cell.old .ps-fx-answer { color: var(--muted); }
+.ps .ps-fx-points { margin: 8px 0 0; padding-left: 18px; list-style: disc; font-size: 13.5px; }
+.ps .ps-fx-src { display: block; margin-top: 8px; font-size: 13px; }
+
+@media (max-width: 640px) {
+  .ps .ps-cells > .ps-fx-choice + .ps-fx-choice { border-left: 0; border-top: 1px solid var(--line); }
+  .ps .ps-fx-cmp-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ps .ps-fx-cmp-k { grid-column: 1 / -1; padding: 8px 12px 0; font-size: 12.5px; }
+  .ps .ps-fx-cmp-row.head .ps-fx-cmp-k { display: none; }
+  .ps .ps-fx-cmp-row .ps-cell { padding: 6px 12px 10px; border-left: 0; }
+  .ps .ps-fx-cmp-row .ps-cell + .ps-cell { border-left: 1px solid var(--line); }
+}
