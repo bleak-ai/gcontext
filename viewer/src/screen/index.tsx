@@ -19,7 +19,7 @@ import { VersionsView } from "./versions.tsx";
 import { LaneMapView } from "./lane-map.tsx";
 import { SessionsView } from "./sessions.tsx";
 import { ScoreView } from "./score.tsx";
-import type { ScreenData, Version } from "./types.ts";
+import type { Expected, ScreenData, Test, TestResult, TestsPart, Version } from "./types.ts";
 import "./screen.css";
 
 export type Place = ScreenPlace;
@@ -123,11 +123,42 @@ function normalized(raw: Loose): ScreenData {
     auto: raw.auto ?? false, job: raw.job ?? null, project: raw.project ?? null,
     intents: raw.intents?.list ? raw.intents : { status: "not-analysed", list: [] },
     problems: { open: [], fixed: [], works: [], dismissed: [], ...(raw.problems && Array.isArray(raw.problems.open) ? raw.problems : {}) },
-    tests: raw.tests?.list ? { list: raw.tests.list, suggestions: raw.tests.suggestions ?? [], problem: raw.tests.problem ?? null } : { list: [], suggestions: [], problem: null },
+    tests: testsPart(raw.tests),
     versions: raw.versions?.list ? raw.versions : { list: [], inHandbook: null, changed: false },
     map: map ? { files: map.files, entries: map.entries ?? [], links: map.links ?? [] } : null,
     score,
     sessions: raw.sessions && Array.isArray(raw.sessions.list) ? raw.sessions : { list: [], you: 0, agents: 0 },
+  };
+}
+
+// The tests of an older server: each test and each result that lacks a field of the new shape gets its empty value.
+type LooseTests = Partial<Omit<TestsPart, "list">> & { list?: Array<Partial<Test>> };
+function testsPart(raw: LooseTests | undefined): TestsPart {
+  const list = Array.isArray(raw?.list) ? raw.list : [];
+  return {
+    list: list.map((test, index) => normalTest(test, index)), problem: raw?.problem ?? null, suggestions: raw?.suggestions ?? [],
+    suggest: { ready: false, reason: null, draft: null, ...raw?.suggest },
+  };
+}
+function normalTest(raw: Partial<Test>, index: number): Test {
+  const reference: Expected = { rev: 1, answer: null, points: [], quote: null, source: null, line: null, mine: false, accepted: [], ...raw.reference };
+  const results = Object.fromEntries(Object.entries(raw.results ?? {}).map(([id, result]) => [id, normalResult(result)]));
+  return {
+    id: raw.id ?? "", question: raw.question ?? "", expectedFile: raw.expectedFile ?? null, expected: raw.expected ?? null,
+    intentId: raw.intentId ?? null, from: raw.from ?? null, results, n: raw.n ?? index + 1,
+    kind: raw.kind ?? null, part: raw.part ?? null, work: raw.work ?? null, workTimes: raw.workTimes ?? null, need: raw.need ?? null,
+    reference, corrections: raw.corrections ?? [], conflict: raw.conflict ?? null, decision: raw.decision ?? null,
+    changes: raw.changes ?? [], older: (raw.older ?? []).map((result) => ({ ...normalResult(result), versionId: result.versionId })),
+    rewrite: raw.rewrite ?? null, fix: raw.fix ?? null,
+  };
+}
+function normalResult(raw: Partial<TestResult>): TestResult {
+  return {
+    verdict: raw.verdict ?? "waiting", seconds: raw.seconds ?? null, files: raw.files ?? [], tokens: raw.tokens ?? null,
+    citedFile: raw.citedFile ?? null, answer: raw.answer ?? null, at: raw.at ?? "", trace: raw.trace ?? null,
+    status: raw.status ?? null, reason: raw.reason ?? "", fine: raw.fine ?? false,
+    steps: raw.steps ?? null, reads: raw.reads ?? null, searches: raw.searches ?? null, readTokens: raw.readTokens ?? null,
+    heavy: raw.heavy ?? null, model: raw.model ?? null, citedLine: raw.citedLine ?? null, points: raw.points ?? null, rev: raw.rev ?? 1,
   };
 }
 
