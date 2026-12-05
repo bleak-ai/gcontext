@@ -7,6 +7,7 @@
 //   --add-question --question <q> --expected <e>   free
 //   --estimate --version <id>                 free: the questions with no result on that version, and the least calls
 //   --run --version <id> --yes                paid: runs only the questions with no result on that version
+//   --run --version <id> --question-id <id> --yes  paid: runs that one question, also when it has a result (the new result replaces it)
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -155,9 +156,15 @@ async function generate({ dir, root, versionId, revision, reportKey, yes }) {
   }
 }
 
-function pending(saved, versionId) {
+// questionId: only that question, with or without a result on the version.
+function pending(saved, versionId, questionId) {
   const version = saved.versions.find(v => v.id === versionId);
   if (!version) throw new BenchError('Choose a saved version with --version <id>.');
+  if (questionId) {
+    const question = saved.questions.find(q => q.id === questionId);
+    if (!question) throw new BenchError('Choose a saved question with --question-id <id>.');
+    return { version, questions: [question] };
+  }
   const result = resultsOf(saved);
   return { version, questions: saved.questions.filter(q => verdictOf(result(versionId, q.id)) === 'not-run') };
 }
@@ -233,7 +240,7 @@ function claimRun(dir) {
   return db;
 }
 
-async function run({ dir, root, versionId, hasPending }) {
+async function run({ dir, root, versionId, questionId, hasPending }) {
   const done = { versionId, ran: 0, found: 0, missed: 0, waiting: 0, failed: 0, stopped: false };
   if (!hasPending) return print({ done });
   const controller = new AbortController();
@@ -244,7 +251,7 @@ async function run({ dir, root, versionId, hasPending }) {
   process.on('SIGINT', stop);
   try {
     // Another run may have finished between the first read and the claim.
-    const { version, questions } = pending(mapState({ dir }), versionId);
+    const { version, questions } = pending(mapState({ dir }), versionId, questionId);
     if (!questions.length) return print({ done });
     const snapshot = readSnapshot({ dir, versionId });
     if (snapshot.revision !== version.revision)
@@ -286,6 +293,7 @@ const USAGE = `Usage: context-health bench <folder> <action>
   --update-question <id> --question "<q>" --expected-file "<path>"   grade an existing question by file (free)
   --estimate --version <id>                    check how many questions still need a result
   --run --version <id> --yes                   check pending questions against the saved files and save the results
+  --run --version <id> --question-id <id> --yes  check that one question again, and replace its result
   --generate-estimate --version <id>           check the report, saved version and any draft for those inputs
   --generate --version <id> --revision <rev> --report-key <key> --yes  draft questions from saved guides and session evidence
   --generated --batch <id>                     review a saved batch (free)
@@ -304,7 +312,7 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
       'save-generated': { type: 'boolean' }, revision: { type: 'string' }, batch: { type: 'string' },
       'report-key': { type: 'string' },
       'inspect-requests': { type: 'boolean' }, operation: { type: 'string' }, 'run-id': { type: 'string' },
-      candidate: { type: 'string', multiple: true },
+      candidate: { type: 'string', multiple: true }, 'question-id': { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false } } }));
   } catch (error) {
     print({ error: error.message });
@@ -344,9 +352,10 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
       print({ questions: questions.length, calls: questions.length, model: MODEL });
     } else if (action === 'run') {
       const saved = mapState({ dir });
-      const { questions } = pending(saved, values.version);
+      const questionId = values['question-id'];
+      const { questions } = pending(saved, values.version, questionId);
       if (!values.yes) throw new BenchError(`An agent checks ${questions.length} pending question${questions.length === 1 ? '' : 's'} against the saved files. The benchmark saves the results and supporting evidence. Add --yes to start it.`);
-      await run({ dir, root, versionId: values.version, hasPending: questions.length > 0 });
+      await run({ dir, root, versionId: values.version, questionId, hasPending: questions.length > 0 });
     } else if (action === 'generate-estimate') {
       print(generationPlan({ dir, root, versionId: values.version }).estimate);
     } else if (action === 'generate') {

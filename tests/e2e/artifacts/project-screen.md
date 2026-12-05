@@ -33,10 +33,19 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: A version against the files it holds has no change ([])
 - ok: The Versions view lists the draft
 
-## 5. The words
+## 5. Run one test
 
-- ok: No rendered text has an en dash or an em dash (3 pages)
-- ok: The model calls of the analysis went to the fake claude, which wrote each one to its log (26 fake calls)
+- ok: Two tests are added, with no result on the version in the handbook (200, 200)
+- ok: The opened test draws the button "Run this test" with its cost, 1 model call
+- ok: A test id that is not valid, or not saved, runs nothing (Choose a saved test.; This test is not saved any more. Reload the page.)
+- ok: Running one test with the fake model gives a result for that test only, and the other test stays without a result (done, missed and no result, 7 fake calls)
+- ok: With a result on the version, the button says "Run again"
+- ok: Run again replaces the result of that test, and the other test still has no result (done, missed, 2026-12-05T07:35:34.513Z to 2026-12-05T07:35:35.139Z)
+
+## 6. The words
+
+- ok: No rendered text has an en dash or an em dash (5 pages)
+- ok: The model calls of the analysis went to the fake claude, which wrote each one to its log (40 fake calls)
 
 All checks pass.
 

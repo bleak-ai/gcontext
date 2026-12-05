@@ -12,7 +12,10 @@ import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 //      problem stays open instead of moving to "Fixed, waiting to see".
 //   4. Compare two versions: `screen-version-diff` lists a file that did not change, or wrong line counts; a draft from
 //      `screen-version-new` changes a file of the project.
-//   5. A rendered text has an en dash or an em dash.
+//   5. Run one test: `screen-questions-run` with a questionId runs every test, or none, or takes a test id that is not
+//      saved; a second run of the same test adds a result instead of replacing it; the opened test draws no button
+//      "Run this test" or "Run again" with its cost.
+//   6. A rendered text has an en dash or an em dash.
 //
 //   npm run e2e:project-screen   writes tests/e2e/artifacts/project-screen.md. Exit 0 only when every check passes.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -212,8 +215,46 @@ try {
   rendered.push({ name: "versions with the draft", html: versionsPage });
   check("The Versions view lists the draft", versionsPage.includes("Draft with the uv rule"));
 
-  // ---------- 5. no dash ----------
-  section("5. The words");
+  // ---------- 5. run one test ----------
+  section("5. Run one test");
+  const ONE = "Fixture judged: complete", OTHER_TEST = "Fixture judged: gap";
+  const added = [await post("screen-question-add", { project: key, question: ONE, expected: "From the stable branch." }),
+    await post("screen-question-add", { project: key, question: OTHER_TEST, expected: "Nothing." })];
+  const s3 = await post("screen", { project: key });
+  const on = s3.body?.versions?.inHandbook as string | undefined;
+  const testOf = (data: any, question: string) => data?.tests?.list?.find((test: { question: string }) => test.question === question);
+  const one = testOf(s3.body, ONE), other = testOf(s3.body, OTHER_TEST);
+  check("Two tests are added, with no result on the version in the handbook", added.every((item) => item.status === 200) && !!on && !!one && !!other && !one.results?.[on] && !other.results?.[on],
+    added.map((item) => item.body?.error ?? item.status).join(", "));
+  const openPage = draw(s3.body, { tab: "tests", open: one?.id ?? "" });
+  rendered.push({ name: "tests, one test open", html: openPage });
+  check("The opened test draws the button \"Run this test\" with its cost, 1 model call", /data-run-one="[^"]+"/.test(openPage) && text(openPage).includes("Run this test 1 model call (Sonnet)."));
+  const wrong = await post("screen-questions-run", { project: key, versionId: on, questionId: "not-a-test", expect: 1, confirmed: true });
+  const gone = await post("screen-questions-run", { project: key, versionId: on, questionId: "00000000-0000-0000-0000-00000000dead", expect: 1, confirmed: true });
+  const waitJob = async () => { for (let n = 0; n < 600; n += 1) { const job = (await post("screen-job", { project: key })).body; if (job?.state !== "running") return job; await new Promise((done) => setTimeout(done, 100)); } return null; };
+  const goneJob = await waitJob();
+  check("A test id that is not valid, or not saved, runs nothing", wrong.status !== 200 && goneJob?.state === "failed" && /not saved any more/.test(goneJob?.error ?? ""), `${wrong.body?.error ?? wrong.status}; ${goneJob?.error ?? goneJob?.state}`);
+  const callsBefore = calls().length;
+  const ran = await post("screen-questions-run", { project: key, versionId: on, questionId: one?.id, expect: 1, confirmed: true });
+  const ranJob = await waitJob();
+  const s4 = await post("screen", { project: key });
+  const oneAfter = testOf(s4.body, ONE)?.results?.[on ?? ""], otherAfter = testOf(s4.body, OTHER_TEST)?.results?.[on ?? ""];
+  check("Running one test with the fake model gives a result for that test only, and the other test stays without a result", ran.status === 200 && ranJob?.state === "done" && !!oneAfter && !otherAfter && calls().length > callsBefore,
+    `${ran.body?.error ?? ranJob?.error ?? ranJob?.state}, ${oneAfter?.verdict ?? "no result"} and ${otherAfter?.verdict ?? "no result"}, ${calls().length - callsBefore} fake calls`);
+  const againPage = draw(s4.body, { tab: "tests", open: one?.id ?? "" });
+  rendered.push({ name: "tests, a run test open", html: againPage });
+  check("With a result on the version, the button says \"Run again\"", text(againPage).includes("Run again 1 model call (Sonnet)."));
+  await new Promise((done) => setTimeout(done, 20));
+  const again = await post("screen-questions-run", { project: key, versionId: on, questionId: one?.id, expect: 1, confirmed: true });
+  const againJob = await waitJob();
+  const s5 = await post("screen", { project: key });
+  const oneLast = testOf(s5.body, ONE)?.results?.[on ?? ""];
+  check("Run again replaces the result of that test, and the other test still has no result", again.status === 200 && againJob?.state === "done" && !!oneLast && !!oneAfter && oneLast.at > oneAfter.at
+    && !testOf(s5.body, OTHER_TEST)?.results?.[on ?? ""] && s5.body?.tests?.list?.length === 2,
+    `${again.body?.error ?? againJob?.error ?? againJob?.state}, ${oneLast?.verdict ?? "no result"}, ${oneAfter?.at} to ${oneLast?.at}`);
+
+  // ---------- 6. no dash ----------
+  section("6. The words");
   const dashed = rendered.filter((page) => /[\u2013\u2014]/.test(text(page.html)));
   check("No rendered text has an en dash or an em dash", dashed.length === 0, dashed.map((page) => page.name).join(", ") || `${rendered.length} pages`);
   check("The model calls of the analysis went to the fake claude, which wrote each one to its log", calls().length > 0, `${calls().length} fake calls`);

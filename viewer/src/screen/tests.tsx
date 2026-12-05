@@ -1,7 +1,8 @@
 // The Tests view of the project screen: questions that a fresh agent answers from the handbook, on the version the
 // person looks at. A row shows the question, what the answer cost (time, files, tokens) and the result; it opens in
 // place with what we expected, what we got, and the files the agent opened. Add a test, keep a suggested one (free:
-// the files that agents searched for), remove one with Undo, and run the tests that have no result (paid, asks first).
+// the files that agents searched for), remove one with Undo, run the tests that have no result, or run one opened test
+// (paid, asks first).
 // The parts that versions.tsx also uses (the pass line, the cost line, the better rule, the run button) live here.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { testedOf, useScreen } from "./index.tsx";
@@ -109,6 +110,36 @@ export function RunTests({ versionId, label, primary = true, note }: { versionId
   </div>;
 }
 
+// The button of one opened test: it runs only that test on the version you look at, one model call. With a result
+// there, it says Run again and the new result replaces the old one. It asks once before it sends, as RunTests does.
+function RunOne({ test, versionId, saves }: { test: Test; versionId: string | null; saves: boolean }) {
+  const { data, act } = useScreen();
+  const [asking, setAsking] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const job = data.job?.kind === "questions" ? data.job : null;
+  if (job?.state === "running") return job.id === versionId || !job.id ? <Working>A run of the tests goes on. The result comes in when it is ready.</Working> : null;
+  const again = !!resultOn(test, versionId);
+  const calls = `${plural(1, "model call")} (Sonnet).`;
+  const send = async () => {
+    setSending(true);
+    setError(null);
+    try {
+      await act("screen-questions-run", { ...(versionId ? { versionId } : {}), questionId: test.id, expect: 1, confirmed: true });
+      setAsking(false);
+    } catch (failure) { setError(errorText(failure)); }
+    setSending(false);
+  };
+  return <div data-run-one={test.id}>
+    {asking
+      ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-one-go": "" }}>{sending ? "Starting" : again ? "Run it again" : "Run it"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
+          <p>A fresh agent answers this question from {saves ? "the files now, saved first as a new version" : "the saved files"}: {calls}{again ? " The new result replaces the old one." : ""} The handbook does not change.</p>
+        </Confirm>
+      : <Act><Btn ghost onClick={() => setAsking(true)} data={{ "data-run-one-open": "" }}>{again ? "Run again" : "Run this test"}</Btn><Cost>{calls}{saves ? " Saves the files now as a new version." : ""}</Cost></Act>}
+    {error && <p className="ps-error" role="alert">{error}</p>}
+  </div>;
+}
+
 // ---------- the view ----------
 
 type Removal = { test: Test; timer: number };
@@ -181,7 +212,8 @@ export function TestsView() {
       return <Row key={test.id} id={test.id} open={open === test.id} onToggle={() => toggle(test.id)}
         title={test.question} meta={done(result) ? <CostLine result={result} /> : undefined}
         side={<ResultWord verdict={result?.verdict ?? null} />}>
-        <TestDetail test={test} result={result} onRemove={() => remove(test)} of={tested.other ? shownName : undefined} />
+        <TestDetail test={test} result={result} onRemove={() => remove(test)} of={tested.other ? shownName : undefined}
+          run={<RunOne test={test} versionId={viewed} saves={!viewed && !!data.versions.changed} />} />
       </Row>;
     })}</CardList>}
     {tests.length > 0 && <div className="ps-run-row">
@@ -197,7 +229,8 @@ export function TestsView() {
 // ---------- one test, opened ----------
 
 // of: the name of the version the result comes from, when it is not the one you look at.
-function TestDetail({ test, result, onRemove, of }: { test: Test; result: TestResult | null; onRemove: () => void; of?: string }) {
+// run: the button that runs only this test.
+function TestDetail({ test, result, onRemove, of, run }: { test: Test; result: TestResult | null; onRemove: () => void; of?: string; run: ReactNode }) {
   const { data, href, sessionHref } = useScreen();
   const intent = test.intentId ? data.intents.list.find((item) => item.id === test.intentId) : undefined;
   return <>
@@ -219,6 +252,7 @@ function TestDetail({ test, result, onRemove, of }: { test: Test; result: TestRe
         <ol className="ps-opened">{result.files.map((file, index) => <li key={`${file.path}-${index}`}><FileLink path={file.path} /><span>{fmtTok(file.tokens)} tokens</span></li>)}</ol>
       </>}
     </>}
+    {run}
     <div className="ps-act ps-remove-row">
       {test.from && <TextBtn tight href={sessionHref(test.from.sessionId)}>From the session of {day(test.from.startedAt)}</TextBtn>}
       <ActEnd><Cost>Not a good test?</Cost><TextBtn tight onClick={onRemove} data={{ "data-remove": test.id }}>Remove it</TextBtn></ActEnd>

@@ -305,17 +305,20 @@ export function removeScreenQuestion({ outDir, id }) {
 // versionId: that saved version (a draft, for example). With no versionId: the files now, saved first as a new version
 // when they differ from every saved version, so the count is the count the page showed (all the tests).
 // byMap: the old run of the Questions view, on the files now and on the map from before the fixes.
-export async function runQuestions({ root, outDir, toolRoot, applied, expect, log, versionId = null, byMap = false }) {
-  if (versionId) return runOnVersion({ root, outDir, toolRoot, expect, log, versionId });
+// questionId: only that test, also when it has a result on the version (the new result replaces it). One call.
+export async function runQuestions({ root, outDir, toolRoot, applied, expect, log, versionId = null, byMap = false, questionId = null }) {
+  if (questionId && byMap) throw new Error('Run one test on a version, not by the map.');
+  if (versionId) return runOnVersion({ root, outDir, toolRoot, expect, log, versionId, questionId });
   if (!byMap) {
     let { saved, working } = mapWorkingState({ dir: outDir, root });
     if (!saved.questions.length) throw new Error('Add a test first.');
+    if (questionId && !saved.questions.some(q => q.id === questionId)) throw new Error('This test is not saved any more. Reload the page.');
     if (!working || working.filesChanged) {
-      if (expect !== undefined && expect !== saved.questions.length) throw new Error('The tests changed since the page showed them. Reload the page and run again.');
+      if (!questionId && expect !== undefined && expect !== saved.questions.length) throw new Error('The tests changed since the page showed them. Reload the page and run again.');
       createVersion({ dir: outDir, root, name: uniqueName(saved.versions), matchWorking: true });
       ({ saved, working } = mapWorkingState({ dir: outDir, root }));
     }
-    return runOnVersion({ root, outDir, toolRoot, expect, log, versionId: working.versionId });
+    return runOnVersion({ root, outDir, toolRoot, expect, log, versionId: working.versionId, questionId });
   }
   // The run answers what the screen showed and the person confirmed, never more.
   if (expect !== undefined) {
@@ -348,18 +351,23 @@ export async function runQuestions({ root, outDir, toolRoot, applied, expect, lo
   return { ran: targets.length };
 }
 
-async function runOnVersion({ root, outDir, toolRoot, expect, log, versionId }) {
+async function runOnVersion({ root, outDir, toolRoot, expect, log, versionId, questionId = null }) {
   const { saved } = mapWorkingState({ dir: outDir, root });
   const version = saved.versions.find(item => item.id === versionId);
   if (!version) throw new Error('This version is not saved any more. Reload the page.');
   if (!saved.questions.length) throw new Error('Add a test first.');
-  const result = resultsOf(saved);
-  const missing = saved.questions.filter(q => verdictOf(result(versionId, q.id)) === 'not-run').length;
-  if (expect !== undefined && missing !== expect) throw new Error('The tests changed since the page showed them. Reload the page and run again.');
+  // One test: the page showed it, so it must still be saved. All tests: the count must be the count the page showed.
+  const question = questionId ? saved.questions.find(q => q.id === questionId) : null;
+  if (questionId && !question) throw new Error('This test is not saved any more. Reload the page.');
+  if (!questionId) {
+    const result = resultsOf(saved);
+    const missing = saved.questions.filter(q => verdictOf(result(versionId, q.id)) === 'not-run').length;
+    if (expect !== undefined && missing !== expect) throw new Error('The tests changed since the page showed them. Reload the page and run again.');
+  }
   const started = new Date().toISOString();
-  log(`Running the tests on ${version.name}`);
+  log(question ? `Running the test "${question.question}" on ${version.name}` : `Running the tests on ${version.name}`);
   const code = await new Promise(resolve => {
-    const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, '--yes'],
+    const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, ...(questionId ? [`--question-id=${questionId}`] : []), '--yes'],
       { stdio: ['ignore', 'ignore', 'inherit'] });
     child.on('exit', resolve);
     child.on('error', () => resolve(1));

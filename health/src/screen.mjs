@@ -473,7 +473,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
       yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: '10' }, id: { type: 'string' },
       file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' },
       question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' }, expect: { type: 'string' },
-      intent: { type: 'string' }, version: { type: 'string' }, 'by-map': { type: 'boolean', default: false }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, a: { type: 'string' }, b: { type: 'string' } } }));
+      intent: { type: 'string' }, version: { type: 'string' }, 'by-map': { type: 'boolean', default: false }, 'question-id': { type: 'string' }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, a: { type: 'string' }, b: { type: 'string' } } }));
     const root = path.resolve(positionals[0] ?? '.');
     const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));
     const sessions = Math.max(1, Number(values.sessions) || 10);
@@ -493,7 +493,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
     } else if (command === 'questions-run') {
       if (!values.yes) throw new Error('Running the questions makes model calls (Sonnet). Add --yes.');
       const expect = values.expect === undefined ? undefined : Number(values.expect);
-      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, expect, versionId: values.version ?? null, byMap: values['by-map'], log: line => console.error(line) }));
+      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, expect, versionId: values.version ?? null, byMap: values['by-map'], questionId: values['question-id'] ?? null, log: line => console.error(line) }));
     } else if (command === 'apply') {
       if (!values.id) throw new Error('Give --id.');
       print(await apply({ root, home, outDir, toolRoot, id: values.id, files: values.file ?? [], shown: values.shown }));

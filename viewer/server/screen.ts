@@ -109,6 +109,7 @@ export function screenCheck(body: unknown) {
 
 // Run the questions with no result, on the current files and on the map from before the fixes (model calls, Sonnet).
 // versionId: only on that saved version, the tests with no result there (one call per test).
+// questionId: only that test, also when it has a result there (one call, the new result replaces the old one).
 export function screenQuestionsRun(body: unknown) {
   if ((body as { confirmed?: unknown } | null)?.confirmed !== true) throw new Error("Confirm the run before it makes model calls.");
   const { root, key } = target(body);
@@ -118,7 +119,10 @@ export function screenQuestionsRun(body: unknown) {
   if (versionId !== undefined && (typeof versionId !== "string" || !VERSION_ID.test(versionId))) throw new Error("Choose a saved version.");
   // byMap: the old Questions view, which runs on the files now and on the map from before the fixes.
   const byMap = (body as { byMap?: unknown } | null)?.byMap === true;
-  return jobView(startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : []), ...(byMap ? ["--by-map"] : [])], versionId));
+  // The engine checks that the test is still saved, as the expect count protects a run of all the tests.
+  const questionId = (body as { questionId?: unknown } | null)?.questionId;
+  if (questionId !== undefined && (typeof questionId !== "string" || !VERSION_ID.test(questionId) || byMap)) throw new Error("Choose a saved test.");
+  return jobView(startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : []), ...(questionId ? [`--question-id=${questionId}`] : []), ...(byMap ? ["--by-map"] : [])], versionId));
 }
 
 // ---------- versions ----------
