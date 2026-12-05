@@ -7,7 +7,7 @@
 // In development, ?fixture=1 before the hash shows the made-up project of tests/e2e/fixtures/project-screen/screen.json
 // instead of a real answer: http://127.0.0.1:4332/?fixture=1#/project/tides-abc123
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { go as goRoute, replaceRoute, routeHash, type Route, type ScreenPlace, type ScreenTab } from "../common.tsx";
+import { go as goRoute, redrawRoute, routeHash, type Route, type ScreenPlace, type ScreenTab } from "../common.tsx";
 import { PageError, PageLoading, message as errorText } from "../page-kit.tsx";
 import { workspace } from "../workspace.tsx";
 import { Icon, day, plural, type IconName } from "./kit.tsx";
@@ -169,7 +169,7 @@ export function ProjectScreenView({ project, route, initial }: { project: string
       data, project, place, viewed, atHandbook: viewed === inHandbook,
       href: (next) => routeHash(to(next)),
       go: (next) => goRoute(to(next)),
-      replace: (next) => replaceRoute(to(next)),
+      replace: (next) => redrawRoute(to(next)),
       act: async <T,>(action: string, body: Record<string, unknown> = {}) => {
         const answer = await workspace<T>(action, { project, ...body });
         await load();

@@ -213,8 +213,11 @@ export function useRoute(): Route {
       setRoute(readRoute());
       shown = window.location.hash;
     };
+    // A redraw in place (redrawRoute) has no leave question and no scroll: the person stays on the same page.
+    const onRedraw = () => { setRoute(readRoute()); shown = window.location.hash; };
     window.addEventListener("hashchange", onChange);
-    return () => window.removeEventListener("hashchange", onChange);
+    window.addEventListener(REDRAW, onRedraw);
+    return () => { window.removeEventListener("hashchange", onChange); window.removeEventListener(REDRAW, onRedraw); };
   }, []);
   return route;
 }
@@ -223,6 +226,10 @@ export const go = (route: Route) => { window.location.hash = routeHash(route); }
 // Writes the route into the address with no new history entry and no hashchange: the Handbook mode keeps its open file
 // in the URL this way, so the clicks do not fill the history.
 export const replaceRoute = (route: Route) => { window.history.replaceState(null, "", routeHash(route)); };
+// The same, and the page draws the new route: a pick on the project screen (an intent on the map, the two sides of
+// Compare) changes what shows with no new history entry, and the page keeps its scroll (no hashchange).
+const REDRAW = "gcontext-route-redraw";
+export const redrawRoute = (route: Route) => { replaceRoute(route); window.dispatchEvent(new Event(REDRAW)); };
 
 // The name of an instance from its traces folder: <data>/<instance>/traces gives <instance>.
 export function instanceLabel(traces: string): string {
