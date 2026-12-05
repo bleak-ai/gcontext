@@ -574,13 +574,22 @@ async function runOnVersion({ root, outDir, toolRoot, expect, log, versionId, qu
   }
   const started = new Date().toISOString();
   log(question ? `Running the test "${question.question}" on ${version.name}` : `Running the tests on ${version.name}`);
+  // The bench prints one JSON line for each test, with `error` when the test could not run, and `done` at the end.
+  let out = '';
   const code = await new Promise(resolve => {
     const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, ...(questionId ? [`--question-id=${questionId}`] : []), '--yes', '--points'],
-      { stdio: ['ignore', 'ignore', 'inherit'] });
+      { stdio: ['ignore', 'pipe', 'inherit'] });
+    child.stdout.on('data', part => { out += part; });
     child.on('exit', resolve);
     child.on('error', () => resolve(1));
   });
   addTokens(outDir, 'questions', runTokens(outDir, started));
   if (code !== 0) throw new Error('A run of the tests failed. Run them again; the tests that have a result do not run twice.');
+  // A test that could not run is saved as not run, and the bench still ends well. Say it, so the page shows why.
+  const lines = out.split('\n').flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } });
+  const done = lines.find(line => line.done)?.done;
+  const error = lines.find(line => line.error)?.error;
+  if (done?.failed) throw new Error(question ? error ?? 'No answer came back.'
+    : `${done.failed} of ${done.ran} tests could not run: ${error ?? 'no answer came back.'} Run them again; the tests that have a result do not run twice.`);
   return { ran: 1 };
 }
