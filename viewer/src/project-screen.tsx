@@ -18,8 +18,10 @@ export function HandbookDashboard({ name }: { name: string }) {
     replaceRoute({ screen: "project", key: view.key });
     window.dispatchEvent(new Event("hashchange"));
   }, [view]);
+  // A handbook with no project folder keeps the top bar of its other tabs, so the bar does not change its shape.
+  const folder = !!error && NO_FOLDER.test(error);
   return <div className="inspection-app home-app">
-    <BrandBar loading={!error} />
+    {folder ? <HomeTop name={name} tab="dashboard" dashboard running={false} /> : <BrandBar loading={!error} />}
     {error ? <main className="page-main"><h1>Project</h1><OpenError error={error} retry={load} handbook={name} /></main> : <PageLoading />}
   </div>;
 }
@@ -71,7 +73,7 @@ function CompanionFrame({ title, action, request, connect }: {
   </div>;
 }
 
-// The older map explorer of context-health, in a frame: the Context map view under Details of the project screen.
+// The older map explorer of context-health, in a frame: the Context map view of the project screen, by address only.
 function MapFrame({ project, route }: { project: string; route: ProjectRoute }) {
   const { version, file, files, mapSession, fullReport } = route;
   const selected = useRef(route);
@@ -109,7 +111,7 @@ function MapFrame({ project, route }: { project: string; route: ProjectRoute }) 
 }
 
 // Every page of a project: one top bar (HomeTop, the same as on the handbook pages), then the project screen
-// (screen/index.tsx) or one of its older views under Details: the map explorer, the history, a session.
+// (screen/index.tsx) or one of its older views, by address only: the map explorer, the history, a session.
 export function ProjectScreen({ project, route }: { route: ProjectRoute; project: string }) {
   const { view, id, transcript, invalidLocator, readId, message, version, mapSession } = route;
   const { view: health, error, load } = useHealth({ project });
