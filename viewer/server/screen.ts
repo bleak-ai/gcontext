@@ -13,7 +13,7 @@ import { dataRoot, json, projectKey, rootOf, HealthRequest } from "./health.js";
 
 const tilde = (path: string) => path.startsWith(homedir() + "/") ? "~" + path.slice(homedir().length) : path;
 
-function run(args: string[], timeout = 120000): Promise<unknown> {
+export function run(args: string[], timeout = 120000): Promise<unknown> {
   const tool = healthCommand();
   if (!tool) return Promise.reject(new Error("The health tool is not on this machine."));
   return new Promise((done, fail) => execFile(process.execPath, [tool, ...args], { maxBuffer: 64 * 1024 * 1024, timeout }, (error, stdout) => {
@@ -28,14 +28,24 @@ function run(args: string[], timeout = 120000): Promise<unknown> {
 
 // ---------- the long jobs ----------
 
-type Job = { kind: "check" | "prepare" | "questions"; id?: string; state: "running" | "done" | "failed"; at: string; error?: string; child?: ChildProcess };
+// suggest: Suggest tests. rewrite: Rewrite with AI of one test. test-fix: Propose changes for one test. id: the test.
+type Job = { kind: "check" | "prepare" | "questions" | "suggest" | "rewrite" | "test-fix"; id?: string; state: "running" | "done" | "failed"; at: string; error?: string; child?: ChildProcess };
 const jobs = new Map<string, Job>();
-function startJob(key: string, root: string, kind: Job["kind"], args: string[], id?: string): Job {
+const BUSY: Record<Job["kind"], string> = {
+  check: "A check of the new sessions is running. Wait for it to finish.",
+  questions: "The questions are running. Wait for them to finish.",
+  prepare: "An agent is preparing another change. Wait for it to finish.",
+  suggest: "The tests are being suggested. Wait for it to finish.",
+  rewrite: "An expected answer is being rewritten. Wait for it to finish.",
+  "test-fix": "An agent is proposing changes for a test. Wait for it to finish.",
+};
+// The job of a project that runs now, if any.
+export const runningJob = (key: string) => { const job = jobs.get(key); return job?.state === "running" ? job : undefined; };
+export function startJob(key: string, root: string, kind: Job["kind"], args: string[], id?: string): Job {
   const running = jobs.get(key);
   if (running?.state === "running") {
     if (running.kind === kind && running.id === id) return running;
-    throw new Error(running.kind === "check" ? "A check of the new sessions is running. Wait for it to finish."
-      : running.kind === "questions" ? "The questions are running. Wait for them to finish." : "An agent is preparing another change. Wait for it to finish.");
+    throw new Error(BUSY[running.kind]);
   }
   const tool = healthCommand();
   if (!tool) throw new Error("The health tool is not on this machine.");
@@ -59,24 +69,27 @@ function startJob(key: string, root: string, kind: Job["kind"], args: string[], 
   jobs.set(key, job);
   return job;
 }
-// traceRunId: while the tests run, the recorded run of the model calls (agent-trace), so the page can show it live. The
-// bench writes it in map-versions/bench-run.json when its run starts and deletes the file when it ends
-// (health/src/bench.mjs). Before that, and for the other jobs, it is null.
+// traceRunId: while a job with model calls runs, the recorded run of its calls (agent-trace), so the page can show it live.
+// The health tool writes it in a file of map-versions/ when its run starts and deletes the file when it ends: bench-run.json
+// for the tests (health/src/bench.mjs), and suggest-run.json, rewrite-run.json, test-fix-run.json for the jobs of the Tests
+// view. Before that, and for the other jobs, it is null.
 const TRACE_RUN_ID = /^[0-9a-f-]{36}$/;
-function liveTraceRun(key: string): string | null {
+const RUN_FILE: Partial<Record<Job["kind"], string>> = { questions: "bench-run.json", suggest: "suggest-run.json", rewrite: "rewrite-run.json", "test-fix": "test-fix-run.json" };
+function liveTraceRun(key: string, kind: Job["kind"]): string | null {
   const data = dataRoot();
-  const id = data ? json<{ traceRunId?: unknown }>(join(data, key, "map-versions", "bench-run.json"))?.traceRunId : undefined;
+  const file = RUN_FILE[kind];
+  const id = data && file ? json<{ traceRunId?: unknown }>(join(data, key, "map-versions", file))?.traceRunId : undefined;
   return typeof id === "string" && TRACE_RUN_ID.test(id) ? id : null;
 }
-const jobView = (key: string, job?: Job) => job ? { kind: job.kind, id: job.id ?? null, state: job.state, at: job.at, error: job.error ?? null,
-  traceRunId: job.kind === "questions" && job.state === "running" ? liveTraceRun(key) : null } : null;
+export const jobView = (key: string, job?: Job) => job ? { kind: job.kind, id: job.id ?? null, state: job.state, at: job.at, error: job.error ?? null,
+  traceRunId: job.state === "running" ? liveTraceRun(key, job.kind) : null } : null;
 
 // ---------- the actions ----------
 
 const Target = HealthRequest;
 const ItemRequest = HealthRequest.extend({ id: z.string().min(1).max(600) });
 
-function target(body: unknown) {
+export function target(body: unknown) {
   const request = Target.parse(body);
   const { root, handbook } = rootOf(request);
   return { root, handbook, key: projectKey(root) };
@@ -118,6 +131,7 @@ export function screenCheck(body: unknown) {
 }
 
 // Run the questions with no result, on the current files and on the map from before the fixes (model calls, Sonnet).
+// --points: each run also checks the expected points of each test (the point check, 1 more call for a cited answer).
 // versionId: only on that saved version, the tests with no result there (one call per test).
 // questionId: only that test, also when it has a result there (one call, the new result replaces the old one).
 export function screenQuestionsRun(body: unknown) {
@@ -132,13 +146,13 @@ export function screenQuestionsRun(body: unknown) {
   // The engine checks that the test is still saved, as the expect count protects a run of all the tests.
   const questionId = (body as { questionId?: unknown } | null)?.questionId;
   if (questionId !== undefined && (typeof questionId !== "string" || !VERSION_ID.test(questionId) || byMap)) throw new Error("Choose a saved test.");
-  return jobView(key, startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : []), ...(questionId ? [`--question-id=${questionId}`] : []), ...(byMap ? ["--by-map"] : [])], versionId));
+  return jobView(key, startJob(key, root, "questions", ["questions-run", root, "--yes", "--points", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : []), ...(questionId ? [`--question-id=${questionId}`] : []), ...(byMap ? ["--by-map"] : [])], versionId));
 }
 
 // ---------- versions ----------
 
-const VERSION_ID = /^[0-9a-f-]{36}$/;
-const VersionId = z.string().regex(VERSION_ID, "Choose a saved version.");
+export const VERSION_ID = /^[0-9a-f-]{36}$/;
+export const VersionId = z.string().regex(VERSION_ID, "Choose a saved version.");
 
 // A draft: the files now plus the picked fixes, saved only as a version. No file of the project changes. Free.
 export async function screenVersionNew(body: unknown) {

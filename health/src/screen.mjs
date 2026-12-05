@@ -19,6 +19,7 @@ import { addScreenQuestion, questionsAndMap, removeScreenQuestion, runQuestions,
 import { newScreen } from './screen-data.mjs';
 import { hasHandbook } from './gcontext.mjs';
 import { createDraftVersion, preparedPatches, useVersion, versionDiff, versionMap, versionViews } from './screen-versions.mjs';
+import { TEST_COMMANDS, testsCommand } from './screen-tests.mjs';
 
 const print = value => process.stdout.write(JSON.stringify(value) + '\n');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -489,13 +490,15 @@ async function check({ root, home, outDir, toolRoot, calls, sessions }) {
 }
 
 export async function screenCommand(command, argv, { toolRoot, home }) {
+  // The tests-* and test-* commands of the Tests view have their own options and modules (screen-tests.mjs).
+  if (TEST_COMMANDS.includes(command)) return testsCommand(command, argv, { toolRoot, home });
   let values, positionals;
   try {
     ({ values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
       yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: '10' }, id: { type: 'string' },
       file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' },
       question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' }, expect: { type: 'string' },
-      intent: { type: 'string' }, version: { type: 'string' }, 'by-map': { type: 'boolean', default: false }, 'question-id': { type: 'string' }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, a: { type: 'string' }, b: { type: 'string' } } }));
+      intent: { type: 'string' }, version: { type: 'string' }, 'by-map': { type: 'boolean', default: false }, 'question-id': { type: 'string' }, points: { type: 'boolean', default: false }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, a: { type: 'string' }, b: { type: 'string' } } }));
     const root = path.resolve(positionals[0] ?? '.');
     const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));
     const sessions = Math.max(1, Number(values.sessions) || 10);
@@ -515,7 +518,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
     } else if (command === 'questions-run') {
       if (!values.yes) throw new Error('Running the questions makes model calls (Sonnet). Add --yes.');
       const expect = values.expect === undefined ? undefined : Number(values.expect);
-      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, expect, versionId: values.version ?? null, byMap: values['by-map'], questionId: values['question-id'] ?? null, log: line => console.error(line) }));
+      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, expect, versionId: values.version ?? null, byMap: values['by-map'], questionId: values['question-id'] ?? null, points: values.points, log: line => console.error(line) }));
     } else if (command === 'apply') {
       if (!values.id) throw new Error('Give --id.');
       print(await apply({ root, home, outDir, toolRoot, id: values.id, files: values.file ?? [], shown: values.shown }));

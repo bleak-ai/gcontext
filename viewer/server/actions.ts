@@ -38,6 +38,7 @@ import { explain, proposeRule, reviewPrompt } from "../../src/gateway/review/req
 import { saveRule, retryRule, compare as reviewCompare } from "../../src/gateway/review/lifecycle.js";
 import { gcontextTexts, handbookTexts } from "./texts.js";
 import { screenApply, screenAuto, screenCheck, screenDismiss, screenDraft, screenFile, screenJob, screenPrepare, screenProjects, screenQuestionAdd, screenQuestionRemove, screenQuestionsRun, screenVersionDiff, screenVersionMap, screenVersionNew, screenVersionUse, screenView } from "./screen.js";
+import { screenTestAcceptFile, screenTestDecide, screenTestExpectedSet, screenTestExpectedUndo, screenTestFix, screenTestPrompt, screenTestQuoteCheck, screenTestRestore, screenTestRetire, screenTestRewrite, screenTestWorkClose, screenTestsDraft, screenTestsKeep, screenTestsSuggest } from "./screen-tests.js";
 import { rulesExamples, rulesView, saveRules } from "./rules.js";
 import { agentSwitches, clientsView, connectionCheck, connectionView } from "./connection.js";
 import { createHandbook } from "./create.js";
@@ -379,6 +380,21 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
   if (action === "screen-version-diff") return screenVersionDiff(body);
   if (action === "screen-version-map") return screenVersionMap(body);
   if (action === "screen-version-use") return screenVersionUse(body);
+  // The Tests view (screen-tests.ts). screen-tests-suggest, screen-test-rewrite and screen-test-fix are jobs with model calls.
+  if (action === "screen-tests-suggest") return screenTestsSuggest(body);
+  if (action === "screen-tests-draft") return screenTestsDraft(body);
+  if (action === "screen-tests-keep") return screenTestsKeep(body);
+  if (action === "screen-test-retire") return screenTestRetire(body);
+  if (action === "screen-test-restore") return screenTestRestore(body);
+  if (action === "screen-test-quote-check") return screenTestQuoteCheck(body);
+  if (action === "screen-test-expected-set") return screenTestExpectedSet(body);
+  if (action === "screen-test-expected-undo") return screenTestExpectedUndo(body);
+  if (action === "screen-test-accept-file") return screenTestAcceptFile(body);
+  if (action === "screen-test-decide") return screenTestDecide(body);
+  if (action === "screen-test-rewrite") return screenTestRewrite(body);
+  if (action === "screen-test-prompt") return screenTestPrompt(body);
+  if (action === "screen-test-fix") return screenTestFix(body);
+  if (action === "screen-test-work-close") return screenTestWorkClose(body);
   if (action === "health") return healthView(body);
   if (action === "health-projects") return healthProjects();
   if (action === "health-auto") return healthAuto(body);

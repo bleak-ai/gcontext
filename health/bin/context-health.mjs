@@ -43,6 +43,7 @@ import { badgeStamp, sessionStamp } from '../src/ui/projects.mjs';
 import { score } from '../src/score.mjs';
 import { sinceSaved } from '../src/since-saved.mjs';
 import { scoreTitle, withProof } from '../src/score-v1.mjs';
+import { TEST_COMMANDS } from '../src/screen-tests.mjs';
 
 const binPath = fileURLToPath(import.meta.url);
 const toolRoot = path.resolve(path.dirname(binPath), '..');
@@ -53,8 +54,9 @@ if (process.argv[2] === 'bench') {
   await new Promise(resolve => process.stdout.write('', resolve)); // a pipe gets all of the JSON before the exit
   process.exit(code);
 }
-// rules, screen, check, apply, dismiss, question-add, question-remove, questions-run: the checks and the actions of the project screen (src/screen.mjs). They print JSON.
-if (['rules', 'screen', 'check', 'apply', 'dismiss', 'question-add', 'question-remove', 'questions-run', 'version-new', 'version-diff', 'version-map', 'version-use'].includes(process.argv[2])) {
+// rules, screen, check, apply, dismiss, question-add, question-remove, questions-run, version-*, and the tests-* and test-* commands
+// of the Tests view (src/screen-tests.mjs): the checks and the actions of the project screen (src/screen.mjs). They print JSON.
+if (['rules', 'screen', 'check', 'apply', 'dismiss', 'question-add', 'question-remove', 'questions-run', 'version-new', 'version-diff', 'version-map', 'version-use', ...TEST_COMMANDS].includes(process.argv[2])) {
   const { screenCommand } = await import('../src/screen.mjs');
   const code = await screenCommand(process.argv[2], process.argv.slice(3), { toolRoot, home: os.homedir() });
   await new Promise(resolve => process.stdout.write('', resolve));
