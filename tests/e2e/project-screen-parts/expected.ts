@@ -14,6 +14,7 @@ export default async function expected(ctx: Ctx) {
   const { check, cmd, post, project, key } = ctx;
   ctx.section("The expected answer: by hand, your words, Rewrite with AI, Undo, accept both files");
   const store = await import(pathToFileURL(join(ctx.repo, "health/src/ui/map-versions.mjs")).href);
+  const inspection = await import(pathToFileURL(join(ctx.repo, "health/src/request-inspection.mjs")).href);
   const dir = join(ctx.health, key);
 
   // ---------- the test of this part ----------
@@ -149,6 +150,9 @@ export default async function expected(ctx: Ctx) {
     work?.status === "ready" && work?.proposal?.quote === quote && work?.quoteCheck?.found === true && work?.quoteCheck?.line === runLine
     && !!work?.trace?.runId && works.find((w) => w.id === failedWork?.id)?.status === "discarded",
     `${work?.status} line ${work?.quoteCheck?.line}; trace ${work?.trace?.runId?.slice(0, 8)}; older ${works.find((w) => w.id === failedWork?.id)?.status}`);
+  const runs = await inspection.listTraceRuns({ dir, root: project, operation: "rewrite", versionId }) as Array<{ id: string; label: string }>;
+  const run = runs.find((item) => item.id === work?.trace?.runId);
+  check("The recorded run of Rewrite with AI has its label for the request inspection", run?.label === "Rewrite the expected answer", run?.label);
   check("Nothing changes on the test before Save", testNow()?.expectedRev === revBefore && testNow()?.quote === quoteBefore && testNow()?.answer !== proposal.answer,
     `rev ${testNow()?.expectedRev}, answer ${testNow()?.answer}`);
 

@@ -118,6 +118,10 @@ export default async function fix(ctx: Ctx): Promise<void> {
   const work = (store.readTestWork({ dir: s.dir, questionId: gapId, kind: "fix", open: true }) as any[])[0];
   check("A ready proposal is saved on the test", work?.status === "ready" && work.parentId === versionB.id && !!work.draftId && work.decision === "owner"
     && work.summary?.includes("uv run tides") && /^[0-9a-f-]{36}$/.test(work.trace?.runId ?? ""), JSON.stringify(work).slice(0, 400));
+  const { listTraceRuns } = await health("request-inspection.mjs");
+  const runs = await listTraceRuns({ dir: s.dir, root: s.root, operation: "test-fix", versionId: versionB.id }) as Array<{ id: string; label: string }>;
+  const run = runs.find((item) => item.id === work?.trace?.runId);
+  check("The recorded run of Propose changes has its label for the request inspection", run?.label === "Propose changes for a test", run?.label);
   check("It holds only the edit of the fake, with its patch and its line counts", work?.files?.length === 1 && work.files[0].path === "docs/run.md"
     && work.files[0].status === "edited" && work.files[0].add === 1 && work.files[0].rm === 1
     && work.files[0].patch.startsWith("diff --git a/docs/run.md b/docs/run.md") && work.files[0].patch.includes(`-${OLD_LINE}`), work?.files?.[0]?.patch);

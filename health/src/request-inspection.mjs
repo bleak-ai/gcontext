@@ -32,7 +32,8 @@ export function traceStore(dir) {
 }
 
 const LABELS = { analysis: 'Analyze sessions', benchmark: 'Run benchmark questions', intents: 'Generate from intents',
-  generate: 'Generate from project', fix: 'Draft edits' };
+  generate: 'Generate from project', fix: 'Draft edits', rewrite: 'Rewrite the expected answer',
+  'test-fix': 'Propose changes for a test' };
 
 // Record every model call of task as one run of the project. id: the run id, when the caller must know it before the
 // run starts (the bench writes it in bench-run.json, so the page can follow the run live).

@@ -270,7 +270,7 @@ On a project with 62 sessions (bjjgym), `--estimate` took 7 to 9 seconds. Now it
 - `src/data-folder.mjs`: the report folder of each project, and the rename of the old names.
 - [src/fix-outcome.mjs](src/fix-outcome.mjs) measures file routes around an edit and checks usage in later sessions.
 - `src/fix-worktree.mjs`: the fix of the dashboard: the temporary worktree, the patches in `<out>/fix.json`, Apply and Discard.
-- `src/request-inspection.mjs`: the recorded runs of a project (`traceRun` and `listTraceRuns` on the agent-trace store in `<data folder>/traces`) and the helpers of the request preview.
+- `src/request-inspection.mjs`: the recorded runs of a project (`traceRun` and `listTraceRuns` on the agent-trace store in `<data folder>/traces`) and the helpers of the request preview. Each run has the label of its operation, for example `rewrite` is "Rewrite the expected answer" and `test-fix` is "Propose changes for a test".
 - `src/ignore.mjs`: the options that ignore the user settings or the skills (`--ignore`).
 - `src/ui/`: the dashboard. `server.mjs` is the API and the pages, `projects.mjs` reads the projects and the suggestions, `runs.mjs` starts the command line tool for each run, `page/` is the page. Each run also writes `<out>/summary.json` for the cards.
 - `vendor/show-context/`: a copy of one file of show-context (shell command kinds).
