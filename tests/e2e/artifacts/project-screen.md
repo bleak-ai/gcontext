@@ -22,9 +22,9 @@ No model call. A small project with its own git repository, three sessions, and 
 
 - ok: The broken rule is an open problem with a known diff (diff)
 - ok: `screen-apply` writes the sharper rule in the file of the project, and only that line (200)
-- ok: It saves a new version with the fix, and that version is in the handbook (0 to 1 versions)
+- ok: It saves a new version with the fix, and that version is in the handbook (0 to 2 versions)
 - ok: The problem moves to "Fixed, waiting to see"
-- ok: The Problems view draws the fold "Fixed, waiting to see" with a count of 1, and the address of the fixed problem opens it (Agents broke the rule "Read [the docs](docs/index.md) first.")
+- ok: The Problems view draws the fold "Fixed, waiting to see" with a count of 1, and the address of the fixed problem opens it (Read [the docs](docs/index.md) first)
 
 ## 4. Compare two versions
 
