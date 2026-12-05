@@ -45,6 +45,7 @@ export type TestResult = {
   verdict: "found" | "missed" | "waiting";
   seconds: number | null; files: Opened[]; tokens: number | null;
   citedFile: string | null; answer: string | null; at: string;
+  trace: { runId: string; callId: string } | null; // the first model call of the result in its recorded run; null for older results
 };
 export type Test = {
   id: string; question: string; expectedFile: string | null; expected: string | null;

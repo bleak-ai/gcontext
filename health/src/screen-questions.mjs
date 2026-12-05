@@ -223,6 +223,12 @@ export function openedFiles(result, snapshot) {
   return [...rows].map(([file, tokens]) => ({ path: file, tokens }));
 }
 
+// The recorded call of a result: { runId, callId } of its first model call in the trace, or null. Results saved before
+// the bench kept it have none, and then the screen shows no link.
+const TRACE_ID = /^[A-Za-z0-9._:-]+$/;
+export const traceOf = row => TRACE_ID.test(row?.trace?.runId ?? '') && TRACE_ID.test(row?.trace?.callId ?? '')
+  ? { runId: row.trace.runId, callId: row.trace.callId } : null;
+
 // Each test with its result on every saved version. No key for a version = not run there.
 // started: the start of each session, for the test that came from a session.
 export function testsOf({ outDir, root, started = new Map() }) {
@@ -245,7 +251,8 @@ export function testsOf({ outDir, root, started = new Map() }) {
       const files = openedFiles(row, snapshotOf(version.id));
       results[version.id] = { verdict, seconds: Number.isFinite(row.elapsedMs) ? Math.round(row.elapsedMs / 100) / 10 : null,
         files: files ?? [], tokens: files ? files.reduce((sum, file) => sum + file.tokens, 0) : null,
-        citedFile: row.source || null, answer: (row.finding?.quote ?? row.answer ?? null) || null, at: row.measuredAt ?? null };
+        citedFile: row.source || null, answer: (row.finding?.quote ?? row.answer ?? null) || null, at: row.measuredAt ?? null,
+        trace: traceOf(row) };
     }
     return { id: q.id, question: q.question, expectedFile: q.grading === 'source' ? q.expectedFile : q.source ?? null,
       expected: q.grading === 'source' ? null : q.expected ?? null, intentId: q.recurringId ?? null,

@@ -15,6 +15,7 @@ import { stopDeadBuilds } from "./fact-index.js";
 import { HomeEvents, type Stamp } from "./events.js";
 import { benchActions, benchBusy, benchFailure, dashboardBench } from "./dashboard-bench.js";
 import { HealthRequest, rootOf } from "./health.js";
+import { TRACE_PREFIX, traceRoute } from "./trace.js";
 import { z } from "zod";
 import { dataDirectory } from "../../src/gateway/state/paths.js";
 
@@ -347,6 +348,13 @@ export function workspaceRoute(repoRoot: string, options: {
     const url = new URL(req.url ?? "/", "http://localhost");
     // A page of this server only. Behind tailscale serve the page has the https address of the same host name.
     if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) return send(403, { error: "Open gcontext on this local server before using this action." });
+    // The recorded model calls of a project (trace.ts): local viewer only, GET only, from this machine.
+    if (url.pathname.startsWith(TRACE_PREFIX)) {
+      if (process.env.GCONTEXT_SERVE === "1") return send(404, { error: "Unknown workspace action." });
+      if (!acceptsInspectHost(req.headers.host)) return send(403, { error: "Open gcontext on this machine to see what the agent did." });
+      if (req.method !== "GET") return send(405, { error: "GET only." });
+      return traceRoute(req, res, send);
+    }
     if (url.pathname.startsWith("/workspace/jobs/")) {
       if (req.method !== "GET") return send(405, { error: "GET only." });
       let job = jobs.get(url.pathname.slice("/workspace/jobs/".length));

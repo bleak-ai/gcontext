@@ -14,7 +14,10 @@ import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 //      `screen-version-new` changes a file of the project.
 //   5. Run one test: `screen-questions-run` with a questionId runs every test, or none, or takes a test id that is not
 //      saved; a second run of the same test adds a result instead of replacing it; the opened test draws no button
-//      "Run this test" or "Run again" with its cost.
+//      "Run this test" or "Run again" with its cost. The result does not keep its recorded call (run id and call id);
+//      the opened test draws no "See what the agent did" and "Open in a new tab", or draws them for a result with no
+//      recorded call; the route of the recorded runs does not answer the run, or the page of agent-trace for that run,
+//      or it answers a Host that is not this machine.
 //   6. A rendered text has an en dash or an em dash.
 //
 //   npm run e2e:project-screen   writes tests/e2e/artifacts/project-screen.md. Exit 0 only when every check passes.
@@ -124,6 +127,16 @@ const post = (action: string, body: unknown) => new Promise<{ status: number; bo
   const chunks: string[] = [];
   const req = Object.assign((async function* () { yield Buffer.from(JSON.stringify(body)); })(), { method: "POST", url: `/workspace/${action}`, headers: { host: "127.0.0.1", "content-type": "application/json" } });
   const res = { statusCode: 0, setHeader() {}, writeHead(status: number) { this.statusCode = status; return this; }, write(text: string) { chunks.push(String(text)); }, end(text?: string) { if (text) chunks.push(String(text)); let value: unknown = null; try { value = JSON.parse(chunks.join("")); } catch { /* not JSON */ } done({ status: this.statusCode, body: value }); } };
+  void handler(req, res);
+});
+// A GET through the same route, for the recorded runs of a project (viewer/server/trace.ts).
+const get = (path: string, host = "127.0.0.1") => new Promise<{ status: number; type: string; text: string }>((done) => {
+  const chunks: string[] = [];
+  const headers: Record<string, string> = {};
+  const req = { method: "GET", url: path, headers: { host }, on() { return req; } };
+  const res = { statusCode: 0, setHeader(name: string, value: string) { headers[name.toLowerCase()] = String(value); },
+    writeHead(status: number, head: Record<string, string> = {}) { this.statusCode = status; for (const [name, value] of Object.entries(head)) headers[name.toLowerCase()] = String(value); return this; },
+    write(text: string) { chunks.push(String(text)); return true; }, end(text?: string) { if (text) chunks.push(String(text)); done({ status: this.statusCode, type: headers["content-type"] ?? "", text: chunks.join("") }); } };
   void handler(req, res);
 });
 const cmd = (...args: string[]) => {
@@ -243,6 +256,30 @@ try {
     `${ran.body?.error ?? ranJob?.error ?? ranJob?.state}, ${oneAfter?.verdict ?? "no result"} and ${otherAfter?.verdict ?? "no result"}, ${calls().length - callsBefore} fake calls`);
   const againPage = draw(s4.body, { tab: "tests", open: one?.id ?? "" });
   rendered.push({ name: "tests, a run test open", html: againPage });
+  // What the agent did: the result keeps the first model call of the test in its recorded run.
+  const trace = oneAfter?.trace as { runId: string; callId: string } | null | undefined;
+  const base = `/workspace/trace/${encodeURIComponent(key)}`;
+  const recorded = trace ? await get(`${base}/runs/${encodeURIComponent(trace.runId)}`) : null;
+  let recordedRun: any = null;
+  try { recordedRun = recorded && JSON.parse(recorded.text); } catch { /* not JSON */ }
+  const recordedCall = recordedRun?.items?.find((item: { kind: string; id: string }) => item.kind === "call" && item.id === trace?.callId);
+  check("The result keeps its recorded run and call, and the route of the recorded runs answers that run with that call", !!trace?.runId && !!trace?.callId && recorded?.status === 200 && !!recordedCall,
+    `${trace ? `${trace.runId} ${trace.callId}` : "no trace"}, ${recorded?.status ?? "no request"}, ${recordedCall?.label ?? "no call"}`);
+  const tab = `${base}/view/${encodeURIComponent(trace?.runId ?? "")}?call=${encodeURIComponent(trace?.callId ?? "")}`;
+  const tabLink = againPage.match(/<a [^>]*data-trace-tab=""[^>]*>Open in a new tab<\/a>/)?.[0] ?? "";
+  check("The opened test draws \"See what the agent did\" and \"Open in a new tab\" to the page of agent-trace for that run and call", text(againPage).includes("See what the agent did")
+    && tabLink.includes(`href="${tab.replace(/&/g, "&amp;")}"`) && tabLink.includes('target="_blank"') && tabLink.includes('rel="noopener"'), tabLink || "no link");
+  const page = await get(tab);
+  check("The page of that run answers through the viewer route: HTML with only the viewer of agent-trace", page.status === 200 && page.type.startsWith("text/html") && page.text.includes("createElement('agent-trace')") && page.text.includes(`${base}/viewer.js`),
+    `${page.status} ${page.type}`);
+  const far = await get(tab, "example.com");
+  check("The route of the recorded runs refuses a Host that is not this machine", far.status === 403, String(far.status));
+  const otherOpen = draw(s4.body, { tab: "tests", open: other?.id ?? "" });
+  const untraced = structuredClone(s4.body);
+  for (const test of untraced?.tests?.list ?? []) for (const result of Object.values(test.results ?? {}) as Array<{ trace: unknown }>) result.trace = null;
+  const oldPage = draw(untraced, { tab: "tests", open: one?.id ?? "" });
+  check("A test with no result, or a result saved with no recorded call, draws neither link", !text(otherOpen).includes("See what the agent did") && !otherOpen.includes("data-trace-tab")
+    && !text(oldPage).includes("See what the agent did") && !oldPage.includes("data-trace-tab") && text(oldPage).includes("Run again"));
   check("With a result on the version, the button says \"Run again\"", text(againPage).includes("Run again 1 model call (Sonnet)."));
   await new Promise((done) => setTimeout(done, 20));
   const again = await post("screen-questions-run", { project: key, versionId: on, questionId: one?.id, expect: 1, confirmed: true });

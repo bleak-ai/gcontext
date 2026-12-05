@@ -13,3 +13,5 @@
 .ps .ps-opened { list-style: decimal; }
 .ps .ps-opened li::marker { color: var(--faint); font-variant-numeric: tabular-nums; }
 .ps .ps-opened li span.ps-file { margin-left: 0; color: var(--muted); }
+/* What the agent did: the agent-trace viewer under the result. */
+.ps .ps-trace agent-trace { display: block; margin-top: 8px; }

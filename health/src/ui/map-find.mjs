@@ -179,8 +179,11 @@ export function previewBenchmarkFinds({ questions, snapshot }) {
 
 export async function findAnswer({ question, snapshot, cwd, model = 'sonnet', budgetUsd = 0.5, signal, onModel }) {
   const started = performance.now();
+  // The find call in its recorded run, so the screen can show what the agent did.
+  let trace = null;
+  const onCall = call => { trace ??= call; };
   try {
-    const reply = await requestMapModel({ model, signal: signal ?? AbortSignal.timeout(5 * 60 * 1000), onModel,
+    const reply = await requestMapModel({ model, signal: signal ?? AbortSignal.timeout(5 * 60 * 1000), onModel, onCall,
       instructions: FIND_INSTRUCTIONS, tools: findTools, cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(budgetUsd)],
       maxOutputBytes: MAX_STREAM_BYTES, parse: findReply, input: findInput(question, snapshot), label: findLabel });
     const steps = stepsOf(reply.calls, cwd);
@@ -188,8 +191,8 @@ export async function findAnswer({ question, snapshot, cwd, model = 'sonnet', bu
       readPaths: steps.filter(s => s.tool === 'Read' && s.path).map(s => s.path),
       graded: { finding: reply.action, ...gradeFinding(question, reply.action, snapshot) } });
     return { method: FIND_METHOD, ...graded, run: reply.run,
-      steps, resolvedModel: reply.resolvedModel, elapsedMs: Math.round(performance.now() - started) };
+      steps, resolvedModel: reply.resolvedModel, elapsedMs: Math.round(performance.now() - started), ...(trace && { trace }) };
   } catch (error) {
-    return { method: FIND_METHOD, status: 'error', error: error.message, elapsedMs: Math.round(performance.now() - started) };
+    return { method: FIND_METHOD, status: 'error', error: error.message, elapsedMs: Math.round(performance.now() - started), ...(trace && { trace }) };
   }
 }

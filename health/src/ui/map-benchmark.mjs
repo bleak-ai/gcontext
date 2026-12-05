@@ -137,8 +137,9 @@ const stoppedAt = code => `Claude stopped before answering (exit ${code ?? 'sign
 
 // One call through agent-trace. tools, cwd, extraArgs and parse are for the question generator and find mode, read-only
 // agent runs over a folder of saved files. parse gets the AgentResult. label names the call in the recorded run.
-// maxOutputBytes: find mode reads a long stream of tool calls.
-export async function requestMapModel({ model, input, signal, instructions, label, onModel, tools = 'none', cwd = tmpdir(), extraArgs = [],
+// maxOutputBytes: find mode reads a long stream of tool calls. onCall gets { runId, callId } of the recorded call, also
+// when the call failed, so a result can point to it in its trace.
+export async function requestMapModel({ model, input, signal, instructions, label, onModel, onCall, tools = 'none', cwd = tmpdir(), extraArgs = [],
   parse = parseReply, jsonSchema, maxOutputBytes = MAX_OUTPUT_BYTES }) {
   signal.throwIfAborted();
   let result;
@@ -147,13 +148,22 @@ export async function requestMapModel({ model, input, signal, instructions, labe
       timeoutMs: CALL_LIMIT_MS, maxOutputBytes, extraArgs: [...extraArgs, '--setting-sources', '', '--disable-slash-commands'],
       ...(jsonSchema && { jsonSchema }), ...(onModel && { onProcess: event => onModel(event === 'start') }) });
   } catch (error) {
-    if (error instanceof AgentError) throw new Error(callProblem(error));
+    if (error instanceof AgentError) {
+      recorded(onCall, error);
+      throw new Error(callProblem(error));
+    }
     throw error;
   }
+  recorded(onCall, result);
   // A result with a failed exit is not an answer.
   if (exited(result.exitCode)) throw new Error(stoppedAt(result.exitCode));
   try { return parse(result); }
   catch (error) { throw error instanceof SyntaxError ? new Error('Claude returned a response this benchmark could not read.') : error; }
+}
+
+// A call outside a recorded run has no ids: then there is nothing to point to.
+function recorded(onCall, { runId, callId }) {
+  if (onCall && runId && callId) onCall({ runId, callId });
 }
 
 export function excerpt(file, offset, limit) {
@@ -292,12 +302,14 @@ export async function runBenchmark({ snapshot, question, model, signal, onModel 
   const routes = new Map();
   const history = [];
   let resolvedModel = null;
+  // The first call of the question in its recorded run, so the screen can show what the agent did.
+  let trace = null;
   const judged = question.grading === 'judge';
   const sourceGrade = question.grading === 'source';
   const accepted = [question.source, ...(question.otherSources ?? [])].filter(Boolean);
   const finish = (status, details = {}) => ({
     status, answer: '', source: '', model, resolvedModel, method: sourceGrade ? SOURCE_METHOD : judged ? JUDGED_METHOD : BENCHMARK_METHOD,
-    elapsedMs: Math.round(performance.now() - started), lookups: steps.length, steps, ...details
+    elapsedMs: Math.round(performance.now() - started), lookups: steps.length, steps, ...(trace && { trace }), ...details
   });
   function remember(part) {
     const pieces = viewed.get(part.path) ?? [];
@@ -314,6 +326,7 @@ export async function runBenchmark({ snapshot, question, model, signal, onModel 
     for (const part of startFiles) if (part.text) routes.set(part.path, 'entry');
     while (steps.length <= MAX_LOOKUPS) {
       const reply = await requestMapModel({ model, signal: stop, instructions: benchPrompt(judged, sourceGrade), onModel,
+        onCall: call => { trace ??= call; },
         jsonSchema: benchSchema(judged), parse: result => parseBenchmarkReply(result, judged),
         input: benchInput(question, startFiles, history), label: history.length ? followupLabel : firstLabel });
       if (reply.resolvedModel && resolvedModel && reply.resolvedModel !== resolvedModel) throw new Error('Claude changed models during this question. Run it again.');

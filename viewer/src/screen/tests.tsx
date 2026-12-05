@@ -4,7 +4,7 @@
 // the files that agents searched for), remove one with Undo, run the tests that have no result, or run one opened test
 // (paid, asks first).
 // The parts that versions.tsx also uses (the pass line, the cost line, the better rule, the run button) live here.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { testedOf, useScreen } from "./index.tsx";
 import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Panel, ResultWord, Row, TextBtn, UndoBar, Working, day, fmtTime, fmtTok, plural, shortPath, useOpenRow } from "./kit.tsx";
 import type { ScreenData, Suggestion, Test, TestResult } from "./types.ts";
@@ -252,12 +252,36 @@ function TestDetail({ test, result, onRemove, of, run }: { test: Test; result: T
         <ol className="ps-opened">{result.files.map((file, index) => <li key={`${file.path}-${index}`}><FileLink path={file.path} /><span>{fmtTok(file.tokens)} tokens</span></li>)}</ol>
       </>}
     </>}
+    {result?.trace && <AgentTrace project={data.key} trace={result.trace} />}
     {run}
     <div className="ps-act ps-remove-row">
       {test.from && <TextBtn tight href={sessionHref(test.from.sessionId)}>From the session of {day(test.from.startedAt)}</TextBtn>}
       <ActEnd><Cost>Not a good test?</Cost><TextBtn tight onClick={onRemove} data={{ "data-remove": test.id }}>Remove it</TextBtn></ActEnd>
     </div>
   </>;
+}
+
+// What the agent did: the recorded model call of the result, with the viewer of agent-trace. The viewer server serves
+// the recorded runs of the project at /workspace/trace/<project key> (viewer/server/trace.ts). Inline under the result,
+// opened on that call, or in a new tab on the page of agent-trace for that one run. A result saved before the bench kept
+// its call has no trace, and then nothing shows.
+function AgentTrace({ project, trace }: { project: string; trace: { runId: string; callId: string } }) {
+  const [shown, setShown] = useState(false);
+  const base = `/workspace/trace/${encodeURIComponent(project)}`;
+  useEffect(() => {
+    // The viewer script defines <agent-trace> once for the page.
+    if (!shown || customElements.get("agent-trace") || document.querySelector("script[data-agent-trace]")) return;
+    const script = document.createElement("script");
+    script.type = "module"; script.src = `${base}/viewer.js`; script.dataset.agentTrace = "";
+    document.head.append(script);
+  }, [shown, base]);
+  return <div className="ps-trace" data-trace={trace.callId}>
+    <div className="ps-act">
+      <TextBtn tight onClick={() => setShown((now) => !now)} data={{ "data-trace-show": trace.callId }}>{shown ? "Hide what the agent did" : "See what the agent did"}</TextBtn>
+      <a className="ps-text-btn tight" href={`${base}/view/${encodeURIComponent(trace.runId)}?call=${encodeURIComponent(trace.callId)}`} target="_blank" rel="noopener" data-trace-tab="">Open in a new tab</a>
+    </div>
+    {shown && createElement("agent-trace", { src: base, run: trace.runId, call: trace.callId })}
+  </div>;
 }
 
 // The sentence of the result: passed, passed but slow (with what made it slow), or missed with the two files.

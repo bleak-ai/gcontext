@@ -39,8 +39,13 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: The opened test draws the button "Run this test" with its cost, 1 model call
 - ok: A test id that is not valid, or not saved, runs nothing (Choose a saved test.; This test is not saved any more. Reload the page.)
 - ok: Running one test with the fake model gives a result for that test only, and the other test stays without a result (done, missed and no result, 7 fake calls)
+- ok: The result keeps its recorded run and call, and the route of the recorded runs answers that run with that call (380c2d24-7c29-47c9-bb7f-33f224a82fbb 757c5dc6-0055-4f68-b564-33a5b63fd98c, 200, Answer the benchmark question from the entry documents)
+- ok: The opened test draws "See what the agent did" and "Open in a new tab" to the page of agent-trace for that run and call (<a class="ps-text-btn tight" href="/workspace/trace/tides-4b7839/view/380c2d24-7c29-47c9-bb7f-33f224a82fbb?call=757c5dc6-0055-4f68-b564-33a5b63fd98c" target="_blank" rel="noopener" data-trace-tab="">Open in a new tab</a>)
+- ok: The page of that run answers through the viewer route: HTML with only the viewer of agent-trace (200 text/html; charset=utf-8)
+- ok: The route of the recorded runs refuses a Host that is not this machine (403)
+- ok: A test with no result, or a result saved with no recorded call, draws neither link
 - ok: With a result on the version, the button says "Run again"
-- ok: Run again replaces the result of that test, and the other test still has no result (done, missed, 2026-12-05T07:35:34.513Z to 2026-12-05T07:35:35.139Z)
+- ok: Run again replaces the result of that test, and the other test still has no result (done, missed, 2026-12-05T07:54:44.674Z to 2026-12-05T07:54:45.295Z)
 
 ## 6. The words
 
