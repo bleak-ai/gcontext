@@ -421,7 +421,14 @@ export function testsOf({ outDir, root, started = new Map(), place = 'handbook' 
     const older = history.filter(row => row.questionId === q.id && !row.current && row.status !== 'error' && saved.versions.some(v => v.id === row.versionId))
       .map(row => ({ ...view(q, row, row.versionId), rev: row.rev ?? 1, versionId: row.versionId }));
     const open = kind => work.find(row => row.questionId === q.id && row.kind === kind);
-    const workOf = row => { if (!row) return null; const { questionId, kind, ...rest } = row; return rest; };
+    // Only the fields of RewriteWork and FixWork (viewer/src/screen/types.ts): a work row also keeps the spending of its
+    // run, which never goes to the page.
+    const traceView = trace => (trace?.runId ? { runId: trace.runId, callId: trace.callId ?? null } : null);
+    const rewriteOf = row => row && { id: row.id, at: row.at, status: row.status, versionId: row.versionId ?? null, sentence: row.sentence ?? '',
+      proposal: row.proposal ?? null, quoteCheck: row.quoteCheck ?? null, reason: row.reason ?? null, trace: traceView(row.trace) };
+    const fixOf = row => row && { id: row.id, at: row.at, status: row.status, parentId: row.parentId ?? null, draftId: row.draftId ?? null,
+      draftName: row.draftName ?? null, files: (row.files ?? []).map(file => ({ path: file.path, status: file.status, patch: file.patch ?? '' })),
+      quotesGone: row.quotesGone ?? [], decision: row.decision ?? null, reason: row.reason ?? null, trace: traceView(row.trace) };
     return { id: q.id, question: q.question, expectedFile: q.grading === 'source' ? q.expectedFile : q.source ?? null,
       expected: q.grading === 'source' ? null : q.expected ?? null, intentId: q.recurringId ?? null,
       from: sessionId ? { sessionId, startedAt: started.get(sessionId) ?? null } : null, results,
@@ -432,7 +439,7 @@ export function testsOf({ outDir, root, started = new Map(), place = 'handbook' 
       conflict: conflict ? { file: conflict.file, line: lineOf(fileText(shownId, conflict.file), conflict.text), text: conflict.text,
         readAtStep: readAt >= 0 ? readAt + 1 : null, otherTest } : null,
       decision: q.decision?.pick ? { pick: q.decision.pick, at: q.decision.at ?? null } : null,
-      changes, older, rewrite: workOf(open('rewrite')), fix: workOf(open('fix')) };
+      changes, older, rewrite: rewriteOf(open('rewrite')) ?? null, fix: fixOf(open('fix')) ?? null };
   });
 
   // heavy: on a version with 4 results or more, the tokens of a result above 2.5 times the median of the others.

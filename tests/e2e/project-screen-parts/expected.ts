@@ -171,6 +171,12 @@ export default async function expected(ctx: Ctx) {
     work?.status === "ready" && work?.proposal?.quote === quote && work?.quoteCheck?.found === true && work?.quoteCheck?.line === runLine
     && !!work?.trace?.runId && works.find((w) => w.id === failedWork?.id)?.status === "discarded",
     `${work?.status} line ${work?.quoteCheck?.line}; trace ${work?.trace?.runId?.slice(0, 8)}; older ${works.find((w) => w.id === failedWork?.id)?.status}`);
+  // The row keeps the spending of the run; the page payload gets only the fields of RewriteWork.
+  const shownWork = ((await post("screen", { project: key })).body?.tests?.list ?? []).find((t: any) => t.id === id)?.rewrite;
+  check("The page gets the proposal with only its typed fields: no spending of the run",
+    shownWork?.id === work?.id && shownWork?.status === "ready" && !!work?.run && !("run" in (shownWork ?? {})) && !("model" in (shownWork ?? {}))
+    && !/costUsd|usage|modelUsage/.test(JSON.stringify(shownWork ?? {})),
+    `${Object.keys(shownWork ?? {}).join(",")}; row ${Object.keys(work ?? {}).join(",")}`);
   const runs = await inspection.listTraceRuns({ dir, root: project, operation: "rewrite", versionId }) as Array<{ id: string; label: string }>;
   const run = runs.find((item) => item.id === work?.trace?.runId);
   check("The recorded run of Rewrite with AI has its label for the request inspection", run?.label === "Rewrite the expected answer", run?.label);
