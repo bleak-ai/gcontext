@@ -37,7 +37,10 @@ const at = (file: string, line: number | null) => <code>{file}{line ? `:${line}`
 
 export function ActionCard({ test }: { test: Test }): ReactNode {
   const { data, viewed, act } = useScreen();
-  const versionId = testedOf(data, viewed).id;
+  // The version of the result. When the files are not saved, it is the closest tested version, and a proposal starts
+  // from its saved files (the server needs a saved version); the confirm says so.
+  const tested = testedOf(data, viewed);
+  const versionId = tested.id;
   const raw = resultOn(test, versionId);
   const [pick, setPick] = useState<TestPick | null>(test.decision?.pick ?? null);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +93,7 @@ export function ActionCard({ test }: { test: Test }): ReactNode {
     {(kind === "duplicate" || kind === "fine") && pick === "both" && result.citedFile && <AcceptBoth test={test} file={result.citedFile} />}
     {kind === "fine" && pick === "other" && <Line data={{ "data-expect-other": "" }}>Then use the agent's answer as the expected answer, with Edit in the head of Expected. This test then expects {at(result.citedFile ?? "", result.citedLine)}.</Line>}
 
-    {wantFix && <FixPaths test={test} versionId={versionId} asked={kind !== "fix"} />}
+    {wantFix && <FixPaths test={test} versionId={versionId} older={tested.other} asked={kind !== "fix"} />}
   </ReportCard>;
 }
 
@@ -162,7 +165,7 @@ function ContextLine({ test, other }: { test: Test; other: Test | null }) {
 
 // ---------- fix the context ----------
 
-function FixPaths({ test, versionId, asked }: { test: Test; versionId: string; asked: boolean }) {
+function FixPaths({ test, versionId, older, asked }: { test: Test; versionId: string; older: boolean; asked: boolean }) {
   const { data, act } = useScreen();
   const place = placeName(data);
   const [prompt, setPrompt] = useState<string | null>(null);
@@ -216,7 +219,7 @@ function FixPaths({ test, versionId, asked }: { test: Test; versionId: string; a
 
     {proposeConfirm(asking, job) && <Cells wide data={{ "data-propose-confirm": "" }} left={<>
       <Confirm actions={<><Btn onClick={() => void propose()} disabled={sending || busy} data={{ "data-propose-go": "" }}>{sending ? "Starting" : "Propose changes"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-        <p>An agent reads this test and changes a copy of the saved files{version ? ` of ${version.name}` : ""}: 1 agent run (Opus). It saves the changes as a draft version. Your {place} does not change.</p>
+        <p>An agent reads this test and changes a copy of the saved files{version ? ` of ${version.name}` : ""}: 1 agent run (Opus). It saves the changes as a draft version. Your {place} does not change.{older && version ? ` The ${place} changed after ${version.name}, and the draft does not have those changes.` : ""}</p>
       </Confirm>
       {error?.where === "propose" && <p className="ps-error" role="alert" data-fx-error="propose">{error.text}</p>}
     </>} />}

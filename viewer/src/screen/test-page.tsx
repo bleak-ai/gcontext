@@ -65,6 +65,8 @@ export function TestPage({ id }: { id: string }): ReactNode {
   if (removed) return <>{back}<Removed test={removed.test} onBack={() => setRemoved(null)} /></>;
   if (!found) return <>{back}<ReportCard data={{ "data-test-missing": id }}><Band label="test" /><Cells wide left="This test is not in the list. It may have been removed." /></ReportCard></>;
   const test = found;
+  // The result shown is of the tested version (the closest one when the files are not saved). A run goes to the
+  // version you look at: with files that no version holds, it saves them first, as the list does.
   const versionId = testedOf(data, viewed).id;
   const raw = resultOn(test, versionId);
   const result = done(raw) ? raw : null;
@@ -76,8 +78,8 @@ export function TestPage({ id }: { id: string }): ReactNode {
     </div>
     <h2 className="ps-tp-q">{test.question}</h2>
     {result && <RunLine result={result} version={version} />}
-    <HeadActions test={test} result={result} versionId={versionId} onRemoved={(test) => setRemoved({ test, error: null })} />
-    <MainCard test={test} result={result} version={version} versionId={versionId} />
+    <HeadActions test={test} result={result} onRemoved={(test) => setRemoved({ test, error: null })} />
+    <MainCard test={test} result={result} version={version} />
     {result && <ActionCard test={test} />}
     <History test={test} />
   </div></ExpectedEditProvider>;
@@ -85,13 +87,13 @@ export function TestPage({ id }: { id: string }): ReactNode {
 
 // The main card: the head row with the Edit menu, the bands of the expected answer (test-expected.tsx), then the bands
 // of the report. While the editor by hand is open, its fields take the place of the Expected cells.
-function MainCard({ test, result, version, versionId }: { test: Test; result: TestResult | null; version: Version | null; versionId: string | null }) {
+function MainCard({ test, result, version }: { test: Test; result: TestResult | null; version: Version | null }) {
   const editing = !!useExpectedEditor()?.editing;
   return <ReportCard className="ps-tp-main" data={{ "data-test-main": "" }}>
     <Cells kind="head" left={<>Expected<small>{editing ? "you are editing it" : "what a good answer says"}</small>{!editing && <EditMenu test={test} result={result} />}</>}
       right={<>Actual<small>{result ? "what the agent answered" : "no run yet"}</small></>} />
     <ExpectedColumn test={test} />
-    <MainBands test={test} result={result} version={version} versionId={versionId} editing={editing} />
+    <MainBands test={test} result={result} version={version} editing={editing} />
   </ReportCard>;
 }
 
@@ -143,14 +145,20 @@ function RunLine({ result, version }: { result: TestResult; version: Version | n
 
 // ---------- the actions at the top ----------
 
-function HeadActions({ test, result, versionId, onRemoved }: { test: Test; result: TestResult | null; versionId: string | null; onRemoved: (test: Test) => void }) {
+// Run this test, or Run again, on the version you look at. Files that no version holds are saved first as a version.
+function RunHere({ test }: { test: Test }) {
+  const { data, viewed } = useScreen();
+  return <RunOne test={test} versionId={viewed} saves={!viewed && !!data.versions.changed} />;
+}
+
+function HeadActions({ test, result, onRemoved }: { test: Test; result: TestResult | null; onRemoved: (test: Test) => void }) {
   const { data } = useScreen();
   const [bad, setBad] = useState(false);
   return <>
     <div className={`ps-tp-acts${result ? "" : " none"}`}>
       {result?.trace && <AgentTrace project={data.key} trace={result.trace} />}
       <span className="ps-tp-end">
-        {result && <RunOne test={test} versionId={versionId} saves={versionId === null} />}
+        {result && <RunHere test={test} />}
         <button type="button" className="ps-text-btn tight" onClick={() => setBad((now) => !now)} aria-expanded={bad} data-not-good={test.id}>Not a good test?</button>
       </span>
     </div>
@@ -220,7 +228,7 @@ export function Md({ text }: { text: string }) {
 }
 const at = (file: string, line: number | null) => <code>{file}{line ? `:${line}` : ""}</code>;
 
-function MainBands({ test, result, version, versionId, editing }: { test: Test; result: TestResult | null; version: Version | null; versionId: string | null; editing: boolean }) {
+function MainBands({ test, result, version, editing }: { test: Test; result: TestResult | null; version: Version | null; editing: boolean }) {
   const { sessionHref } = useScreen();
   const ref = test.reference;
   const cited = result?.citedFile ?? null;
@@ -235,7 +243,7 @@ function MainBands({ test, result, version, versionId, editing }: { test: Test; 
     const changed = test.changes.length > 0;
     actualAnswer = <div className="ps-tp-notrun">
       <span className="ps-faint">{changed ? "Not run on this expected answer yet." : version ? `Not run yet on ${version.name}.` : "Not run yet."}</span>
-      <RunOne test={test} versionId={versionId} saves={versionId === null} />
+      <RunHere test={test} />
     </div>;
   } else if (!cited) {
     const reads = result.reads ?? result.files.length;

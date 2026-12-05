@@ -58,7 +58,13 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("No steps list on the page", [p26, p6, p2, p20, pOld].every((html) => !/ps-opened|data-step|<ol/.test(html) && !/turn \d/.test(ctx.text(html))));
   ctx.check("The trace links show only with a recorded call", /data-trace-show="e0e2c1a7/.test(p26) && /data-trace-tab/.test(p26) && /data-trace-show="0bc66a80/.test(p6)
     && !/data-trace-show|data-trace-tab/.test(pOld) && !/data-trace-show|data-trace-tab/.test(p20));
-  ctx.check("Run again with its call, and Not a good test?", ctx.text(p26).includes("Run again") && ctx.text(p26).includes("1 or 2 model calls (Sonnet).") && /data-not-good=/.test(p26));
+  // Files that no version holds: the page shows the result of the closest tested version, and a run saves the files
+  // first, as the list does. It does not run again on the old version.
+  const unsaved = page({ ...fixture, versions: { ...fixture.versions, changed: true } }, T26);
+  const runOne = unsaved.split("data-run-one=")[1]?.split("</div></div>")[0] ?? "";
+  ctx.check("Files not saved: the page shows the closest result, and Run this test saves the files first", /data-history-row="v2"/.test(unsaved) && ctx.text(runOne).includes("Run this test")
+    && ctx.text(runOne).includes("Saves the files now as a new version.") && !ctx.text(runOne).includes("Run again"), ctx.text(runOne).slice(0, 200));
+  ctx.check("Run again with its call, and Not a good test?",ctx.text(p26).includes("Run again") && ctx.text(p26).includes("1 or 2 model calls (Sonnet).") && /data-not-good=/.test(p26));
 
   // History: one row for each version with a result, the older result with its mark, the change of the expected answer.
   ctx.check("History of 26: the result now, the older result with its mark, and the change", /data-history-row="v2"/.test(p26) && /data-history-row="v1"[^>]*data-history-old/.test(p26)
