@@ -28,7 +28,7 @@
 | A part with nothing | `Empty`, `page-empty` | One calm sentence. Never an empty frame |
 | An error of a page | `PageError`, `page-error` | The title of the page, one sentence, then Try again when a new try can help, and All projects |
 | A sentence for the agent | `CopyLine`, `page-copy`, `agentLine` | The sentence in mono in a frame, and "Copy for your agent". The words live in `viewer/src/agent-lines.md` (the setup sentence, the install sentences, the sentence that opens the viewer again), read by `agentLine` of `page-kit.tsx`: no sentence for the agent is written in code |
-| While a page loads | `PageLoading` | The title of the page and the spinner. The top bar has only the brand until the project is known |
+| While a page loads | `PageLoading` | The title of the page and the spinner. The top bar of a project already has its five tabs |
 | Numbers and dates | `count`, `plural`, `reportTime` | 1,234. "24 Nov, 12:34", "today, 12:34" |
 | The word of a session that has not ended | `NOT_ENDED` | "Not ended yet", read from `viewer/src/session-states.md`: the same word in the list of Review, in its meta line, on the row of the Dashboard, and in the head of the page of a session |
 | The name of a handbook | `shortName` | The folder of the project. The long name (`local-<folder>-<12 hex>`) is an ID: it shows only in a tooltip and in the address. The browser tab names the folder too (`pageTitle` of `app.tsx`) |

@@ -21,9 +21,14 @@ export type Route =
   | { screen: "instances"; classic?: boolean }
   | { screen: "new" }
   | { screen: "home"; name: string; tab?: "rules" | "dashboard" }
-  | ({ screen: "project"; key: string; view?: "map" | "history" | "session"; id?: string; transcript?: boolean; invalidLocator?: boolean; readId?: string; message?: number; version?: string; file?: string; files?: boolean; mapSession?: string; fullReport?: boolean } & ScreenPlace)
+  | ({ screen: "project"; key: string; view?: ProjectPart; id?: string; transcript?: boolean; invalidLocator?: boolean; readId?: string; message?: number; version?: string; file?: string; files?: boolean; mapSession?: string; fullReport?: boolean } & ScreenPlace)
   | { screen: "instance"; instance: string; mode?: InstanceMode; session?: string; display?: string; file?: string; editCapture?: string; input?: string; path?: string; agent?: string; start?: boolean }
   | { screen: "capture"; instance: string; dir: string; piece: string | null; step: string | null; filter?: string };
+
+// The parts of a project that are not its project screen. handbook, rules, review, agents: the tabs of the handbook, by
+// the project. The page shows the real tab when the project has a handbook, and says how to set one up when it has none.
+export type ProjectPart = "map" | "history" | "session" | NeedsHandbook;
+export type NeedsHandbook = "handbook" | "rules" | "review" | "agents";
 
 // The place on the project screen (viewer/src/screen/). No view and no tab is the intents. Addresses:
 // #/project/<key> (intents), /i/<intent id>, /problems/<problem id>, /tests/<test id>, /versions/<version id>,
@@ -92,10 +97,10 @@ export function parseRoute(hash: string): Route {
     }
     return { screen: "project", key: tabKey, ...place };
   }
-  // The pages of a project: its Dashboard, its context map, its history, and one session.
+  // The pages of a project: its Dashboard, its context map, its history, one session, and the tabs of its handbook.
   // The key is the name of the folder and a hash, so it can hold a space or another sign: it is encoded in the address,
   // as one part with no slash. The id of a session keeps its strict form.
-  const project = /^\/project\/([^/]+)(?:\/(map|history)|\/session\/([A-Za-z0-9][A-Za-z0-9._-]*))?$/.exec(path);
+  const project = /^\/project\/([^/]+)(?:\/(map|history|handbook|rules|review|agents)|\/session\/([A-Za-z0-9][A-Za-z0-9._-]*))?$/.exec(path);
   const key = project ? decoded(project[1]!) : null;
   if (project && key) {
     const readId = params.get("read") ?? "";
@@ -106,7 +111,7 @@ export function parseRoute(hash: string): Route {
     const version = params.get("version") ?? "";
     const file = params.get("file");
     const mapSession = params.get("session") ?? "";
-    return { screen: "project", key, ...(!project[2] && !project[3] && screenParams(params)), ...(project[2] && { view: project[2] as "map" | "history" }),
+    return { screen: "project", key, ...(!project[2] && !project[3] && screenParams(params)), ...(project[2] && { view: project[2] as Exclude<ProjectPart, "session"> }),
       ...(project[2] === "map" && params.get("report") === "full" && { fullReport: true }),
       ...(project[2] === "map" && /^[a-f0-9][a-f0-9-]{7,63}$/.test(mapSession) && { mapSession }),
       ...(project[2] === "map" && params.get("files") === "1" && { files: true }),
@@ -170,7 +175,7 @@ export function routeHash(route: Route): string {
       if (route.file) scope.set("file", route.file);
     }
     const place = route.view ? "" : screenPath(route, scope);
-    return `#/project/${encodeURIComponent(route.key)}${route.view === "session" && route.id ? `/session/${route.id}` : route.view === "map" || route.view === "history" ? `/${route.view}` : place}${scope.size ? `?${scope}` : ""}`;
+    return `#/project/${encodeURIComponent(route.key)}${route.view === "session" && route.id ? `/session/${route.id}` : route.view && route.view !== "session" ? `/${route.view}` : place}${scope.size ? `?${scope}` : ""}`;
   }
   const params = new URLSearchParams({ instance: route.instance });
   if (route.screen === "instance") {

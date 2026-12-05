@@ -533,7 +533,7 @@ try {
   const scoreRow = (score: number | null, fixes: number) => renderToStaticMarkup(h(page.RowScore, { score: { score, label: score == null ? null : "mixed", at: "2026-11-24T11:00:00.000Z", fixes, waits: 0 }, now: new Date("2026-12-01T10:00:00.000Z") }));
   check("A row says the day of its report under the score, when the report has a score or suggested changes, and a report that only counted files has no day", scoreRow(61, 0).includes('Mixed<small data-row-report="">Report of 24 Nov</small>') && scoreRow(null, 2) === '<span class="dash-row-score">No score yet<small data-row-report="">Report of 24 Nov</small></span>' && scoreRow(null, 0) === '<span class="dash-row-score">No score yet</span>', scoreRow(null, 2));
   const loadingBar = renderToStaticMarkup(h(screen.ProjectScreen, { project: spaced, route: { screen: "project", key: spaced } }));
-  check("While the project loads, its top bar has no name: the raw key is never shown as one", loadingBar.includes("data-top-loading") && !loadingBar.includes("My App") && !loadingBar.includes("home-name"));
+  check("While the project loads, its top bar has the name of the folder from the key, never the raw key, and the five tabs", loadingBar.includes('data-project-name="">My App #2?</a>') && !loadingBar.includes("abc123<") && (loadingBar.match(/data-(?:dashboard|handbook|rules|review|agents)-link=""/g) ?? []).length === 5);
   const shell = await vite.ssrLoadModule("/src/inspection-workspace.tsx");
   const home = (on: boolean) => renderToStaticMarkup(h(shell.HomePage, { instances: [], dashboard: on, health: on }));
   check("The home page is Your projects with the Dashboard, and Your handbooks with none", home(true).includes(">Your projects<") && home(false).includes(">Your handbooks<"));
@@ -555,7 +555,9 @@ try {
   check("The browser tab names the project and the page", app.pageTitle({ screen: "project", key }) === "tides · Project" && app.pageTitle({ screen: "project", key, view: "session", id: "x" }) === "tides · Session" && app.pageTitle({ screen: "project", key, view: "map" }) === "tides · Context map" && app.pageTitle({ screen: "instances" }) === "Your projects · gcontext", app.pageTitle({ screen: "project", key }));
   const top = await vite.ssrLoadModule("/src/home.tsx");
   const bar = (on: boolean) => renderToStaticMarkup(h(top.HomeTop, { name: "tides", traces: "/d", running: false, dashboard: on }));
-  check("The top bar of a handbook has the Project tab only when the project screen is on the machine", bar(true).includes(">Project<") && !bar(false).includes(">Project<"));
+  // Every local viewer has the project screen (src/local/health-tool.ts), and gcontext serve has its own bar: the Project
+  // tab does not wait for the page to know it, so it is there from the first view on.
+  check("The top bar of a handbook has the Project tab from the first view on, before the page knows its project screen", bar(true).includes(">Project<") && bar(false).includes(">Project<"));
   const fullBar = renderToStaticMarkup(h(top.HomeTop, { name: "local-tides", title: "tides", traces: "/d", running: false, dashboard: true, project: key, tab: "map" }));
   check("With the report folder, the Project tab of a handbook opens the project screen, marks the older Context map as Project, and the bar shows the name of the project", [`href="#/project/${key}" aria-current="page" data-dashboard-link="">Project<`, ">tides<", ">Handbook<", ">Rules<"].every((word) => fullBar.includes(word)) && !/>(Context map|History)</.test(fullBar));
   // The one top bar of a project with a handbook: the same five tabs in the same order on each of its pages.

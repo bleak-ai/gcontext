@@ -9,8 +9,17 @@ No model call, no server. Static renders of the top bar, the list of projects, R
 - ok: A row of the list of projects says the sessions to review and the time in that form
 - ok: Every bar of a project with a handbook has Projects before the name, as a link to the list of projects
 - ok: Projects is not one of the tabs: the tabs stay Project, Handbook, Rules, Review, Agents (dashboard,handbook,rules,review,agents)
-- ok: With nothing to review the bar keeps Review and Agents in their place, with no count (handbook,rules,review,agents)
-- ok: While a project loads, and on a project that did not open, the bar has Projects too, and no name
+- ok: With nothing to review the bar keeps Review and Agents in their place, with no count (dashboard,handbook,rules,review,agents)
+- ok: While a project loads the bar has Projects, the name of the folder (never the raw key), and its five tabs (dashboard,handbook,rules,review,agents)
+- ok: A project with no handbook has the five tabs, in the same order (dashboard,handbook,rules,review,agents)
+- ok: Its tabs of the handbook lead to the pages of the project that say there is no handbook (#/project/faithmap-0a1b2c/handbook #/project/faithmap-0a1b2c/rules #/project/faithmap-0a1b2c/review #/project/faithmap-0a1b2c/agents)
+- ok: The addresses of those pages come back from routeHash, and mark their tab
+- ok: On the Rules page of a project with no handbook the bar has the five tabs and marks Rules (dashboard,handbook,rules,review,agents)
+- ok: A project with a handbook has the same five tabs, and they lead to the handbook pages (#/home/local-tides-0123456789ab/rules #/instance?instance=local-tides-0123456789ab&amp;mode=connection)
+- ok: While the Rules page of a project loads, the bar already has the five tabs and the page waits (dashboard,handbook,rules,review,agents)
+- ok: The page of a handbook that looks for its project has the five tabs too, not the brand only (dashboard,handbook,rules,review,agents)
+- ok: Each tab of a project with no handbook opens one plain page: it says so, and gives the sentence of the README to set one up (Set up gcontext in this repo using https://gcontext.ai/setup)
+- ok: No text of the bar or of that page has an en dash or an em dash
 - ok: The focused transcript and saved map routes reopen from the gcontext address
 - ok: The older registered dashboard address remains a valid bookmark
 - ok: The bar of a project with no handbook is the same bar: Projects before its name, and the fade of its tabs

@@ -14,7 +14,7 @@ import { ProjectsScreen } from "./simple.tsx";
 // The title of the browser tab: the project and the page. A page that knows a better name sets it after its data
 // loads (the project screen sets the name of the folder of its project). The key of a project is the name of its folder and
 // a dash with 6 signs of a hash.
-const PROJECT_PAGES = { map: "Context map", history: "History", session: "Session" } as const;
+const PROJECT_PAGES = { map: "Context map", history: "History", session: "Session", handbook: "Handbook", rules: "Rules", review: "Review", agents: "Agents" } as const;
 const SCREEN_PAGES = { problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Score" } as const;
 export function pageTitle(route: Route): string {
   if (route.screen === "project") return `${route.key.replace(/-[0-9a-f]{6}$/, "")} · ${route.view ? PROJECT_PAGES[route.view] : route.tab ? SCREEN_PAGES[route.tab] : "Project"}`;

@@ -1,7 +1,7 @@
 import { useLive } from "./lib/live.ts";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { HomeChange, HomeFile, HomeText, HomeView, WorkspaceInstance } from "../server/contract.js";
-import { plural, routeHash } from "./common.tsx";
+import { plural, routeHash, type NeedsHandbook } from "./common.tsx";
 import { branches } from "./displays/branches.tsx";
 import { tree } from "./displays/tree.tsx";
 import { SETUP, useHealthRows } from "./project-health.tsx";
@@ -116,12 +116,14 @@ function CopyPath({ path }: { path: string }) {
 // The short name of a handbook and its count of To do are pieces of every page of a project (page-kit.tsx).
 export { shortName, useHandbookTodo };
 
-// The tabs of a project with a handbook, in one order on each of its pages (home.tsx, project-screen.tsx, and the review
+// The tabs of a project, in one order on each of its pages (home.tsx, project-screen.tsx, and the review
 // pages of inspection-workspace.tsx). No tab: Handbook.
 export type ProjectTab = "dashboard" | "map" | "history" | "review" | "rules" | "agents";
 
-// The one top bar of a project, on every page of it: the project screen, its older views, and with a handbook the
-// handbook pages. name: the handbook, when the project has one (else no Handbook, Rules, Review or Agents tabs). title: the
+// The one top bar of a project, on every page of it: the project screen, its older views, and the handbook pages. It
+// always has the same five tabs, also while the page loads and for a project with no handbook: a tab never depends on
+// what the bar knows. name: the handbook, when the bar knows it. With no name a tab of the handbook leads to its page by
+// the project (#/project/<key>/rules), and that page opens the real one or says how to set up a handbook. title: the
 // name of the folder of the project, when the Dashboard knows it. project: the report folder of the project, for the ways to its context map and its history. dashboard: the
 // Dashboard pages exist (a local viewer), with or without context-health on this machine. todo: the count
 // on Review; with no todo the bar reads it. The bar has the same parts in the same place on each page, so nothing moves
@@ -136,6 +138,8 @@ export function HomeTop(props: { name?: string; title?: string; traces?: string;
   const read = useHandbookTodo(todo === undefined && traces && name ? name : null, stamp);
   const count = (todo === undefined ? read : todo) ?? known?.todo ?? null;
   useEffect(() => { rememberTop({ name, title, project, traces, dashboard, todo: count }); }, [name, title, project, traces, dashboard, count]);
+  // A tab of the handbook that the bar can not name yet: its page by the project, else the first screen of the handbook.
+  const by = (view: NeedsHandbook) => routeHash(project ? { screen: "project", key: project, view } : name ? { screen: "home", name } : { screen: "instances" });
   const link = (label: ReactNode, href: string, on: boolean, data: Record<`data-${string}`, string> = {}) => <a href={href} aria-current={on ? "page" : undefined} {...data}>{label}</a>;
   // In a narrow window the tabs scroll sideways: the current tab is in view, and a fade shows at each side that has
   // more tabs, from the first view on (a scroll timeline of CSS shows nothing in a browser that does not know it).
@@ -151,11 +155,11 @@ export function HomeTop(props: { name?: string; title?: string; traces?: string;
     <nav aria-label="Main navigation" ref={tabs} data-more-left={edges.left ? "" : undefined} data-more-right={edges.right ? "" : undefined}>
       {/* Five tabs, always the same ones in the same place: the project screen, the handbook, its rules, Review with
           the count to review when there is one, and Agents. */}
-      {dashboard && link("Project", routeHash(project ? { screen: "project", key: project } : { screen: "home", name: name ?? "", tab: "dashboard" }), tab === "dashboard" || tab === "map" || tab === "history", { "data-dashboard-link": "" })}
-      {name && link("Handbook", routeHash({ screen: "home", name }), !tab, { "data-handbook-link": "" })}
-      {name && link("Rules", routeHash({ screen: "home", name, tab: "rules" }), tab === "rules", { "data-rules-link": "" })}
-      {name && traces && link(<>Review{count ? <span className="inspect-count" data-todo-count=""><span className="visually-hidden">, </span>{count}<span className="visually-hidden"> to do</span></span> : null}</>, routeHash({ screen: "instance", instance: traces }), tab === "review", { "data-review-link": "" })}
-      {name && traces && link("Agents", routeHash({ screen: "instance", instance: traces, mode: "connection" }), tab === "agents", { "data-agents-link": "" })}
+      {link("Project", routeHash(project ? { screen: "project", key: project } : { screen: "home", name: name ?? "", tab: "dashboard" }), tab === "dashboard" || tab === "map" || tab === "history", { "data-dashboard-link": "" })}
+      {link("Handbook", name ? routeHash({ screen: "home", name }) : by("handbook"), !tab, { "data-handbook-link": "" })}
+      {link("Rules", name ? routeHash({ screen: "home", name, tab: "rules" }) : by("rules"), tab === "rules", { "data-rules-link": "" })}
+      {link(<>Review{count ? <span className="inspect-count" data-todo-count=""><span className="visually-hidden">, </span>{count}<span className="visually-hidden"> to do</span></span> : null}</>, traces ? routeHash({ screen: "instance", instance: traces }) : by("review"), tab === "review", { "data-review-link": "" })}
+      {link("Agents", traces ? routeHash({ screen: "instance", instance: traces, mode: "connection" }) : by("agents"), tab === "agents", { "data-agents-link": "" })}
     </nav>
     <span className="inspect-spacer" />
     <span className="home-now" role="status">{running && <><i aria-hidden="true" />Reading your last session</>}</span>
@@ -166,7 +170,6 @@ export function HomeTop(props: { name?: string; title?: string; traces?: string;
 type TopFacts = { name?: string; title?: string; project?: string; traces?: string; dashboard: boolean; todo: number | null };
 const tops = new Map<string, TopFacts>();
 const topOf = ({ name, project }: { name?: string; project?: string }) => (project && tops.get(`p:${project}`)) || (name && tops.get(`h:${name}`)) || null;
-export const knownTop = (project: string) => tops.has(`p:${project}`);
 function rememberTop(facts: TopFacts) {
   if (!facts.title || !(facts.project || facts.name)) return;
   const before = topOf(facts);
@@ -201,9 +204,9 @@ export function useTabEdges(tabs: { current: HTMLElement | null }, shown: unknow
   return edges;
 }
 
-// The top bar with the brand only: while a project loads, and for a project or a handbook that did not open. It has
-// the way back to the list of projects too.
-export const BrandBar = ({ loading = false }: { loading?: boolean }) => <header className="home-top" data-top-loading={loading ? "" : undefined}><a className="inspect-brand" href={routeHash({ screen: "instances" })}>gcontext</a><span className="home-where"><a className="home-crumb" href={routeHash({ screen: "instances" })} data-projects="">Projects</a></span><span className="inspect-spacer" /></header>;
+// The top bar with the brand only, outside a project: the list of projects, and a handbook that is not on this machine.
+// It has the way back to the list of projects too. A page of a project always has HomeTop, with its five tabs.
+export const BrandBar = () => <header className="home-top"><a className="inspect-brand" href={routeHash({ screen: "instances" })}>gcontext</a><span className="home-where"><a className="home-crumb" href={routeHash({ screen: "instances" })} data-projects="">Projects</a></span><span className="inspect-spacer" /></header>;
 
 // A sentence for the agent with its copy button, in place of a command for the person.
 export const AgentLine = ({ text }: { text: string }) => <CopyLine text={text} data-agent-line="" button={{ "data-agent-copy": "" }} />;

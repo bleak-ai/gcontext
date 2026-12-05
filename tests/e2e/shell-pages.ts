@@ -50,9 +50,34 @@ try {
   const tabsOf = (markup: string) => [...markup.matchAll(/<a href="[^"]*"(?: aria-current="page")? data-(\w+)-link=""/g)].map((found) => found[1]).join(",");
   check("Projects is not one of the tabs: the tabs stay Project, Handbook, Rules, Review, Agents", tabsOf(bar) === "dashboard,handbook,rules,review,agents", tabsOf(bar));
   const calm = renderToStaticMarkup(h(home.HomeTop, { name: "tides", traces: "/d", running: false, todo: 0 }));
-  check("With nothing to review the bar keeps Review and Agents in their place, with no count", tabsOf(calm) === "handbook,rules,review,agents" && calm.includes('data-review-link="">Review</a>') && calm.includes('href="#/instance?instance=%2Fd&amp;mode=connection"') && !calm.includes("data-todo-count"), tabsOf(calm));
+  check("With nothing to review the bar keeps Review and Agents in their place, with no count", tabsOf(calm) === "dashboard,handbook,rules,review,agents" && calm.includes('data-review-link="">Review</a>') && calm.includes('href="#/instance?instance=%2Fd&amp;mode=connection"') && !calm.includes("data-todo-count"), tabsOf(calm));
   const loading = renderToStaticMarkup(h(screen.ProjectScreen, { project: "tides-abc123", route: parseRoute("#/project/tides-abc123") }));
-  check("While a project loads, and on a project that did not open, the bar has Projects too, and no name", loading.includes("data-top-loading") && loading.includes('data-projects="">Projects<') && !loading.includes("home-name"));
+  check("While a project loads the bar has Projects, the name of the folder (never the raw key), and its five tabs", loading.includes('data-projects="">Projects<') && loading.includes('data-project-name="">tides</a>') && !loading.includes(">tides-abc123<") && tabsOf(loading) === "dashboard,handbook,rules,review,agents", tabsOf(loading));
+
+  // ---------- the bar of a project with no handbook: five tabs, always ----------
+  // The ways it can fail, written before the code: a tab shows only when the bar knows the handbook (the old rule), so
+  // a project with no handbook, a page that loads, or the page of a handbook that looks for its project has fewer tabs;
+  // a tab of the handbook leads nowhere when there is no handbook; the page of that tab is empty or invents a command;
+  // the address of that page does not come back from routeHash; the real tab does not open when there is a handbook.
+  const five = "dashboard,handbook,rules,review,agents";
+  const bare = { name: "faithmap", handbook: null };
+  const noneBar = renderToStaticMarkup(h(screen.ProjectBar, { project: "faithmap-0a1b2c", health: bare }));
+  check("A project with no handbook has the five tabs, in the same order", tabsOf(noneBar) === five, tabsOf(noneBar));
+  const hrefOf = (markup: string, tab: string) => new RegExp(`<a href="([^"]*)"(?: aria-current="page")? data-${tab}-link=""`).exec(markup)?.[1];
+  check("Its tabs of the handbook lead to the pages of the project that say there is no handbook", ["handbook", "rules", "review", "agents"].every((tab) => hrefOf(noneBar, tab) === `#/project/faithmap-0a1b2c/${tab}`), ["handbook", "rules", "review", "agents"].map((tab) => hrefOf(noneBar, tab)).join(" "));
+  check("The addresses of those pages come back from routeHash, and mark their tab", ["handbook", "rules", "review", "agents"].every((tab) => routeHash(parseRoute(`#/project/faithmap-0a1b2c/${tab}`)) === `#/project/faithmap-0a1b2c/${tab}` && parseRoute(`#/project/faithmap-0a1b2c/${tab}`).view === tab));
+  const ruled = renderToStaticMarkup(h(screen.ProjectBar, { project: "faithmap-0a1b2c", health: bare, view: "rules" }));
+  check("On the Rules page of a project with no handbook the bar has the five tabs and marks Rules", tabsOf(ruled) === five && /aria-current="page" data-rules-link=""/.test(ruled), tabsOf(ruled));
+  const withBook = renderToStaticMarkup(h(screen.ProjectBar, { project: "tides-abc123", health: { name: "tides", handbook: "local-tides-0123456789ab" } }));
+  check("A project with a handbook has the same five tabs, and they lead to the handbook pages", tabsOf(withBook) === five && hrefOf(withBook, "rules") === "#/home/local-tides-0123456789ab/rules" && hrefOf(withBook, "agents") === "#/instance?instance=local-tides-0123456789ab&amp;mode=connection", `${hrefOf(withBook, "rules")} ${hrefOf(withBook, "agents")}`);
+  const loadingRules = renderToStaticMarkup(h(screen.ProjectScreen, { project: "faithmap-0a1b2c", route: parseRoute("#/project/faithmap-0a1b2c/rules") }));
+  check("While the Rules page of a project loads, the bar already has the five tabs and the page waits", tabsOf(loadingRules) === five && loadingRules.includes("<h1>Rules</h1>") && loadingRules.includes('aria-label="Loading"') && !loadingRules.includes("data-no-handbook"), tabsOf(loadingRules));
+  const lookup = renderToStaticMarkup(h(screen.HandbookDashboard, { name: "local-tides-0123456789ab" }));
+  check("The page of a handbook that looks for its project has the five tabs too, not the brand only", tabsOf(lookup) === five, tabsOf(lookup));
+  const setup = /^## setup\n(.+)$/m.exec(read("viewer/src/agent-lines.md"))?.[1] ?? "";
+  const plain = ["handbook", "rules", "review", "agents"].map((view) => renderToStaticMarkup(h(screen.HandbookPart, { view, health: bare })));
+  check("Each tab of a project with no handbook opens one plain page: it says so, and gives the sentence of the README to set one up", setup.length > 0 && read("README.md").includes(setup) && plain.every((page, at) => page.includes("data-no-handbook") && page.includes(`<h1>${["Handbook", "Rules", "Review", "Agents"][at]}</h1>`) && page.includes("This project has no handbook yet.") && page.includes(setup.replace(/&/g, "&amp;"))), setup);
+  check("No text of the bar or of that page has an en dash or an em dash", ![noneBar, ruled, loadingRules, lookup, ...plain].some((markup) => /[\u2013\u2014]/.test(markup)));
   const id = "98000001-0000-0000-0000-000000000000";
   const hash = "#/project/tides-abc123/session/" + id + "?transcript=1&read=" + "a".repeat(64);
   const map = "#/project/tides-abc123/map?session=" + id + "&files=1&version=v1&file=docs%2Fstart.md";

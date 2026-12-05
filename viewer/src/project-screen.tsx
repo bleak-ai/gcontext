@@ -1,14 +1,14 @@
-import { go, replaceRoute, routeHash, type Route } from "./common.tsx";
+import { go, replaceRoute, routeHash, type NeedsHandbook, type ProjectPart, type Route } from "./common.tsx";
 import { ContextMapPage, HistoryPage } from "./context-pages.tsx";
-import { useHealth } from "./project-health.tsx";
+import { SETUP, useHealth } from "./project-health.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BrandBar, HomeTop, knownTop } from "./home.tsx";
+import { AgentLine, HomeTop, type ProjectTab } from "./home.tsx";
 import { ProjectScreenView } from "./screen/index.tsx";
 import { SessionPage } from "./session-page.tsx";
 import { workspace } from "./workspace.tsx";
 import { ArrowLink, PageError, PageLoading, lasting, message as errorText } from "./page-kit.tsx";
 
-export type ProjectView = "map" | "history" | "session";
+export type ProjectView = ProjectPart;
 type ProjectRoute = Extract<Route, { screen: "project" }>;
 
 export function HandbookDashboard({ name }: { name: string }) {
@@ -18,10 +18,9 @@ export function HandbookDashboard({ name }: { name: string }) {
     replaceRoute({ screen: "project", key: view.key });
     window.dispatchEvent(new Event("hashchange"));
   }, [view]);
-  // A handbook with no project folder keeps the top bar of its other tabs, so the bar does not change its shape.
-  const folder = !!error && NO_FOLDER.test(error);
+  // The bar of the handbook, with its five tabs, while the page looks for the project and when it finds none.
   return <div className="inspection-app home-app">
-    {folder ? <HomeTop name={name} tab="dashboard" dashboard running={false} /> : <BrandBar loading={!error} />}
+    <HomeTop name={name} tab="dashboard" dashboard running={false} />
     {error ? <main className="page-main"><h1>Project</h1><OpenError error={error} retry={load} handbook={name} /></main> : <PageLoading />}
   </div>;
 }
@@ -110,21 +109,52 @@ function MapFrame({ project, route }: { project: string; route: ProjectRoute }) 
     }} />;
 }
 
+// The tab that a page of a project marks in the bar. No tab: Handbook.
+const TABS: Record<ProjectPart, ProjectTab | undefined> = { map: "dashboard", history: "dashboard", session: "dashboard", handbook: undefined, rules: "rules", review: "review", agents: "agents" };
+const NEEDS: Record<NeedsHandbook, string> = { handbook: "Handbook", rules: "Rules", review: "Review", agents: "Agents" };
+const needsHandbook = (view?: ProjectPart): view is NeedsHandbook => !!view && view in NEEDS;
+// The real page of a tab of the handbook.
+const handbookRoute = (view: NeedsHandbook, handbook: string): Route => view === "handbook" ? { screen: "home", name: handbook }
+  : view === "rules" ? { screen: "home", name: handbook, tab: "rules" }
+  : { screen: "instance", instance: handbook, ...(view === "agents" && { mode: "connection" as const }) };
+// The one page of Handbook, Rules, Review and Agents for a project with no handbook: the tabs stay in the bar, and the
+// page says how to set up a handbook, in the sentence of the README for the agent.
+export const NoHandbook = ({ title }: { title: string }) => <main className="page-main" data-no-handbook="">
+  <h1>{title}</h1>
+  <p>This project has no handbook yet. To set one up, give this sentence to your agent in the folder of the project.</p>
+  <AgentLine text={SETUP} />
+</main>;
+
+// The bar of every page of a project. It has its five tabs from the first view on. Until the answer of the server
+// (health) comes, it has what it showed last for this project, and the name of the folder from the key (the folder and
+// 6 hex). With a handbook its tabs lead to the handbook pages; with none, to the pages of the project that say so.
+export const ProjectBar = ({ project, health, view }: { project: string; health: { name: string; handbook: string | null } | null; view?: ProjectPart }) =>
+  <HomeTop name={health?.handbook ?? undefined} title={health?.name ?? project.replace(/-[0-9a-f]{6}$/, "")} traces={health?.handbook ?? undefined} project={project} dashboard running={false} tab={view ? TABS[view] : "dashboard"} />;
+// The page of a tab of the handbook by the project, before it opens the real tab: the spinner until the server answers,
+// and NoHandbook when the project has none.
+export const HandbookPart = ({ view, health }: { view: NeedsHandbook; health: { handbook: string | null } | null }) =>
+  health && !health.handbook ? <NoHandbook title={NEEDS[view]} /> : <main className="page-main"><h1>{NEEDS[view]}</h1><PageLoading /></main>;
+
 // Every page of a project: one top bar (HomeTop, the same as on the handbook pages), then the project screen
 // (screen/index.tsx) or one of its older views, by address only: the map explorer, the history, a session.
 export function ProjectScreen({ project, route }: { route: ProjectRoute; project: string }) {
   const { view, id, transcript, invalidLocator, readId, message, version, mapSession } = route;
   const { view: health, error, load } = useHealth({ project });
-  // Until the answer comes, the bar is the one this project showed last, or the brand only the first time (the key is
-  // not a name).
+  // A tab of the handbook by the project opens the real tab once the project names its handbook.
+  const handbook = health?.handbook;
+  useEffect(() => {
+    if (!handbook || !needsHandbook(view)) return;
+    replaceRoute(handbookRoute(view, handbook));
+    window.dispatchEvent(new Event("hashchange"));
+  }, [handbook, view]);
   return <div className="inspection-app home-app">
-    {!health ? (knownTop(project) && !error ? <HomeTop project={project} running={false} tab="dashboard" /> : <BrandBar loading={!error} />)
-      : <HomeTop name={health.handbook ?? undefined} title={health.name} traces={health.handbook ?? undefined} project={project} dashboard running={false} tab="dashboard" />}
+    <ProjectBar project={project} health={health} view={view} />
     {/* The project screen shows its own error: it reads its data on its own. An address that names no project is
         the one error that it shares with the bar, and that a new try can not fix. */}
     {!view ? error && !health && lasting(error) ? <main className="page-main"><h1>Project</h1><OpenError error={error} retry={load} /></main>
       : <ProjectScreenView project={project} route={route} />
-      : error && !health ? <main className="page-main"><h1>{view === "session" ? "Session" : view === "history" ? "History" : "Context map"}</h1><OpenError error={error} retry={load} /></main>
+      : error && !health ? <main className="page-main"><h1>{needsHandbook(view) ? NEEDS[view] : view === "session" ? "Session" : view === "history" ? "History" : "Context map"}</h1><OpenError error={error} retry={load} /></main>
+      : needsHandbook(view) ? <HandbookPart view={view} health={health} />
       : <>
         {view === "map" && (!version || version === "current-project-files") && !mapSession && <details className="project-map-summary">
           <summary>Context map summary</summary>
