@@ -10,7 +10,7 @@
 //   F7  An old id used twice: the second one becomes new. An unknown id: new.
 //   F8  An old intent that the answer does not name: status gone, kept only in the state file.
 //   F9  The input is above INPUT_LIMIT: status failed with the reason, no call.
-//   F10 A run with no new moment makes 0 calls, also after the answer changed the list.
+//   F10 A run with no new moment makes 0 calls, also after the answer changed the list, and also with a new file.
 //   F11 A name or meaning with a dash or too many words: code cuts the words, puts a comma for the dash, adds a note.
 //   F12 An old saved session parse with no agent field: the session is parsed again.
 // Also: a read moment counts the sessions that an agent started (3 headless files), start files are no moment, and
@@ -152,6 +152,10 @@ const firstAnswer = {
 answer('recurring-intents.json', firstAnswer);
 const r1 = run({});
 const r2 = run({});
+// A new file and no new moment: still no call.
+writeFileSync(path.join(project, 'docs', 'notes.md'), '# Notes\n\nMore notes.\n');
+git('add', '-A');
+const r2b = run({});
 
 test('F3: a failed call and a text that is not JSON: one retry each, status failed, an empty list', () => {
   for (const item of [r0, r0b]) {
@@ -212,8 +216,10 @@ test('F5, F6, F11: the first good answer', () => {
   result.firstRun = rec;
 });
 
-test('F10: a run with no new moment makes no call', () => {
+test('F10: a run with no new moment makes no call, also with a new file', () => {
   assert.equal(r2.calls, 0);
+  assert.equal(r2b.calls, 0);
+  assert.deepEqual(ids(r2b.report), ['r1', 'r2', 'r3']);
   assert.deepEqual(ids(r2.report), ['r1', 'r2', 'r3']);
   assert.equal(r2.report.recurring.status, 'ok');
   result.cases.F10 = { calls: r2.calls };

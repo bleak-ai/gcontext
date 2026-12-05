@@ -4,7 +4,8 @@
 //   asked:     a goal of step 4 that starts with "Know" (the user asked to know something)
 //   read:      a project file that 3 or more sessions read, also the sessions that an agent started (sessions.agents)
 // The model groups the moments into intents. Code checks the answer, gives the ids (r1, r2, ...), and keeps them from
-// run to run in <cacheDir>/recurring/state.json. A run with the same moments as the saved state makes no call.
+// run to run in <cacheDir>/recurring/state.json. A run with the same moments as the saved state makes no call, also when
+// files changed.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -233,7 +234,9 @@ export async function findRecurring({ model, options }) {
   const files = filesOf(model);
   const fileLines = files.map(fileLine);
   const momentLines = moments.map((moment, k) => momentLine(moment, k + 1));
-  const momentsKey = sha256([prompt, modelName, ...fileLines, ...momentLines].join('\n'));
+  // The key holds the moments only: a new or changed file alone makes no call. The homes are joined to the map of
+  // each run by code (homeOf), so a home that is gone shows as missing.
+  const momentsKey = sha256([prompt, modelName, ...momentLines].join('\n'));
   // The same moments as the last run: the saved list, no call.
   if (state.momentsKey === momentsKey) return done('ok', null, state.costUsd ?? null, previous, state.project ?? null, state.notes ?? []);
 
