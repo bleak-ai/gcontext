@@ -1,4 +1,4 @@
-import { go, replaceRoute, type Route } from "./common.tsx";
+import { go, replaceRoute, routeHash, type Route } from "./common.tsx";
 import { ContextMapPage, HistoryPage } from "./context-pages.tsx";
 import { useHealth } from "./project-health.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -6,7 +6,7 @@ import { BrandBar, HomeTop, knownTop } from "./home.tsx";
 import { ProjectScreenView } from "./screen/index.tsx";
 import { SessionPage } from "./session-page.tsx";
 import { workspace } from "./workspace.tsx";
-import { PageError, PageLoading, message as errorText } from "./page-kit.tsx";
+import { ArrowLink, PageError, PageLoading, lasting, message as errorText } from "./page-kit.tsx";
 
 export type ProjectView = "map" | "history" | "session";
 type ProjectRoute = Extract<Route, { screen: "project" }>;
@@ -20,12 +20,18 @@ export function HandbookDashboard({ name }: { name: string }) {
   }, [view]);
   return <div className="inspection-app home-app">
     <BrandBar loading={!error} />
-    {error ? <OpenError error={error} retry={load} /> : <PageLoading />}
+    {error ? <main className="page-main"><h1>Project</h1><OpenError error={error} retry={load} handbook={name} /></main> : <PageLoading />}
   </div>;
 }
 
-function OpenError({ error, retry }: { error: string; retry: () => void }) {
-  return <PageError actions={<button className="page-act" onClick={retry}>Try again</button>}>{error}</PageError>;
+// A handbook with no project folder on this machine has no project screen, but its first screen opens.
+const NO_FOLDER = /no project folder/i;
+// A page of a project that did not open: the error, and what can help. A new try can not fix a lasting error.
+// handbook: the way to the first screen of the handbook, for a handbook with no project folder.
+export function OpenError({ error, retry, handbook }: { error: string; retry: () => void; handbook?: string }) {
+  const folder = NO_FOLDER.test(error);
+  return <PageError data-open-error="" actions={folder && handbook ? <ArrowLink href={routeHash({ screen: "home", name: handbook })} data-handbook-way="">Handbook</ArrowLink>
+    : folder || lasting(error) ? null : <button className="page-act" onClick={retry}>Try again</button>}>{error}</PageError>;
 }
 function CompanionFrame({ title, action, request, connect }: {
   title: string; action: "dashboard-open" | "session-read"; request: string;
@@ -112,9 +118,11 @@ export function ProjectScreen({ project, route }: { route: ProjectRoute; project
   return <div className="inspection-app home-app">
     {!health ? (knownTop(project) && !error ? <HomeTop project={project} running={false} tab="dashboard" /> : <BrandBar loading={!error} />)
       : <HomeTop name={health.handbook ?? undefined} title={health.name} traces={health.handbook ?? undefined} project={project} dashboard running={false} tab="dashboard" />}
-    {/* The project screen shows its own error: it reads its data on its own. */}
-    {!view ? <ProjectScreenView project={project} route={route} />
-      : error && !health ? <OpenError error={error} retry={load} />
+    {/* The project screen shows its own error: it reads its data on its own. An address that names no project is
+        the one error that it shares with the bar, and that a new try can not fix. */}
+    {!view ? error && !health && lasting(error) ? <main className="page-main"><h1>Project</h1><OpenError error={error} retry={load} /></main>
+      : <ProjectScreenView project={project} route={route} />
+      : error && !health ? <main className="page-main"><h1>{view === "session" ? "Session" : view === "history" ? "History" : "Context map"}</h1><OpenError error={error} retry={load} /></main>
       : <>
         {view === "map" && (!version || version === "current-project-files") && !mapSession && <details className="project-map-summary">
           <summary>Context map summary</summary>

@@ -14,7 +14,7 @@ import { workspace } from "./workspace.tsx";
 // The first screen of a handbook of the local version (option B): where
 // the handbook is, the map on the left (the Branches display), and the changes on the right, each with its files and Undo.
 // It is live: the server sends an event when something changed (server/events.ts), and the screen reads again. Every
-// page of a project has the one top bar HomeTop: Project, and with a handbook Handbook, Rules and the count to review.
+// page of a project has the one top bar HomeTop: Project, and with a handbook Handbook, Rules, Review and Agents.
 
 const PAGE = 10;
 
@@ -110,7 +110,7 @@ function CopyPath({ path }: { path: string }) {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setCopied(false), 2000);
   };
-  return <button type="button" onClick={() => void copy()} aria-label={copied ? "Copied" : "Copy the path"} data-copy-path={path}>{copied ? "Copied" : "Copy"}</button>;
+  return <button type="button" onClick={() => void copy()} data-copy-path={path}>{copied ? "Copied" : "Copy path"}</button>;
 }
 
 // The short name of a handbook and its count of To do are pieces of every page of a project (page-kit.tsx).
@@ -121,7 +121,7 @@ export { shortName, useHandbookTodo };
 export type ProjectTab = "dashboard" | "map" | "history" | "review" | "rules" | "agents";
 
 // The one top bar of a project, on every page of it: the project screen, its older views, and with a handbook the
-// handbook pages. name: the handbook, when the project has one (else no Handbook, Rules or review tabs). title: the
+// handbook pages. name: the handbook, when the project has one (else no Handbook, Rules, Review or Agents tabs). title: the
 // name of the folder of the project, when the Dashboard knows it. project: the report folder of the project, for the ways to its context map and its history. dashboard: the
 // Dashboard pages exist (a local viewer), with or without context-health on this machine. todo: the count
 // on Review; with no todo the bar reads it. The bar has the same parts in the same place on each page, so nothing moves
@@ -149,12 +149,13 @@ export function HomeTop(props: { name?: string; title?: string; traces?: string;
     <a className="inspect-brand" href={routeHash({ screen: "instances" })}>gcontext</a>
     <span className="home-where"><ProjectsLink /><a className="home-name" href={routeHash(project && (dashboard || !name) ? { screen: "project", key: project } : { screen: "home", name: name ?? "", ...(dashboard && { tab: "dashboard" as const }) })} title={name ?? title} data-project-name="">{title ?? shortName(name ?? "")}</a></span>
     <nav aria-label="Main navigation" ref={tabs} data-more-left={edges.left ? "" : undefined} data-more-right={edges.right ? "" : undefined}>
-      {/* Three tabs: the project screen, the handbook, its rules. Context map, History, Review and Agents are under
-          Details of the project screen (simple.tsx). */}
+      {/* Five tabs, always the same ones in the same place: the project screen, the handbook, its rules, Review with
+          the count to review when there is one, and Agents. */}
       {dashboard && link("Project", routeHash(project ? { screen: "project", key: project } : { screen: "home", name: name ?? "", tab: "dashboard" }), tab === "dashboard" || tab === "map" || tab === "history", { "data-dashboard-link": "" })}
       {name && link("Handbook", routeHash({ screen: "home", name }), !tab, { "data-handbook-link": "" })}
       {name && link("Rules", routeHash({ screen: "home", name, tab: "rules" }), tab === "rules", { "data-rules-link": "" })}
-      {traces && count ? <a href={routeHash({ screen: "instance", instance: traces })} aria-current={tab === "review" ? "page" : undefined} data-review-link="">{count} to review</a> : null}
+      {name && traces && link(<>Review{count ? <span className="inspect-count" data-todo-count=""><span className="visually-hidden">, </span>{count}<span className="visually-hidden"> to do</span></span> : null}</>, routeHash({ screen: "instance", instance: traces }), tab === "review", { "data-review-link": "" })}
+      {name && traces && link("Agents", routeHash({ screen: "instance", instance: traces, mode: "connection" }), tab === "agents", { "data-agents-link": "" })}
     </nav>
     <span className="inspect-spacer" />
     <span className="home-now" role="status">{running && <><i aria-hidden="true" />Reading your last session</>}</span>
