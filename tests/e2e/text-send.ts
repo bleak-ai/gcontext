@@ -503,7 +503,7 @@ try {
     needs(existsSync(join(agentsDir, "broken.json")), "the broken agent file of check 16");
     const doctor = cli("doctor");
     const section = doctor.stdout.split("\nhandbook ").find(part => part.startsWith(`${name}\n`)) ?? "";
-    ensure(/FAIL\s+agent broken: the agent file does not read/.test(section) && section.includes(`ok    agent ${macbook} (MacBook): claude-code, read and send`)
+    ensure(/FAIL\s+agent broken: gcontext could not read the agent file/.test(section) && section.includes(`ok    agent ${macbook} (MacBook): claude-code, read and send`)
       && section.includes(`ok    agent ${sender} (My notes): curl, send`) && new RegExp(`ok    texts ${textDir}: \\d+ texts`).test(section), `gcontext doctor:\n${doctor.stdout}${doctor.stderr}`);
     note(`gcontext doctor, the part of ${name}:\nhandbook ${section.trimEnd()}`);
     const fixed = await register(name, { id: "broken", client: "curl", does: "send" });

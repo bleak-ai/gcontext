@@ -87,7 +87,7 @@ await proof("view", async scope => {
     const written = ordinary.find(row => row.name === receipt.id)!;
     assert.equal(written.previous?.dir, target.get("dir"));
     const failed = (await rows(failedId)).find(row => row.name === failedId)!;
-    const failure = "gcontext could not find the saved chat of this session.";
+    const failure = "gcontext could not find the session record.";
     assert.equal(failed.status, "failed");
     assert.equal(failed.agent?.label, "Claude Code");
     const unavailable = await post("preview", { input: failed.input, path: failed.path });

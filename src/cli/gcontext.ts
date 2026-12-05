@@ -97,7 +97,7 @@ async function capture(name: string, wanted: string): Promise<number> {
   // A capture whose process ended before its proposal does not take the session.
   if (row.label === "captured" && row.failed && failStopped(name, join(existingInstance(name).traces, row.failed.id))) row = await sessionRow(name, wanted);
   // The guard of capture-flow.ts refuses these too. The command says it before the first line of the capture.
-  if (row.label === "problem") throw new Error(`The session does not read: ${row.reason}`);
+  if (row.label === "problem") throw new Error(`gcontext could not read this session: ${row.reason}`);
   // The current Claude Code reader can capture a fixed range while work continues.
   if (row.label === "open" && row.adapter !== "claude-code/3") throw new Error(openRefusal(row.adapter));
   if (row.label === "captured") throw new Error(`This session is captured already${row.proposal ? ` (proposal ${row.proposal.id}, ${row.proposal.status})` : ""}. Review its capture before new work. Rejected messages stay processed.`);

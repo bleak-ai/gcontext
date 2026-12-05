@@ -109,7 +109,7 @@ async function start(repo: string, data: string, port: number): Promise<void> {
   }
   if (!ended) try { process.kill(-child.pid!, "SIGTERM"); } catch { /* It ended. */ }
   const said = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").slice(-3).join("\n") : "";
-  throw new Error(`The page did not start.${said ? `\n${said}` : ""}`);
+  throw new Error(`The viewer did not start.${said ? `\n${said}` : ""}`);
 }
 
 const hasBrowser = () => !process.env.GCONTEXT_NO_OPEN && !process.env.SSH_CONNECTION && !process.env.SSH_TTY

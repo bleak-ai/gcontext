@@ -32,7 +32,7 @@ Capture did not finish.
 
 ## capture-evidence-contains-sensitive-material
 
-Capture evidence contains sensitive material.
+This session holds a key or a password, so gcontext did not capture it.
 
 ## capture-needs-attention
 
@@ -76,7 +76,7 @@ Enable Codex session events in {{settings}}.
 
 ## end-received
 
-End received
+The session ended. The helper captures it soon.
 
 ## file-changed
 
@@ -174,7 +174,7 @@ Run gcontext setup.
 
 ## session-package-is-unavailable
 
-Session package is unavailable.
+gcontext saved this session but could not find it again. Try the capture again.
 
 ## setup-check-would-change-an-existing-file
 
@@ -288,7 +288,7 @@ The helper program at {{file}} moved. Send the setup sentence again in this repo
 
 ## problem-no-record
 
-gcontext could not find the saved chat of this session.
+gcontext could not find the session record.
 
 ## problem-sign-in
 

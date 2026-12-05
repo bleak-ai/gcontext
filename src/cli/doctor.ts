@@ -99,7 +99,7 @@ async function handbook(name: string): Promise<Check[]> {
   // the other agents go on. The reader of a Claude Code agent reads the records that the agent sends; its project
   // folder is on the machine of the agent.
   const { agents, broken } = handbookAgents(name);
-  for (const item of broken) checks.push(fail(`agent ${item.id}: the agent file does not read. ${item.error}`, `Register the agent again (manual/advanced/conventions.md), or fix ${join(agentsFolder(name), `${item.id}.json`)}.`));
+  for (const item of broken) checks.push(fail(`agent ${item.id}: gcontext could not read the agent file. ${item.error}`, `Register the agent again (manual/advanced/conventions.md), or fix ${join(agentsFolder(name), `${item.id}.json`)}.`));
   for (const agent of agents) checks.push(pass(`agent ${agentLine(agent)}`));
   const claude = agents.filter(hasClaudeCodeReader);
   if (claude.length || broken.length) {

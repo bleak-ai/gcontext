@@ -57,7 +57,7 @@ await proof("events", async (scope) => {
   run("local-worker --once");
   check(
     "A partial final line is retriable and two ends enqueue one job",
-    run("doctor").includes("gcontext could not find the saved chat of this session.") && readdirSync(queue).length === 1,
+    run("doctor").includes("gcontext could not find the session record.") && readdirSync(queue).length === 1,
   );
   put(file, initial + "\n");
   put(join(env.HOME!, "sentence"), one);
