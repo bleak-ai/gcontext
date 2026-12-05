@@ -1,0 +1,93 @@
+// Part view-page: the page of one test (viewer/src/screen/test-page.tsx), drawn from the fixture for the tests 26, 6,
+// 2 and 20 and the old file test. A report in one format: bands of two cells, expected next to actual, no steps list.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Ctx } from "./context.ts";
+
+const T26 = "2cde4b4b-62ee-4859-a417-aa973a98de0d";
+const T6 = "5cabbb96-6873-46b5-a7dd-c801322168f2";
+const T2 = "dfeab8bb-3311-421a-a01c-5dab94ae8c13";
+const T20 = "7d3f2a10-5b8e-4c21-9a44-0e6f1c2d2020";
+const OLD = "q1";
+
+export default async function (ctx: Ctx): Promise<void> {
+  ctx.section("view-page: the page of one test, from the fixture");
+  const fixture = JSON.parse(readFileSync(join(ctx.repo, "tests/e2e/fixtures/project-screen/screen.json"), "utf8"));
+  const page = (data: unknown, id: string) => ctx.draw(data, { tab: "tests", open: id, full: "true" });
+  const count = (html: string, pattern: RegExp) => (html.match(pattern) ?? []).length;
+  // The inside of the first element that has the attribute, up to the next row of the card.
+  const row = (html: string, name: string) => html.split(`data-row="${name}"`).slice(1).map((part) => part.split(/data-row="|data-band="|<\/section>/)[0] ?? "");
+  const cellsOf = (part: string) => [...part.matchAll(/data-cell="([lr])">(.*?)<\/div>(?=<div class="ps-cell|<\/div>)/g)].map((match) => ({ side: match[1], empty: match[2] === "" }));
+
+  const pages: Record<string, string> = {};
+  for (const [name, id] of [["26", T26], ["6", T6], ["2", T2], ["20", T20], ["old", OLD]] as const) {
+    pages[name] = page(fixture, id);
+    ctx.rendered.push({ name: `test page ${name}`, html: pages[name]! });
+  }
+  const p26 = pages["26"]!, p6 = pages["6"]!, p2 = pages["2"]!, p20 = pages["20"]!, pOld = pages["old"]!;
+
+  ctx.check("The page of a test draws, not the list", [p26, p6, p2, p20, pOld].every((html) => html.includes("data-test-page=")) && !p26.includes("data-tests-list"));
+  ctx.check("The head says the number and the kind", ctx.text(p26).includes("test 26 of 26 · rule"), ctx.text(p26).match(/test \d+ of \d+[^A-Z]*/)?.[0]);
+  ctx.check("The line of numbers has steps, session tokens, time, model, version and day", /16 steps · 133\.6k tokens · 26 s · Sonnet · Version of 4 Dec · run on 5 Dec/.test(ctx.text(p26)));
+  ctx.check("A heavy run is in orange with its factor", /data-run-line[^>]*><span class="ps-heavy">/.test(p26) && ctx.text(p26).includes("7 times the tokens of the other tests") && !ctx.text(p6).includes("times the tokens"));
+
+  // Each band has its two cells: answer, source and why of 26 and 6 have a left and a right cell, both with content.
+  const full = (html: string, name: string) => row(html, name).every((part) => { const cells = cellsOf(part); return cells.length === 2 && cells.every((cell) => !cell.empty); });
+  ctx.check("Each band of 26 has its two cells", ["answer", "source", "why"].every((name) => full(p26, name)) && row(p26, "point").length === 2 && row(p26, "point").every((part) => cellsOf(part).length === 2), ["answer", "source", "why"].map((name) => `${name}:${row(p26, name).map((part) => JSON.stringify(cellsOf(part))).join("|")}`).join(" "));
+  ctx.check("Each band of 6 has its two cells", ["answer", "source", "why"].every((name) => full(p6, name)) && row(p6, "point").length === 4);
+  ctx.check("The bands are answer, points, source, why we ask it, in this order", (() => {
+    const order = [...p26.matchAll(/data-band="(\w+)"/g)].map((match) => match[1]).join(",");
+    return order === "answer,points,source,why";
+  })());
+
+  // The marks of the points.
+  ctx.check("26: both points are marked not found, in red", count(p26, /data-mark="no"/g) === 2 && ctx.text(p26).includes("0 of 2 in the answer") && count(row(p26, "point").join(""), /ps-cell miss/g) === 2);
+  ctx.check("6: three points in the answer, one not", count(p6, /data-mark="yes"/g) === 3 && count(p6, /data-mark="no"/g) === 1 && ctx.text(p6).includes("3 of 4 in the answer") && ctx.text(p6).includes("not in the answer"));
+
+  // 26: nothing found in red, and the opposite line on the actual side, in orange.
+  const source26 = row(p26, "source")[0] ?? "";
+  ctx.check("26: the actual answer is nothing found, in a red cell", /data-cell="r"><span class="ps-cell-side">actual<\/span><b class="ps-bad">Nothing found\.<\/b>/.test(p26) && /ps-cell miss" data-cell="r"/.test(row(p26, "answer")[0] ?? ""));
+  ctx.check("26: the opposite line is on the actual side, in an orange cell", /ps-cell other" data-cell="r"><span class="ps-cell-side">actual<\/span><span data-opposite="">/.test(source26)
+    && source26.includes("<mark>Claude (Fable) writes and edits the code of faithmap directly, also for big tasks.</mark>") && ctx.text(source26).includes("in step 2 of 16"));
+  ctx.check("26: the expected source is your words with the day", ctx.text(source26).includes("Your words, 3 Dec. No file says it yet."));
+  ctx.check("26: why we ask it has your words, the day and the session", /from your words/.test(p26) && ctx.text(p26).includes("3 times in your sessions") && /Open the session/.test(p26) && ctx.text(p26).includes("if the agent does not know it"));
+  ctx.check("6: the other file is in an orange cell with its line", /ps-cell other" data-cell="r"/.test(row(p6, "source")[0] ?? "") && ctx.text(p6).includes("handbook/architecture/run-and-test.md:11") && ctx.text(p6).includes("Not the expected file. The same fact, in other words."));
+  ctx.check("2: the status says This one is fine, and the cell says the line links to the file", ctx.text(p2).includes("This one is fine.") && ctx.text(p2).includes("The expected line links to this file.") && !ctx.text(p6).includes("This one is fine"));
+
+  // No steps list: the steps live in agent-trace.
+  ctx.check("No steps list on the page", [p26, p6, p2, p20, pOld].every((html) => !/ps-opened|data-step|<ol/.test(html) && !/turn \d/.test(ctx.text(html))));
+  ctx.check("The trace links show only with a recorded call", /data-trace-show="e0e2c1a7/.test(p26) && /data-trace-tab/.test(p26) && /data-trace-show="0bc66a80/.test(p6)
+    && !/data-trace-show|data-trace-tab/.test(pOld) && !/data-trace-show|data-trace-tab/.test(p20));
+  ctx.check("Run again with its call, and Not a good test?", ctx.text(p26).includes("Run again") && ctx.text(p26).includes("1 model call (Sonnet).") && /data-not-good=/.test(p26));
+
+  // History: one row for each version with a result, the older result with its mark, the change of the expected answer.
+  ctx.check("History of 26: the result now, the older result with its mark, and the change", /data-history-row="v2"/.test(p26) && /data-history-row="v1"[^>]*data-history-old/.test(p26)
+    && count(p26, /against the old expected answer/g) === 1 && /data-history-change=/.test(p26) && ctx.text(p26).includes("the expected answer changed: edited by hand."));
+  ctx.check("History of the old file test: both versions, Found and Missed", /data-history-row="v2"/.test(pOld) && /data-history-row="v1"/.test(pOld) && !/data-history-old/.test(pOld));
+
+  // A test with no result: Not run yet with Run this test in the Actual cell, and no other card.
+  const answer20 = row(p20, "answer")[0] ?? "";
+  ctx.check("20: Not run yet with Run this test in the Actual cell", /data-cell="r">.*Not run yet on Version of 4 Dec\..*data-run-one-open/.test(answer20) && ctx.text(answer20).includes("Run this test"));
+  ctx.check("20: no other card, no history, no line of numbers", count(p20, /class="ps-rc/g) === 1 && !/data-history/.test(p20) && !/data-run-line/.test(p20) && ctx.text(p20).includes("No result on Version of 4 Dec."));
+  ctx.check("20: the points and the source have an empty actual side", row(p20, "point").every((part) => cellsOf(part)[1]?.empty === true) && cellsOf(row(p20, "source")[0] ?? "")[1]?.empty === true);
+  ctx.check("The old file test shows only the bands it has data for", !/data-band="points"|data-band="why"/.test(pOld) && /data-band="source"/.test(pOld) && ctx.text(pOld).includes("the same file"));
+
+  // The words on the page. The text of the fixture (answers, quotes, paths) is left out: only the words of the page count.
+  const own = (html: string) => {
+    // Tags go with no space, so a text with `code` in it reads as in the fixture.
+    let text = html.replace(/<[^>]+>/g, "").replace(/&quot;/g, "\"").replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
+    for (const test of fixture.tests.list) {
+      const parts = [test.question, test.reference.answer, test.reference.quote, test.need, ...test.reference.points, ...Object.values(test.results).map((result: any) => result.answer), ...Object.values(test.results).map((result: any) => result.reason)];
+      for (const part of parts) if (part) text = text.split(String(part).replace(/`/g, "")).join(" ");
+    }
+    return text.replace(/(?:[\w.-]+\/)+[\w.-]+(?::\d+)?/g, " ");
+  };
+  const words = [p26, p6, p2, p20, pOld].map(own).join("\n");
+  ctx.check("No price word on the page", !/\$\s?\d|\bprice\b|\bfree\b|\bpaid\b|\bcosts?\b|\bUSD\b/i.test(words), words.match(/.{60}(\$\s?\d|\bprice\b|\bfree\b|\bpaid\b|\bcosts?\b|\bUSD\b).{30}/i)?.[0]);
+  ctx.check("No en dash or em dash on the page", ![p26, p6, p2, p20, pOld].some((html) => /[\u2013\u2014]/.test(ctx.text(html))));
+  ctx.check("No handbook word in a project with no handbook", !/\bhandbook\b/i.test(words), words.match(/.{30}\bhandbook\b.{30}/i)?.[0]);
+  const withHandbook = page({ ...fixture, handbook: "tides-handbook" }, T26);
+  ctx.check("With a handbook, History says in the handbook", ctx.text(withHandbook).includes("in the handbook · run on 5 Dec with Sonnet") && ctx.text(p26).includes("in the project · run on 5 Dec with Sonnet"));
+
+  ctx.check("A test that is not in the list says so", ctx.text(page(fixture, "00000000-0000-4000-8000-000000000000")).includes("This test is not in the list."));
+}

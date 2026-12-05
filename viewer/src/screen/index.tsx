@@ -238,7 +238,7 @@ function Shell() {
   const { data, place, href } = useScreen();
   const tab = place.tab ?? null;
   const title = tab ? VIEW_NAMES[tab] : data.project ?? data.name;
-  const line = lede(tab, data);
+  const line = place.full ? null : lede(tab, data);
   return <main className="ps" data-project-screen={tab ?? "intents"}>
     <div className="ps-top">
       <a className="ps-project" href={href({})}>{data.name}</a>
