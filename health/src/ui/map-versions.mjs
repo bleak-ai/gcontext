@@ -2,12 +2,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   closeSync,
   constants,
+  copyFileSync,
   existsSync,
   fstatSync,
   mkdirSync,
   openSync,
   readFileSync,
   realpathSync,
+  renameSync,
   statSync
 } from 'node:fs';
 import os from 'node:os';
@@ -49,6 +51,37 @@ const questionBatchSchema = `
     UNIQUE (projectRoot, versionId, revision, reportKey)
   );`;
 
+// Version 7: the store only adds. questionChanges: each change of the expected answer of a test (src/test-edit.mjs).
+// resultLog: every result, also the ones that a new run replaced in results. testWork: a rewrite or a fix started from a test.
+// The step is safe on a store that already has the tables (a test that sets an older user_version by hand).
+const testSchema = `
+  CREATE TABLE IF NOT EXISTS questionChanges (
+    id TEXT PRIMARY KEY, questionId TEXT NOT NULL, at TEXT NOT NULL, way TEXT NOT NULL,
+    fromRev INTEGER NOT NULL, toRev INTEGER NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL, note TEXT
+  );
+  CREATE TABLE IF NOT EXISTS resultLog (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, versionId TEXT NOT NULL, questionId TEXT NOT NULL,
+    questionRevision TEXT, measuredAt TEXT, data TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS testWork (
+    id TEXT PRIMARY KEY, questionId TEXT NOT NULL, kind TEXT NOT NULL, at TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL
+  );`;
+const copyResults = `
+  INSERT INTO resultLog (versionId, questionId, questionRevision, measuredAt, data)
+    SELECT versionId, questionId, json_extract(data, '$.questionRevision'), json_extract(data, '$.measuredAt'), data
+    FROM results ORDER BY rowid;`;
+
+// Before the first write of a newer schema, a copy of the store as it was: versions.v<old schema>.sqlite in the same
+// folder, made once. The write lock is held, and the store has no write-ahead log, so the file is whole. The copy goes
+// to a temporary name first, so a copy cut in half never takes the final name.
+function backupOnce(file, version) {
+  const backup = path.join(path.dirname(file), `versions.v${version}.sqlite`);
+  if (existsSync(backup)) return;
+  const part = `${backup}.part-${process.pid}`;
+  copyFileSync(file, part, constants.COPYFILE_EXCL);
+  renameSync(part, backup);
+}
+
 function store(dir, write, task) {
   const folder = path.join(dir, 'map-versions');
   const file = path.join(folder, 'versions.sqlite');
@@ -61,7 +94,8 @@ function store(dir, write, task) {
     const version = db.prepare('PRAGMA user_version').get().user_version;
     if (version === 0 && write) db.exec(schema);
     else if (version === 0) return task(null);
-    else if (version > 6) throw new Error('This map was saved with a different version of Context Health.');
+    else if (version > 7) throw new Error('This map was saved with a different version of Context Health.');
+    if (write && version > 0 && version < 7) backupOnce(file, version);
     if (write && version < 2)
       db.exec(`
       ALTER TABLE versions ADD COLUMN metadata TEXT;
@@ -96,6 +130,12 @@ function store(dir, write, task) {
       }
       db.exec('PRAGMA user_version = 6');
     }
+    if (write && version < 7) {
+      const logged = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'resultLog'").get();
+      db.exec(testSchema);
+      if (!logged) db.exec(copyResults);
+      db.exec('PRAGMA user_version = 7');
+    }
     const value = task(db);
     db.exec('COMMIT');
     return value;
@@ -128,38 +168,60 @@ function publicVersion({ metadata, sessionTotal, ...row }) {
   };
 }
 
+// questions: the tests in the list. retired: the tests taken out of the list (metadata.retired), with their rows kept.
+// results: only the results graded on the expected answer of the test now. When a newer run replaced that result in
+// results, the newest one of resultLog on the same files counts (after an undo of the expected answer).
 function state(db) {
-  if (!db) return { versions: [], questions: [], results: [], refactor: null };
+  if (!db) return { versions: [], questions: [], retired: [], results: [], refactor: null };
   const schemaVersion = db.prepare('PRAGMA user_version').get().user_version;
   const extra = schemaVersion >= 2 ? ', metadata' : '';
   const reportKey = schemaVersion >= 4
     ? ', (SELECT reportKey FROM versionReports WHERE versionId = versions.id) AS reportKey' : ', NULL AS reportKey';
-  const questions = db.prepare('SELECT id, question, expected' + extra + ' FROM questions ORDER BY rowid')
+  const all = db.prepare('SELECT id, question, expected' + extra + ' FROM questions ORDER BY rowid')
     .all().map(publicQuestion);
+  const questions = all.filter(q => !q.retired), retired = all.filter(q => q.retired);
   const byQuestion = new Map(questions.map(q => [q.id, q]));
-  return {
-    refactor: schemaVersion >= 3 ? pendingRefactor(db) : null,
-    versions: db
-      .prepare('SELECT ' + versionColumns + extra + (schemaVersion >= 2 ? ", json_extract(basis,'$.total') AS sessionTotal" : '') + reportKey + ' FROM versions ORDER BY rowid')
-      .all()
-      .map(publicVersion),
-    questions,
-    results: db
-      .prepare('SELECT data FROM results ORDER BY rowid')
-      .all()
-      .flatMap(row => {
-        const { sourceBaseline, originalResult, ...result } = JSON.parse(row.data);
-        const q = byQuestion.get(result.questionId);
-        if (q?.grading !== 'source' || result.questionRevision === q.revision) return [result];
-        if (sourceBaseline?.questionRevision === q.revision) return [{ ...result, ...sourceBaseline, regraded: true }];
-        return [];
-      })
-  };
+  const out = new Set(retired.map(q => q.id));
+  const versions = db
+    .prepare('SELECT ' + versionColumns + extra + (schemaVersion >= 2 ? ", json_extract(basis,'$.total') AS sessionTotal" : '') + reportKey + ' FROM versions ORDER BY rowid')
+    .all()
+    .map(publicVersion);
+  const kept = new Set();
+  const results = db
+    .prepare('SELECT data FROM results ORDER BY rowid')
+    .all()
+    .flatMap(row => {
+      const { sourceBaseline, originalResult, ...result } = JSON.parse(row.data);
+      if (out.has(result.questionId)) return [];
+      const q = byQuestion.get(result.questionId);
+      const key = result.versionId + ' ' + result.questionId;
+      if (!q || q.grading !== 'source' && gradedOn(q, result)) return kept.add(key), [result];
+      if (q.grading !== 'source') return [];
+      if (result.questionRevision === q.revision) return kept.add(key), [result];
+      if (sourceBaseline?.questionRevision === q.revision) return kept.add(key), [{ ...result, ...sourceBaseline, regraded: true }];
+      return [];
+    });
+  if (schemaVersion >= 7) {
+    const files = new Map(versions.map(v => [v.id, v.revision]));
+    for (const row of db.prepare('SELECT data FROM resultLog ORDER BY id DESC').all()) {
+      const { sourceBaseline, originalResult, ...result } = JSON.parse(row.data);
+      const key = result.versionId + ' ' + result.questionId;
+      const q = byQuestion.get(result.questionId);
+      if (kept.has(key) || !q || q.grading === 'source' || !gradedOn(q, result) || files.get(result.versionId) !== result.revision) continue;
+      kept.add(key);
+      results.push(result);
+    }
+  }
+  return { refactor: schemaVersion >= 3 ? pendingRefactor(db) : null, versions, questions, retired, results };
 }
+
+// A result counts for the expected answer it was graded on. A result with no questionRevision is older than the
+// history of the expected answer, so it was graded on the first one.
+const gradedOn = (q, result) => (result.questionRevision ?? q.firstRevision) === q.revision;
 
 function publicQuestion({ metadata, ...row }) {
   const question = { ...row, intentId: null, intentLabel: null, source: null, ...JSON.parse(metadata || '{}') };
-  return { ...question, revision: questionRevision(question) };
+  return { ...question, revision: questionRevision(question), firstRevision: questionRevision({ ...question, expectedRev: 1 }) };
 }
 
 const checkedLegacy = new Map();
@@ -203,8 +265,11 @@ export function mapState({ dir, root }) {
 }
 
 const digest = (value) => createHash('sha256').update(value).digest('hex');
-const questionRevision = ({ question, expected, grading, expectedFile }) =>
-  digest(JSON.stringify(grading === 'source' ? [question, grading, expectedFile] : [question, expected]));
+// A test whose expected answer changed (expectedRev above 1) hashes its number too, so a result of an older expected
+// answer never counts for a newer one. A test never edited keeps its hash, so no saved result changes its meaning.
+const questionRevision = ({ question, expected, grading, expectedFile, expectedRev }) =>
+  digest(JSON.stringify(expectedRev > 1 ? [question, expected, 'rev', expectedRev]
+    : grading === 'source' ? [question, grading, expectedFile] : [question, expected]));
 const inside = (folder, file) => file === folder || file.startsWith(folder + path.sep);
 const keyOf = (text) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
 
@@ -527,7 +592,8 @@ function insertQuestion(db, { question, expected, questionKey, reference }, inte
     : 0;
   db.prepare('INSERT INTO questions (id, question, questionKey, expected, metadata) VALUES (?, ?, ?, ?, ?)').run(
     randomUUID(), question, questionKey, expected,
-    JSON.stringify({ ...intent, ...reference, ...(reference?.grading === 'find' && { heldOut: finds % 3 === 2 }) })
+    JSON.stringify({ ...intent, ...reference, ...(reference?.grading === 'find' && { heldOut: finds % 3 === 2 }),
+      createdAt: new Date().toISOString() })
   );
 }
 
@@ -626,15 +692,37 @@ function proposalOf(value, index, sources, corrections) {
   return candidate;
 }
 
+// The correction links of the generator (map-generator.mjs, correctionLinks): one for each correction, with its outcome,
+// the final position of its question (question, from 0), and the session it came from. Missing in an older draft.
+const correctionOf = link => ({ n: Number.isInteger(link.n) ? link.n : null, said: String(link.said ?? ''),
+  meaning: String(link.meaning ?? ''), outcome: String(link.outcome ?? ''), sessionId: link.sessionId ?? null,
+  message: Number.isInteger(link.message) ? link.message : null, at: link.at ?? null });
+function linksOf(result) {
+  const links = Array.isArray(result.correctionLinks) ? result.correctionLinks.filter(link => link && typeof link === 'object') : null;
+  const groups = Array.isArray(result.groups) ? result.groups : result.input?.sessions?.groups;
+  return {
+    links,
+    groups: Array.isArray(groups) ? groups.filter(g => typeof g?.work === 'string').map(g => ({ work: g.work, times: Number.isFinite(g.times) ? g.times : null })) : null
+  };
+}
+
 export function recordGeneratedBatch({ dir, root, versionId, revision, reportKey, model, snapshot, result }) {
   checkFolder(dir, root);
   const sources = new Set(snapshot.files.map(file => file.path));
-  const candidates = result.questions.map((q, index) => proposalOf(q, index, sources, result.input.sessions.corrections));
+  const { links, groups } = linksOf(result);
+  const candidates = result.questions.map((q, index) => {
+    const candidate = proposalOf(q, index, sources, result.input.sessions.corrections);
+    if (q.addedBy === 'repair') candidate.addedBy = 'repair';
+    if (links) candidate.corrections = links.filter(link => link.question === index && ['question', 'covered'].includes(link.outcome)).map(correctionOf);
+    return candidate;
+  });
   const prices = result.runs.map(run => run.costUsd);
   const data = {
     createdAt: new Date().toISOString(), model, resolvedModel: result.resolvedModel,
     costUsd: prices.every(Number.isFinite) ? prices.reduce((sum, cost) => sum + cost, 0) : null,
-    passes: result.runs.length, setProblems: result.setProblems, candidates
+    passes: result.runs.length, setProblems: result.setProblems, candidates,
+    ...(links && { corrections: links.map(link => ({ ...correctionOf(link), question: Number.isInteger(link.question) ? link.question : null })) }),
+    ...(groups && { groups })
   };
   const projectRoot = realpathSync(root);
   const batchId = store(dir, true, db => {
@@ -670,7 +758,10 @@ export function saveGeneratedQuestions({ dir, root, batchId, versionId, revision
       if (accepted.has(q.id) || keys.has(key)) continue;
       const checked = checkQuestion(db, q);
       Object.assign(checked.reference, { inContext: q.inContext, searched: q.searched, conflict: q.conflict,
-        part: q.part, work: q.work, need: q.need });
+        part: q.part, work: q.work, need: q.need,
+        origin: { batchId, candidateId: q.id, addedBy: q.addedBy ?? 'generator' },
+        workTimes: before.groups?.find(g => g.work === q.work)?.times ?? null,
+        ...(Array.isArray(q.corrections) && { corrections: q.corrections }) });
       insertQuestion(db, checked, { intentId: null, intentLabel: null });
       accepted.add(q.id);
       keys.add(key);
@@ -938,7 +1029,8 @@ export function addQuestions({ dir, root, versionId, revision, questions }) {
       if (covered.has(fact(q))) continue;
       if (!docs.has(q.source) || !hasPhrase(docs.get(q.source), normalized(expected)))
         throw new Error('The expected answer must appear in the saved source document.');
-      add.run(randomUUID(), question, questionKey, expected, JSON.stringify({ ...intentOf(q), source: q.source }));
+      add.run(randomUUID(), question, questionKey, expected,
+        JSON.stringify({ ...intentOf(q), source: q.source, createdAt: new Date().toISOString() }));
       known.add(wording(question));
       covered.add(fact(q));
       addedCount++;
@@ -1173,18 +1265,302 @@ export function recordResult({ dir, result, revision, questionRevision: testedQu
     const question = db.prepare('SELECT question, expected, metadata FROM questions WHERE id = ?').get(questionId);
     if (!question) throw new Error('Choose a saved benchmark question.');
     const active = publicQuestion(question);
+    if (active.retired) throw new Error('This test was removed. Put it back first.');
     if (testedQuestionRevision && active.revision !== testedQuestionRevision) {
       throw new Error('The question changed while the benchmark ran. Run it again.');
     }
     const prior = db.prepare('SELECT data FROM results WHERE versionId = ? AND questionId = ?').get(versionId, questionId);
+    // Only the newest result stays in results; resultLog keeps every result.
     const previous = prior && JSON.parse(prior.data);
     const originalResult = previous?.originalResult ?? (active.grading === 'source' &&
       previous && previous.questionRevision !== testedQuestionRevision ? previous : null);
+    const data = JSON.stringify({ ...result, revision, questionRevision: testedQuestionRevision, ...(originalResult && { originalResult }) });
     db.prepare(
       `INSERT INTO results (versionId, questionId, data) VALUES (?, ?, ?)
       ON CONFLICT(versionId, questionId) DO UPDATE SET data = excluded.data`
-    ).run(versionId, questionId, JSON.stringify({ ...result, revision, questionRevision: testedQuestionRevision,
-      ...(originalResult && { originalResult }) }));
+    ).run(versionId, questionId, data);
+    db.prepare('INSERT INTO resultLog (versionId, questionId, questionRevision, measuredAt, data) VALUES (?, ?, ?, ?, ?)')
+      .run(versionId, questionId, testedQuestionRevision ?? null, result.measuredAt ?? null, data);
     return state(db);
+  });
+}
+
+// ---------- the history, the decisions and the work of a test (version 7) ----------
+
+const needsTests = db => {
+  if (db.prepare('PRAGMA user_version').get().user_version < 7) throw new Error('This map was saved with a different version of Context Health.');
+};
+function questionRow(db, questionId) {
+  const row = typeof questionId === 'string' && db.prepare('SELECT id, question, expected, metadata FROM questions WHERE id = ?').get(questionId);
+  if (!row) throw new Error('Choose a saved test.');
+  return { row, metadata: JSON.parse(row.metadata || '{}') };
+}
+const saveMetadata = (db, questionId, metadata) =>
+  db.prepare('UPDATE questions SET metadata = ? WHERE id = ?').run(JSON.stringify(metadata), questionId);
+
+// The expected answer of a test, as a change row keeps it. grading, expectedFile and expected let an undo give back an
+// old test (a phrase or a file test) exactly as it was.
+const EXPECTED_FIELDS = ['answer', 'points', 'quote', 'source', 'inContext', 'accepted', 'grading', 'expectedFile'];
+function expectedOf(row, metadata) {
+  return { answer: metadata.answer ?? null, points: metadata.points ?? [], quote: metadata.quote ?? null,
+    source: metadata.source ?? null, inContext: metadata.inContext !== false, accepted: metadata.accepted ?? [],
+    grading: metadata.grading ?? null, expectedFile: metadata.expectedFile ?? null, expected: row.expected };
+}
+function applyExpected(db, questionId, metadata, value, rev) {
+  for (const field of EXPECTED_FIELDS) {
+    if (value[field] == null) delete metadata[field];
+    else metadata[field] = value[field];
+  }
+  if (rev > 1) metadata.expectedRev = rev;
+  else delete metadata.expectedRev;
+  saveMetadata(db, questionId, metadata);
+  db.prepare('UPDATE questions SET expected = ? WHERE id = ?').run(value.expected, questionId);
+}
+const filePath = (value, field) => {
+  const file = input(value, field, 1024);
+  if (/[\\:\p{Cc}]/u.test(file) || file.split('/').some(part => !part || part === '.' || part === '..'))
+    throw new Error('Enter a file path relative to the project root.');
+  return file;
+};
+// A new expected answer is a find reference: a quote, the file that holds it (none for a gap test, where the quote is
+// the owner's words), the answer and its points. mine: true is the same as inContext: false.
+function checkedExpected(reference, before) {
+  if (!reference || typeof reference !== 'object') throw new Error('Enter the expected answer.');
+  const inContext = typeof reference.mine === 'boolean' ? !reference.mine : reference.inContext !== false;
+  const source = reference.source == null || reference.source === '' ? '' : filePath(reference.source, 'the source file');
+  if (inContext && !source) throw new Error('Choose the file that holds the quote.');
+  if (!inContext && source) throw new Error('Leave the file empty when the context does not hold the answer yet.');
+  const accepted = reference.accepted === undefined ? before.accepted
+    : textList(reference.accepted, 'accepted file', 1024, 20).map(file => filePath(file, 'an accepted file'));
+  const quote = input(reference.quote, 'the quote', 2000);
+  return { answer: optional(reference.answer, 'the answer', 4000) || null, points: textList(reference.points, 'point', 500, 8),
+    quote, source: source || null, inContext, accepted: [...new Set(accepted)], grading: 'find', expectedFile: null, expected: quote };
+}
+const sameExpected = (a, b) => JSON.stringify(['expected', ...EXPECTED_FIELDS].map(f => a[f] ?? null))
+  === JSON.stringify(['expected', ...EXPECTED_FIELDS].map(f => b[f] ?? null));
+
+const SET_WAYS = new Set(['by-hand', 'agent-answer', 'ai', 'context-line', 'accept-file']);
+// The one write path of the expected answer. In one transaction: it checks the new values and the number the page showed
+// (rev), writes the change row, then the metadata and the expected column, and the new number. It deletes no result:
+// a result of an older expected answer stays, and resultHistory gives it with current: false.
+// note: the sentence and the recorded call (ai), the version of the result (agent-answer).
+export function setExpected({ dir, questionId, way, rev, reference, note = null }) {
+  if (!SET_WAYS.has(way)) throw new Error('Choose how the expected answer changes.');
+  return store(dir, true, db => {
+    needsTests(db);
+    const { row, metadata } = questionRow(db, questionId);
+    if (metadata.retired) throw new Error('This test was removed. Put it back first.');
+    const now = metadata.expectedRev ?? 1;
+    if (rev !== now) throw new Error('The expected answer changed since the page showed it. Reload the page.');
+    const before = expectedOf(row, metadata);
+    const after = checkedExpected(reference, before);
+    if (sameExpected(before, after)) throw new Error('The expected answer is the same. Change it first.');
+    const top = db.prepare('SELECT MAX(toRev) AS top FROM questionChanges WHERE questionId = ?').get(questionId).top ?? 1;
+    const toRev = Math.max(top, now) + 1, changeId = randomUUID();
+    db.prepare('INSERT INTO questionChanges (id, questionId, at, way, fromRev, toRev, before, after, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(changeId, questionId, new Date().toISOString(), way, now, toRev, JSON.stringify(before), JSON.stringify(after),
+        note == null ? null : JSON.stringify(note));
+    applyExpected(db, questionId, metadata, after, toRev);
+    return { ...state(db), changeId, rev: toRev };
+  });
+}
+
+// Puts the expected answer of before back, with a new change row (way undo). Only the newest change can be undone: the
+// one that made the expected answer of now. The number goes back to fromRev, so the results of that answer count again.
+export function undoExpected({ dir, questionId, changeId }) {
+  return store(dir, true, db => {
+    needsTests(db);
+    const { row, metadata } = questionRow(db, questionId);
+    if (metadata.retired) throw new Error('This test was removed. Put it back first.');
+    const change = db.prepare('SELECT * FROM questionChanges WHERE id = ? AND questionId = ?').get(changeId, questionId);
+    if (!change) throw new Error('Choose a change of this test.');
+    if (change.way === 'undo') throw new Error('An undo cannot be undone. Edit the expected answer again.');
+    const now = metadata.expectedRev ?? 1;
+    if (change.toRev !== now) throw new Error('Only the newest change can be undone.');
+    const before = expectedOf(row, metadata), after = JSON.parse(change.before), id = randomUUID();
+    db.prepare('INSERT INTO questionChanges (id, questionId, at, way, fromRev, toRev, before, after, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, questionId, new Date().toISOString(), 'undo', now, change.fromRev, JSON.stringify(before), JSON.stringify(after),
+        JSON.stringify({ undid: change.id }));
+    applyExpected(db, questionId, metadata, after, change.fromRev);
+    return { ...state(db), changeId: id, rev: change.fromRev };
+  });
+}
+
+// The changes of the expected answer of one test, oldest first. canUndo: the newest change that undoExpected takes.
+export function questionChangesOf({ dir, questionId }) {
+  return store(dir, false, db => {
+    if (!db || db.prepare('PRAGMA user_version').get().user_version < 7) return [];
+    const row = db.prepare('SELECT metadata FROM questions WHERE id = ?').get(questionId);
+    const now = JSON.parse(row?.metadata || '{}').expectedRev ?? 1;
+    return db.prepare('SELECT * FROM questionChanges WHERE questionId = ? ORDER BY rowid').all(questionId).map(change => ({
+      id: change.id, questionId: change.questionId, at: change.at, way: change.way, fromRev: change.fromRev, toRev: change.toRev,
+      before: JSON.parse(change.before), after: JSON.parse(change.after), note: change.note ? JSON.parse(change.note) : null,
+      canUndo: Boolean(row) && change.way !== 'undo' && change.toRev === now
+    }));
+  });
+}
+
+// Every saved result of one test (or of all tests, with no questionId), oldest first, from resultLog. current: graded
+// on the expected answer of now. rev: the number of the expected answer it was graded on, when the history knows it.
+// sameFiles: the files of the version did not change since. A version 6 store gives [].
+export function resultHistory({ dir, questionId = null }) {
+  return store(dir, false, db => {
+    if (!db || db.prepare('PRAGMA user_version').get().user_version < 7) return [];
+    const questions = new Map(db.prepare('SELECT id, question, expected, metadata FROM questions').all()
+      .map(row => [row.id, { row, test: publicQuestion(row) }]));
+    const revs = new Map();
+    const revsOf = id => {
+      if (revs.has(id)) return revs.get(id);
+      const known = new Map(), entry = questions.get(id);
+      if (entry) {
+        const hash = (value, n) => questionRevision({ question: entry.row.question, ...value, expectedRev: n });
+        const changes = db.prepare('SELECT toRev, before, after FROM questionChanges WHERE questionId = ? ORDER BY rowid').all(id);
+        known.set(changes.length ? hash(JSON.parse(changes[0].before), 1) : entry.test.firstRevision, 1);
+        for (const change of changes) if (change.toRev > 1) known.set(hash(JSON.parse(change.after), change.toRev), change.toRev);
+      }
+      revs.set(id, known);
+      return known;
+    };
+    const files = new Map(db.prepare('SELECT id, revision FROM versions').all().map(v => [v.id, v.revision]));
+    const rows = questionId
+      ? db.prepare('SELECT * FROM resultLog WHERE questionId = ? ORDER BY id').all(questionId)
+      : db.prepare('SELECT * FROM resultLog ORDER BY id').all();
+    return rows.map(row => {
+      const { sourceBaseline, originalResult, ...result } = JSON.parse(row.data);
+      const test = questions.get(row.questionId)?.test;
+      const graded = row.questionRevision ?? test?.firstRevision ?? null;
+      return { ...result, logId: row.id, versionId: row.versionId, questionId: row.questionId, questionRevision: row.questionRevision,
+        measuredAt: row.measuredAt, current: Boolean(test) && graded === test.revision, rev: revsOf(row.questionId).get(graded) ?? null,
+        sameFiles: files.get(row.versionId) === result.revision };
+    });
+  });
+}
+
+// Takes a test out of the list and the runs. Its row, its results and its history stay, and its question still
+// blocks a new test with the same question.
+export function retireQuestion({ dir, questionId, why = '' }) {
+  return store(dir, true, db => {
+    const { metadata } = questionRow(db, questionId);
+    if (metadata.retired) throw new Error('This test is already removed.');
+    metadata.retired = { at: new Date().toISOString(), why: optional(why, 'the reason', 500) };
+    saveMetadata(db, questionId, metadata);
+    return state(db);
+  });
+}
+
+export function restoreQuestion({ dir, questionId }) {
+  return store(dir, true, db => {
+    const { metadata } = questionRow(db, questionId);
+    if (!metadata.retired) throw new Error('This test is in the list.');
+    delete metadata.retired;
+    saveMetadata(db, questionId, metadata);
+    return state(db);
+  });
+}
+
+const PICKS = new Set(['owner', 'context', 'both', 'clean', 'other']);
+// The decision of the owner on a test, with the number of the expected answer it was made on.
+export function setDecision({ dir, questionId, pick }) {
+  if (!PICKS.has(pick)) throw new Error('Choose what is true.');
+  return store(dir, true, db => {
+    const { metadata } = questionRow(db, questionId);
+    metadata.decision = { pick, at: new Date().toISOString(), rev: metadata.expectedRev ?? 1 };
+    saveMetadata(db, questionId, metadata);
+    return state(db);
+  });
+}
+
+// ---------- work started from a test (testWork) ----------
+
+const WORK_STATUS = { rewrite: new Set(['ready', 'failed', 'saved', 'discarded']), fix: new Set(['ready', 'empty', 'failed', 'used', 'discarded']) };
+const CLOSED = new Set(['saved', 'used', 'discarded']);
+const workView = row => ({ ...JSON.parse(row.data), id: row.id, questionId: row.questionId, kind: row.kind, at: row.at, status: row.status });
+
+// Saves a rewrite (Rewrite with AI) or a fix (Propose changes) of a test. With an id, it changes the status of that
+// row, and its data when data is given. data is the RewriteWork or FixWork of viewer/src/screen/types.ts with no id,
+// at and status.
+export function saveTestWork({ dir, id = null, questionId, kind, status, data }) {
+  return store(dir, true, db => {
+    needsTests(db);
+    if (id) {
+      const row = db.prepare('SELECT * FROM testWork WHERE id = ?').get(id);
+      if (!row) throw new Error('This work is not saved any more. Reload the page.');
+      if (!WORK_STATUS[row.kind].has(status)) throw new Error('Choose a known status.');
+      db.prepare('UPDATE testWork SET status = ?, data = ? WHERE id = ?').run(status, data === undefined ? row.data : JSON.stringify(data), id);
+      return workView(db.prepare('SELECT * FROM testWork WHERE id = ?').get(id));
+    }
+    questionRow(db, questionId);
+    if (!WORK_STATUS[kind]) throw new Error('Choose a rewrite or a fix.');
+    if (!WORK_STATUS[kind].has(status)) throw new Error('Choose a known status.');
+    if (!data || typeof data !== 'object') throw new Error('Give the data of the work.');
+    const workId = randomUUID();
+    db.prepare('INSERT INTO testWork (id, questionId, kind, at, status, data) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(workId, questionId, kind, new Date().toISOString(), status, JSON.stringify(data));
+    return workView(db.prepare('SELECT * FROM testWork WHERE id = ?').get(workId));
+  });
+}
+
+// The work rows, newest first. open: only the rows not saved, used or discarded.
+export function readTestWork({ dir, id = null, questionId = null, kind = null, open = false }) {
+  return store(dir, false, db => {
+    if (!db || db.prepare('PRAGMA user_version').get().user_version < 7) return [];
+    return db.prepare('SELECT * FROM testWork ORDER BY rowid DESC').all()
+      .filter(row => (!id || row.id === id) && (!questionId || row.questionId === questionId) && (!kind || row.kind === kind)
+        && (!open || !CLOSED.has(row.status)))
+      .map(workView);
+  });
+}
+
+// Marks a rewrite or a fix as discarded. For a fix, its draft version gets discarded: true in its metadata too. The
+// rows stay.
+export function closeTestWork({ dir, id }) {
+  return store(dir, true, db => {
+    needsTests(db);
+    const row = db.prepare('SELECT * FROM testWork WHERE id = ?').get(id);
+    if (!row) throw new Error('This work is not saved any more. Reload the page.');
+    if (CLOSED.has(row.status)) throw new Error('This work is already closed.');
+    db.prepare("UPDATE testWork SET status = 'discarded' WHERE id = ?").run(id);
+    const draftId = row.kind === 'fix' ? JSON.parse(row.data).draftId : null;
+    const draft = draftId && db.prepare('SELECT metadata FROM versions WHERE id = ?').get(draftId);
+    if (draft) db.prepare('UPDATE versions SET metadata = ? WHERE id = ?')
+      .run(JSON.stringify({ ...JSON.parse(draft.metadata || '{}'), discarded: true, discardedAt: new Date().toISOString() }), draftId);
+    return workView(db.prepare('SELECT * FROM testWork WHERE id = ?').get(id));
+  });
+}
+
+// A child version made from whole texts: it starts from the saved files of the parent, and files is [{ path, text }]
+// (text null removes the file). The links are counted again, and it keeps the evidence of the parent. It is saved only
+// in the store: no file of the project changes. metadata: more fields to keep with the version (a draft of a fix).
+export function createChildFromFiles({ dir, root, versionId, revision, name, files, metadata = {} }) {
+  name = input(name, 'a version name', 80);
+  if (!Array.isArray(files) || !files.length) throw new Error('Give at least one changed file.');
+  const changes = files.map(file => {
+    if (!file || (file.text !== null && typeof file.text !== 'string')) throw new Error('Give the text of each file, or null to remove it.');
+    if (typeof file.text === 'string' && file.text.length > 2_000_000) throw new Error('A changed file is too large.');
+    return { path: filePath(file.path, 'a file path'), text: file.text };
+  });
+  if (new Set(changes.map(c => c.path)).size !== changes.length) throw new Error('Give each file once.');
+  return store(dir, true, db => {
+    const snapshot = snapshotFrom(db, versionId);
+    if (snapshot.revision !== revision) throw new Error('The parent version changed. Start again from the version of now.');
+    const basis = evidenceFor(db, { dir, root, versionId }, snapshot);
+    const byPath = new Map(snapshot.files.map(f => [f.path, { ...f }]));
+    let entries = [...snapshot.entries];
+    for (const change of changes) {
+      if (change.text === null) {
+        if (!byPath.delete(change.path)) throw new Error(`${change.path} is not a saved file of this version.`);
+        entries = entries.filter(entry => entry !== change.path);
+      } else byPath.set(change.path, { ...(byPath.get(change.path) ?? { path: change.path }), text: change.text });
+    }
+    if (!byPath.size) throw new Error('A version needs at least one file.');
+    const contents = { files: [...byPath.values()], entries, links: [], ...(snapshot.navigation && { navigation: snapshot.navigation }) };
+    contents.links = evaluateVersion(contents, basis).links;
+    const text = JSON.stringify(contents);
+    const id = insertVersion(db, name, {
+      snapshot: text, revision: digest(text), fileCount: contents.files.length, basis,
+      attachment: ensureReport(db, { dir, root, versionId }, snapshot),
+      metadata: { ...untestedVersionScore(), scoreScope: basis.scope, parentId: versionId, parentRevision: revision, ...metadata }
+    });
+    return { ...state(db), createdVersionId: id };
   });
 }
