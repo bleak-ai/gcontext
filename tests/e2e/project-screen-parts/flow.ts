@@ -171,9 +171,13 @@ export default async function flow(ctx: Ctx): Promise<void> {
     check("The draft is in the project now, and the page offers Use this as the expected answer", B === draft?.id && /Use this as the expected answer/.test(text(p7)), `${B} ${draft?.id}`);
 
     // ---------- use the agent's answer, run again ----------
+    // The body is the one the page sends: agentFlow and referenceBody of test-expected.tsx, on the result in the project.
     const t7 = testOf(s7, gap.question);
+    const expected = await ctx.load("/src/screen/test-expected.tsx");
+    const taken = expected.agentFlow(t7, t7?.results?.[B]);
+    check("The page offers the agent's answer with its file and its marked point", taken?.kind === "propose" && taken.after.source === "docs/run.md" && taken.after.points.length === 1, JSON.stringify(taken).slice(0, 200));
     const set = await post("screen-test-expected-set", { project: key, id, way: "agent-answer", rev: t7?.reference?.rev ?? 1, versionId: B,
-      reference: { answer: rDraft?.answer ?? RIGHT, points: gap.points, quote: RIGHT, source: "docs/run.md", mine: false } });
+      reference: taken?.kind === "propose" ? expected.referenceBody(taken.after) : null });
     const s8 = await screen();
     const t8 = testOf(s8, gap.question);
     const p8 = keep("the page after Use the agent's answer", page(s8, id, B));

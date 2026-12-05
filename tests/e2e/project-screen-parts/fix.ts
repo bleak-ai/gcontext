@@ -138,7 +138,7 @@ export default async function fix(ctx: Ctx): Promise<void> {
 
   // ---------- run the test on the draft ----------
   ctx.fake(FIND, { [QUESTION]: { result: { source: "docs/run.md", quote: SAID }, modelUsage: { "fixture-sonnet": {} }, steps: [{ tool: "Read", path: "docs/run.md" }] } });
-  await post("screen-questions-run", { project, confirmed: true, expect: 0, versionId: work?.draftId, questionId: gapId });
+  await post("screen-questions-run", { project, confirmed: true, expect: 1, versionId: work?.draftId, questionId: gapId }); // the body of RunOne (test-run.tsx)
   const ran = await waitJob();
   const results = store.mapState({ dir: s.dir }).results as any[];
   const onDraft = results.find((r) => r.versionId === work?.draftId && r.questionId === gapId);

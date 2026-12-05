@@ -81,8 +81,9 @@ const filesOf = (data: ScreenData, test: Test) => {
   return source && !files.includes(source) ? [source, ...files] : files;
 };
 
-// The agent's answer as the expected answer: its file and line, and the points that the point check marked.
-function agentFlow(test: Test, result: TestResult | null): Flow | null {
+// The agent's answer as the expected answer: its file and line, and the points that the point check marked. The
+// proof of the flow (tests/e2e/project-screen-parts/flow.ts) saves with this and referenceBody, as the page does.
+export function agentFlow(test: Test, result: TestResult | null): Flow | null {
   if (!result?.citedFile || !result.answer) return null;
   const points = test.reference.points.filter((_, index) => result.points?.[index] === true);
   if (!points.length) return { kind: "none-marked" };
@@ -135,6 +136,12 @@ function useVersionId(): string | null {
   return data.versions.list.filter((version) => !version.draft).sort((a, b) => b.at.localeCompare(a.at))[0]?.id ?? null;
 }
 
+// The reference that screen-test-expected-set gets for a new expected answer.
+export function referenceBody(after: Proposal) {
+  const mine = after.mine || !after.source;
+  return { answer: after.answer.trim(), points: after.points.map((point) => point.trim()).filter(Boolean), quote: after.quote?.trim() || null, source: mine ? null : after.source, mine };
+}
+
 // Save a new expected answer. rev: the number the page showed, so a second change of an old page is refused. The version
 // the page shows goes with it, so the server checks the quote in the same files as the quote check of the page.
 function useSave(test: Test) {
@@ -147,10 +154,8 @@ function useSave(test: Test) {
     setSending(true);
     setError(null);
     try {
-      const mine = after.mine || !after.source;
       await act("screen-test-expected-set", {
-        id: test.id, way, rev: test.reference.rev, ...(versionId ? { versionId } : {}), ...(workId ? { workId } : {}),
-        reference: { answer: after.answer.trim(), points: after.points.map((point) => point.trim()).filter(Boolean), quote: after.quote?.trim() || null, source: mine ? null : after.source, mine },
+        id: test.id, way, rev: test.reference.rev, ...(versionId ? { versionId } : {}), ...(workId ? { workId } : {}), reference: referenceBody(after),
       });
       if (workId) editor?.hide(workId);
       editor?.close();
