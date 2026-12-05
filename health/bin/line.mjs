@@ -90,11 +90,11 @@ async function main() {
   const toFix = summary.fixes ?? 0;
   // A small sample never hides the score: it says how small the sample is.
   const sample = summary.shown === 'score' ? `${count(analysed, 'session')}` : `early, ${count(analysed, 'session')}`;
-  const parts = [score == null ? 'context: no score yet' : `context ${score}`, `${toFix} to fix`, sample];
+  const parts = [score == null ? 'context: no score yet' : `context ${score}`, count(toFix, 'problem'), sample];
 
   // A summary of the project screen counts the same problems as the screen (rules, stale pointers, the report).
   const screenCount = readJson(path.join(dataRoot, key, 'screen-summary.json'), null)?.toFix;
-  if (Number.isFinite(screenCount)) parts[1] = `${screenCount} to fix`;
+  if (Number.isFinite(screenCount)) parts[1] = count(screenCount, 'problem');
   if (plain) { process.stdout.write(parts.join(' · ').slice(0, 50) + '\n'); return; }
 
   const color = { good: '32', mixed: '33', poor: '31' }[summary.label] ?? '0';

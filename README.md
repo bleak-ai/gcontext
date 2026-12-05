@@ -43,7 +43,7 @@ Setup turns on the check after each session, adds the health hint to your status
 Work as usual. Your status line shows the health of the context of the project:
 
 ```text
-context 67 · 5 to fix · early, 4 sessions · view and fix
+context 67 · 5 problems · early, 4 sessions · view and fix
 ```
 
 The score goes from 0 to 100. "early, 4 sessions" means the score comes from few sessions and can still move a lot. Click **view and fix**, or type `/gcontext`, to open the project screen. It shows what your agent has to learn again and again in this project, where the context did not help, and if a fix made it better. Opening it makes no model call. It has seven tabs:

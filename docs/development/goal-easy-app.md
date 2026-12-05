@@ -5,7 +5,7 @@ Make gcontext an easy application: one clear screen per project that shows the h
 - One repo: bleak-ai/gcontext, branch `one-repo`, folder ~/Documents/bleak-dev/gcontext-dashboard. The handbook product is at the root (src/, viewer/). health/ is the old context-health (score, reports, benchmarks, fixes, its own page in health/src/ui/page/). show-context/ shows one session and what it read. agent-trace stays an outside dependency (~/Documents/tools/agent-trace).
 - The viewer runs with vite at 127.0.0.1:4543 (`viewer/`, started from `viewer/` with `../node_modules/.bin/vite --host 127.0.0.1 --port 4543 --strictPort`). Its Dashboard tab today is an iframe of health's own page. The React files viewer/src/dashboard*.tsx are not mounted (dead code).
 - The approved product docs are the source of truth. Read them first: docs/product/editions.md (the two editions and the shared rules) and docs/product/workflow.md (part 1: every command, page, button and option today, marked loop, extra or broken; part 2: the workflow of each edition).
-- Already built: health/bin/line.mjs, the status line hint ("context 67 · 5 to fix · early, 4 sessions · view and fix" with a link). ~/.claude/gcontext-statusline.py calls it.
+- Already built: health/bin/line.mjs, the status line hint ("context 67 · 5 problems · early, 4 sessions · view and fix" with a link). ~/.claude/gcontext-statusline.py calls it.
 - Test project: Faithmap, ~/Documents/projects/faithmap. Its reports are in health/out/faithmap-80e5df/.
 
 ## The application to build
