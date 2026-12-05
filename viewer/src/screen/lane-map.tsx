@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { workspace } from "../workspace.tsx";
 import { useScreen } from "./index.tsx";
-import { Icon, PlusMinus, plural, shortPath } from "./kit.tsx";
+import { Icon, PlusMinus, placeName, plural, shortPath } from "./kit.tsx";
 import type { Change, Intent, MapFile, Problem, ScreenMap } from "./types.ts";
 
 type Lane = "0" | "1" | "2" | "3" | "none";
@@ -66,14 +66,14 @@ export function LaneMapView() {
 
   if (loading) return <p className="ps-view-intro ps-working" role="status">Loading the map of {version?.name ?? "this version"}.</p>;
   const shownMap = map ?? (error ? data.map : null);
-  if (!shownMap || !shownMap.files.length) return <p className="ps-view-intro">No map yet. The map shows after the first check of the handbook.</p>;
+  if (!shownMap || !shownMap.files.length) return <p className="ps-view-intro">No map yet. The map shows after the first check of the {placeName(data)}.</p>;
 
   let note = null;
   if (picked) {
     const homes = homesOf(picked).map((path) => shownMap.files.find((file) => file.path === path) ?? { path, steps: null, tokens: 0 });
     note = <p className="ps-map-note" data-map-note>
       {homes.length ? <>Written in {homes.map((file, index) => <span key={file.path}>{index ? ", and in " : ""}<span className="ps-file">{shortPath(file.path)}</span>, {away(file.steps)}</span>)}.</>
-        : <>Not written in the handbook.</>}
+        : <>Not written in the {placeName(data)}.</>}
       {" "}<a href={href({ open: picked.id, tab: undefined })}>Open this intent</a>
     </p>;
   } else if (marked) {
@@ -84,7 +84,7 @@ export function LaneMapView() {
   }
 
   return <>
-    {!atHandbook && error && <p className="ps-map-note ps-faint">The map of {version?.name ?? "this version"} did not load, so this is the map of the handbook.</p>}
+    {!atHandbook && error && <p className="ps-map-note ps-faint">The map of {version?.name ?? "this version"} did not load, so this is the map of the {placeName(data)}.</p>}
     {intents.length > 0 && <div className="ps-intent-picks" role="group" aria-label="Pick an intent">
       {intents.map((intent) => <button key={intent.id} type="button" className="ps-intent-pick" aria-pressed={picked?.id === intent.id} onClick={() => pick(intent)}>{intent.name}</button>)}
     </div>}

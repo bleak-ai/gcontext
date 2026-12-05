@@ -2,7 +2,7 @@
 // when it was checked, three parts with a bar and one sentence each, how a goal counts, the sessions with a score,
 // and "Check again" with its cost. Another version than the handbook has no score: no session used it.
 import { useScreen } from "./index.tsx";
-import { CardList, CheckAgain as Check, day, fmtTok, hm, plural } from "./kit.tsx";
+import { CardList, CheckAgain as Check, day, fmtTok, hm, placeName, plural } from "./kit.tsx";
 import type { ProblemType, ScorePart } from "./types.ts";
 import "./score.css";
 
@@ -20,7 +20,7 @@ export function ScoreView() {
       <div className="ps-score-big"><span className="ps-score-none">No score yet</span></div>
       <p className="ps-now">No session has used {version?.draft ? "this draft" : "this version"}. The score comes from real sessions, so only the tests can compare it for now.
         {other && otherName && viewed && <> <a href={href({ tab: "versions", sub: "compare", a: other, b: viewed })}>Compare with {otherName}</a></>}</p>
-      {score.value != null && <p className="ps-now">{inHandbook ? `The last score was ${score.value}, on ${inHandbook.name}.` : `The score of the handbook is ${score.value}.`}</p>}
+      {score.value != null && <p className="ps-now">{inHandbook ? `The last score was ${score.value}, on ${inHandbook.name}.` : `The score of the ${placeName(data)} is ${score.value}.`}</p>}
     </div>;
   }
   if (score.value == null) return <div className="ps-score-view" data-score="none">
@@ -40,9 +40,9 @@ export function ScoreView() {
       <span className="ps-now">of 100. Checked{score.checkedAt ? ` ${day(score.checkedAt)} at ${hm(score.checkedAt)}` : ""}, from {score.sessions.length} of the {plural(total, "session")} read.</span>
     </div>
     <CardList className="ps-parts">
-      <Part name="Finds the file" part={found} text={foundText(found)} link={firstOf("hard-to-find")?.id} linkName="Hard to find" />
+      <Part name="Finds the file" part={found} text={foundText(found, placeName(data))} link={firstOf("hard-to-find")?.id} linkName="Hard to find" />
       <Part name="Reads little" part={cheap} text={cheapText(cheap)} />
-      <Part name="Has the answer" part={missing} text={missingText(missing)} link={firstOf("missing")?.id} linkName="Missing" />
+      <Part name="Has the answer" part={missing} text={missingText(missing, placeName(data))} link={firstOf("missing")?.id} linkName="Missing" />
     </CardList>
     <p className="ps-now">A goal is one thing you asked for in a session. Each goal gets the average of its parts, and the score is the average of the {plural(score.goals, "goal")}.
       {average != null && average !== score.value && <> A part counts only in the goals where it applies, so the three parts do not average to {score.value}.</>}</p>
@@ -54,10 +54,10 @@ export function ScoreView() {
   </div>;
 }
 
-function foundText(part: ScorePart): string {
+function foundText(part: ScorePart, word: string): string {
   const { found, counted, searched, noLink } = part.facts;
   const out: string[] = [];
-  if (counted) out.push(`The agent reached ${found ?? 0} of the ${plural(counted, "file")} it needed through the handbook (start files or a link).`);
+  if (counted) out.push(`The agent reached ${found ?? 0} of the ${plural(counted, "file")} it needed through the ${word} (start files or a link).`);
   if (searched) out.push(`It searched for ${searched}${noLink ? `, and ${noLink} had no link` : ""}.`);
   return out.join(" ") || "No goal needed a file yet.";
 }
@@ -66,10 +66,10 @@ function cheapText(part: ScorePart): string {
   if (!readTokens) return "The agent read no file it needed yet.";
   return `It read ${fmtTok(readTokens)} tokens to get the ${fmtTok(neededTokens ?? 0)} it needed. Repeat reads and searches cost the rest.`;
 }
-function missingText(part: ScorePart): string {
+function missingText(part: ScorePart, word: string): string {
   const count = part.facts.count ?? 0;
-  if (!count) return "Each time, the handbook had what the agent needed.";
-  return `${count === 1 ? "One time" : `${count} times`} the handbook did not have what the agent needed, so you explained it.`;
+  if (!count) return `Each time, the ${word} had what the agent needed.`;
+  return `${count === 1 ? "One time" : `${count} times`} the ${word} did not have what the agent needed, so you explained it.`;
 }
 
 function Part({ name, part, text, link, linkName }: { name: string; part: ScorePart; text: string; link?: string; linkName?: string }) {

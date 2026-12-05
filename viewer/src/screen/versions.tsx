@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { workspace } from "../workspace.tsx";
 import { useScreen } from "./index.tsx";
-import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Icon, Panel, PlusMinus, ResultWord, Row, Sub, TextBtn, day, fmtTime, fmtTok, hm, plural, shortPath, useOpenRow } from "./kit.tsx";
+import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Icon, Panel, PlusMinus, ResultWord, Row, Sub, TextBtn, day, fmtTime, fmtTok, hm, placeName, plural, shortPath, useOpenRow } from "./kit.tsx";
 import { CostLine, RunTests, better, betterCost, notRunOn, passLine, resultOn, sumLine, totals } from "./tests.tsx";
 import type { Change, Problem, ScreenData, Suggestion, Test, Version } from "./types.ts";
 import "./tests.css";
@@ -63,7 +63,7 @@ function VersionList() {
   const newestSaved = versions.find((version) => !version.draft);
   const pair = defaultPair(data);
   return <>
-    {changed && <p className="ps-view-intro">The handbook changed since {newestSaved ? newestSaved.name : "the last saved version"}. Those changes are not saved as a version yet.</p>}
+    {changed && <p className="ps-view-intro">The {placeName(data)} changed since {newestSaved ? newestSaved.name : "the last saved version"}. Those changes are not saved as a version yet.</p>}
     <div className="ps-toolbar">
       <Btn href={href({ tab: "versions", sub: "new" })}>Make a new version</Btn>
       {pair && <Btn ghost href={href({ tab: "versions", sub: "compare", a: pair[0], b: pair[1] })}>Compare two versions</Btn>}
@@ -77,7 +77,7 @@ function VersionList() {
         return <Row key={version.id} id={version.id} open={open === version.id} onToggle={() => toggle(version.id)}
           title={version.name}
           meta={<>
-            <span className="ps-ver-meta-line">{when(version.at)}{here ? <> · <span className="ps-in-hb"><Icon name="check" />In the handbook</span></> : version.draft ? " · Draft" : ""}</span>
+            <span className="ps-ver-meta-line">{when(version.at)}{here ? <> · <span className="ps-in-hb"><Icon name="check" />In the {placeName(data)}</span></> : version.draft ? " · Draft" : ""}</span>
             <span className="ps-ver-meta-line">{parent || version.parentId ? <ChangeLine changes={version.changes} /> : "The first saved version"}</span>
           </>}
           side={all ? <span className="ps-ver-side"><span>{passLine(data, version.id)}</span>{t.run === all && sumLine(t) && <span className="ps-faint">{sumLine(t)}</span>}</span> : undefined}>
@@ -134,7 +134,7 @@ function VersionDetail({ version, here, used, onUsed }: { version: Version; here
     </div> : <div className="ps-faint">No tests yet.</div>}
     {(parent || version.parentId) && changes.length > 0 && !covered && <p className="ps-now">No test checks what this version changes. <a href={href({ tab: "tests" })}>Add a test</a></p>}
     {missing > 0 && <RunTests versionId={version.id} primary={!t.run}
-      label={t.run ? `Run the ${plural(missing, "test")} not run yet` : "Test this version"} note="The handbook does not change." />}
+      label={t.run ? `Run the ${plural(missing, "test")} not run yet` : "Test this version"} note={`The ${placeName(data)} does not change.`} />}
     {here || used
       ? <Act>{used && <span className="ps-done ps-inline" role="status">{used}</span>}{cmp && <ActEnd>{cmp}</ActEnd>}</Act>
       : <UseVersion version={version} tested={t.run} onUsed={onUsed} cmp={cmp} />}
@@ -169,8 +169,8 @@ function UseVersion({ version, tested, onUsed, cmp }: { version: Version; tested
       const answer = await act<{ written: string[]; stays: string[]; savedAs: string | null }>("screen-version-use", { versionId: version.id, shown: write.map((change) => change.path) });
       const stays = answer.stays ?? [];
       onUsed((stays.length
-        ? `Written. ${plural(stays.length, "file")} that this version does not have ${stays.length === 1 ? "stays" : "stay"}, so the handbook is not exactly this version.`
-        : "Written. This version is in the handbook now.")
+        ? `Written. ${plural(stays.length, "file")} that this version does not have ${stays.length === 1 ? "stays" : "stay"}, so the ${placeName(data)} is not exactly this version.`
+        : `Written. This version is in the ${placeName(data)} now.`)
         + (answer.savedAs ? " The files from before are saved as a version, so you can go back." : ""));
     } catch (failure) { setError(errorText(failure)); }
     setSending(false);
@@ -181,11 +181,11 @@ function UseVersion({ version, tested, onUsed, cmp }: { version: Version; tested
       ? <><Btn onClick={() => void send()} disabled={sending || running} data={{ "data-use-go": version.id }}>{sending ? "Writing" : `Write ${plural(write.length, "file")}`}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>
       : <Btn ghost onClick={() => setAsking(false)}>Close</Btn>}>
       {write.length ? <p data-use-confirm="">
-        This writes {plural(write.length, "file")} in the handbook (<PlusMinus {...lineSum(write)} />): <FewFiles paths={write.map((change) => change.path)} max={4} />.
+        This writes {plural(write.length, "file")} in the {placeName(data)} (<PlusMinus {...lineSum(write)} />): <FewFiles paths={write.map((change) => change.path)} max={4} />.
         {diff.stays.length > 0 && <> {plural(diff.stays.length, "file")} {diff.stays.length === 1 ? "stays" : "stay"}, because this version does not have {diff.stays.length === 1 ? "it" : "them"}: <FewFiles paths={diff.stays} max={4} />.</>}
         {all > 0 && tested < all && (tested ? " Some tests are not run on it." : " It is not tested yet.")}
-        {back ? ` You can go back to ${back.name} the same way.` : " The files in the handbook now are saved as a version first, so you can go back."}
-      </p> : <p>The files in the handbook are already the same as this version.</p>}
+        {back ? ` You can go back to ${back.name} the same way.` : ` The files in the ${placeName(data)} now are saved as a version first, so you can go back.`}
+      </p> : <p>The files in the {placeName(data)} are already the same as this version.</p>}
       {running && <p className="ps-now">A job runs. Write when it is over.</p>}
       {error && <p className="ps-error" role="alert">{error}</p>}
     </Confirm>;
@@ -193,7 +193,7 @@ function UseVersion({ version, tested, onUsed, cmp }: { version: Version; tested
   return <>
     <div className="ps-act ps-use-row">
       <Btn ghost onClick={() => setAsking(true)} disabled={!diff} data={{ "data-use": version.id }}>Use this version</Btn>
-      <Cost>{diff ? `Writes ${plural(write.length, "file")} in the handbook. No model calls.` : diffError ? "" : "Looking at the files it would write."}</Cost>
+      <Cost>{diff ? `Writes ${plural(write.length, "file")} in the ${placeName(data)}. No model calls.` : diffError ? "" : "Looking at the files it would write."}</Cost>
       {cmp && <ActEnd>{cmp}</ActEnd>}
     </div>
     {diffError && <p className="ps-error" role="alert">The change could not be read: {diffError}</p>}
@@ -287,7 +287,7 @@ function NewVersion() {
   return <>
     <a className="ps-back" href={href({ tab: "versions" })}><Icon name="chev" />Versions</a>
     <Panel title="Make a new version">
-      <p className="ps-now">It starts from {base ? `${base.name}, the version in the handbook` : "the files in the handbook now"}. Pick the fixes to include. Nothing is written in the handbook yet.</p>
+      <p className="ps-now">It starts from {base ? `${base.name}, the version in the ${placeName(data)}` : `the files in the ${placeName(data)} now`}. Pick the fixes to include. Nothing is written in the {placeName(data)} yet.</p>
       {fixes === null ? <p className="ps-now ps-working">Looking for the fixes that are ready.</p>
         : fixes.length ? <div className="ps-pick-list" data-pick-list="">{fixes.map((fix) =>
           <label key={fix.id} className="ps-pick"><input type="checkbox" checked={picks.has(fix.id)} onChange={() => toggle(fix.id)} data-pick={fix.id} />

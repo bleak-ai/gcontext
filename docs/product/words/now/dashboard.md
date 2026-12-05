@@ -82,6 +82,7 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | version | A saved copy of the context files. Its name is its day, "Version of 4 Dec", or the name you gave it. Approved in the prototype on 2026-12-05 |
 | draft | A version made from fixes that is only in the store of versions: the handbook does not change until "Use this version". It has no score yet. Approved in the prototype on 2026-12-05 |
 | In the handbook | The version whose files are in the handbook now, in the version chip: "In the handbook: Version of 4 Dec", or "In the handbook: changed since Version of 4 Dec" when the files differ from every saved version. Approved in the prototype on 2026-12-05 |
+| In the project | The same chip, and every sentence of the project screen that says "the handbook", for a project with no handbook of gcontext: "In the project: Version of 4 Dec", "Where the project did not help the agent." Added on 2026-12-05; Bernat has not picked it yet (other options: "the files", "the context files") |
 
 ## Names that wait for Bernat
 

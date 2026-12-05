@@ -68,6 +68,13 @@ function registrationOf(project, home) {
   return registration?.project === project && registration.phase === 'active' ? registration : null;
 }
 
+// True when the project has a handbook of gcontext: a registration of this exact folder, in any phase. The viewer
+// finds a handbook the same way (viewer/server/health.ts rootOf), so the screen and its texts agree.
+export function hasHandbook(project, home) {
+  const data = process.env.GCONTEXT_DATA_DIR ? path.resolve(process.env.GCONTEXT_DATA_DIR) : path.join(home, '.gcontext');
+  return readJson(path.join(data, '.local', 'projects', createHash('sha256').update(project).digest('hex').slice(0, 24), 'project.json'))?.project === project;
+}
+
 // Only load a companion selected by the user's Claude Code settings. Project files can disable hooks
 // but cannot supply executable code to the dashboard process.
 export function analysisCompanionPath(claudeSettingsHome) {

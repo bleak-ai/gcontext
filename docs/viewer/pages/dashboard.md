@@ -2,6 +2,10 @@
 
 The project screen is the first page of a project (`#/project/<report folder>`, or `#/home/<handbook>/dashboard` for a handbook). It shows what the agent keeps having to learn again in this project, where the handbook did not help, and whether a change made it better. The approved form is the prototype project-screen-v5 ([design/choices/approved/project-screen.md](../design/choices/approved/project-screen.md)). Opening the page makes no model call.
 
+## Handbook or project
+
+A project has a handbook only when gcontext is set up for it (a registration, and its state in `~/.gcontext/<name>/`). With a handbook, every sentence of the screen says "the handbook" for the files that the agent reads. With none, the same sentence says "the project": "In the project: Version of 4 Dec", "Where the project did not help the agent.", "Not written in the project.". One helper gives the word: `placeName` in `viewer/src/screen/kit.tsx`, and `place` in `health/src/screen-data.mjs` for the sentences that the health tool writes (it finds the registration like the viewer does). The examples below use the words with a handbook.
+
 ## The head
 
 Under the top bar of the app, one row: the name of the project at the left, and two chips at the right.

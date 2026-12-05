@@ -42,6 +42,9 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export const day = (iso: string | null | undefined) => { const d = iso ? new Date(iso) : null; return d && !isNaN(+d) ? `${d.getDate()} ${MONTHS[d.getMonth()]}` : ""; };
 export const hm = (iso: string | null | undefined) => { const d = iso ? new Date(iso) : null; return d && !isNaN(+d) ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : ""; };
 export const shortPath = (path: string) => path.split("/").pop() ?? path;
+// The word for the files that the agent reads: "handbook" when the project has a handbook of gcontext, else "project".
+// Every sentence of the screen says "the handbook" or "the project" with it (docs/viewer/pages/dashboard.md).
+export const placeName = (data: Pick<ScreenData, "handbook">) => data.handbook ? "handbook" : "project";
 // The title of a group of intents.
 export const groupTitle = (group: "knowledge" | "know-how", name: string) => group === "knowledge" ? `What ${name} is` : "How to work on it";
 // The cost line of Check again: the session files that the last check did not read. They are read with the model.
@@ -192,7 +195,7 @@ export function CheckAgain({ extra }: { extra?: string }) {
   return <div data-check-again="">
     {job?.state === "running" ? <Working>Checking the new sessions. The page updates by itself.</Working>
       : asking ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-check-go": "" }}>{sending ? "Starting" : "Check now"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-          <p>This reads {what} with the model: the analysis of each session, one call for the intents, and the rule check. The handbook does not change.</p>
+          <p>This reads {what} with the model: the analysis of each session, one call for the intents, and the rule check. The {placeName(data)} does not change.</p>
         </Confirm>
       : <Act>
         <Btn onClick={() => setAsking(true)} disabled={data.job?.state === "running"} data={{ "data-check": "" }}>Check again</Btn>

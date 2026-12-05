@@ -142,18 +142,19 @@ function problemOf(item, intents) {
   };
 }
 
-// An intent that the user had to explain and that has no home is a missing piece of the handbook.
-function missingOf(intent, root) {
+// An intent that the user had to explain and that has no home is a missing piece of the handbook (or of the project).
+// place: 'handbook' when the project has a handbook of gcontext, else 'project': the word of every sentence here.
+function missingOf(intent, root, place) {
   const told = intent.moments.filter(moment => moment.kind === 'explained');
   if (!told.length || intent.homes.length) return null;
   return {
-    id: `intent:${intent.id}`, type: 'missing', title: cut(`"${intent.name}" is not written in the handbook`, 90),
+    id: `intent:${intent.id}`, type: 'missing', title: cut(`"${intent.name}" is not written in the ${place}`, 90),
     what: `You explained it in ${plural(new Set(told.map(moment => moment.sessionId)).size, 'session')}, and no file holds it.`,
     where: 'No file', files: [], rule: null, newestAt: told.map(moment => moment.at).filter(Boolean).sort().at(-1) ?? null,
     evidence: told.map(moment => ({ sessionId: moment.sessionId, startedAt: moment.at, quotes: moment.quote ? [moment.quote] : [] })),
     intents: [intent.id],
-    fix: { how: 'prompt', text: 'Write it in the file of the handbook where an agent looks for it.',
-      prompt: `In ${root}, write down this understanding in the file of the handbook where an agent looks for it: ${intent.name}: ${intent.meaning}` },
+    fix: { how: 'prompt', text: `Write it in the file of the ${place} where an agent looks for it.`,
+      prompt: `In ${root}, write down this understanding in the file of the ${place} where an agent looks for it: ${intent.name}: ${intent.meaning}` },
     fixName: `Write "${cut(intent.name, 40)}"`
   };
 }
@@ -188,9 +189,9 @@ function intentsOf(recurring, map, root) {
 }
 
 // One sentence about the handbook, with the short name of the home, and the home it names.
-function verdictOf(intent, open) {
+function verdictOf(intent, open, place) {
   const homes = intent.homes.filter(home => !home.missing);
-  if (!homes.length) return { text: 'Not written in the handbook.', file: null };
+  if (!homes.length) return { text: `Not written in the ${place}.`, file: null };
   const problem = open.find(item => item.intents.includes(intent.id));
   // The home that the problem names, else the one closest to the start.
   const nearest = homes.slice().sort((a, b) => (a.steps ?? 99) - (b.steps ?? 99))[0];
@@ -248,12 +249,12 @@ function sessionsOf(report, intents) {
 
 // ---------- all ----------
 
-export function newScreen({ root, report, state, failing, shownFailing, rewritten = [], working, watching, measured, checkedAt, tests, versions, unread }) {
+export function newScreen({ root, place = 'handbook', report, state, failing, shownFailing, rewritten = [], working, watching, measured, checkedAt, tests, versions, unread }) {
   const recurring = report?.recurring ?? null;
   const intents = intentsOf(recurring, measured.map?.now ?? null, root);
   const open = shownFailing.map(item => problemOf(item, intents));
   for (const intent of intents) {
-    const missing = missingOf(intent, root);
+    const missing = missingOf(intent, root, place);
     if (missing && !state.dismissed[missing.id]) open.push(missing);
   }
   // A test tests an intent when the person picked it, or when its expected file is the home of one intent only.
@@ -264,7 +265,7 @@ export function newScreen({ root, report, state, failing, shownFailing, rewritte
   for (const intent of intents) {
     intent.problems = open.filter(item => item.intents.includes(intent.id)).map(item => item.id);
     intent.tests = testList.filter(test => test.intentId === intent.id).map(test => test.id);
-    ({ text: intent.verdict, file: intent.verdictFile } = verdictOf(intent, open));
+    ({ text: intent.verdict, file: intent.verdictFile } = verdictOf(intent, open, place));
   }
   for (const item of open) delete item.needed;
   const openIds = new Set(open.map(item => item.id));
@@ -292,7 +293,7 @@ export function newScreen({ root, report, state, failing, shownFailing, rewritte
       fixed, works,
       dismissed: [
         ...failing.filter(item => state.dismissed[item.id]).map(item => dismissedRow({ id: item.id, title: titleOf(item), where: whereOf(item) })),
-        ...intents.map(intent => missingOf(intent, root)).filter(item => item && state.dismissed[item.id]).map(dismissedRow)
+        ...intents.map(intent => missingOf(intent, root, place)).filter(item => item && state.dismissed[item.id]).map(dismissedRow)
       ]
     },
     tests: {

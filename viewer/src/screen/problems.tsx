@@ -1,20 +1,20 @@
 // Problems: where the handbook did not help the agent. The open problems in groups by type (Not followed, Out of date,
-// Contradicts, Missing, Hard to find), each with one line of help. A row opens in place: what happened with its dated
+// Contradicts, Missing, Hard to find), each with one line of help ("{place}" is "handbook" or "project", kit.tsx placeName). A row opens in place: what happened with its dated
 // evidence, where it is, the rule, the intents, and the fix with one button that says what it costs. At the end three
 // folds, closed: Fixed, waiting to see; Works; Dismissed. Problems is the one place that writes a fix.
 import { useEffect, useState, type ReactNode } from "react";
 import { workspace } from "../workspace.tsx";
 import { useScreen } from "./index.tsx";
-import { Act, ActEnd, Btn, CardList, Cost, Detail, Diff, FileLink, Icon, Links, Notice, OpenRow, Row, Sub, TextBtn, UndoBar, WithCode, Working, day, shortPath, useOpenRow, type IconName } from "./kit.tsx";
+import { Act, ActEnd, Btn, CardList, Cost, Detail, Diff, FileLink, Icon, Links, Notice, OpenRow, Row, Sub, TextBtn, UndoBar, WithCode, Working, day, placeName, shortPath, useOpenRow, type IconName } from "./kit.tsx";
 import type { Problem, ProblemType, Settled, Version } from "./types.ts";
 import "./problems.css";
 
 // The types in the order of the prototype. Buried and Said twice are not measured, so they are not here.
 const TYPES: Array<{ type: ProblemType; name: string; help: string; icon: IconName }> = [
   { type: "not-followed", name: "Not followed", help: "The rule was in the agent's context, and the agent broke it.", icon: "ban" },
-  { type: "out-of-date", name: "Out of date", help: "The handbook says something you changed later.", icon: "clock" },
+  { type: "out-of-date", name: "Out of date", help: "The {place} says something you changed later.", icon: "clock" },
   { type: "contradicts", name: "Contradicts", help: "Two places say different things.", icon: "split" },
-  { type: "missing", name: "Missing", help: "The handbook does not have it, so you had to explain it.", icon: "file-plus" },
+  { type: "missing", name: "Missing", help: "The {place} does not have it, so you had to explain it.", icon: "file-plus" },
   { type: "hard-to-find", name: "Hard to find", help: "The file exists, but no link leads to it, or the link does not say what the file holds, so agents searched.", icon: "search" },
 ];
 
@@ -64,7 +64,7 @@ export function ProblemsView() {
       const list = shown.filter((problem) => problem.type === type);
       if (!list.length) return null;
       return <section key={type} data-type={type}>
-        <div className="ps-type-head"><Icon name={icon} /><div><div className="ps-type-name">{name}</div><div className="ps-type-help">{help}</div></div></div>
+        <div className="ps-type-head"><Icon name={icon} /><div><div className="ps-type-name">{name}</div><div className="ps-type-help">{help.replace("{place}", placeName(data))}</div></div></div>
         <CardList>{list.map((problem) => <Row key={problem.id} id={problem.id} open={open === problem.id} onToggle={() => toggle(problem.id)}
           title={problem.title} meta={<><span className="ps-file">{problem.where}</span>{problem.newestAt ? ` · ${day(problem.newestAt)}` : ""}</>}>
           <ProblemDetail problem={problem} onWritten={written} onDismissed={wasDismissed} />
@@ -77,10 +77,10 @@ export function ProblemsView() {
 
 // The green line after a write, or the bar with Undo after a dismiss.
 function NoteBar({ note, onDone }: { note: Note; onDone: () => void }) {
-  const { act, href } = useScreen();
+  const { data, act, href } = useScreen();
   const [error, setError] = useState<string | null>(null);
   if (note.kind === "written") return <Notice>
-    Written to <code>{shortPath(note.file)}</code>. It is in "Fixed, waiting to see" now. The handbook is saved as a new version, so you can go back.
+    Written to <code>{shortPath(note.file)}</code>. It is in "Fixed, waiting to see" now. The {placeName(data)} is saved as a new version, so you can go back.
     {note.versionId && <> <a href={href({ tab: "versions", open: note.versionId })}>See the version</a></>}
   </Notice>;
   const undo = async () => {
@@ -205,7 +205,7 @@ function FixBlock({ problem, onWritten, onDismissed }: { problem: Problem; onWri
   </>;
 
   if (fix.how === "agent") {
-    const target = fix.target ?? fix.files[0] ?? "the handbook";
+    const target = fix.target ?? fix.files[0] ?? `the ${placeName(data)}`;
     const ready = prepared?.ready && (prepared.findings ?? []).includes(fix.reportId) ? prepared.files : null;
     if (preparing) return <Working>An agent writes the fix for {shortPath(target)} in a copy. The page updates by itself.</Working>;
     if (ready && ready.length) return <>

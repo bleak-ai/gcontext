@@ -10,7 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { go as goRoute, redrawRoute, routeHash, type Route, type ScreenPlace, type ScreenTab } from "../common.tsx";
 import { PageError, PageLoading, message as errorText } from "../page-kit.tsx";
 import { workspace } from "../workspace.tsx";
-import { Icon, day, plural, type IconName } from "./kit.tsx";
+import { Icon, day, placeName, plural, type IconName } from "./kit.tsx";
 import { IntentsView } from "./intents.tsx";
 import { ProblemsView } from "./problems.tsx";
 import { TestsView } from "./tests.tsx";
@@ -74,9 +74,9 @@ const VIEW_NAMES: Record<ScreenTab, string> = { problems: "Problems", tests: "Te
 // The line under the title of each tab.
 function lede(tab: ScreenTab | null, data: ScreenData): string | null {
   if (!tab) return data.intents.status === "ok" && data.intents.list.length ? `${plural(data.intents.list.length, "thing")} the agent had to learn again and again.` : null;
-  if (tab === "problems") return "Where the handbook did not help the agent.";
-  if (tab === "tests") return "A fresh agent answers each question from the handbook. We check the file it used and how much it read.";
-  if (tab === "versions") return "Saved copies of the handbook. Try changes in a draft, test it, and compare.";
+  if (tab === "problems") return `Where the ${placeName(data)} did not help the agent.`;
+  if (tab === "tests") return `A fresh agent answers each question from the ${placeName(data)}. We check the file it used and how much it read.`;
+  if (tab === "versions") return `Saved copies of the ${placeName(data)}. Try changes in a draft, test it, and compare.`;
   if (tab === "lanes") return "How many links the agent follows from the start to reach each file. Pick an intent to see where it is written.";
   if (tab === "sessions") {
     const { you, agents } = data.sessions;
@@ -85,7 +85,7 @@ function lede(tab: ScreenTab | null, data: ScreenData): string | null {
     return `${plural(you + agents, "session")} read${at}${agents ? `: ${you} yours, ${agents} started by agents` : ""}.`
       + (waiting ? ` ${plural(waiting, "newer session")} ${waiting === 1 ? "waits" : "wait"}.` : "");
   }
-  return "How well the agent finds what it needs in the handbook.";
+  return `How well the agent finds what it needs in the ${placeName(data)}.`;
 }
 
 // The version whose test results the page shows. The files in the handbook that no version holds have no results, so
@@ -273,17 +273,18 @@ function VersionChip() {
   const select = useRef<HTMLSelectElement>(null);
   const { list, inHandbook, changed } = data.versions;
   const saved = newestFirst(list).filter((version) => !version.draft);
-  // On a phone the start "In the handbook: " is left out: the green icon says it.
+  // On a phone the start "In the handbook: " (or "In the project: ") is left out: the green icon says it.
   const narrow = useNarrow();
-  const here = (text: string) => narrow ? text.charAt(0).toUpperCase() + text.slice(1) : `In the handbook: ${text}`;
+  const inPlace = `In the ${placeName(data)}`;
+  const here = (text: string) => narrow ? text.charAt(0).toUpperCase() + text.slice(1) : `${inPlace}: ${text}`;
   const options: Array<{ value: string; label: string }> = [];
   // The files in the handbook that differ from every saved version are the first choice, with no version id. The
   // Versions tab says since which version.
-  if (changed) options.push({ value: "", label: saved[0] ? here("not saved yet") : "In the handbook" });
+  if (changed) options.push({ value: "", label: saved[0] ? here("not saved yet") : inPlace });
   for (const version of newestFirst(list)) {
     options.push({ value: version.id, label: version.id === inHandbook && !changed ? here(version.name) : version.draft ? `Draft: ${version.name}` : version.name });
   }
-  if (!options.length) options.push({ value: "", label: "In the handbook" });
+  if (!options.length) options.push({ value: "", label: inPlace });
   const value = changed && atHandbook ? "" : viewed ?? "";
   const label = options.find((option) => option.value === value)?.label ?? options[0]!.label;
   // The select is as wide as its text, up to 300 px: the browser gives it the width of its longest option.
@@ -314,7 +315,7 @@ function VersionChip() {
 function ScoreChip() {
   const { data, atHandbook, href } = useScreen();
   const value = atHandbook ? data.score.value : null;
-  return <a className="ps-score-chip" href={href({ tab: "score" })} title="How well the agent finds what it needs in the handbook.">
+  return <a className="ps-score-chip" href={href({ tab: "score" })} title={`How well the agent finds what it needs in the ${placeName(data)}.`}>
     {value == null ? "No score yet" : <>Score <b>{value}</b></>}
   </a>;
 }
