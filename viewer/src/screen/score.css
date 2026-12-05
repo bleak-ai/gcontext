@@ -1,0 +1,5 @@
+/* Score (score.tsx): the space between its sentences, as in the prototype. The rest is screen.css. */
+.ps .ps-score-view > p.ps-now { margin: 12px 0 0; }
+.ps .ps-score-view > .ps-score-big + p.ps-now { margin-top: 8px; }
+.ps .ps-score-view > .ps-act { margin-top: 20px; }
+.ps .ps-score-view .ps-part .ps-now { margin: 6px 0 0; }
