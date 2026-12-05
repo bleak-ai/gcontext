@@ -108,12 +108,10 @@ export type Test = {
   older: Array<TestResult & { versionId: string }>; // results graded on an older expected answer
   rewrite: RewriteWork | null; fix: FixWork | null; // the open rows of testWork
 };
-export type Suggestion = { key: string; question: string; expectedFile: string; intentId: string | null; sessionId: string; intentRef: string; startedAt: string | null; why: string };
 // suggest: Suggest tests. draft: the newest draft of the generator; open: candidates to review; kept: saved as tests;
 // stale: the files changed since the draft.
 export type TestsPart = {
   list: Test[]; problem: string | null;
-  suggestions: Suggestion[];           // the file suggestions of the old panel: they leave in wave 3 (P3 and P5)
   suggest: { ready: boolean; reason: string | null; draft: { batchId: string; at: string; open: number; kept: number; stale: boolean } | null };
 };
 

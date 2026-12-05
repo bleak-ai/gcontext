@@ -8,7 +8,7 @@ import { workspace } from "../workspace.tsx";
 import { useScreen } from "./index.tsx";
 import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Icon, Panel, PlusMinus, ResultWord, Row, Sub, TextBtn, day, fmtTime, fmtTok, hm, placeName, plural, shortPath, useOpenRow } from "./kit.tsx";
 import { CostLine, RunTests, better, betterCost, notRunOn, passLine, resultOn, sumLine, totals } from "./test-run.tsx";
-import type { Change, Problem, ScreenData, Suggestion, Test, Version } from "./types.ts";
+import type { Change, Problem, ScreenData, Test, Version } from "./types.ts";
 import "./tests.css";
 
 const errorText = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
@@ -251,19 +251,12 @@ function NewVersion() {
   const { data, place, href, go, act } = useScreen();
   const fixes = useReadyFixes();
   const [picked, setPicked] = useState<Set<string> | null>(null);
-  const [skip, setSkip] = useState<Set<string>>(new Set());
   const [name, setName] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const picks = picked ?? new Set(fixes?.some((fix) => fix.id === place.fix) ? [place.fix!] : []);
   const chosen = (fixes ?? []).filter((fix) => picks.has(fix.id));
   const base = data.versions.changed ? null : data.versions.list.find((version) => version.id === data.versions.inHandbook);
-  // A fix with no test cannot show a difference: offer the suggestion that expects its file, checked by default.
-  const offers: Suggestion[] = [];
-  for (const fix of chosen) {
-    const offer = data.tests.suggestions.find((item) => item.expectedFile === fix.file && !data.tests.list.some((test: Test) => test.expectedFile === fix.file));
-    if (offer && !offers.includes(offer)) offers.push(offer);
-  }
   const byFile = new Map<string, { add: number; rm: number }>();
   for (const fix of chosen) { const now = byFile.get(fix.file) ?? { add: 0, rm: 0 }; byFile.set(fix.file, { add: now.add + fix.add, rm: now.rm + fix.rm }); }
   const sum = [...byFile.values()];
@@ -274,13 +267,6 @@ function NewVersion() {
     setError(null);
     try {
       const answer = await act<{ versionId: string }>("screen-version-new", { name: shownName.trim() || joinNames(chosen.map((fix) => fix.name)), fixes: chosen.map((fix) => fix.id) });
-      for (const offer of offers.filter((item) => !skip.has(item.key))) {
-        await act("screen-question-add", {
-          question: offer.question, expectedFile: offer.expectedFile,
-          ...(/^[0-9a-f-]{8,64}:[A-Za-z0-9_-]{1,40}$/.test(offer.intentRef) ? { session: offer.intentRef } : {}),
-          ...(offer.intentId && /^r\d{1,6}$/.test(offer.intentId) ? { intent: offer.intentId } : {}),
-        }).catch(() => undefined);
-      }
       go({ tab: "versions", open: answer.versionId });
     } catch (failure) { setError(errorText(failure)); setSaving(false); }
   };
@@ -294,14 +280,6 @@ function NewVersion() {
             <span><span className="ps-pick-name">{fix.name}</span><span className="ps-row-meta"><span className="ps-file">{fix.where}</span><PlusMinus add={fix.add} rm={fix.rm} /></span></span>
           </label>)}</div>
         : <p className="ps-now">No fix is ready. <a href={href({ tab: "problems" })}>See the problems</a></p>}
-      {offers.length > 0 && <>
-        <p className="ps-now ps-offer-head">No test checks {offers.length > 1 ? "these changes" : "this change"} yet. Add {offers.length > 1 ? "them" : "it"} with the version:</p>
-        <div className="ps-pick-list">{offers.map((offer) =>
-          <label key={offer.key} className="ps-pick"><input type="checkbox" checked={!skip.has(offer.key)}
-            onChange={() => setSkip((now) => { const next = new Set(now); if (next.has(offer.key)) next.delete(offer.key); else next.add(offer.key); return next; })} />
-            <span><span className="ps-pick-name">{offer.question}</span><span className="ps-row-meta">expects <span className="ps-file">{shortPath(offer.expectedFile)}</span></span></span>
-          </label>)}</div>
-      </>}
       {fixes !== null && fixes.length > 0 && <>
         <label className="ps-field"><span>Name</span>
           <input type="text" value={shownName} onChange={(event) => setName(event.target.value)} placeholder="Name of the version" autoComplete="off" maxLength={80} />

@@ -136,7 +136,7 @@ type LooseTests = Partial<Omit<TestsPart, "list">> & { list?: Array<Partial<Test
 function testsPart(raw: LooseTests | undefined): TestsPart {
   const list = Array.isArray(raw?.list) ? raw.list : [];
   return {
-    list: list.map((test, index) => normalTest(test, index)), problem: raw?.problem ?? null, suggestions: raw?.suggestions ?? [],
+    list: list.map((test, index) => normalTest(test, index)), problem: raw?.problem ?? null,
     suggest: { ready: false, reason: null, draft: null, ...raw?.suggest },
   };
 }

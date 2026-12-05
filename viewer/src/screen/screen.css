@@ -200,7 +200,6 @@
 .ps .ps-pick input { margin-top: 4px; accent-color: var(--accent); width: 16px; height: 16px; flex: 0 0 auto; }
 .ps .ps-pick-name { display: block; color: var(--fg); }
 .ps .ps-pick .ps-row-meta { display: flex; gap: 10px; }
-.ps .ps-offer-head { margin: 16px 0 0; }
 
 /* compare */
 .ps .ps-cmp-pick { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 16px; color: var(--muted); }
