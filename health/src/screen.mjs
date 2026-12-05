@@ -437,6 +437,27 @@ async function apply({ root, home, outDir, toolRoot, id, files, shown }) {
   return { applied: record };
 }
 
+// Use this version, and watch the fixes it holds as Write the fix does: an open problem whose fix is in the version
+// moves to "Fixed, waiting to see". Why: the written line no longer matches the broken rule, so without a record the
+// problem left every list of the page.
+async function useVersionWithFixes({ root, home, outDir, versionId, shown }) {
+  const screen = await buildScreen({ root, home, outDir });
+  const fixes = versionViews({ dir: outDir, root }).list.find(version => version.id === versionId)?.fixes ?? [];
+  const result = useVersion({ dir: outDir, root, versionId, shown });
+  const state = readState(outDir);
+  const at = new Date().toISOString();
+  for (const fix of fixes) {
+    const item = screen.failing.find(entry => entry.id === fix.id);
+    if (!item || item.kind === 'stale' || state.applied.some(entry => entry.id === fix.id)) continue;
+    const record = { id: fix.id, kind: item.kind, title: item.title, at, versionId };
+    if (item.kind === 'rule') Object.assign(record, { files: [item.fix.file], watch: item.fix.watch, diff: item.fix.diff });
+    else Object.assign(record, { files: item.files ?? [] });
+    state.applied.push(record);
+  }
+  writeState(outDir, state);
+  return result;
+}
+
 // A draft: the files now plus the picked fixes, saved only as a version. Only a fix with a known change can go in:
 // a rule fix that changes its line, or the prepared change of a report problem.
 async function draftVersion({ root, home, outDir, name, ids }) {
@@ -509,7 +530,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
       print(versionMap({ dir: outDir, versionId: values.version }));
     } else if (command === 'version-use') {
       if (!values.version) throw new Error('Give --version.');
-      print(useVersion({ dir: outDir, root, versionId: values.version, shown: values.file ?? [] }));
+      print(await useVersionWithFixes({ root, home, outDir, versionId: values.version, shown: values.file ?? [] }));
     } else if (command === 'dismiss') {
       if (!values.id) throw new Error('Give --id.');
       const state = readState(outDir);
