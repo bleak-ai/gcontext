@@ -26,6 +26,10 @@ Run `gcontext undo` to take back the latest capture. You can also choose Undo in
 
 ## The two tools around the parts
 
-The helper waits for finished sessions and runs captures in the background. The viewer shows the handbook, sessions, changes, and Undo. Open it with `/gcontext` in Claude Code or `$gcontext` in Codex.
+The helper waits for finished sessions and runs captures in the background. The viewer shows the project screen, and the handbook, sessions, changes, and Undo. Open it with `/gcontext` in Claude Code or `$gcontext` in Codex.
+
+## The project screen
+
+After a session ends, a check reads it with a model: what the session needed, and which rules the agent obeyed or broke. The project screen shows the result. It lists the intents of the project (what the agent has to learn again and again), the problems (where your context files did not help, each with a fix), the tests, the saved versions of your context files, a map of the files, the sessions, and the score. Opening it makes no model call.
 
 See [Every day](every-day.md) for the Git workflow.
