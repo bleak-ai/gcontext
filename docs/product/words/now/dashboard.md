@@ -72,6 +72,16 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | Find and change | The way from the first screen of a handbook to the older Handbook page, with the search of a file, the displays, Change, and the fact index |
 | N versions have no score yet | The History says it one time over the list of tested versions. A row with no score has an empty place |
 | All projects, Try again | The two ways out of a page that did not open. Every page of a project has them in the same form |
+| intent | One piece of understanding of the project that comes back in many sessions, and that the agent has to learn again and again: "How a tide table is read". The first view of the project screen lists them in two groups. Approved in the prototype on 2026-12-05 |
+| goal | One thing that the person asked for in one session. It was called "intent" before 2026-12-05. The score is the average of the goals. Approved in the prototype on 2026-12-05 |
+| asked in N sessions | The count beside an intent: the sessions where it came back. Approved in the prototype on 2026-12-05 |
+| N things the agent had to learn again and again | The line under the title of the project screen, with the count of intents. Approved in the prototype on 2026-12-05 |
+| problem | A place where the handbook did not help the agent, with its fix. Five types: Not followed (the rule was in the context, and the agent broke it), Out of date (the handbook says something you changed later), Contradicts (two places say different things), Missing (the handbook does not have it, so you explained it), Hard to find (no link leads to the file, or the link does not say what it holds, so agents searched). Approved in the prototype on 2026-12-05 |
+| Fixed, waiting to see; Works; Dismissed | The three folds at the end of Problems: a written fix that waits for the next session that needs it, the rules that agents obey, and the problems that you dismissed ("Put back" undoes it). Approved in the prototype on 2026-12-05 |
+| test | A question that a fresh agent answers from one version of the handbook, with the file we expect. It was called "test question" and "question". The result is Passed or Missed, with the time, the files it opened, and the tokens it read. Approved in the prototype on 2026-12-05 |
+| version | A saved copy of the context files. Its name is its day, "Version of 4 Dec", or the name you gave it. Approved in the prototype on 2026-12-05 |
+| draft | A version made from fixes that is only in the store of versions: the handbook does not change until "Use this version". It has no score yet. Approved in the prototype on 2026-12-05 |
+| In the handbook | The version whose files are in the handbook now, in the version chip: "In the handbook: Version of 4 Dec", or "In the handbook: changed since Version of 4 Dec" when the files differ from every saved version. Approved in the prototype on 2026-12-05 |
 
 ## Names that wait for Bernat
 
