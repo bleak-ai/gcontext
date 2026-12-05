@@ -337,14 +337,19 @@ function Compare() {
   const ran = (test: Test, id: string) => { const result = resultOn(test, id); return !!result && result.verdict !== "waiting"; };
   const both = tests.filter((test) => ran(test, va.id) && ran(test, vb.id));
   const ta = totals(both, va.id), tb = totals(both, vb.id);
-  const win = ta.found !== tb.found ? (ta.found > tb.found ? -1 : 1) : betterCost(ta, tb);
+  // With as many passes on both sides, the cost decides, as for one test: only over the tests that pass on both, because
+  // a missed answer has no cost to compare. Why: the cost of misses made a version "better" while no row differed.
+  const passedBoth = both.filter((test) => resultOn(test, va.id)?.verdict === "found" && resultOn(test, vb.id)?.verdict === "found");
+  const [ca, cb] = ta.found !== tb.found ? [ta, tb] : [totals(passedBoth, va.id), totals(passedBoth, vb.id)];
+  const win = ta.found !== tb.found ? (ta.found > tb.found ? -1 : 1) : betterCost(ca, cb);
   const winner = win < 0 ? va : win > 0 ? vb : null;
   const [tw, tl] = win < 0 ? [ta, tb] : [tb, ta];
+  const [cw, cl] = win < 0 ? [ca, cb] : [cb, ca];
   const bits: string[] = [];
   if (winner) {
     if (tw.found !== tl.found) bits.push(`${tw.found} of ${both.length} pass instead of ${tl.found}`);
-    if (tw.seconds != null && tl.seconds != null && tw.seconds !== tl.seconds) bits.push(tw.seconds < tl.seconds ? `${fmtTime(tl.seconds - tw.seconds)} faster` : `${fmtTime(tw.seconds - tl.seconds)} slower`);
-    if (tw.tokens != null && tl.tokens != null && tw.tokens !== tl.tokens) bits.push(tw.tokens < tl.tokens ? `${fmtTok(tl.tokens - tw.tokens)} fewer tokens` : `${fmtTok(tw.tokens - tl.tokens)} more tokens`);
+    if (cw.seconds != null && cl.seconds != null && cw.seconds !== cl.seconds) bits.push(cw.seconds < cl.seconds ? `${fmtTime(cl.seconds - cw.seconds)} faster` : `${fmtTime(cw.seconds - cl.seconds)} slower`);
+    if (cw.tokens != null && cl.tokens != null && cw.tokens !== cl.tokens) bits.push(cw.tokens < cl.tokens ? `${fmtTok(cl.tokens - cw.tokens)} fewer tokens` : `${fmtTok(cw.tokens - cl.tokens)} more tokens`);
   }
   const same = va.id === vb.id;
   const verdict = same ? "Pick two different versions."

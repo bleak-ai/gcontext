@@ -29,7 +29,7 @@ On Intents the title is one line about the project, from the step that finds the
 | Sessions | `/sessions` | The sessions by day, yours and the agents', with the same agent instruction folded into one row. A row opens the session page |
 | Score | `/score` | The score, when it was checked, from how many sessions, its three parts, and the sessions with a score |
 
-Compare shows only the tests whose result differs, and the totals always count all tests. One result is better than the other when it passed and the other missed, else when it read 15 percent fewer tokens, else when it took 15 percent and 5 seconds less time.
+Compare shows only the tests whose result differs, and the totals always count all tests. One result is better than the other when it passed and the other missed, else when it read 15 percent fewer tokens, else when it took 15 percent and 5 seconds less time. The verdict over the two versions: more passes wins; with as many passes, the same rule on the sums of the tests that pass on both, because a missed answer has no cost to compare. Why: the cost of missed answers made a version "better" while no row differed.
 
 `?v=<version id>` on any address is the version you look at. The older Context map (`/map`), History (`/history`), and session (`/session/<id>`) pages keep their addresses.
 
