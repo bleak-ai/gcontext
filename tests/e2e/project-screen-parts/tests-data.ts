@@ -130,7 +130,8 @@ export default async function testsData(ctx: Ctx) {
   } finally { delete process.env.CONTEXT_HEALTH_FAKE_JUDGE_STRICT; }
 
   // ---------- remove and put back ----------
-  const removed = await post("screen-test-retire", { project: key, id: tFine?.id, why: "Not a good test." });
+  // The reason starts with "- ", as a list line: the health tool takes it as a value, not as an option.
+  const removed = await post("screen-test-retire", { project: key, id: tFine?.id, why: "- Not a good test." });
   const s5 = (await post("screen", { project: key })).body;
   const back = await post("screen-test-restore", { project: key, id: tFine?.id });
   const s6 = (await post("screen", { project: key })).body;

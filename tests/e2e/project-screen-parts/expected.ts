@@ -55,6 +55,13 @@ export default async function expected(ctx: Ctx) {
     && notThere.status === 200 && notThere.body?.found === false && notThere.body?.line === null && noFile.body?.found === false && !!noFile.body?.reason,
     `line ${words.body?.line} of ${runLine}; ${notThere.body?.found}; ${noFile.body?.reason}`);
 
+  // Free text that starts with "- " (a list line of a file) goes to the health tool as a value, never as an option.
+  const listFile = snapshot.files.find((f) => f.text.split("\n").some((line) => line.startsWith("- ")));
+  const listAt = listFile ? listFile.text.split("\n").findIndex((line) => line.startsWith("- ")) : -1;
+  const listLine = await post("screen-test-quote-check", { project: key, versionId, file: listFile?.path ?? "CLAUDE.md", words: listFile?.text.split("\n")[listAt] ?? "- none" });
+  check("Words that start with \"- \" (a list line) are checked as words, not read as an option",
+    !!listFile && listLine.status === 200 && listLine.body?.found === true && listLine.body?.line === listAt + 1, `${listFile?.path}: ${listLine.status} ${JSON.stringify(listLine.body)}`);
+
   // ---------- by hand ----------
   const set = (way: string, rev: number, reference: object) => post("screen-test-expected-set", { project: key, id, way, rev, reference });
   // The version of the page goes with the save: the server checks the quote in the files of that version. A version that

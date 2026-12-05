@@ -184,7 +184,7 @@ export async function screenVersionUse(body: unknown) {
   const request = HealthRequest.extend({ versionId: VersionId, shown: z.array(z.string().min(1).max(1000)).max(500) }).parse(body);
   const { root, key } = target(request);
   if (jobs.get(key)?.state === "running") throw new Error("A job of this project is running. Use the version when it is over.");
-  return run(["version-use", root, `--version=${request.versionId}`, ...request.shown.flatMap((file) => ["--file", file])]);
+  return run(["version-use", root, `--version=${request.versionId}`, ...request.shown.map((file) => `--file=${file}`)]);
 }
 
 // Add a question: words or a file as the expected answer. A question from a session keeps the session and its goal.
@@ -237,7 +237,7 @@ export function screenDraft(body: unknown) {
 export async function screenApply(body: unknown) {
   const request = ItemRequest.extend({ files: z.array(z.string().max(1000)).max(200).optional(), shown: z.string().max(200000).optional() }).parse(body);
   const { root } = target(request);
-  return run(["apply", root, "--id", request.id, ...(request.files ?? []).flatMap((file) => ["--file", file]), ...(request.shown !== undefined ? [`--shown=${request.shown}`] : [])]);
+  return run(["apply", root, `--id=${request.id}`, ...(request.files ?? []).map((file) => `--file=${file}`), ...(request.shown !== undefined ? [`--shown=${request.shown}`] : [])]);
 }
 
 export async function screenDismiss(body: unknown) {
