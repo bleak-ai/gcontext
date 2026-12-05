@@ -124,7 +124,8 @@ function normalized(raw: Loose): ScreenData {
     intents: raw.intents?.list ? raw.intents : { status: "not-analysed", list: [] },
     problems: { open: [], fixed: [], works: [], dismissed: [], ...(raw.problems && Array.isArray(raw.problems.open) ? raw.problems : {}) },
     tests: testsPart(raw.tests),
-    versions: raw.versions?.list ? raw.versions : { list: [], inHandbook: null, changed: false },
+    // test: null on the versions of an older server.
+    versions: raw.versions?.list ? { ...raw.versions, list: raw.versions.list.map((version) => ({ ...version, test: version.test ?? null })) } : { list: [], inHandbook: null, changed: false },
     map: map ? { files: map.files, entries: map.entries ?? [], links: map.links ?? [] } : null,
     score,
     sessions: raw.sessions && Array.isArray(raw.sessions.list) ? raw.sessions : { list: [], you: 0, agents: 0 },

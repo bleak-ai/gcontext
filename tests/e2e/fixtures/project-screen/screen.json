@@ -168,7 +168,7 @@
         "fixes": [{ "id": "rule:handbook/index.md:12", "name": "Say the worker starts with uv run" }] },
       { "id": "v4", "name": "Fix for test 26", "at": "2026-12-05T13:31:00.000Z", "parentId": "v2", "draft": true,
         "changes": [{ "path": "handbook/index.md", "kind": "edited", "add": 1, "rm": 1 }],
-        "fixes": [{ "id": "test:2cde4b4b-62ee-4859-a417-aa973a98de0d", "name": "Fix for test 26" }] }
+        "fixes": [{ "id": "test:2cde4b4b-62ee-4859-a417-aa973a98de0d", "name": "Fix for test 26" }], "test": "2cde4b4b-62ee-4859-a417-aa973a98de0d" }
     ],
     "inHandbook": "v2",
     "changed": false

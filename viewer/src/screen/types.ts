@@ -121,6 +121,7 @@ export type Version = {
   at: string; parentId: string | null; draft: boolean;
   changes: Change[];                   // against its parent
   fixes: Array<{ id: string; name: string }>;
+  test: string | null;                 // the id of the test when the version is a draft of Propose changes, else null
 };
 
 export type MapFile = { path: string; steps: number | null; tokens: number };
