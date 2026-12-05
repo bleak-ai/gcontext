@@ -221,10 +221,19 @@ function builtCache(): Plugin {
 // names, as Vite does.
 const allowedHosts = () => (process.env.GCONTEXT_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean);
 
+// The prebuilt libraries of each dev server go to viewer/.vite/<port>, in this checkout. The default folder is in
+// node_modules, and a worktree whose node_modules is a link to another checkout shares it with every viewer of that
+// checkout. One server then wrote new chunks under the same ?v= tag, the browser mixed old and new chunks, and the page
+// had two copies of React (Invalid hook call). dedupe keeps one React even if two paths lead to it.
+const portArgument = process.argv.indexOf("--port");
+const cacheDir = fileURLToPath(new URL(`./.vite/${portArgument > 0 ? process.argv[portArgument + 1] : "default"}`, import.meta.url));
+
 // The dev server may serve the files of the whole checkout: the server code imports src/. It listens on 127.0.0.1
 // only. The preview server (gcontext serve) accepts the same host names. The built page is one script of about 580 kB,
 // so the size warning of Vite is off.
 export default defineConfig({
+  cacheDir,
+  resolve: { dedupe: ["react", "react-dom"] },
   plugins: [react(), tailwindcss(), securityHeaders(), builtCache(), folderReader(), ...(process.env.GCONTEXT_SERVE === "1" ? [agentRoutes()] : [viewerRoutes()])],
   server: { fs: { allow: [repoRoot] }, allowedHosts: allowedHosts(), cors: false },
   preview: { allowedHosts: allowedHosts(), cors: false },
