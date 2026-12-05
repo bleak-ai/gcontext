@@ -22,7 +22,7 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 | What | Mark | Now |
 | --- | --- | --- |
 | `npm install -g` of three packages (gcontext, context-health, show-context) | extra | One repo: health/ and show-context/ live in gcontext. Still open: the npm package does not carry them yet, so on this Mac the global commands point to the checkout. |
-| context-health needs Node 24, show-context Node 22, gcontext Node 22 and uv | extra | The README gives one list: Node 24 and uv. |
+| context-health needs Node 24, show-context Node 22, gcontext Node 22 and uv | extra | The README gives one list: Node 22, the version that `gcontext doctor` checks, and uv. |
 | Handbook `gcontext setup` wizard (5 steps, pasted from gcontext.ai/setup) | loop (handbook) | Kept: the handbook edition. |
 | Hooks in `~/.claude/settings.json`, LaunchAgent, `/gcontext`, `/gcontext-show`, Codex skill | loop (handbook) | Kept. `/gcontext` now opens the project screen of any project, with or without a handbook. |
 | Older `gcontext init`, `load --on`, `connect`, the plugin, the seed skill | extra | Hidden: the README names only the two setup sentences. The old pages stay in docs/legacy/. |

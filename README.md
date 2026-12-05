@@ -11,8 +11,8 @@ macOS only for now.
 
 ## Requirements
 
-- macOS, Node 24 or later, and [uv](https://docs.astral.sh/uv/).
-- A signed-in [Claude Code](https://claude.com/claude-code).
+- macOS, Node 22 or later, and [uv](https://docs.astral.sh/uv/).
+- A signed-in [Claude Code](https://claude.com/claude-code). The handbook edition also works with a signed-in [Codex CLI](https://github.com/openai/codex).
 
 ## Set up
 
@@ -46,19 +46,21 @@ Work as usual. Your status line shows the health of the context of the project:
 context 67 · 5 to fix · early, 4 sessions · view and fix
 ```
 
-The score goes from 0 to 100. "early, 4 sessions" means the score comes from few sessions and can still move a lot. Click **view and fix**, or type `/gcontext`, to open the project screen. A short header says the whole state: one sentence on how the context does, the score and its change, the questions found now and before your fixes, the sessions checked and the tokens the checks used, and the one next step. **Check new sessions** reads the sessions that ended since the last check.
+The score goes from 0 to 100. "early, 4 sessions" means the score comes from few sessions and can still move a lot. Click **view and fix**, or type `/gcontext`, to open the project screen. It shows what your agent has to learn again and again in this project, where the context did not help, and if a fix made it better. Opening it makes no model call.
 
-Under it, one section at a time. Each section is a list on the left and the chosen item on the right; the arrow keys move through the list, and the page keeps your place when you open a session and come back.
+The screen has seven tabs:
 
-- **To fix**: each problem, worst first and numbered. The chosen one shows the route an agent takes to its files from the start files (or that no link reaches them), the evidence from your sessions, and a fix. **Apply fix** shows the change, then writes it, and the next problem opens. **Copy prompt for my agent** lets your agent do it instead. **Not a problem** hides it.
-- **Watching**: each fix you applied, with "held in 3 sessions" or "came back in session X", and what it did to the questions.
-- **Working**: rules your agents obey. Keep them as they are.
-- **Questions**: questions an agent must be able to answer from your context files, with a few words or a file as the answer. Your sessions suggest them: each file an agent had to search for. **Delete question** removes one with its results. **Run** answers them with a model on the map from before your fixes and on the current files, so you see "4 of 8 found, against 3 of 8 before your fixes".
-- **Map**: each context file, by how many links an agent follows from the files loaded at the start, with a numbered pin on the files of each problem, and a switch to the map from before your fixes.
+- **Intents**: the things the agent had to learn again and again, each with the number of sessions where it came back.
+- **Problems**: each place where the context did not help, with the evidence and a fix. **Write the fix** writes it, **Ask an agent for a fix** lets an agent write it in a copy of the project and shows you the change first, and **Dismiss** hides it.
+- **Tests**: questions that a fresh agent answers from your context files, with the file we expect.
+- **Versions**: saved copies of your context files. Compare two, or use one again.
+- **Map**: each context file, by how many links the agent follows from the files loaded at the start.
+- **Sessions**: your sessions and the sessions of your agents, by day.
+- **Score**: the score, how many sessions it comes from, and its three parts.
 
 The handbook edition adds the tabs **Handbook** (what your sessions added to it, with undo) and **Rules** to the top bar.
 
-The check after each session makes model calls: it finds what each session needed and which rules the agent obeyed or broke. The project screen shows how many tokens the checks used. You can turn the check off on the project screen.
+Three buttons make model calls, and each one says its cost beside it: **Check again** reads the new sessions, **Ask an agent for a fix** runs one agent, and **Run the tests** makes one call for each test. The check after each session makes model calls too: it finds what each session needed and which rules the agent obeyed or broke.
 
 ## Remove gcontext
 
