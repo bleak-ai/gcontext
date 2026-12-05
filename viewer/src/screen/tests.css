@@ -1,0 +1,15 @@
+/* Tests and Versions of the project screen: the few rules that screen.css does not have. */
+.ps .ps-run-row { margin-top: 4px; }
+.ps .ps-run-row .ps-confirm { margin-top: 16px; }
+.ps .ps-done.ps-inline { margin: 0; }
+.ps .ps-back { display: inline-flex; align-items: center; gap: 6px; margin-top: 30px; color: var(--faint); font-size: 13px; text-decoration: none; }
+.ps .ps-back .ps-icon { width: 13px; height: 13px; transform: rotate(180deg); }
+.ps .ps-back:hover { color: var(--fg); }
+.ps .ps-back + .ps-panel { margin-top: 14px; }
+.ps .ps-cmp-pick label { display: inline-flex; align-items: center; }
+.ps .ps-cmp-head .ps-cmp-cell .ps-faint { font-size: 12.5px; }
+.ps .ps-ver-meta-line { display: block; }
+.ps .ps-detail .ps-confirm code { font-size: 12px; }
+.ps .ps-opened { list-style: decimal; }
+.ps .ps-opened li::marker { color: var(--faint); font-variant-numeric: tabular-nums; }
+.ps .ps-opened li span.ps-file { margin-left: 0; color: var(--muted); }
