@@ -9,11 +9,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { jsonOf } from './intents.mjs';
 import { uniqueName } from './screen-questions.mjs';
-import { correctionSources, GENERATOR_METHOD, sessionSummary } from './ui/map-generator.mjs';
+import { correctionSources, GENERATOR_METHOD, KINDS, sessionSummary } from './ui/map-generator.mjs';
 import { createVersion, generatedBatches, mapWorkingState, restoreQuestion, retireQuestion, saveGeneratedQuestions } from './ui/map-versions.mjs';
 import { readReportSource } from './ui/version-review.mjs';
 
-const KINDS = new Set(['overview', 'system', 'how', 'process', 'why', 'rule', 'state']);
+const TEST_KINDS = new Set(KINDS);
 const text = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
 // ---------- the report key and the state of Suggest tests ----------
@@ -164,7 +164,7 @@ export function testsDraft({ root, outDir }) {
   return {
     batchId: batch.id, at: batch.createdAt ?? null, versionId: batch.versionId, stale: batch.stale,
     candidates: batch.candidates.map((c, i) => ({
-      id: c.id, question: c.question, kind: KINDS.has(c.kind) ? c.kind : null, part: text(c.part), work: text(c.work), workTimes: timesOf(c.work),
+      id: c.id, question: c.question, kind: TEST_KINDS.has(c.kind) ? c.kind : null, part: text(c.part), work: text(c.work), workTimes: timesOf(c.work),
       need: text(c.need), answer: text(c.answer), points: c.points ?? [], quote: text(c.quote), source: text(c.source), otherSources: c.otherSources ?? [],
       inContext: c.inContext !== false, searched: c.searched ?? [], conflict: text(c.conflict), addedBy: c.addedBy ?? 'generator',
       state: c.status, problems: c.check?.problems ?? [],

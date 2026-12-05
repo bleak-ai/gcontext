@@ -10,12 +10,12 @@
 //   --run --version <id> --question-id <id> --yes  paid: runs that one question, also when it has a result (the new result replaces it)
 //   --run ... --points                        also checks the expected points of each find question (1 more call for a cited answer)
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
-import { dataRootOf, projectKey } from './data-folder.mjs';
+import { dataRootOf, projectKey, writeRunFile } from './data-folder.mjs';
 import { runMeta } from '@bernatsampera/agent-trace';
 import { listTraceRuns, prepareRequestPreview, traceRun, traceStore } from './request-inspection.mjs';
 import { previewBenchmarkAnswers, runBenchmark } from './ui/map-benchmark.mjs';
@@ -234,11 +234,6 @@ async function runFind({ snapshot, question, signal, points = false }) {
 }
 
 // The file of a running job, written whole or not at all.
-function writeRunFile(file, info) {
-  const tempFile = file + '.tmp';
-  writeFileSync(tempFile, JSON.stringify(info) + '\n', { mode: 0o600 });
-  renameSync(tempFile, file);
-}
 
 // A separate SQLite lock allows results to be written during a run. The operating system releases it
 // even if the runner is killed. The JSON file is only for progress and for stopping the process group.

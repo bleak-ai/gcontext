@@ -1039,14 +1039,10 @@ export function addQuestions({ dir, root, versionId, revision, questions }) {
   });
 }
 
+// Remove a question of the old versions page (ui/server.mjs): it is retired, as Remove a test in the Tests view, so its
+// results, its history and its work stay, and the number of every test stays. It leaves the list and the counts.
 export function removeQuestion({ dir, questionId }) {
-  return store(dir, true, (db) => {
-    if (!db.prepare('SELECT 1 FROM questions WHERE id = ?').get(questionId))
-      throw new Error('Choose a saved benchmark question.');
-    db.prepare('DELETE FROM results WHERE questionId = ?').run(questionId);
-    db.prepare('DELETE FROM questions WHERE id = ?').run(questionId);
-    return state(db);
-  });
+  return retireQuestion({ dir, questionId });
 }
 
 function evidenceFor(db, { dir, root, versionId }, snapshot, source) {
@@ -1287,9 +1283,6 @@ export function recordResult({ dir, result, revision, questionRevision: testedQu
 
 // ---------- the history, the decisions and the work of a test (version 7) ----------
 
-const needsTests = db => {
-  if (db.prepare('PRAGMA user_version').get().user_version < 7) throw new Error('This map was saved with a different version of Context Health.');
-};
 function questionRow(db, questionId) {
   const row = typeof questionId === 'string' && db.prepare('SELECT id, question, expected, metadata FROM questions WHERE id = ?').get(questionId);
   if (!row) throw new Error('Choose a saved test.');
@@ -1347,7 +1340,6 @@ const SET_WAYS = new Set(['by-hand', 'agent-answer', 'ai', 'context-line', 'acce
 export function setExpected({ dir, questionId, way, rev, reference, note = null }) {
   if (!SET_WAYS.has(way)) throw new Error('Choose how the expected answer changes.');
   return store(dir, true, db => {
-    needsTests(db);
     const { row, metadata } = questionRow(db, questionId);
     if (metadata.retired) throw new Error('This test was removed. Put it back first.');
     const now = metadata.expectedRev ?? 1;
@@ -1369,7 +1361,6 @@ export function setExpected({ dir, questionId, way, rev, reference, note = null 
 // one that made the expected answer of now. The number goes back to fromRev, so the results of that answer count again.
 export function undoExpected({ dir, questionId, changeId }) {
   return store(dir, true, db => {
-    needsTests(db);
     const { row, metadata } = questionRow(db, questionId);
     if (metadata.retired) throw new Error('This test was removed. Put it back first.');
     const change = db.prepare('SELECT * FROM questionChanges WHERE id = ? AND questionId = ?').get(changeId, questionId);
@@ -1481,7 +1472,6 @@ const workView = row => ({ ...JSON.parse(row.data), id: row.id, questionId: row.
 // at and status.
 export function saveTestWork({ dir, id = null, questionId, kind, status, data }) {
   return store(dir, true, db => {
-    needsTests(db);
     if (id) {
       const row = db.prepare('SELECT * FROM testWork WHERE id = ?').get(id);
       if (!row) throw new Error('This work is not saved any more. Reload the page.');
@@ -1515,7 +1505,6 @@ export function readTestWork({ dir, id = null, questionId = null, kind = null, o
 // rows stay.
 export function closeTestWork({ dir, id }) {
   return store(dir, true, db => {
-    needsTests(db);
     const row = db.prepare('SELECT * FROM testWork WHERE id = ?').get(id);
     if (!row) throw new Error('This work is not saved any more. Reload the page.');
     if (CLOSED.has(row.status)) throw new Error('This work is already closed.');

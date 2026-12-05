@@ -131,7 +131,8 @@ export function screenCheck(body: unknown) {
 }
 
 // Run the questions with no result, on the current files and on the map from before the fixes (model calls, Sonnet).
-// --points: each run also checks the expected points of each test (the point check, 1 more call for a cited answer).
+// Each run also checks the expected points of each test (the point check, 1 more call for a cited answer): the health
+// tool sends --points to every bench run, also on the old run by the map.
 // versionId: only on that saved version, the tests with no result there (one call per test).
 // questionId: only that test, also when it has a result there (one call, the new result replaces the old one).
 export function screenQuestionsRun(body: unknown) {
@@ -146,7 +147,7 @@ export function screenQuestionsRun(body: unknown) {
   // The engine checks that the test is still saved, as the expect count protects a run of all the tests.
   const questionId = (body as { questionId?: unknown } | null)?.questionId;
   if (questionId !== undefined && (typeof questionId !== "string" || !VERSION_ID.test(questionId) || byMap)) throw new Error("Choose a saved test.");
-  return jobView(key, startJob(key, root, "questions", ["questions-run", root, "--yes", "--points", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : []), ...(questionId ? [`--question-id=${questionId}`] : []), ...(byMap ? ["--by-map"] : [])], versionId));
+  return jobView(key, startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : []), ...(questionId ? [`--question-id=${questionId}`] : []), ...(byMap ? ["--by-map"] : [])], versionId));
 }
 
 // ---------- versions ----------
@@ -205,11 +206,12 @@ export async function screenQuestionAdd(body: unknown) {
     ...(request.intent ? [`--intent=${request.intent}`] : [])]);
 }
 
-// Delete a question and its results. Not while the questions run: the run would write a result for it.
+// Remove a test: the health tool retires it (its row, its results and its history stay, and test-restore puts it back).
+// Not while the questions run: the run would write a result for it.
 export async function screenQuestionRemove(body: unknown) {
   const request = ItemRequest.parse(body);
   const { root, key } = target(request);
-  if (jobs.get(key)?.kind === "questions" && jobs.get(key)?.state === "running") throw new Error("The questions are running. Delete it when the run is over.");
+  if (jobs.get(key)?.kind === "questions" && jobs.get(key)?.state === "running") throw new Error("The questions are running. Remove it when the run is over.");
   return run(["question-remove", root, `--id=${request.id}`]);
 }
 

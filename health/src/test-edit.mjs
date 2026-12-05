@@ -4,9 +4,10 @@
 // Only test-rewrite calls the model. Every other command is code: it reads and writes the store of the project
 // (ui/map-versions.mjs), and no file of the project changes.
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { writeRunFile } from './data-folder.mjs';
 import { jsonOf } from './intents.mjs';
 import { traceRun } from './request-inspection.mjs';
 import { normalized, requestMapModel } from './ui/map-benchmark.mjs';
@@ -22,7 +23,6 @@ const REWRITE_MODEL = 'sonnet', REWRITE_BUDGET_USD = 1;
 const MAX_STREAM_BYTES = 16 * 1024 * 1024;
 const TIME_LIMIT_MS = 10 * 60 * 1000;
 
-const storeDir = outDir => outDir;
 const testOf = (dir, id) => {
   if (!id) throw new Error('Choose a saved test.');
   const saved = mapState({ dir });
@@ -84,7 +84,7 @@ export async function testQuoteCheck({ outDir, values }) {
   const words = String(values.words ?? '').trim();
   if (!words) throw new Error('Paste the exact words.');
   if (!values.file) throw new Error('Choose a file.');
-  const snapshot = snapshotOf(storeDir(outDir), values.version);
+  const snapshot = snapshotOf(outDir, values.version);
   return { versionId: snapshot.versionId, file: values.file, ...checkInFile(snapshot, values.file, words) };
 }
 
@@ -110,7 +110,7 @@ const newestResult = (saved, id) => saved.results.filter(r => r.questionId === i
 // version (checkVersion). With mine: true the test becomes a gap test: the quote is the owner's words, with no file.
 // way ai: the open rewrite of the test (or --work) is marked as saved, and the change keeps its sentence and its call.
 export async function testExpectedSet({ root, outDir, values }) {
-  const dir = storeDir(outDir);
+  const dir = outDir;
   const { saved, test } = testOf(dir, values.id);
   const reference = referenceOf(values.json);
   const rev = revOf(values.rev);
@@ -144,7 +144,7 @@ export async function testExpectedSet({ root, outDir, values }) {
 
 // test-expected-undo --id --change
 export async function testExpectedUndo({ outDir, values }) {
-  const dir = storeDir(outDir);
+  const dir = outDir;
   const { test } = testOf(dir, values.id);
   if (!values.change) throw new Error('Choose a change of this test.');
   const { changeId, rev } = undoExpected({ dir, questionId: test.id, changeId: values.change });
@@ -156,7 +156,7 @@ export async function testExpectedUndo({ outDir, values }) {
 // with no model call. Each one is saved as a new result with regradedAt, on the new expected answer; the old result stays
 // in the log. A finding whose new grade needs the judge (no file holds the quote any more) is not graded again.
 export async function testAcceptFile({ outDir, values }) {
-  const dir = storeDir(outDir);
+  const dir = outDir;
   const { saved, test } = testOf(dir, values.id);
   const file = String(values.file ?? '').trim().replace(/^\.\//, '');
   if (!file) throw new Error('Choose a file.');
@@ -195,7 +195,7 @@ export async function testAcceptFile({ outDir, values }) {
 
 // test-decide --id --pick
 export async function testDecide({ outDir, values }) {
-  const dir = storeDir(outDir);
+  const dir = outDir;
   const { test } = testOf(dir, values.id);
   const saved = setDecision({ dir, questionId: test.id, pick: values.pick });
   return { id: test.id, decision: saved.questions.find(q => q.id === test.id)?.decision ?? null };
@@ -245,7 +245,7 @@ export function checkProposal(action, snapshot, sentence, test) {
 // test-expected-set --way ai. The run is recorded (operation rewrite), and map-versions/rewrite-run.json holds its id
 // while it runs, so the page can follow it live.
 export async function testRewrite({ root, outDir, values }) {
-  const dir = storeDir(outDir);
+  const dir = outDir;
   const { test } = testOf(dir, values.id);
   const sentence = String(values.sentence ?? '').trim();
   if (!sentence) throw new Error('Write what the expected answer should say.');
@@ -266,9 +266,7 @@ export async function testRewrite({ root, outDir, values }) {
   try {
     work = mkdtempSync(path.join(os.tmpdir(), 'context-health-rewrite-'));
     const cwd = writeSnapshotFolder(snapshot, path.join(work, 'files'));
-    mkdirSync(path.dirname(runFile), { recursive: true });
-    writeFileSync(runFile + '.tmp', JSON.stringify(info) + '\n', { mode: 0o600 });
-    renameSync(runFile + '.tmp', runFile);
+    writeRunFile(runFile, info);
     let trace = null;
     const outcome = await traceRun({ dir, root, operation: 'rewrite', versionId, revision: snapshot.revision, id: info.traceRunId }, async () => {
       try {

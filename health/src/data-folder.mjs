@@ -2,10 +2,18 @@
 // so two projects with the same folder name do not share a report.
 // Before this rule the folder was `<name>`. A folder with the old name is renamed at its next use.
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export const readJson = (file, fallback) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return fallback; } };
+
+// The run file of a job (the pid and the id of its recorded run, for the live link of the page): written whole, only
+// for the owner, through a temporary name.
+export function writeRunFile(file, info) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(`${file}.tmp`, JSON.stringify(info) + '\n', { mode: 0o600 });
+  renameSync(`${file}.tmp`, file);
+}
 
 // out/ in a git checkout of this tool (also as health/ of gcontext), ~/.context-health/ in an npm install. CONTEXT_HEALTH_HOME replaces both.
 export function dataRootOf(toolRoot, home) {

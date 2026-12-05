@@ -9,6 +9,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { resultHistory } from '../src/ui/map-versions.mjs';
 
 const repo = path.resolve(import.meta.dirname, '..');
 
@@ -117,6 +118,8 @@ test('Compare saved maps using the same questions, then revise one version', { t
   const removed = await api('DELETE', endpoint + '/map-questions', { questionId: question.id });
   assert.equal(removed.questions.length, 0);
   assert.equal(removed.results.length, 0, 'removing the shared question clears results for every version');
+  assert.deepEqual(removed.retired.map(q => q.id), [question.id], 'the removed question is retired: its row stays');
+  assert.ok(resultHistory({ dir: path.join(work, 'data', project.key) }).some(row => row.questionId === question.id), 'its results stay in the log');
   assert.equal(removed.versions.length, 2);
 
   const artifacts = path.join(repo, 'out', 'e2e-map-versions');

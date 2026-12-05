@@ -9,7 +9,7 @@ import { normalized, requestMapModel } from './map-benchmark.mjs';
 
 export const GENERATOR_METHOD = 'context-health-map-questions-v2';
 const TIME_LIMIT_MS = 30 * 60 * 1000;
-const KINDS = ['overview', 'system', 'why', 'how', 'process', 'rule', 'state'];
+export const KINDS = ['overview', 'system', 'why', 'how', 'process', 'rule', 'state'];
 const EXPLAINS = new Set(['overview', 'system', 'process', 'how']);
 const PERMISSION = /\b(can i|can we|should i|should we|may i|is it (fine|ok|okay)|is that (fine|ok)|do i need)\b/i;
 

@@ -10,13 +10,14 @@
 // likely cause and the decision are sentences by rule, with no model.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { writeRunFile } from './data-folder.mjs';
 import { hasHandbook } from './gcontext.mjs';
 import { jsonOf } from './intents.mjs';
 import { traceRun } from './request-inspection.mjs';
+import { conflictParts, savedOrder } from './screen-questions.mjs';
 import { lineCounts } from './screen-versions.mjs';
 import { normalized, requestMapModel } from './ui/map-benchmark.mjs';
 import { AGENT_ARGS, resolvedModelOf, runEffort, writeSnapshotFolder } from './ui/map-generator.mjs';
@@ -66,13 +67,7 @@ const at = (file, line) => (line ? `${file}:${line}` : file);
 // ---------- the test, its result and the files ----------
 
 // The number of each saved test: its position among all saved tests, retired ones too, so a number never moves.
-function testNumbers(dir) {
-  const file = path.join(dir, 'map-versions', 'versions.sqlite');
-  if (!existsSync(file)) return new Map();
-  const db = new DatabaseSync(file, { readOnly: true });
-  try { return new Map(db.prepare('SELECT id FROM questions ORDER BY rowid').all().map((row, n) => [row.id, n + 1])); }
-  finally { db.close(); }
-}
+const testNumbers = dir => new Map(savedOrder(dir).map((id, n) => [id, n + 1]));
 
 function checkIds(values, { version = true } = {}) {
   if (!ID.test(values.id ?? '')) throw new Error('Choose a saved test with --id.');
@@ -106,11 +101,8 @@ function linkDistance(snapshot, file) {
 
 // conflict of the generator: "<file>: <exact sentence>", with the line of that sentence in the files of the version.
 function conflictOf(test, texts) {
-  const text = String(test.conflict ?? '').trim();
-  const cut = text.indexOf(': ');
-  if (cut <= 0) return null;
-  const file = text.slice(0, cut).trim(), sentence = text.slice(cut + 2).trim();
-  return { file, sentence, line: lineOf(texts.get(file), sentence) };
+  const parts = conflictParts(String(test.conflict ?? '').trim());
+  return parts && { file: parts.file, sentence: parts.text, line: lineOf(texts.get(parts.file), parts.text) };
 }
 
 // ---------- the brief ----------
@@ -280,12 +272,6 @@ function fixReply(result) {
   let summary = null;
   try { summary = String(jsonOf(result.text)?.summary ?? '').trim() || null; } catch { /* no JSON: the files speak */ }
   return { summary, resolvedModel: resolvedModelOf(result), run: runEffort(result) };
-}
-
-function writeRunFile(file, info) {
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(`${file}.tmp`, JSON.stringify(info) + '\n', { mode: 0o600 });
-  renameSync(`${file}.tmp`, file);
 }
 
 export async function testFix({ root, outDir, home, values, log }) {

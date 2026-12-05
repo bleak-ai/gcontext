@@ -13,6 +13,7 @@ import { addTokens } from './rule-check.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { draftLinks, suggestState } from './test-suggest.mjs';
 import { CHUNK_SIZE, entryExcerpts, excerpt, normalized } from './ui/map-benchmark.mjs';
+import { KINDS } from './ui/map-generator.mjs';
 import { addQuestion, createVersion, generatedBatches, mapWorkingState, projectContents, questionChangesOf, readSnapshot, readTestWork,
   resultHistory, retireQuestion } from './ui/map-versions.mjs';
 
@@ -235,7 +236,7 @@ export const traceOf = row => TRACE_ID.test(row?.trace?.runId ?? '') && TRACE_ID
 
 // ---------- the tests of the Tests view (viewer/src/screen/types.ts, TestsPart) ----------
 
-const TEST_KINDS = new Set(['overview', 'system', 'how', 'process', 'why', 'rule', 'state']);
+const TEST_KINDS = new Set(KINDS);
 const textOf = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
 // The text of a quote as the grade compares it: no marks * _ and backtick, lower case, one space.
 const plainText = value => normalized(String(value ?? '').replace(/[*_`]/g, ''));
@@ -313,7 +314,7 @@ function reasonOf({ status, verdict, test, row, cited, fine, place }) {
 }
 
 // "file: exact sentence" of the generator, cut at the first ": ".
-function conflictParts(value) {
+export function conflictParts(value) {
   const at = typeof value === 'string' ? value.indexOf(': ') : -1;
   return at > 0 ? { file: value.slice(0, at).trim(), text: value.slice(at + 2).trim() } : null;
 }
@@ -335,7 +336,7 @@ function expectedView(value, rev, line = null) {
 }
 
 // The ids of all saved tests, retired ones too, in the order they were saved: the number of a test never moves.
-function savedOrder(outDir) {
+export function savedOrder(outDir) {
   const file = path.join(outDir, 'map-versions', 'versions.sqlite');
   if (!existsSync(file)) return [];
   const db = new DatabaseSync(file, { readOnly: true });
@@ -545,7 +546,7 @@ export async function runQuestions({ root, outDir, toolRoot, applied, expect, lo
   for (const versionId of targets) {
     log(`Running the questions on ${saved.versions.find(v => v.id === versionId)?.name ?? versionId}`);
     const code = await new Promise(resolve => {
-      const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, '--yes'],
+      const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, '--yes', '--points'],
         { stdio: ['ignore', 'ignore', 'inherit'] });
       child.on('exit', resolve);
       child.on('error', () => resolve(1));
