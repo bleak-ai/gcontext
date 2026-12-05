@@ -356,8 +356,8 @@ export function testsOf({ outDir, root, started = new Map(), place = 'handbook' 
     return snapshots.get(id);
   };
   const fileText = (versionId, file) => snapshotOf(versionId)?.files.find(item => item.path === file)?.text ?? null;
-  // The version whose files give the line of a quote: the one of the files now, else the newest.
-  const shownId = working?.versionId ?? [...saved.versions].sort(byTime).at(-1)?.id ?? null;
+  // The version whose files give the line of a quote: the one of the files now, else the newest that is not a draft.
+  const shownId = working?.versionId ?? [...saved.versions].filter(v => !v.draft && v.discarded !== true).sort(byTime).at(-1)?.id ?? null;
   const safe = (read, empty) => { try { return read(); } catch { return empty; } };
   const order = safe(() => savedOrder(outDir), []);
   const history = safe(() => resultHistory({ dir: outDir }), []);

@@ -143,6 +143,7 @@ export default async function expected(ctx: Ctx) {
   ctx.fake(REWRITE, { [QUESTION]: [
     { result: { ...proposal, quote: "Start the pipeline with make go." }, steps: [{ tool: "Read", path: "docs/run.md" }], modelUsage: { "fixture-sonnet": {} } },
     { result: proposal, steps: [{ tool: "Grep", query: "make run" }, { tool: "Read", path: "docs/run.md" }], modelUsage: { "fixture-sonnet": {} } },
+    { result: { ...proposal, quote: "Start the pipeline with make go." }, steps: [{ tool: "Read", path: "docs/run.md" }], modelUsage: { "fixture-sonnet": {} } },
   ] });
   const runFile = join(dir, "map-versions", "rewrite-run.json");
   const failedStart = await post("screen-test-rewrite", { project: key, id, versionId, sentence: "It starts with make run.", confirmed: true });
@@ -172,6 +173,17 @@ export default async function expected(ctx: Ctx) {
   check("The recorded run of Rewrite with AI has its label for the request inspection", run?.label === "Rewrite the expected answer", run?.label);
   check("Nothing changes on the test before Save", testNow()?.expectedRev === revBefore && testNow()?.quote === quoteBefore && testNow()?.answer !== proposal.answer,
     `rev ${testNow()?.expectedRev}, answer ${testNow()?.answer}`);
+
+  // A rewrite that fails while a proposal is ready keeps the ready proposal. Its sentence starts with "- ", as a list line.
+  const listSentence = "- It starts with make run.";
+  const failedAgain = await post("screen-test-rewrite", { project: key, id, versionId, sentence: listSentence, confirmed: true });
+  const failedAgainJob = await ctx.waitJob();
+  const afterFail = store.readTestWork({ dir, questionId: id, kind: "rewrite" }) as Array<any>;
+  check("A rewrite that fails after a ready one keeps the ready proposal, keeps the failed run closed with its reason, and says it failed",
+    failedAgain.status === 200 && failedAgainJob?.state === "failed" && /The new rewrite failed/.test(failedAgainJob?.error ?? "")
+    && afterFail.find((w) => w.id === work?.id)?.status === "ready" && afterFail[0]?.id !== work?.id && afterFail[0]?.status === "discarded"
+    && /not in the file/.test(afterFail[0]?.reason ?? "") && JSON.parse(rewriteCalls().at(-1)?.stdin ?? "{}").sentence === listSentence,
+    `${failedAgainJob?.state} ${failedAgainJob?.error ?? ""}; ${afterFail.map((w) => w.status).join(", ")}`);
 
   const save = await post("screen-test-expected-set", { project: key, id, way: "ai", rev: revBefore ?? 1, versionId, workId: work?.id,
     reference: { answer: proposal.answer, points: proposal.points, quote: proposal.quote, source: proposal.source, mine: false } });

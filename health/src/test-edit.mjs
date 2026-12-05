@@ -34,13 +34,15 @@ const snapshotOf = (dir, versionId) => {
   if (!versionId) throw new Error('Choose a saved version.');
   try { return { ...readSnapshot({ dir, versionId }), versionId }; } catch { throw new Error('Choose a saved version.'); }
 };
+// The newest saved version that is not a draft: a draft (of a fix, or a discarded one) is not the files of the project.
+const newestSaved = versions => versions.filter(v => !v.draft && v.discarded !== true).at(-1) ?? null;
 // The version whose files a new expected answer is checked on: the one the command names, else the saved version that
-// holds the files of now, else the newest saved version.
+// holds the files of now, else the newest saved version that is not a draft.
 function checkVersion(dir, root, versionId) {
   if (versionId) return snapshotOf(dir, versionId);
   let working = null;
   try { working = mapWorkingState({ dir, root }).working?.versionId ?? null; } catch {}
-  const newest = mapState({ dir }).versions.at(-1)?.id ?? null;
+  const newest = newestSaved(mapState({ dir }).versions)?.id ?? null;
   if (!working && !newest) throw new Error('Save a version of the files first.');
   return snapshotOf(dir, working ?? newest);
 }
@@ -125,7 +127,8 @@ export async function testExpectedSet({ root, outDir, values }) {
   }
   let note = null, work = null;
   if (values.way === 'ai') {
-    work = readTestWork({ dir, id: values.work ?? null, questionId: test.id, kind: 'rewrite', open: true })[0] ?? null;
+    // Only a ready proposal can be saved: a failed one has no answer to save.
+    work = readTestWork({ dir, id: values.work ?? null, questionId: test.id, kind: 'rewrite', open: true }).find(row => row.status === 'ready') ?? null;
     if (values.work && !work) throw new Error('This proposal is not open any more. Reload the page.');
     if (work) note = { sentence: work.sentence, trace: work.trace ?? null, workId: work.id };
   } else if (values.way === 'agent-answer') {
@@ -168,7 +171,7 @@ export async function testAcceptFile({ outDir, values }) {
     if (!version || version.revision !== result.revision || snapshots.has(version.id)) continue;
     snapshots.set(version.id, snapshotOf(dir, version.id));
   }
-  const newest = saved.versions.at(-1);
+  const newest = newestSaved(saved.versions);
   if (newest && !snapshots.has(newest.id)) snapshots.set(newest.id, snapshotOf(dir, newest.id));
   if (![...snapshots.values()].some(s => s.files.some(f => f.path === file))) throw new Error('This file is not in a saved version.');
 
@@ -280,10 +283,14 @@ export async function testRewrite({ root, outDir, values }) {
     });
     const data = { versionId, sentence, proposal: outcome.proposal, quoteCheck: outcome.quoteCheck, reason: outcome.reason,
       trace: trace ?? { runId: info.traceRunId, callId: null }, ...(outcome.resolvedModel && { model: outcome.resolvedModel }), ...(outcome.run && { run: outcome.run }) };
-    // An older open proposal of the same test is replaced by this one.
+    // A ready proposal replaces every older open one. A failed run replaces only an older failed one: when a ready
+    // proposal is open, it stays, the failed run is kept closed (discarded, with its reason and its call), and the
+    // command fails with the reason, so the job says it.
     const older = readTestWork({ dir, questionId: test.id, kind: 'rewrite', open: true });
-    const saved = saveTestWork({ dir, questionId: test.id, kind: 'rewrite', status: outcome.reason ? 'failed' : 'ready', data });
-    for (const row of older) saveTestWork({ dir, id: row.id, status: 'discarded' });
+    const kept = outcome.reason ? older.find(row => row.status === 'ready') ?? null : null;
+    const saved = saveTestWork({ dir, questionId: test.id, kind: 'rewrite', status: kept ? 'discarded' : outcome.reason ? 'failed' : 'ready', data });
+    for (const row of older) if (row.id !== kept?.id) saveTestWork({ dir, id: row.id, status: 'discarded' });
+    if (kept) throw new Error(`The new rewrite failed: ${outcome.reason} The proposal of before stays.`);
     return { id: test.id, work: saved };
   } finally {
     try { if (work) rmSync(work, { recursive: true, force: true }); rmSync(runFile, { force: true }); } finally {

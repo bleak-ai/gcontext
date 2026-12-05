@@ -15,7 +15,7 @@ import path from 'node:path';
 import { readJson } from './data-folder.mjs';
 import { mapOf, uniqueName } from './screen-questions.mjs';
 import { writeSnapshotFolder } from './ui/map-generator.mjs';
-import { changedFiles, createEditedVersion, createVersion, mapWorkingState, patchVersionMetadata, projectContents, readSnapshot,
+import { changedFiles, createEditedVersion, createVersion, mapState, mapWorkingState, patchVersionMetadata, projectContents, readSnapshot,
   readTestWork, saveTestWork } from './ui/map-versions.mjs';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -214,6 +214,9 @@ export function versionMap({ dir, versionId }) {
 // does not have stay, and come back in `stays`. shown: the files the page showed in its confirm; any other list is
 // refused. The files now are saved as a version first when they differ from every saved version, so nothing is lost.
 export function useVersion({ dir, root, versionId, shown }) {
+  // A discarded draft left the list: its files are not written.
+  if (mapState({ dir }).versions.find(version => version.id === versionId)?.discarded === true)
+    throw new Error('This draft was discarded. Choose a version of the list.');
   const target = readSnapshot({ dir, versionId });
   const { changes, stays } = versionDiff({ dir, root, a: 'handbook', b: versionId });
   const write = changes.filter(change => change.kind !== 'removed').map(change => change.path).sort();
