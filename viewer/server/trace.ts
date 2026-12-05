@@ -1,5 +1,5 @@
 // The recorded model calls of one project, with the viewer of agent-trace (its handler, its viewer.js, and its page
-// for one run), for the Tests tab of the project screen (src/screen/tests.tsx):
+// for one run), for the Tests tab of the project screen (src/screen/test-run.tsx):
 //   GET /workspace/trace/<project key>/runs, /runs/<id>, /runs/<id>/live, /viewer.js, /view/<id>?call=<call id>
 // The traces are the ones context-health writes in <its data folder>/<project key>/traces (src/request-inspection.mjs).
 // Read only: the store of agent-trace does not create the folder when it reads. No token: like the other workspace

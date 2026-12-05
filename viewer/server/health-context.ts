@@ -248,9 +248,12 @@ function versionsOf(dir: string): HistoryView["versions"] {
     const schema = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
     if (schema < 1) return null;
     const rows = db.prepare(`SELECT id, name, createdAt, fileCount, revision, ${schema >= 2 ? "metadata" : "NULL AS metadata"} FROM versions ORDER BY rowid`).all() as unknown as VersionRow[];
-    const questions = (db.prepare("SELECT count(*) AS n FROM questions").get() as { n: number }).n;
+    // A removed test (metadata.retired, version 7) keeps its rows, but it counts no more, as in the Tests view.
+    const retired = schema >= 2 ? "json_extract(metadata, '$.retired') IS NOT NULL" : "0";
+    const questions = (db.prepare(`SELECT count(*) AS n FROM questions WHERE NOT (${retired})`).get() as { n: number }).n;
     const results = db.prepare(`SELECT versionId, json_extract(data, '$.status') AS status, json_extract(data, '$.lookups') AS lookups,
-      json_extract(data, '$.elapsedMs') AS elapsed, json_extract(data, '$.revision') AS revision FROM results`).all() as unknown as ResultRow[];
+      json_extract(data, '$.elapsedMs') AS elapsed, json_extract(data, '$.revision') AS revision FROM results
+      WHERE questionId NOT IN (SELECT id FROM questions WHERE ${retired})`).all() as unknown as ResultRow[];
     const names = new Map(rows.map((row) => [row.id, row.name] as const));
     const list = rows.map((row): HistoryVersion => {
       let meta: Metadata = {};
