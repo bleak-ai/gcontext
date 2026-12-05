@@ -21,6 +21,8 @@
 //   Quotes           dated lines; a line with a session opens that session at its message.
 //   Links, Sub       the line of small links, and the small head inside an opened row.
 //   ResultWord       Passed or Missed with its icon, or "Not run yet".
+//   StatusWord       the status of a test result with its icon: "Not in the context", "Found in another file", "Found".
+//                    statusLook(result) gives its tone, icon and word, for a part with another shape.
 //   PlusMinus        "+12 -3" in green and red.
 //   WithCode         a sentence with each path in it set in mono.
 // Formats
@@ -30,7 +32,7 @@
 //   CheckAgain       the button that reads the new sessions with the model: it says how many, and asks once first.
 import { useEffect, useState, type ReactNode } from "react";
 import { useScreen } from "./index.tsx";
-import type { Moment, ScreenData } from "./types.ts";
+import type { Moment, ScreenData, TestResult, TestStatus } from "./types.ts";
 
 // ---------- formats ----------
 
@@ -72,6 +74,8 @@ const ICONS = {
   "file-plus": <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 12v6M9 15h6" />,
   layers: <path d="m12 2 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 17l9 5 9-5" />,
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+  copy: <><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
+  file: <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6" />,
 } as const;
 export type IconName = keyof typeof ICONS;
 export const ICON_NAMES = Object.keys(ICONS) as IconName[];
@@ -248,6 +252,28 @@ export const ResultWord = ({ verdict }: { verdict: "found" | "missed" | "waiting
   verdict === "found" ? <span className="ps-result ok"><Icon name="check" />Passed</span>
     : verdict === "missed" ? <span className="ps-result bad"><Icon name="x" />Missed</span>
     : <span className="ps-faint">{verdict === "waiting" ? "Waiting" : "Not run yet"}</span>;
+// The status of a test result on the owner's screen. A result of an older server has no status: its verdict decides.
+export type StatusLook = { tone: "ok" | "bad" | "warn" | "plain" | "none"; icon: IconName | null; word: string };
+const STATUS_LOOK: Record<TestStatus, StatusLook> = {
+  "found": { tone: "ok", icon: "check", word: "Found" },
+  "found-elsewhere": { tone: "plain", icon: "copy", word: "Found in another file" },
+  "found-now": { tone: "ok", icon: "check", word: "Found now" },
+  "missed": { tone: "bad", icon: "x", word: "Missed" },
+  "not-in-context": { tone: "bad", icon: "ban", word: "Not in the context" },
+  "opposite": { tone: "bad", icon: "ban", word: "Says the opposite" },
+  "needs-decision": { tone: "warn", icon: "problems", word: "Not sure" },
+};
+export function statusLook(result: TestResult | null): StatusLook {
+  if (!result) return { tone: "none", icon: null, word: "Not run" };
+  if (result.status) return STATUS_LOOK[result.status];
+  return result.verdict === "found" ? STATUS_LOOK.found : result.verdict === "missed" ? STATUS_LOOK.missed : { tone: "none", icon: null, word: "Waiting" };
+}
+export function StatusWord({ result, className }: { result: TestResult | null; className?: string }) {
+  const look = statusLook(result);
+  return <span className={`ps-status-word ${look.tone}${className ? ` ${className}` : ""}`} data-status={result?.status ?? result?.verdict ?? "none"}>
+    {look.icon && <Icon name={look.icon} />}{look.word}
+  </span>;
+}
 export const PlusMinus = ({ add, rm }: { add: number; rm: number }) =>
   <span className="ps-pm">{add || !rm ? <span className="ps-plus">+{add}</span> : null}{add && rm ? " " : ""}{rm ? <span className="ps-minus">&minus;{rm}</span> : null}</span>;
 
