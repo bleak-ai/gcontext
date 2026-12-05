@@ -10,9 +10,9 @@
 //   CellKey      the small label at the top of a cell ("from your words").
 import { Fragment, useState, type ReactNode } from "react";
 import { testedOf, useScreen } from "./index.tsx";
-import { Btn, Cost, Icon, TextBtn, day, fmtTime, placeName, plural, type IconName } from "./kit.tsx";
+import { Btn, Cost, Icon, StatusWord, TextBtn, day, fmtTime, placeName, plural } from "./kit.tsx";
 import { AgentTrace, RunOne, done, errorText, resultOn } from "./test-run.tsx";
-import { ExpectedColumn } from "./test-expected.tsx";
+import { EditMenu, ExpectedColumn, ExpectedEditProvider, ExpectedEditor, UseAgentAnswer, useExpectedEditor } from "./test-expected.tsx";
 import { ActionCard } from "./test-fix.tsx";
 import type { ScreenData, Test, TestResult, TestStatus, Version } from "./types.ts";
 import "./test-page.css";
@@ -69,22 +69,30 @@ export function TestPage({ id }: { id: string }): ReactNode {
   const raw = resultOn(test, versionId);
   const result = done(raw) ? raw : null;
   const version = versionId ? data.versions.list.find((item) => item.id === versionId) ?? null : null;
-  return <div className="ps-tp" data-test-page={test.id}>
+  return <ExpectedEditProvider key={test.id} test={test} result={result}><div className="ps-tp" data-test-page={test.id}>
     {back}
     <div className="ps-tp-status" data-test-status={result ? statusOf(result) ?? "waiting" : raw ? "waiting" : "none"}>
-      <StatusWord result={raw} /><span className="ps-tp-why">{headReason(test, raw, version)}</span>
+      <StatusWord result={raw} className="ps-status" /><span className="ps-tp-why">{headReason(test, raw, version)}</span>
     </div>
     <h2 className="ps-tp-q">{test.question}</h2>
     {result && <RunLine result={result} version={version} />}
     <HeadActions test={test} result={result} versionId={versionId} onRemoved={(test) => setRemoved({ test, error: null })} />
-    <ReportCard className="ps-tp-main" data={{ "data-test-main": "" }}>
-      <Cells kind="head" left={<>Expected<small>what a good answer says</small></>} right={<>Actual<small>{result ? "what the agent answered" : "no run yet"}</small></>} />
-      <ExpectedColumn test={test} />
-      <MainBands test={test} result={result} version={version} versionId={versionId} />
-    </ReportCard>
+    <MainCard test={test} result={result} version={version} versionId={versionId} />
     {result && <ActionCard test={test} />}
     <History test={test} />
-  </div>;
+  </div></ExpectedEditProvider>;
+}
+
+// The main card: the head row with the Edit menu, the bands of the expected answer (test-expected.tsx), then the bands
+// of the report. While the editor by hand is open, its fields take the place of the Expected cells.
+function MainCard({ test, result, version, versionId }: { test: Test; result: TestResult | null; version: Version | null; versionId: string | null }) {
+  const editing = !!useExpectedEditor()?.editing;
+  return <ReportCard className="ps-tp-main" data={{ "data-test-main": "" }}>
+    <Cells kind="head" left={<>Expected<small>{editing ? "you are editing it" : "what a good answer says"}</small>{!editing && <EditMenu test={test} result={result} />}</>}
+      right={<>Actual<small>{result ? "what the agent answered" : "no run yet"}</small></>} />
+    <ExpectedColumn test={test} />
+    <MainBands test={test} result={result} version={version} versionId={versionId} editing={editing} />
+  </ReportCard>;
 }
 
 // "test 26 of 29 · rule". The number never moves, so "of" is the highest number when tests were removed.
@@ -95,37 +103,9 @@ function idLine(test: Test, data: ScreenData) {
 
 // ---------- the status ----------
 
-type Word = { cls: "ok" | "bad" | "plain" | "none"; icon: IconName | "copy" | null; word: string };
-const WORDS: Record<TestStatus, Word> = {
-  "found": { cls: "ok", icon: "check", word: "Found" },
-  "found-elsewhere": { cls: "plain", icon: "copy", word: "Found in another file" },
-  "found-now": { cls: "ok", icon: "check", word: "Found now" },
-  "missed": { cls: "bad", icon: "x", word: "Missed" },
-  "not-in-context": { cls: "bad", icon: "ban", word: "Not in the context" },
-  "opposite": { cls: "bad", icon: "ban", word: "The opposite" },
-  "needs-decision": { cls: "plain", icon: "clock", word: "Needs your decision" },
-};
-// The status of a result. An old result has only a verdict.
+// The status of a result. An old result has only a verdict. The word and its look are StatusWord of kit.tsx.
 const statusOf = (result: TestResult): TestStatus | null =>
   result.status ?? (result.verdict === "found" ? "found" : result.verdict === "missed" ? "missed" : null);
-const wordOf = (result: TestResult | null): Word => {
-  if (!result) return { cls: "none", icon: null, word: "Not run" };
-  const status = statusOf(result);
-  return status ? WORDS[status] : { cls: "none", icon: "clock", word: "Waiting" };
-};
-// The copy icon of the prototype: the kit has no such icon.
-const CopyIcon = () => <svg className="ps-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>;
-const WordIcon = ({ icon }: { icon: Word["icon"] }) => icon === "copy" ? <CopyIcon /> : icon ? <Icon name={icon} /> : null;
-
-export function StatusWord({ result }: { result: TestResult | null }) {
-  const word = wordOf(result);
-  return <span className={`ps-status ${word.cls}`}><WordIcon icon={word.icon} />{word.word}</span>;
-}
-// The same word with no box, for a row of History.
-function ResultLabel({ result }: { result: TestResult }) {
-  const word = wordOf(result);
-  return <span className={`ps-tp-word ${word.cls}`}><WordIcon icon={word.icon} />{word.word}</span>;
-}
 
 function headReason(test: Test, raw: TestResult | null, version: Version | null): string {
   if (raw && raw.verdict === "waiting") return "The run goes on. The result comes in when it is ready.";
@@ -183,6 +163,7 @@ const REASONS = [["vague", "The question is vague"], ["old", "It is out of date"
 // Why it is not a good test, then Remove the test. The removal has Undo.
 function NotGood({ test, onClose, onRemoved }: { test: Test; onClose: () => void; onRemoved: (test: Test) => void }) {
   const { act } = useScreen();
+  const editor = useExpectedEditor();
   const [reason, setReason] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -203,6 +184,7 @@ function NotGood({ test, onClose, onRemoved }: { test: Test; onClose: () => void
     </div>} />
     <Cells wide left={<>
       <div className="ps-act">
+        {editor && <Btn ghost onClick={() => { editor.start("hand"); onClose(); }} data={{ "data-bad-edit": test.id }}>Edit the expected answer</Btn>}
         <Btn ghost onClick={() => void remove()} disabled={sending} data={{ "data-retire": test.id }}>{sending ? "Removing" : "Remove the test"}</Btn>
         <Cost>It leaves the list and the runs. Its results stay. You can undo it.</Cost>
         <span className="ps-act-end"><TextBtn tight onClick={onClose}>Close</TextBtn></span>
@@ -233,12 +215,12 @@ function Removed({ test, onBack }: { test: Test; onBack: () => void }) {
 // ---------- the main card ----------
 
 // A text with `code` in it, as the expected answers and the answers of the agent have.
-function Md({ text }: { text: string }) {
+export function Md({ text }: { text: string }) {
   return <>{text.split(/`([^`]+)`/).map((part, index) => index % 2 ? <code key={index}>{part}</code> : part)}</>;
 }
 const at = (file: string, line: number | null) => <code>{file}{line ? `:${line}` : ""}</code>;
 
-function MainBands({ test, result, version, versionId }: { test: Test; result: TestResult | null; version: Version | null; versionId: string | null }) {
+function MainBands({ test, result, version, versionId, editing }: { test: Test; result: TestResult | null; version: Version | null; versionId: string | null; editing: boolean }) {
   const { sessionHref } = useScreen();
   const ref = test.reference;
   const cited = result?.citedFile ?? null;
@@ -250,7 +232,7 @@ function MainBands({ test, result, version, versionId }: { test: Test; result: T
   let answerTone: CellTone | undefined;
   let answerNote: [string, BandTone] | null = null;
   if (!result) {
-    const changed = test.changes.length > 0 && test.older.length > 0;
+    const changed = test.changes.length > 0;
     actualAnswer = <div className="ps-tp-notrun">
       <span className="ps-faint">{changed ? "Not run on this expected answer yet." : version ? `Not run yet on ${version.name}.` : "Not run yet."}</span>
       <RunOne test={test} versionId={versionId} saves={versionId === null} />
@@ -293,10 +275,10 @@ function MainBands({ test, result, version, versionId }: { test: Test; result: T
     const same = cited === (ref.source ?? test.expectedFile) || ref.accepted.includes(cited);
     if (status === "found-elsewhere") {
       sourceTone = "other"; sourceNote = ["another file", "warn"];
-      actualSource = <>{where}<p className="ps-tp-quote">{result.fine ? "The expected line links to this file." : "Not the expected file. The same fact, in other words."}</p></>;
+      actualSource = <>{where}<p className="ps-tp-quote">{result.fine ? "The expected line links to this file." : "Not the expected file. The same fact, in other words."}</p><UseAgentAnswer result={result} /></>;
     } else if (status === "found-now") {
       sourceTone = "hit"; sourceNote = ["a file says it now", "ok"];
-      actualSource = <>{where}<p className="ps-tp-quote">The context says it now.</p></>;
+      actualSource = <>{where}<p className="ps-tp-quote">The context says it now.</p><UseAgentAnswer result={result} /></>;
     } else if (status === "opposite") {
       sourceTone = "other"; sourceNote = ["the opposite is written", "warn"];
       actualSource = <span data-opposite="">{where}<p className="ps-tp-quote">It says the opposite.</p></span>;
@@ -326,9 +308,10 @@ function MainBands({ test, result, version, versionId }: { test: Test; result: T
 
   const showAnswer = !!expectedAnswer || !result || !cited || !!result.answer;
   return <>
-    {showAnswer && <><Band label="answer" note={answerNote?.[0]} tone={answerNote?.[1]} data={{ "data-band": "answer" }} />
+    {editing && <ExpectedEditor test={test} actual={{ answer: actualAnswer, answerTone, source: actualSource, sourceTone }} />}
+    {!editing && showAnswer && <><Band label="answer" note={answerNote?.[0]} tone={answerNote?.[1]} data={{ "data-band": "answer" }} />
       <Cells left={expectedAnswer ? <Md text={expectedAnswer} /> : null} right={actualAnswer} tones={[undefined, answerTone]} data={{ "data-row": "answer" }} /></>}
-    {ref.points.length > 0 && <><Band label="points" note={pointsNote?.[0]} tone={pointsNote?.[1]} data={{ "data-band": "points" }} />
+    {!editing && ref.points.length > 0 && <><Band label="points" note={pointsNote?.[0]} tone={pointsNote?.[1]} data={{ "data-band": "points" }} />
       {ref.points.map((point, index) => {
         const mark = marks ? marks[index] ?? null : undefined;
         const right = mark === undefined ? (result ? <span className="ps-faint">not checked</span> : null)
@@ -337,7 +320,7 @@ function MainBands({ test, result, version, versionId }: { test: Test; result: T
           : <span className="ps-faint" data-mark="unknown">not checked</span>;
         return <Cells key={index} kind="point" left={<Md text={point} />} right={right} tones={[undefined, mark === false ? "miss" : undefined]} data={{ "data-row": "point" }} />;
       })}</>}
-    {(expectedSource || actualSource) && <><Band label="source" note={sourceNote?.[0]} tone={sourceNote?.[1]} data={{ "data-band": "source" }} />
+    {!editing && (expectedSource || actualSource) && <><Band label="source" note={sourceNote?.[0]} tone={sourceNote?.[1]} data={{ "data-band": "source" }} />
       <Cells left={expectedSource} right={actualSource} tones={[undefined, sourceTone]} data={{ "data-row": "source" }} /></>}
     {why ? <><Band label="why we ask it" data={{ "data-band": "why" }} />
       <Cells sides={null} left={whyLeft} right={test.need ? <><CellKey>if the agent does not know it</CellKey>{test.need}</> : null} data={{ "data-row": "why" }} /></> : null}
@@ -371,7 +354,7 @@ function History({ test }: { test: Test }) {
     const cost = [result.steps != null ? plural(result.steps, "step") : null, result.tokens != null ? `${tok(result.tokens)} tokens` : null, result.seconds != null ? fmtTime(result.seconds) : null].filter(Boolean).join(" · ");
     entries.push({ at: result.at, key, node: <div className="ps-h-row" data-history-row={versionId} {...(old ? { "data-history-old": "" } : {})}>
       <div className="ps-cell">{version?.name ?? versionId}<small>{sub}</small></div>
-      <div className="ps-cell"><ResultLabel result={result} />{old && <small className="ps-tp-old">against the old expected answer</small>}<small className="ps-only-m">{cost}</small></div>
+      <div className="ps-cell"><StatusWord result={result} className="ps-tp-word" />{old && <small className="ps-tp-old">against the old expected answer</small>}<small className="ps-only-m">{cost}</small></div>
       <div className="ps-cell r">{result.steps ?? ""}</div>
       <div className="ps-cell r">{result.tokens != null ? tok(result.tokens) : ""}</div>
       <div className="ps-cell r">{result.seconds != null ? fmtTime(result.seconds) : ""}</div>

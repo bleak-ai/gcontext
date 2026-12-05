@@ -1,0 +1,52 @@
+/* The look of the editor of the expected answer (test-expected.tsx), scoped to .ps. The prototype tests-v1: the
+   classes head-edit, menu, ed, ed-pt, icon-btn, seg and brief, renamed with a ps-xe- start. */
+
+/* The menu opens over the card: the card lets it show past its edge. */
+.ps .ps-rc:has(.ps-xe-menu) { overflow: visible; }
+.ps .ps-xe-head { position: relative; margin-left: auto; }
+.ps .ps-xe-head-btn { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--fg); font: 500 12.5px var(--sans); cursor: pointer; }
+.ps .ps-xe-head-btn:hover { background: var(--surface-2); }
+.ps .ps-xe-head-btn .ps-icon { width: 12px; height: 12px; transform: rotate(90deg); }
+.ps .ps-xe-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; display: flex; flex-direction: column; min-width: 300px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); box-shadow: 0 14px 34px -10px rgb(0 0 0 / .85); font-weight: 400; }
+.ps .ps-xe-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--fg); font: 14px var(--sans); text-align: left; cursor: pointer; }
+.ps .ps-xe-menu button:hover, .ps .ps-xe-menu button:focus-visible { background: var(--line); }
+.ps .ps-xe-menu span { white-space: nowrap; }
+.ps .ps-xe-menu i { color: var(--muted); font-size: 12.5px; font-style: normal; text-align: right; white-space: nowrap; }
+
+/* the fields */
+.ps .ps-xe-field { display: block; width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--sans); }
+.ps textarea.ps-xe-field { min-height: 58px; resize: vertical; }
+.ps .ps-xe-field:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.ps .ps-xe-file { margin: 10px 0 8px; font: 12.5px/1.5 var(--mono); }
+.ps .ps-xe-words { margin-top: 10px; }
+.ps .ps-xe-label { display: block; }
+.ps .ps-xe-label + .ps-act, .ps .ps-xe-label + .ps-working { margin-top: 10px; }
+.ps .ps-xe-pt { display: flex; align-items: center; gap: 8px; }
+.ps .ps-xe-icon-btn { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 1px solid var(--line-strong); border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.ps .ps-xe-icon-btn:hover { background: var(--surface-2); color: var(--fg); }
+.ps .ps-xe-icon-btn .ps-icon { width: 15px; height: 15px; }
+.ps .ps-xe-seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.ps .ps-xe-seg button { padding: 5px 11px; border: 0; background: none; color: var(--muted); font: 13.5px var(--sans); cursor: pointer; }
+.ps .ps-xe-seg button + button { border-left: 1px solid var(--line-strong); }
+.ps .ps-xe-seg button[aria-checked=true] { background: var(--accent-soft); color: var(--fg); }
+.ps .ps-xe-check { display: block; margin-top: 8px; }
+
+/* before and after */
+.ps .ps-xe-brief { display: block; }
+.ps .ps-xe-pts { margin: 6px 0 0; padding-left: 18px; list-style: disc; color: var(--muted); font-size: 13.5px; }
+.ps .ps-xe-sub { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+.ps .ps-xe-sub code { font-size: 12.5px; }
+.ps .ps-xe-note { display: block; color: var(--muted); font-size: 13.5px; }
+.ps .ps-xe-note + .ps-trace { margin-top: 6px; }
+.ps .ps-xe-cell-act { margin-top: 10px; }
+.ps .ps-cell .ps-act + .ps-error, .ps .ps-cell .ps-xe-label ~ .ps-error, .ps .ps-cell .ps-xe-note + .ps-error { margin-top: 8px; }
+.ps .ps-cell .ps-text-btn[disabled] { opacity: .5; cursor: default; }
+
+@media (max-width: 640px) {
+  .ps .ps-xe-menu { min-width: 0; width: min(300px, calc(100vw - 64px)); }
+  .ps .ps-xe-menu button { flex-direction: column; gap: 2px; }
+  .ps .ps-xe-menu i { text-align: left; white-space: normal; }
+}
+
+/* The status word of kit.tsx in the box of the page head (test-page.css .ps-status): the tone warn. */
+.ps .ps-status.warn { color: var(--warn); background: oklch(0.8 0.13 65 / .10); border-color: oklch(0.8 0.13 65 / .45); }

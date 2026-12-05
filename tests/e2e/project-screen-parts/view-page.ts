@@ -36,7 +36,7 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("Each band of 26 has its two cells", ["answer", "source", "why"].every((name) => full(p26, name)) && row(p26, "point").length === 2 && row(p26, "point").every((part) => cellsOf(part).length === 2), ["answer", "source", "why"].map((name) => `${name}:${row(p26, name).map((part) => JSON.stringify(cellsOf(part))).join("|")}`).join(" "));
   ctx.check("Each band of 6 has its two cells", ["answer", "source", "why"].every((name) => full(p6, name)) && row(p6, "point").length === 4);
   ctx.check("The bands are answer, points, source, why we ask it, in this order", (() => {
-    const order = [...p26.matchAll(/data-band="(\w+)"/g)].map((match) => match[1]).join(",");
+    const order = [...p26.matchAll(/data-band="(\w+)"/g)].map((match) => match[1]).filter((band) => ["answer", "points", "source", "why"].includes(band!)).join(","); // the bands of the Expected column (test-expected.tsx) come first
     return order === "answer,points,source,why";
   })());
 
@@ -77,7 +77,7 @@ export default async function (ctx: Ctx): Promise<void> {
     // Tags go with no space, so a text with `code` in it reads as in the fixture.
     let text = html.replace(/<[^>]+>/g, "").replace(/&quot;/g, "\"").replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
     for (const test of fixture.tests.list) {
-      const parts = [test.question, test.reference.answer, test.reference.quote, test.need, ...test.reference.points, ...Object.values(test.results).map((result: any) => result.answer), ...Object.values(test.results).map((result: any) => result.reason)];
+      const parts = [test.question, test.reference.answer, test.reference.quote, test.need, ...test.reference.points, test.rewrite?.sentence, test.rewrite?.proposal?.answer, test.rewrite?.proposal?.quote, ...(test.rewrite?.proposal?.points ?? []), ...test.changes.flatMap((change: any) => [change.before.answer, change.after.answer]), ...Object.values(test.results).map((result: any) => result.answer), ...Object.values(test.results).map((result: any) => result.reason)];
       for (const part of parts) if (part) text = text.split(String(part).replace(/`/g, "")).join(" ");
     }
     return text.replace(/(?:[\w.-]+\/)+[\w.-]+(?::\d+)?/g, " ");

@@ -15,6 +15,7 @@ import { testedOf, useScreen } from "./index.tsx";
 import { Btn, CardList, Confirm, Cost, Icon, Panel, Row, StatusWord, TextBtn, UndoBar, Working, day, fmtTime, placeName, plural, shortPath, useOpenRow, type IconName } from "./kit.tsx";
 import { AgentTrace, LiveTrace, RunOne, RunTests, done, errorText, notRunOn, resultOn } from "./test-run.tsx";
 import type { Expected, Test, TestKind, TestResult, TestsPart } from "./types.ts";
+import { startEditor } from "./test-expected.tsx";
 import "./tests.css";
 
 // ---------- the words of the list ----------
@@ -254,7 +255,7 @@ function NotGood({ test, onRemove, onClose }: { test: Test; onRemove: (why: stri
       {REASONS.map((text) => <button key={text} type="button" role="radio" className="ps-reason" aria-checked={why === text} onClick={() => setWhy(text)}>{text}</button>)}
     </div>
     <div className="ps-bad-act">
-      <Btn ghost href={href({ tab: "tests", open: test.id, full: true })} data={{ "data-bad-edit": test.id }}>Edit the expected answer</Btn>
+      <Btn ghost href={href({ tab: "tests", open: test.id, full: true })} onClick={() => startEditor(test.id, "hand")} data={{ "data-bad-edit": test.id }}>Edit the expected answer</Btn>
       <Btn ghost disabled={sending} onClick={() => { setSending(true); void onRemove(why ?? "").finally(() => setSending(false)); }} data={{ "data-bad-remove": test.id }}>{sending ? "Removing" : "Remove the test"}</Btn>
       <Cost>No model call. You can undo a removal.</Cost>
       <span className="ps-act-end"><TextBtn tight onClick={onClose}>Close</TextBtn></span>
