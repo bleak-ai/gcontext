@@ -1548,7 +1548,7 @@ try {
     } finally { await vite.close(); }
     const form = plainOf(out.form!);
     // Start a handbook asks only the name.
-    ensure(form === "Start a handbook Create" && out.form!.includes('aria-label="Name"') && !out.form!.includes("data-card="), `Start a handbook: ${form.slice(0, 400)}`);
+    ensure(form === "Start a handbook Create Makes an empty handbook on this server. No model call. Then you connect your first agent." && out.form!.includes('aria-label="Name"') && !out.form!.includes("data-card="), `Start a handbook: ${form.slice(0, 400)}`);
     const rules = plainOf(out.rules!).replace(/ ([.,])/g, "$1");
     ensure(rules.includes("These are the starting rules. Change them, then connect an agent. Go to Agents") && /href="#agents"/.test(out.rules!)
       && rules.includes("empty-one. Purpose: a later session finds how tiny-greeter greets.") && !rules.includes("keep line"), `the Rules page of a new handbook: ${rules.slice(0, 400)}`);

@@ -265,6 +265,7 @@ export function StartHandbookPage({ created }: { created: (reply: CreateReply) =
       <input value={name} onChange={(event) => setName(event.target.value)} placeholder="myproject" aria-label="Name" spellCheck={false} />
       <button type="submit" className="conn-create" disabled={busy || !name.trim()}>Create</button>
     </form>
+    <p className="conn-new-note" data-new-note="">Makes an empty handbook on this server. No model call. Then you connect your first agent.</p>
     {error && <div role="alert" className="inspect-error-block"><p>{error}</p></div>}
   </main>;
 }

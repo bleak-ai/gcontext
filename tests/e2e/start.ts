@@ -343,7 +343,7 @@ try {
     ensure((box.match(/<li class="done"/g) ?? []).length === 2 && (box.match(/<li class="wait"/g) ?? []).length === 3 && (box.match(/<svg/g) ?? []).length === 2, `the check rows: ${box}`);
     ensure(out.openMid === true && out.openDone === false && out.openNone === false, `startOpen: ${JSON.stringify(out)}`);
     ensure(/<h1>Start a handbook<\/h1>/.test(startPage) && (startPage.match(/<input/g) ?? []).length === 1 && /<button type="submit" class="conn-create" disabled="">Create<\/button>/.test(startPage)
-      && !startPage.includes("<select") && !startPage.includes("conn-card"), `Start a handbook: ${startPage}`);
+      && !startPage.includes("<select") && !startPage.includes("conn-card") && startPage.includes(">Makes an empty handbook on this server. No model call. Then you connect your first agent.</p>"), `Start a handbook: ${startPage}`);
     const built = readdirSync(join(repo, "viewer/dist/assets")).filter(file => file.endsWith(".js")).map(file => read(join(repo, "viewer/dist/assets", file))).join("\n");
     ensure(built.includes("+ Start a handbook") && !built.includes("+ New handbook") && !built.includes("Which agents will connect?"), "the built page still has New handbook");
     note(`The box: ${plain(box)}. Start a handbook: ${plain(startPage)}. The built page offers + Start a handbook, no + New handbook.`);
