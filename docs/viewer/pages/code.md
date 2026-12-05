@@ -6,7 +6,7 @@
 | The pieces that the pages of a project share (buttons, lists, the panel, the error, the copy line, numbers and dates) | `viewer/src/page-kit.tsx`, the `page-*` rules of `viewer/src/inspection.css` ([design/code.md](../design/code.md)) | `e2e:dashboard`, `e2e:context-pages`, `e2e:session-page` |
 | Dashboard launch and project scores | `viewer/src/app.tsx`, `viewer/server/route.ts`, `src/local/health-tool.ts`, `viewer/src/project-health.tsx` | `e2e:dashboard` |
 | The project screen: the head, the six cards, Intents, Problems, Tests, Versions, Map, Sessions, Score | `viewer/src/screen/*` (the shell and `useScreen` in `index.tsx`, the shared parts in `kit.tsx`, one file per tab, the look in `screen.css`), mounted by `viewer/src/project-screen.tsx`; the data of `viewer/server/screen.ts` and `health/src/screen*.mjs` | `e2e:project-screen`, and the fixture `tests/e2e/fixtures/project-screen/screen.json` |
-| The list of projects | `viewer/src/simple.tsx` (`ProjectsScreen`), `viewer/src/simple.css` | `e2e:dashboard` |
+| The list of projects, with the handbooks that no project names | `viewer/src/simple.tsx` (`ProjectsScreen`, `listRows`), `viewer/src/simple.css`, the look of `viewer/src/screen/screen.css` | `e2e:shell-pages` |
 | Context map, History | `viewer/src/context-pages.tsx`, `viewer/server/health-context.ts` | `e2e:context-pages` |
 | Session | `viewer/src/session-page.tsx`, `viewer/server/session-data.ts` | `e2e:session-page` |
 | Session and review page, keys, panes | `viewer/src/session-inspection.tsx`, `handbook-review.tsx`, `capture-page.tsx` (its `ProposalDecision`) | `tests/e2e/viewer-inspection.ts` |
@@ -18,6 +18,6 @@
 | Agents, Start a handbook, Start box | `viewer/src/connection-page.tsx`, `agent-card.tsx`, `client-steps.tsx`, `client-actions.tsx` | `e2e:connection`, `e2e:start` |
 | Actions and jobs of the server | `viewer/server/route.ts`, `actions.ts` | `e2e:gate` |
 
-Some files draw old screens that the app does not open now: the older project screen `simple-items.tsx`, `simple-questions.tsx`, `simple-map.tsx`, `simple-types.ts`, the list screens of `app.tsx`, `records.tsx`, `rules-tab.tsx`, `texts-page.tsx`, `guided-queue.tsx`, and the Why column of `review-loop.tsx` (`WhyColumn`). A change there does not show. The address keys keep old names: the Agents page is `mode=connection`.
+Some files draw old screens that the app does not open now: the older project screen `simple-items.tsx`, `simple-questions.tsx`, `simple-map.tsx`, `simple-types.ts`, `RecordsSection` of `records.tsx`, `rules-tab.tsx`, `texts-page.tsx`, `guided-queue.tsx`, and the Why column of `review-loop.tsx` (`WhyColumn`). A change there does not show. The address keys keep old names: the Agents page is `mode=connection`.
 
 `node --import tsx tests/e2e/viewer-look.ts` starts the viewer on sample data in a temporary folder, with the stub runner. It is for a person to look, not a proof. Which proof goes with which change is in [development/checks/](../../development/checks/index.md).

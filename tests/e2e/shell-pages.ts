@@ -48,7 +48,9 @@ try {
   const plainBar = renderToStaticMarkup(h(home.HomeTop, { name: "tides", traces: "/d", running: false }));
   check("Every bar of a project with a handbook has Projects before the name, as a link to the list of projects", /<span class="home-where"><a class="home-crumb" href="#\/instances" data-projects="">Projects<\/a><span class="home-slash" aria-hidden="true">\/<\/span><a class="home-name" href="#\/project\/tides-abc123" title="local-tides-0123456789ab" data-project-name="">tides<\/a><\/span>/.test(bar) && plainBar.includes('data-projects="">Projects<'));
   const tabsOf = (markup: string) => [...markup.matchAll(/<a href="[^"]*"(?: aria-current="page")? data-(\w+)-link=""/g)].map((found) => found[1]).join(",");
-  check("Projects is not one of the tabs: the tabs stay Dashboard, Context map, History, Handbook, Review, Rules, Agents", tabsOf(bar) === "dashboard,map,history,handbook,review,rules,agents", tabsOf(bar));
+  check("Projects is not one of the tabs: the tabs stay Project, Handbook, Rules, Review, Agents", tabsOf(bar) === "dashboard,handbook,rules,review,agents", tabsOf(bar));
+  const calm = renderToStaticMarkup(h(home.HomeTop, { name: "tides", traces: "/d", running: false, todo: 0 }));
+  check("With nothing to review the bar keeps Review and Agents in their place, with no count", tabsOf(calm) === "handbook,rules,review,agents" && calm.includes('data-review-link="">Review</a>') && calm.includes('href="#/instance?instance=%2Fd&amp;mode=connection"') && !calm.includes("data-todo-count"), tabsOf(calm));
   const loading = renderToStaticMarkup(h(screen.ProjectScreen, { project: "tides-abc123", route: parseRoute("#/project/tides-abc123") }));
   check("While a project loads, and on a project that did not open, the bar has Projects too, and no name", loading.includes("data-top-loading") && loading.includes('data-projects="">Projects<') && !loading.includes("home-name"));
   const id = "98000001-0000-0000-0000-000000000000";
@@ -56,11 +58,31 @@ try {
   const map = "#/project/tides-abc123/map?session=" + id + "&files=1&version=v1&file=docs%2Fstart.md";
   check("The focused transcript and saved map routes reopen from the gcontext address", [hash, map].every((link) => routeHash(parseRoute(link)) === link));
   check("The older registered dashboard address remains a valid bookmark", routeHash(parseRoute("#/home/local-tides/dashboard")) === "#/home/local-tides/dashboard");
-  const projectSource = read("viewer/src/project-screen.tsx");
-  check("The bar of a project with no handbook has Projects before its name, and the fade of its tabs", /<span className="home-where"><ProjectsLink \/><a className="home-name"/.test(projectSource) && /data-more-right=\{edges\.right/.test(projectSource));
+  const projectSource = read("viewer/src/project-screen.tsx"), barSource = read("viewer/src/home.tsx");
+  check("The bar of a project with no handbook is the same bar: Projects before its name, and the fade of its tabs", /<HomeTop /.test(projectSource) && /<span className="home-where"><ProjectsLink \/><a className="home-name"/.test(barSource) && /data-more-right=\{edges\.right/.test(barSource));
   const css = read("viewer/src/inspection.css");
   check("On a phone the tabs fade at each side that has more tabs, from the first view on: the page marks the sides, so no browser needs a scroll timeline", /\.home-top nav\[data-more-right\] \{ --fade-right: \d+px; \}/.test(css) && /\.home-top nav\[data-more-left\] \{ --fade-left: \d+px; \}/.test(css) && !/animation-timeline/.test(css) && /export function useTabEdges/.test(read("viewer/src/home.tsx")) && /data-more-right=\{edges\.right/.test(read("viewer/src/home.tsx")));
   check("At 400 wide the name of the project can shorten, and Projects keeps its place", /\.home-where \{ flex: 0 1 auto; padding-left: 12px; \}/.test(css) && /\.home-crumb \{ flex: none;/.test(css));
+
+  // ---------- the list of projects, and a page of a project that did not open ----------
+  const simple = await vite.ssrLoadModule("/src/simple.tsx");
+  const catalog = (instances: object[]) => ({ adapters: [], provider: "", home: "/h", dashboard: true, instances });
+  const project = { key: "tides-abc123", name: "tides", path: "~/code/tides", handbook: "local-tides-0123456789ab", score: 68, label: "mixed", toFix: 7, sample: "", at: null };
+  const handbook = (name: string, todo: number) => ({ name, traces: `/d/${name}`, handbook: `/h/code/${name}/handbook`, inputs: [], local: true, todo });
+  const listed = renderToStaticMarkup(h(simple.ProjectsScreen, { initial: { projects: [project, { ...project, key: "calm-abc123", name: "calm", handbook: null, toFix: 0, score: 90 }], catalog: catalog([handbook("local-tides-0123456789ab", 0), handbook("local-fresh-0123456789ab", 2)]) } }));
+  check("The list of projects has the look of the project screen: the title, the lede, and one card list", /<main class="ps s-list"><h1 class="ps-title">Your projects<\/h1><p class="ps-lede">/.test(listed) && (listed.match(/class="ps-card-list s-rows"/g) ?? []).length === 1);
+  check("A project row says its score and its problems, or No problem", (listed.match(/data-project-row="/g) ?? []).length === 2 && listed.includes("Score <b>68</b>") && listed.includes(">7 problems<") && listed.includes(">No problem<") && !/to fix|Mixed/.test(listed));
+  check("A handbook that no project row names has its own row: its folder name, No score yet, the sessions to review, and it opens the first screen of the handbook", (listed.match(/data-handbook-row="/g) ?? []).length === 1 && /data-handbook-row="local-fresh-0123456789ab"><span class="s-row-name"><span class="ps-row-title">fresh<\/span><small>~\/code\/local-fresh-0123456789ab\/handbook<\/small>/.test(listed) && listed.includes(">No score yet<") && listed.includes(">2 sessions to review<")
+    && JSON.stringify(simple.listRows([], [handbook("local-fresh-0123456789ab", 0)])[0].open) === '{"screen":"home","name":"local-fresh-0123456789ab"}');
+  const none = renderToStaticMarkup(h(simple.ProjectsScreen, { initial: { projects: [], catalog: catalog([]) } }));
+  check("An empty list gives the real setup sentence with Copy for your agent", none.includes("No project yet. To add one, give this sentence to your agent in the folder of the project.") && none.includes(`<code>${kit.agentLine("setup")}</code>`) && none.includes(">Copy for your agent<") && !none.includes("Set up gcontext for this project"));
+  const serveList = renderToStaticMarkup(h(simple.ProjectsScreen, { initial: { projects: [], catalog: { ...catalog([handbook("tides", 1)]), dashboard: undefined } } }));
+  check("gcontext serve has no projects: its first page is the list of handbooks", !serveList.includes("Your projects") && !serveList.includes("s-list"), serveList.slice(0, 200));
+  const noFolder = renderToStaticMarkup(h(screen.OpenError, { error: "This handbook has no project folder on this machine.", retry: () => {}, handbook: "local-tides-0123456789ab" }));
+  const noProject = renderToStaticMarkup(h(screen.OpenError, { error: "No report of this project.", retry: () => {} }));
+  check("A page of a project that did not open offers what can help: the Handbook for a handbook with no project folder, and no Try again where a new try can not help", noFolder.includes('href="#/home/local-tides-0123456789ab"') && noFolder.includes(">All projects<") && !noFolder.includes("Try again") && !noProject.includes("Try again") && renderToStaticMarkup(h(screen.OpenError, { error: "The local tool did not answer.", retry: () => {} })).includes("Try again"));
+  check("The page error of a project has a frame and a title", /<main className="page-main"><h1>Project<\/h1><OpenError error=\{error\} retry=\{load\} handbook=\{name\} \/><\/main>/.test(projectSource));
+  check("The copy button of the path of a handbook says what it copies", /\{copied \? "Copied" : "Copy path"\}/.test(barSource));
 
   // ---------- Review of a local handbook ----------
   const row = (name: string, title: string, time: string, state: string, more: object = {}) => ({ input: "i", path: `/inbox/${name}.json`, name, time: at(time), title, status: state === "failed" ? "failed" : "new", state: state === "open" ? "open" : "done", localSession: { state }, parts: 4, ...more });

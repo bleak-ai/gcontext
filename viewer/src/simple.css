@@ -1,32 +1,23 @@
-/* The list of projects (simple.tsx), inside the dark shell of the app (inspection.css): every color comes from its
-   tokens. */
-.s-app {
-  --surface: var(--card); --watch: var(--warn); --radius-m: 10px;
-  color: var(--foreground); font-size: 14px; line-height: 1.5; font-feature-settings: "tnum" 1;
-}
-.s-app :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.s-main { max-width: 1240px; margin: 0 auto; padding: 24px 32px 80px; }
-.s-title { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; margin: 0; }
-.s-lead { color: var(--muted-foreground); margin: 4px 0 16px; max-width: 74ch; }
-.s-muted { color: var(--muted-foreground); }
-.s-error { color: var(--bad); margin: 8px 0; }
-.s-empty { margin: 0; padding: 18px 20px; border: 1px dashed var(--line-strong); border-radius: var(--radius-m); color: var(--muted-foreground); }
-.s-empty p { margin: 0 0 4px; }
-
-/* the projects */
-.s-rows { border: 1px solid var(--line-strong); border-radius: var(--radius-m); background: var(--surface); overflow: hidden; }
-.s-row { display: grid; grid-template-columns: minmax(0, 1fr) 130px 120px 150px; align-items: center; gap: 16px; width: 100%; padding: 14px 18px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.s-row:first-child { border-top: 0; }
-.s-row:hover { background: var(--muted); }
-.s-row-name { display: flex; flex-direction: column; min-width: 0; }
-.s-row-name small { color: var(--faint); font-family: var(--font-mono, monospace); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.s-tofix { color: var(--bad); font-weight: 500; }
-.s-score { display: inline-flex; align-items: baseline; gap: 8px; }
-.s-score b { font-size: 20px; font-weight: 600; }
-.s-score span { color: var(--muted-foreground); }
-.s-score[data-level="good"] b { color: var(--ok); }
-.s-score[data-level="mixed"] b { color: var(--watch); }
-.s-score[data-level="poor"] b { color: var(--bad); }
-@media (max-width: 620px) {
-  .s-main { padding: 16px 14px 60px; }
+/* The list of projects (simple.tsx), in the look of the project screen: the tokens, the title, the lede, and the card
+   list of screen.css (.ps). Only the row is its own: the name with its path under it, the score and one fact at the
+   right, the chevron. Under 640 px the right part goes under the name. */
+.ps.s-list .ps-lede { margin-bottom: 28px; }
+.ps .s-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; column-gap: 18px; align-items: center; padding: 16px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background .15s; }
+.ps .s-row + .s-row { border-top: 1px solid var(--line); }
+.ps .s-row:hover { background: var(--surface-2); }
+.ps .s-row > .ps-chev { color: var(--faint); }
+.ps .s-row-name { display: flex; flex-direction: column; min-width: 0; }
+.ps .s-row-name small { margin-top: 3px; color: var(--faint); font: 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps .s-row-side { display: flex; align-items: baseline; justify-content: flex-end; gap: 16px; color: var(--muted); font-size: 13.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ps .s-score b { color: var(--fg); font-size: 16px; font-weight: 600; }
+.ps .s-fact { min-width: 92px; text-align: right; }
+.ps .s-bad { color: var(--bad); }
+.ps .s-empty { padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); }
+.ps .s-empty > p { margin: 0 0 12px; }
+@media (max-width: 640px) {
+  .ps.s-list { padding: 32px 16px 72px; }
+  .ps .s-row { grid-template-columns: minmax(0, 1fr) 16px; row-gap: 8px; }
+  .ps .s-row > .ps-chev { grid-row: 1; grid-column: 2; }
+  .ps .s-row-side { grid-column: 1; justify-content: flex-start; }
+  .ps .s-fact { min-width: 0; text-align: left; }
 }
