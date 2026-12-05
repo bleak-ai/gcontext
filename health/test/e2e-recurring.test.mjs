@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(repo, 'bin', 'context-health.mjs');
 const fake = path.join(repo, 'test', 'fake-claude.mjs');
-const DASH = '—';
+const DASH = '\u2014';
 
 const work = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'context-health-recurring-')));
 const project = path.join(work, 'tides');

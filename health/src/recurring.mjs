@@ -99,7 +99,7 @@ function modelInput(previous, fileLines, momentLines) {
 
 // No dash between words, and at most `max` words. Returns the clean text and whether it changed.
 function tidy(text, max) {
-  let value = squash(text).replace(/\s*[–—]\s*/g, ', ').replace(/\s+-\s+/g, ', ');
+  let value = squash(text).replace(/\s*[\u2013\u2014]\s*/g, ', ').replace(/\s+-\s+/g, ', ');
   const dashed = value !== squash(text);
   const words = value.split(' ');
   const long = words.length > max;

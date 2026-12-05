@@ -35,6 +35,8 @@
 - [Handbook hook check](../test/e2e-gcontext-handbook.test.mjs) uses a local fixture to verify when the handbook loads.
 - [Analysis request inspection](../src/analysis-inspection.mjs) previews model requests without calling a model and shares the request setup with the analysis command.
 - [Analysis request inspection check](../test/e2e-analysis-inspection.test.mjs) compares the preview and private run history with the requests received by a fake Claude.
+- [Recurring intents](../src/recurring.mjs) finds what the agent had to learn again and again, in one cached call per run, with ids that stay. The [check](../test/e2e-recurring.test.mjs) covers its 12 ways to fail.
+- [Project screen data](../src/screen-data.mjs) builds the data of the project screen of the viewer: intents, problems, tests with time and tokens, versions, map, score and sessions. [Versions of the screen](../src/screen-versions.mjs) makes drafts, compares versions and uses one. The [check](../test/e2e-screen.test.mjs) runs them on a small project.
 
 ## Design prototypes
 
