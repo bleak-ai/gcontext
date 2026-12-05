@@ -6,7 +6,7 @@
 // The parts that versions.tsx also uses (the pass line, the cost line, the better rule, the run button) live here.
 import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { testedOf, useScreen } from "./index.tsx";
-import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Panel, ResultWord, Row, TextBtn, UndoBar, Working, day, fmtTime, fmtTok, plural, shortPath, useOpenRow } from "./kit.tsx";
+import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Panel, ResultWord, Row, TextBtn, UndoBar, Working, day, fmtTime, fmtTok, placeName, plural, shortPath, useOpenRow } from "./kit.tsx";
 import type { ScreenData, Suggestion, Test, TestResult } from "./types.ts";
 import "./tests.css";
 
@@ -102,7 +102,7 @@ export function RunTests({ versionId, label, primary = true, note }: { versionId
   return <div data-run-tests={versionId ?? "handbook"}>
     {asking
       ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-go": "" }}>{sending ? "Starting" : `Run ${plural(n, "test")}`}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-          <p>A fresh agent answers {n === 1 ? "the question" : `each of the ${n} questions`} from {versionId ? "the saved files" : "the files now, saved first as a new version"}: {calls} The handbook does not change.</p>
+          <p>A fresh agent answers {n === 1 ? "the question" : `each of the ${n} questions`} from {versionId ? "the saved files" : "the files now, saved first as a new version"}: {calls} The {placeName(data)} does not change.</p>
         </Confirm>
       : <Act><Btn ghost={!primary} onClick={() => setAsking(true)}>{label}</Btn><Cost>{calls}{note ? ` ${note}` : ""}</Cost></Act>}
     {job?.state === "failed" && job.error && (job.id === versionId || !job.id) && <p className="ps-error" role="alert">The last run failed: {job.error}</p>}
@@ -133,7 +133,7 @@ function RunOne({ test, versionId, saves }: { test: Test; versionId: string | nu
   return <div data-run-one={test.id}>
     {asking
       ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-one-go": "" }}>{sending ? "Starting" : again ? "Run it again" : "Run it"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-          <p>A fresh agent answers this question from {saves ? "the files now, saved first as a new version" : "the saved files"}: {calls}{again ? " The new result replaces the old one." : ""} The handbook does not change.</p>
+          <p>A fresh agent answers this question from {saves ? "the files now, saved first as a new version" : "the saved files"}: {calls}{again ? " The new result replaces the old one." : ""} The {placeName(data)} does not change.</p>
         </Confirm>
       : <Act><Btn ghost onClick={() => setAsking(true)} data={{ "data-run-one-open": "" }}>{again ? "Run again" : "Run this test"}</Btn><Cost>{calls}{saves ? " Saves the files now as a new version." : ""}</Cost></Act>}
     {error && <p className="ps-error" role="alert">{error}</p>}
@@ -193,8 +193,8 @@ export function TestsView() {
 
   return <>
     <p className="ps-view-intro">
-      {!all ? "No tests yet. Add a question that a fresh agent should answer from the handbook."
-        : tested.other && shownName ? <><strong>{passLine(data, shownOn)} on {shownName}.</strong> The handbook changed since then, so these are the results of that version.</>
+      {!all ? `No tests yet. Add a question that a fresh agent should answer from the ${placeName(data)}.`
+        : tested.other && shownName ? <><strong>{passLine(data, shownOn)} on {shownName}.</strong> The {placeName(data)} changed since then, so these are the results of that version.</>
         : <strong>{passLine(data, viewed)}.</strong>}
       {all > 0 && viewed && other && otherName && <> <a href={href({ tab: "versions", sub: "compare", a: other, b: viewed })}>Compare with {otherName}</a></>}
     </p>
