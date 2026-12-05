@@ -296,11 +296,11 @@ export function newScreen({ root, place = 'handbook', report, state, failing, sh
         ...intents.map(intent => missingOf(intent, root, place)).filter(item => item && state.dismissed[item.id]).map(dismissedRow)
       ]
     },
+    // The file suggestions of the old panel left the Tests view: Suggest tests (tests.suggest) replaces them.
     tests: {
       list: testList,
-      suggestions: (measured.questions.suggestions ?? []).map(item => ({ key: item.key, question: item.question, expectedFile: item.expectedFile,
-        intentId: ownerOf(item.expectedFile), sessionId: item.sessionId, intentRef: item.intentId, goal: item.goal ?? null, startedAt: item.startedAt ?? null, why: item.why })),
-      problem: tests.problem ?? measured.questions.problem ?? null
+      problem: tests.problem ?? measured.questions.problem ?? null,
+      suggest: tests.suggest ?? { ready: false, reason: null, draft: null }
     },
     versions,
     // The map of the files now, and the old fields (now, before, changes) that the old views read.

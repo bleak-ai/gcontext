@@ -83,7 +83,7 @@ test('screen prints every key of ScreenData, and keeps the old fields', () => {
   for (const name of KEYS) assert.ok(Object.hasOwn(s0, name), name);
   for (const name of ['header', 'failing', 'working', 'watching', 'questions']) assert.ok(Object.hasOwn(s0, name), name);
   assert.deepEqual(Object.keys(s0.problems), ['open', 'fixed', 'works', 'dismissed']);
-  assert.deepEqual(Object.keys(s0.tests), ['list', 'suggestions', 'problem']);
+  assert.deepEqual(Object.keys(s0.tests), ['list', 'problem', 'suggest']);
   assert.deepEqual(Object.keys(s0.versions), ['list', 'inHandbook', 'changed']);
   assert.deepEqual(Object.keys(s0.score), ['value', 'checkedAt', 'goals', 'parts', 'sessions', 'recheck']);
   for (const name of ['entries', 'files', 'links', 'now']) assert.ok(Object.hasOwn(s0.map, name), name);

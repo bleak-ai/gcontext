@@ -76,7 +76,7 @@ const VIEW_NAMES: Record<ScreenTab, string> = { problems: "Problems", tests: "Te
 function lede(tab: ScreenTab | null, data: ScreenData): string | null {
   if (!tab) return data.intents.status === "ok" && data.intents.list.length ? `${plural(data.intents.list.length, "thing")} the agent had to learn again and again.` : null;
   if (tab === "problems") return `Where the ${placeName(data)} did not help the agent.`;
-  if (tab === "tests") return `A fresh agent answers each question from the ${placeName(data)}. We check the file it used and how much it read.`;
+  if (tab === "tests") return `A fresh agent answers each question from the ${placeName(data)}. We check that it finds the answer you expect, in which file, and how many steps and tokens it takes.`;
   if (tab === "versions") return `Saved copies of the ${placeName(data)}. Try changes in a draft, test it, and compare.`;
   if (tab === "lanes") return "How many links the agent follows from the start to reach each file. Pick an intent to see where it is written.";
   if (tab === "sessions") {

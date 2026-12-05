@@ -281,8 +281,9 @@ export async function buildScreen({ root, home, outDir }) {
     dismissed: failing.filter(item => state.dismissed[item.id]).map(item => ({ id: item.id, title: item.title, at: state.dismissed[item.id] })),
   };
   // The data of the new screen (viewer/src/screen/types.ts), beside the old fields that the old views still read.
-  Object.assign(screen, newScreen({ root, place: hasHandbook(root, home) ? 'handbook' : 'project', report, summary, state, failing, shownFailing, rewritten, working: workingNow, watching, measured, checkedAt,
-    tests: testsOf({ outDir, root, started: new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null])) }),
+  const place = hasHandbook(root, home) ? 'handbook' : 'project';
+  Object.assign(screen, newScreen({ root, place, report, summary, state, failing, shownFailing, rewritten, working: workingNow, watching, measured, checkedAt,
+    tests: testsOf({ outDir, root, place, started: new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null])) }),
     versions: versionViews({ dir: outDir, root }), unread: unreadSessions(root, home, report) }));
   mkdirSync(outDir, { recursive: true });
   // The list of projects shows the same score as the screen (the score of report.score.project).

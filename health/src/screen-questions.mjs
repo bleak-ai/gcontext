@@ -4,13 +4,17 @@
 //              sessions (what agents needed and had to search for). It makes no model call.
 //   map:       the context files, their links and their distance from the start files, now and before the fixes.
 // The questions run with `context-health questions-run <folder> --yes` (one bench run for each map, paid).
+//   tests:     the tests of the Tests view (testsOf), with the state of Suggest tests (test-suggest.mjs).
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resultsOf, verdictOf } from './bench.mjs';
 import { addTokens } from './rule-check.mjs';
-import { CHUNK_SIZE, entryExcerpts, excerpt } from './ui/map-benchmark.mjs';
-import { addQuestion, createVersion, mapWorkingState, projectContents, readSnapshot, removeQuestion } from './ui/map-versions.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { draftLinks, suggestState } from './test-suggest.mjs';
+import { CHUNK_SIZE, entryExcerpts, excerpt, normalized } from './ui/map-benchmark.mjs';
+import { addQuestion, createVersion, generatedBatches, mapWorkingState, projectContents, questionChangesOf, readSnapshot, readTestWork,
+  resultHistory, retireQuestion } from './ui/map-versions.mjs';
 
 const SESSION = 'session:';
 const byTime = (a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0);
@@ -229,37 +233,225 @@ const TRACE_ID = /^[A-Za-z0-9._:-]+$/;
 export const traceOf = row => TRACE_ID.test(row?.trace?.runId ?? '') && TRACE_ID.test(row?.trace?.callId ?? '')
   ? { runId: row.trace.runId, callId: row.trace.callId } : null;
 
-// Each test with its result on every saved version. No key for a version = not run there.
-// started: the start of each session, for the test that came from a session.
-export function testsOf({ outDir, root, started = new Map() }) {
-  let saved = { versions: [], questions: [], results: [] }, problem = null;
-  try { ({ saved } = mapWorkingState({ dir: outDir, root })); } catch (error) { problem = error.message; }
+// ---------- the tests of the Tests view (viewer/src/screen/types.ts, TestsPart) ----------
+
+const TEST_KINDS = new Set(['overview', 'system', 'how', 'process', 'why', 'rule', 'state']);
+const textOf = value => (typeof value === 'string' && value.trim() ? value.trim() : null);
+// The text of a quote as the grade compares it: no marks * _ and backtick, lower case, one space.
+const plainText = value => normalized(String(value ?? '').replace(/[*_`]/g, ''));
+const firstOf = quote => plainText(quote).split(/(?<=[.!?:])\s+/u).map(part => part.trim()).find(part => part.length >= 12) ?? plainText(quote);
+
+// The line (from 1) of a quote in a text, by the rule of the grade: its first sentence, with no marks. A sentence over
+// two lines is found by a long line that is part of it. null when the text does not hold it.
+export function lineOf(text, quote) {
+  const first = firstOf(quote);
+  if (!text || !first) return null;
+  const lines = String(text).split('\n');
+  let at = lines.findIndex(line => plainText(line).includes(first));
+  if (at < 0) at = lines.findIndex(line => plainText(line).length >= 12 && first.includes(plainText(line)));
+  return at < 0 ? null : at + 1;
+}
+
+// The status of a result on the owner's screen, from the grade of bench.mjs and the point check. null: an old result
+// with a status that has no place here (it keeps its verdict).
+function statusOf(row) {
+  if (!String(row.method ?? '').includes('find')) return null;
+  const status = row.status;
+  if (['found', 'found-judged', 'correct'].includes(status)) return 'found';
+  if (['missed', 'incorrect'].includes(status)) return 'missed';
+  if (status === 'found-elsewhere' || status === 'not-in-context') return status;
+  if (status === 'claims-found') {
+    const check = row.pointCheck;
+    if (check?.contradicts) return 'opposite';
+    if (check?.valid && Array.isArray(check.points) && check.points.length && check.points.every(Boolean)) return 'found-now';
+    return 'needs-decision';
+  }
+  if (status === 'needs-review' || status === 'no-reference') return 'needs-decision';
+  return null;
+}
+const SCREEN_VERDICT = { found: 'found', 'found-elsewhere': 'found', 'found-now': 'found', missed: 'missed', 'not-in-context': 'missed', opposite: 'missed' };
+
+// The reference quote has a Markdown link that leads to the cited file: the expected line only points to that file.
+function linksTo(quote, source, cited) {
+  if (!quote || !source || !cited) return false;
+  for (const match of String(quote).matchAll(/\]\(([^)\s#]+)/g)) {
+    const target = match[1].startsWith('/') ? match[1].slice(1) : path.posix.normalize(path.posix.join(path.posix.dirname(source), match[1]));
+    if (target === cited) return true;
+  }
+  return false;
+}
+
+// One sentence about a result, written by code. place: "handbook" or "project".
+function reasonOf({ status, verdict, test, row, cited, fine, place }) {
+  const expectedFile = test.grading === 'source' ? test.expectedFile : test.source;
+  const allPoints = Array.isArray(row.pointCheck?.points) && row.pointCheck.points.length > 0 && row.pointCheck.points.every(Boolean);
+  if (status === 'found') return cited && (test.accepted ?? []).includes(cited) && cited !== expectedFile
+    ? `The agent found it in ${cited}, a file you accepted.` : `The agent found it in ${cited ?? 'the expected file'}.`;
+  if (status === 'found-elsewhere') {
+    if (fine) return `The agent found it in ${cited}. The expected line is only a link to that file.`;
+    return `The agent found it in ${cited}, not in ${expectedFile ?? 'the expected file'}.${allPoints ? ' The same fact is in both files.' : ''}`;
+  }
+  if (status === 'found-now') return `The ${place} did not say this when you wrote the test. Now the agent finds it in ${cited}.`;
+  if (status === 'opposite') return `The agent cited ${cited}, which says the opposite of what you expect.`;
+  if (status === 'needs-decision') return cited ? `The agent cited ${cited}. Code cannot tell if it answers the question.` : 'Code cannot tell if this answer is right.';
+  if (status === 'not-in-context') {
+    const conflict = conflictParts(test.conflict);
+    const read = conflict && (row.steps ?? []).some(step => step.tool === 'Read' && step.path === conflict.file);
+    return `The ${place} does not say what you said.${read ? ` The agent read ${conflict.file}, which says the opposite.` : ''}`;
+  }
+  if (status === 'missed') {
+    if (!cited) return `The agent did not find it in the ${place}.`;
+    if (row.real === false) return `The agent cited ${cited}, but that file does not hold the words it gave.`;
+    return `The agent cited ${cited}, which does not hold the expected answer.`;
+  }
+  // An old result: a test graded by its file, or by the words of its answer.
+  if (test.grading === 'source') return verdict === 'found' ? 'The agent cited the expected file.'
+    : cited ? `The agent cited ${cited}, not the expected file.` : 'The agent cited no file.';
+  if (verdict === 'found') return 'The answer has the expected words.';
+  if (verdict === 'missed') return 'The answer does not have the expected words.';
+  return 'A person must check this answer.';
+}
+
+// "file: exact sentence" of the generator, cut at the first ": ".
+function conflictParts(value) {
+  const at = typeof value === 'string' ? value.indexOf(': ') : -1;
+  return at > 0 ? { file: value.slice(0, at).trim(), text: value.slice(at + 2).trim() } : null;
+}
+
+// The tokens of a whole agent session, from the usage that Claude Code reports, or null.
+function sessionTokens(usage) {
+  if (!usage || typeof usage !== 'object') return null;
+  const keys = ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens'];
+  if (!keys.some(name => Number.isFinite(usage[name]))) return null;
+  return keys.reduce((sum, name) => sum + (Number(usage[name]) || 0), 0);
+}
+
+// The expected answer of a test, or of a change row. rev: its number.
+function expectedView(value, rev, line = null) {
+  const source = value.grading === 'source' ? value.expectedFile ?? null : value.source || null;
+  return { rev, answer: value.answer ?? (value.grading !== 'source' && value.grading !== 'find' ? textOf(value.expected) : null),
+    points: Array.isArray(value.points) ? value.points : [], quote: value.grading === 'find' ? value.quote ?? null : null,
+    source, line, mine: value.grading === 'find' && value.inContext === false, accepted: Array.isArray(value.accepted) ? value.accepted : [] };
+}
+
+// The ids of all saved tests, retired ones too, in the order they were saved: the number of a test never moves.
+function savedOrder(outDir) {
+  const file = path.join(outDir, 'map-versions', 'versions.sqlite');
+  if (!existsSync(file)) return [];
+  const db = new DatabaseSync(file, { readOnly: true });
+  try { return db.prepare('SELECT id FROM questions ORDER BY rowid').all().map(row => row.id); } finally { db.close(); }
+}
+
+// The tests of the Tests view, each with its result on every saved version (graded on the expected answer now; no key
+// for a version = not run there), its history and its open work, and the state of Suggest tests.
+// started: the start of each session, for the test that came from a session. place: "handbook" or "project".
+export function testsOf({ outDir, root, started = new Map(), place = 'handbook' }) {
+  let saved = { versions: [], questions: [], retired: [], results: [] }, working = null, problem = null;
+  try { ({ saved, working } = mapWorkingState({ dir: outDir, root })); } catch (error) { problem = error.message; }
   const result = resultsOf(saved);
   const snapshots = new Map();
   const snapshotOf = id => {
+    if (!id) return null;
     if (!snapshots.has(id)) { try { snapshots.set(id, readSnapshot({ dir: outDir, versionId: id })); } catch { snapshots.set(id, null); } }
     return snapshots.get(id);
   };
+  const fileText = (versionId, file) => snapshotOf(versionId)?.files.find(item => item.path === file)?.text ?? null;
+  // The version whose files give the line of a quote: the one of the files now, else the newest.
+  const shownId = working?.versionId ?? [...saved.versions].sort(byTime).at(-1)?.id ?? null;
+  const safe = (read, empty) => { try { return read(); } catch { return empty; } };
+  const order = safe(() => savedOrder(outDir), []);
+  const history = safe(() => resultHistory({ dir: outDir }), []);
+  const work = safe(() => readTestWork({ dir: outDir, open: true }), []);
+  const batches = safe(() => generatedBatches({ dir: outDir, root, working }), []);
+  const byKey = new Map();
+  for (const batch of batches) batch.candidates.forEach((candidate, index) => {
+    const key = keyOfQuestion(candidate.question);
+    if (!byKey.has(key) || candidate.status === 'saved') byKey.set(key, { batch, candidate, index });
+  });
+
+  const view = (test, row, versionId) => {
+    const status = statusOf(row);
+    const verdict = status ? SCREEN_VERDICT[status] ?? 'waiting' : verdictOf(row);
+    const files = openedFiles(row, snapshotOf(versionId));
+    const readTokens = files ? files.reduce((sum, file) => sum + file.tokens, 0) : null;
+    const find = String(row.method ?? '').includes('find');
+    const steps = Array.isArray(row.steps) ? row.steps : null;
+    const cited = row.source || null;
+    const fine = status === 'found-elsewhere' && linksTo(test.quote, test.source, cited);
+    const quote = (row.finding?.quote ?? row.answer ?? null) || null;
+    const points = Array.isArray(row.pointCheck?.points) ? row.pointCheck.points.map(mark => (typeof mark === 'boolean' ? mark : null)) : null;
+    return { verdict, seconds: Number.isFinite(row.elapsedMs) ? Math.round(row.elapsedMs / 100) / 10 : null,
+      files: files ?? [], tokens: (find ? sessionTokens(row.run?.usage) : null) ?? readTokens,
+      citedFile: cited, answer: quote, at: row.measuredAt ?? null, trace: traceOf(row),
+      status, reason: reasonOf({ status, verdict, test, row, cited, fine, place }), fine,
+      steps: find && steps ? steps.length : null,
+      reads: steps ? steps.filter(step => step.tool === 'Read' || step.action === 'read').length : files ? files.length : null,
+      searches: steps ? steps.filter(step => ['Grep', 'Glob'].includes(step.tool) || step.action === 'search').length : null,
+      readTokens, heavy: null, model: row.resolvedModel ?? null,
+      citedLine: cited && find && quote ? lineOf(fileText(versionId, cited), quote) : null, points, rev: test.expectedRev ?? 1 };
+  };
+
   const list = saved.questions.map(q => {
     const origin = originOf(q);
     const sessionId = origin === 'session' ? q.intentId.slice(SESSION.length).split(':')[0] : null;
     const results = {};
     for (const version of saved.versions) {
       const row = result(version.id, q.id);
-      const verdict = verdictOf(row);
-      if (verdict === 'not-run') continue;
-      const files = openedFiles(row, snapshotOf(version.id));
-      results[version.id] = { verdict, seconds: Number.isFinite(row.elapsedMs) ? Math.round(row.elapsedMs / 100) / 10 : null,
-        files: files ?? [], tokens: files ? files.reduce((sum, file) => sum + file.tokens, 0) : null,
-        citedFile: row.source || null, answer: (row.finding?.quote ?? row.answer ?? null) || null, at: row.measuredAt ?? null,
-        trace: traceOf(row) };
+      if (verdictOf(row) === 'not-run') continue;
+      results[version.id] = view(q, row, version.id);
     }
+    // A generated test saved before 5 Dec has no origin, work times or corrections: they come from its draft (by the
+    // question text) and from the recorded run of the generator.
+    const found = q.grading === 'find' ? byKey.get(keyOfQuestion(q.question)) : null;
+    const fromDraft = q.origin?.batchId ? batches.find(batch => batch.id === q.origin.batchId) : found?.batch;
+    const index = q.origin?.candidateId ? Number(q.origin.candidateId) - 1 : found?.index;
+    const links = fromDraft && (q.workTimes == null || !Array.isArray(q.corrections)) ? draftLinks({ dir: outDir, root, batch: fromDraft }) : null;
+    const corrections = Array.isArray(q.corrections) ? q.corrections : links?.byCandidate.get(index) ?? [];
+    const workTimes = Number.isFinite(q.workTimes) ? q.workTimes : links?.groups?.find(group => group.work === q.work)?.times ?? null;
+    const conflict = conflictParts(q.conflict);
+    const shown = results[shownId] ? result(shownId, q.id) : Object.keys(results).length ? result(Object.keys(results).at(-1), q.id) : null;
+    const readAt = conflict && shown?.steps ? shown.steps.findIndex(step => step.tool === 'Read' && step.path === conflict.file) : -1;
+    const otherTest = conflict ? saved.questions.find(other => other.id !== q.id && other.source === conflict.file && other.quote
+      && (plainText(conflict.text).includes(plainText(other.quote)) || plainText(other.quote).includes(plainText(conflict.text))))?.id ?? null : null;
+    const rev = q.expectedRev ?? 1;
+    const reference = expectedView(q, rev);
+    if (reference.quote && reference.source) reference.line = lineOf(fileText(shownId, reference.source), reference.quote);
+    const changes = safe(() => questionChangesOf({ dir: outDir, questionId: q.id }), []).map(change => ({ id: change.id, at: change.at, way: change.way,
+      before: expectedView(change.before, change.fromRev), after: expectedView(change.after, change.toRev), canUndo: change.canUndo }));
+    const older = history.filter(row => row.questionId === q.id && !row.current && row.status !== 'error' && saved.versions.some(v => v.id === row.versionId))
+      .map(row => ({ ...view(q, row, row.versionId), rev: row.rev ?? 1, versionId: row.versionId }));
+    const open = kind => work.find(row => row.questionId === q.id && row.kind === kind);
+    const workOf = row => { if (!row) return null; const { questionId, kind, ...rest } = row; return rest; };
     return { id: q.id, question: q.question, expectedFile: q.grading === 'source' ? q.expectedFile : q.source ?? null,
       expected: q.grading === 'source' ? null : q.expected ?? null, intentId: q.recurringId ?? null,
-      from: sessionId ? { sessionId, startedAt: started.get(sessionId) ?? null } : null, results };
+      from: sessionId ? { sessionId, startedAt: started.get(sessionId) ?? null } : null, results,
+      n: order.indexOf(q.id) + 1 || saved.questions.indexOf(q) + 1,
+      kind: TEST_KINDS.has(q.kind) ? q.kind : null, part: textOf(q.part), work: textOf(q.work), workTimes, need: textOf(q.need),
+      reference,
+      corrections: corrections.map(c => ({ said: String(c.said ?? ''), at: c.at ?? null, sessionId: c.sessionId ?? null, message: Number.isInteger(c.message) ? c.message : null })),
+      conflict: conflict ? { file: conflict.file, line: lineOf(fileText(shownId, conflict.file), conflict.text), text: conflict.text,
+        readAtStep: readAt >= 0 ? readAt + 1 : null, otherTest } : null,
+      decision: q.decision?.pick ? { pick: q.decision.pick, at: q.decision.at ?? null } : null,
+      changes, older, rewrite: workOf(open('rewrite')), fix: workOf(open('fix')) };
   });
-  return { list, problem };
+
+  // heavy: on a version with 4 results or more, the tokens of a result above 2.5 times the median of the others.
+  for (const version of saved.versions) {
+    const rows = list.map(test => test.results[version.id]).filter(row => row && Number.isFinite(row.tokens));
+    if (rows.length < 4) continue;
+    for (const row of rows) {
+      const others = rows.filter(other => other !== row).map(other => other.tokens).sort((a, b) => a - b);
+      const mid = others.length % 2 ? others[(others.length - 1) / 2] : (others[others.length / 2 - 1] + others[others.length / 2]) / 2;
+      if (mid > 0 && row.tokens > 2.5 * mid) row.heavy = Math.round(row.tokens / mid);
+    }
+  }
+  const files = safe(() => projectContents({ dir: outDir, root }).files.length, 0);
+  return { list, problem, suggest: suggestState({ dir: outDir, root, working, files, place }) };
 }
+
+// The key of a question as the store compares a generated question (map-versions.mjs, generatedKey).
+const keyOfQuestion = question => String(question ?? '').trim().normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').replace(/[?.!]+$/u, '');
+
 
 // ---------- the actions ----------
 
@@ -302,13 +494,14 @@ export function uniqueName(versions) {
   return name;
 }
 
-// Delete a question and its results on every saved map. The measure then counts one question less, before and now.
+// Take a test out of the list and the runs (retireQuestion). Its row and its results stay, and test-restore puts it back.
 export function removeScreenQuestion({ outDir, id }) {
-  removeQuestion({ dir: outDir, questionId: id });
+  retireQuestion({ dir: outDir, questionId: id });
   return { ok: true };
 }
 
-// Run the tests that have no result on one version. Paid: Sonnet, one call per test.
+// Run the tests that have no result on one version. Paid: Sonnet, one call per test, and one more for the point check
+// of each cited answer (--points).
 // versionId: that saved version (a draft, for example). With no versionId: the files now, saved first as a new version
 // when they differ from every saved version, so the count is the count the page showed (all the tests).
 // byMap: the old run of the Questions view, on the files now and on the map from before the fixes.
@@ -374,7 +567,7 @@ async function runOnVersion({ root, outDir, toolRoot, expect, log, versionId, qu
   const started = new Date().toISOString();
   log(question ? `Running the test "${question.question}" on ${version.name}` : `Running the tests on ${version.name}`);
   const code = await new Promise(resolve => {
-    const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, ...(questionId ? [`--question-id=${questionId}`] : []), '--yes'],
+    const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, ...(questionId ? [`--question-id=${questionId}`] : []), '--yes', '--points'],
       { stdio: ['ignore', 'ignore', 'inherit'] });
     child.on('exit', resolve);
     child.on('error', () => resolve(1));

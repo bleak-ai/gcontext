@@ -193,7 +193,7 @@ try {
   const s0 = cmd("screen", project);
   check("`context-health screen` gives every key of ScreenData", s0.status === 0 && KEYS.every((name) => s0.value && Object.hasOwn(s0.value, name)), KEYS.filter((name) => !s0.value || !Object.hasOwn(s0.value, name)).join(", ") || s0.stderr.trim().split("\n").at(-1));
   check("Its parts have their keys", JSON.stringify(Object.keys(s0.value?.problems ?? {})) === JSON.stringify(["open", "fixed", "works", "dismissed"])
-    && JSON.stringify(Object.keys(s0.value?.tests ?? {})) === JSON.stringify(["list", "suggestions", "problem"])
+    && JSON.stringify(Object.keys(s0.value?.tests ?? {})) === JSON.stringify(["list", "problem", "suggest"])
     && JSON.stringify(Object.keys(s0.value?.versions ?? {})) === JSON.stringify(["list", "inHandbook", "changed"])
     && JSON.stringify(Object.keys(s0.value?.sessions ?? {})) === JSON.stringify(["list", "you", "agents"]));
   const viaRoute = await post("screen", { project: key });
