@@ -642,8 +642,10 @@ export function workspaceRoute(repoRoot: string, options: {
     }
     try {
       const result = await (small && instance ? serially(instance, () => execute(action, body)) : execute(action, body));
-      if ((action === "addition-accept" || action === "addition-reject") && result && typeof result === "object" && !("error" in result) && instance) await guided.current(instance);
-      send(result && typeof result === "object" && "error" in result ? 400 : 200, result);
+      // A failure is an answer with an error. A job of the project screen always has the key, with null while it runs.
+      const failed = !!result && typeof result === "object" && "error" in result && (result as { error: unknown }).error != null;
+      if ((action === "addition-accept" || action === "addition-reject") && result && typeof result === "object" && !failed && instance) await guided.current(instance);
+      send(failed ? 400 : 200, result);
     } catch (error) {
       send(500, { error: error instanceof Error ? error.message : String(error) });
     } finally { if (hold && instance) release(instance, hold); }
