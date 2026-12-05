@@ -1,10 +1,12 @@
 // The versions of the project screen (screen.mjs). A version is a saved copy of the context files in
 // map-versions/versions.sqlite (ui/map-versions.mjs). This file adds what the screen needs:
-//   versionViews:       each version with a label by date, its parent, its changes with line counts, and its fixes
+//   versionViews:       each version with a label by date, its parent, its changes with line counts, its fixes, and
+//                       its test (a draft of Propose changes). A discarded draft is left out
 //   createDraftVersion: the files now plus the edits of the picked fixes, saved only in the store (a draft)
 //   versionDiff:        the changed files between two versions, or a version and the files now
 //   versionMap:         the map of one saved version
 //   useVersion:         write the added and edited files of a version into the project. It never deletes a file.
+//                       A proposal of a test (testWork) whose draft this is becomes used.
 // None of them makes a model call.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,7 +15,8 @@ import path from 'node:path';
 import { readJson } from './data-folder.mjs';
 import { mapOf, uniqueName } from './screen-questions.mjs';
 import { writeSnapshotFolder } from './ui/map-generator.mjs';
-import { changedFiles, createEditedVersion, createVersion, mapWorkingState, patchVersionMetadata, projectContents, readSnapshot } from './ui/map-versions.mjs';
+import { changedFiles, createEditedVersion, createVersion, mapWorkingState, patchVersionMetadata, projectContents, readSnapshot,
+  readTestWork, saveTestWork } from './ui/map-versions.mjs';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const byTime = (a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0);
@@ -94,7 +97,8 @@ function labels(versions) {
 export function versionViews({ dir, root }) {
   let saved = { versions: [] }, working = null;
   try { ({ saved, working } = mapWorkingState({ dir, root })); } catch { /* no store, or the files could not be read */ }
-  const versions = [...saved.versions].sort(byTime);
+  // A discarded draft (Discard the draft of a fix from a test) leaves the list. Its row stays in the store.
+  const versions = saved.versions.filter(version => version.discarded !== true).sort(byTime);
   const names = labels(versions);
   const snapshots = new Map();
   const snapshotOf = id => {
@@ -107,7 +111,9 @@ export function versionViews({ dir, root }) {
     const parent = parentId ? snapshotOf(parentId) : null;
     return { id: version.id, name: names.get(version.id), at: version.createdAt, parentId, draft: version.draft === true,
       changes: mine && parent ? changesOf(parent, mine) : [],
-      fixes: Array.isArray(version.fixes) ? version.fixes.filter(fix => fix && typeof fix.id === 'string').map(fix => ({ id: fix.id, name: String(fix.name ?? '') })) : [] };
+      fixes: Array.isArray(version.fixes) ? version.fixes.filter(fix => fix && typeof fix.id === 'string').map(fix => ({ id: fix.id, name: String(fix.name ?? '') })) : [],
+      // test: the id of the test when the version is a draft of Propose changes (src/test-fix.mjs), else null.
+      test: version.source === 'test-fix' && typeof version.testId === 'string' ? version.testId : null };
   }).reverse();
   return { list, inHandbook: working?.versionId ?? null, changed: !working || working.filesChanged };
 }
@@ -225,6 +231,8 @@ export function useVersion({ dir, root, versionId, shown }) {
     writeFileSync(abs, texts.get(rel));
   }
   patchVersionMetadata({ dir, versionId, patch: { draft: false } });
+  // A draft of Propose changes (src/test-fix.mjs): its proposal is now used, so it is no longer open on the test.
+  for (const work of readTestWork({ dir, kind: 'fix', open: true })) if (work.draftId === versionId) saveTestWork({ dir, id: work.id, status: 'used' });
   return { written: write, stays, savedAs };
 }
 

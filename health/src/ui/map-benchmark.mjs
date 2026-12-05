@@ -138,15 +138,16 @@ const stoppedAt = code => `Claude stopped before answering (exit ${code ?? 'sign
 // One call through agent-trace. tools, cwd, extraArgs and parse are for the question generator and find mode, read-only
 // agent runs over a folder of saved files. parse gets the AgentResult. label names the call in the recorded run.
 // maxOutputBytes: find mode reads a long stream of tool calls. onCall gets { runId, callId } of the recorded call, also
-// when the call failed, so a result can point to it in its trace.
+// when the call failed, so a result can point to it in its trace. permissionMode: the fix agent of a test
+// (src/test-fix.mjs) edits the files of its folder with acceptEdits.
 export async function requestMapModel({ model, input, signal, instructions, label, onModel, onCall, tools = 'none', cwd = tmpdir(), extraArgs = [],
-  parse = parseReply, jsonSchema, maxOutputBytes = MAX_OUTPUT_BYTES }) {
+  parse = parseReply, jsonSchema, permissionMode, maxOutputBytes = MAX_OUTPUT_BYTES }) {
   signal.throwIfAborted();
   let result;
   try {
     result = await runAgent({ cli: 'claude', model, system: instructions, input: JSON.stringify(input), label, cwd, tools, signal,
       timeoutMs: CALL_LIMIT_MS, maxOutputBytes, extraArgs: [...extraArgs, '--setting-sources', '', '--disable-slash-commands'],
-      ...(jsonSchema && { jsonSchema }), ...(onModel && { onProcess: event => onModel(event === 'start') }) });
+      ...(jsonSchema && { jsonSchema }), ...(permissionMode && { permissionMode }), ...(onModel && { onProcess: event => onModel(event === 'start') }) });
   } catch (error) {
     if (error instanceof AgentError) {
       recorded(onCall, error);
