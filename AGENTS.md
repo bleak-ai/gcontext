@@ -12,7 +12,7 @@ These are the rules for anyone who works on this repo, a person or a coding agen
 
 ## Rules
 
-- A model call costs money. Run one only when you mean it. A model call is `claude -p`, a Jev call, a capture, a Preanalyse, Ask, and a Claude build of the fact index. Which command makes one: [docs/development/checks/model-calls.md](docs/development/checks/model-calls.md).
+- A model call costs money. Make one when it is useful, and be mindful in tests: an automated test uses the fake model unless it must prove a real call. When the owner tries a feature by hand, it runs on the real model, never on a mock or a fake answer. A model call is `claude -p`, a Jev call, a capture, a Preanalyse, Ask, and a Claude build of the fact index. Which command makes one: [docs/development/checks/model-calls.md](docs/development/checks/model-calls.md).
 - During development, never write in `~/.gcontext`, in your handbooks, or in a project repository. Set `GCONTEXT_DATA_DIR` to a temporary folder.
 - Do not write unit tests. The proof of a change is the E2E test and the type check (`npm run check`, 0 errors). Which proof: [docs/development/checks/](docs/development/checks/index.md).
 - Before you change a prompt, a template, a rules file, or a handbook, read [docs/development/text-changes/](docs/development/text-changes/index.md).
