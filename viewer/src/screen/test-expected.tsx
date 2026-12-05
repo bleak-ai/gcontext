@@ -8,7 +8,7 @@
 //                         start: "menu" | "hand" | "agent" | "ai" | "context". "context" opens the editor by hand with
 //                         the line of the file that says the opposite filled in (test.conflict), saved as context-line.
 //   startEditor(id, s)    the editor of that test opens on s the next time its page draws (a link from the list).
-//                         null clears it.
+//                         null clears it. A link that opens a new tab must not set it: see plainClick.
 //   EditMenu              the Edit button of the Expected head cell, and its menu of three entries.
 //   UseAgentAnswer        "Use this as the expected answer" in the Actual source cell (found-elsewhere, found-now).
 //   ExpectedColumn        the bands at the top of the main card: the change that was saved (with Undo), Rewrite
@@ -57,6 +57,10 @@ export const useExpectedEditor = () => useContext(Editor);
 // It lives on globalThis, so a second copy of this module (a dev server that loads it again after a change) shares it.
 const NEXT: Map<string, Start> = ((globalThis as { __psStartEditor?: Map<string, Start> }).__psStartEditor ??= new Map());
 export function startEditor(testId: string, start: Start | null) { if (start) NEXT.set(testId, start); else NEXT.delete(testId); }
+// A click that opens the link in this tab. A click with a key held (a new tab or window) leaves no start behind, so the
+// page does not open the editor later, when the person opens it another way.
+export const plainClick = (event?: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; button: number }) =>
+  !event || (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0);
 
 // The editor fields of an expected answer. A test with no points gets one empty point to fill.
 export function draftOf(ref: Pick<Proposal, "answer" | "points" | "quote" | "source" | "mine">, files: string[]): Draft {
@@ -88,11 +92,12 @@ function agentFlow(test: Test, result: TestResult | null): Flow | null {
     after: { answer: result.answer, points, quote: result.answer, source: result.citedFile, line: result.citedLine, mine: false },
   };
 }
-// The line of the file that says the opposite, in the editor by hand.
+// The line of the file that says the opposite, in the editor by hand. The line is also its first point, so Save can
+// turn on as soon as the quote check finds the words.
 function contextFlow(test: Test, files: string[]): Flow | null {
   if (!test.conflict) return null;
   const line = test.conflict.text.replace(/^\s*[-*]\s+/, "").trim();
-  return { kind: "hand", way: "context-line", draft: { ...draftOf({ answer: line, points: [], quote: line, source: test.conflict.file, mine: false }, files) } };
+  return { kind: "hand", way: "context-line", draft: draftOf({ answer: line, points: [line], quote: line, source: test.conflict.file, mine: false }, files) };
 }
 function flowFor(start: Start, test: Test, result: TestResult | null, files: string[]): Flow | null {
   if (start === "menu") return { kind: "menu" };

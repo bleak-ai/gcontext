@@ -60,7 +60,8 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("26 (your words): My words is picked, the gap note shows, Save is on", /aria-checked="true"[^>]*data-edit-mode="words"/.test(words26) && /data-edit-gap/.test(words26)
     && ctx.text(words26).includes("No file says it yet. The test becomes a gap test.") && /<button[^>]*data-expected-save=""[^>]*>Save the expected answer/.test(words26) && !/disabled=""[^>]*data-expected-save/.test(words26));
   const context26 = page(fixture, T26, "context");
-  ctx.check("26: the line of the file fills the editor, on that file", /<option value="handbook\/index\.md" selected/.test(context26) && /data-edit-quote[^>]*>Claude \(Fable\) writes and edits/.test(context26) && count(context26, /data-edit-point="\d"/g) === 1);
+  ctx.check("26: the line of the file fills the editor, on that file, and is its one point, so Save waits only for the quote check", /<option value="handbook\/index\.md" selected/.test(context26) && /data-edit-quote[^>]*>Claude \(Fable\) writes and edits/.test(context26)
+    && count(context26, /data-edit-point="\d"/g) === 1 && /value="Claude \(Fable\) writes and edits/.test(context26.match(/<input[^>]*data-edit-point="0"[^>]*>/)?.[0] ?? ""), context26.match(/<input[^>]*data-edit-point="0"[^>]*>/)?.[0]);
 
   // The agent's answer: before and after in two cells, only the marked points, nothing saved before Save.
   const agent6 = page(fixture, T6, "agent");

@@ -30,7 +30,7 @@
 //   shortPath("a/b/c.md") "c.md", checkCost(data) the cost line of Check again, groupTitle(group, name).
 // Actions
 //   CheckAgain       the button that reads the new sessions with the model: it says how many, and asks once first.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useScreen } from "./index.tsx";
 import type { Moment, ScreenData, TestResult, TestStatus } from "./types.ts";
 
@@ -145,7 +145,7 @@ export function Row({ id, open, onToggle, title, meta, side, className, children
 
 // ---------- actions ----------
 
-type BtnProps = { children: ReactNode; onClick?: () => void; href?: string; ghost?: boolean; disabled?: boolean; data?: Record<`data-${string}`, string> };
+type BtnProps = { children: ReactNode; onClick?: (event: MouseEvent<HTMLElement>) => void; href?: string; ghost?: boolean; disabled?: boolean; data?: Record<`data-${string}`, string> };
 export function Btn({ children, onClick, href, ghost, disabled, data = {} }: BtnProps) {
   const className = `ps-btn${ghost ? " ghost" : ""}`;
   return href && !disabled
