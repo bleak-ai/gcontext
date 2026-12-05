@@ -95,9 +95,9 @@ These names changed with the one top bar of a project with a handbook (2026-12-0
 | Find and change | no way to the older Handbook page from the bar | The link under the title of Handbook, to the page with the search, the displays, Change, and the fact index | Search and change, More of the handbook, Tools |
 | Review, in two sentences of the Agents page | Sessions | "Open it in Review to capture it." and "The sessions it sent stay in Review.", on a local handbook only | |
 | Not ended yet | Open, and Open now on the page of a session | The state of a session that has not ended: in Review of a local handbook (the list and the meta line), on the row of the Dashboard, and in the head of the page of a session. One word in `viewer/src/session-states.md`. It is not to do: only Not captured is | Still running, In progress |
-| Capture history | History, the link in the head of a session | The list of captures of the handbook, on a local handbook only | Captures |
+| Capture history | History, the link in the head of a session | The list of captures of the handbook, on a local handbook and on `gcontext serve` | Captures |
 | Sessions to review | Sessions, the button that opens the list on a phone | The list of sessions in Review, on a local handbook only | Sessions |
-| Model calls | AI calls, the pane of a session | The calls to the model of a capture, on a local handbook only. Model calls is the word of the product | AI calls |
+| Model calls | AI calls, the pane of a session | The calls to the model of a capture, on a local handbook and on `gcontext serve`. Model calls is the word of the product | AI calls |
 | Summarize the session, Summary | Run Preanalyse, Preanalyse | The first read of a session that says what happened, on a local handbook only. Proposal stays: it is a product word | Overview |
 | Sessions on this Mac | Package inbox, a card of the Agents page | Where gcontext keeps the sessions of the agents of the project, on a local handbook only | Session inbox |
 | Projects, in the top bar | only the brand gcontext led back | The way back to the list of projects, before the name of the project | All projects, Home |

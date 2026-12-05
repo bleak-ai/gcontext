@@ -347,7 +347,7 @@ export function SessionScreen({ row, instance, settings, preview, map, mapError,
     </div>;
   return <InspectionLayout title={sessionTitle(row)} instance={instance} phase={phase} calls={preanalyseCalls(map)}
     meta={<SessionMeta time={row.started ?? row.time} messages={preview?.source.paragraphs.length ?? row.parts} reader={preview?.adapter} agent={row.agent} traces={instance.traces} last={openSince(row)} local={instance.local} />}
-    actions={<>{preview?.previous && !decided && <button type="button" onClick={() => actions.openCapture(preview.previous!.dir)}>Open previous capture</button>}<a href={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })}><History size={15} aria-hidden="true" />{instance.local ? "Capture history" : "History"}</a></>}
+    actions={<>{preview?.previous && !decided && <button type="button" onClick={() => actions.openCapture(preview.previous!.dir)}>Open previous capture</button>}<a href={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })}><History size={15} aria-hidden="true" />Capture history</a></>}
     sourceCount={preview?.source.paragraphs.length}
     sourceTools={preview && <button type="button" className="inspect-icon" disabled={working} title={edit ? "Cancel edit" : "Edit source"} aria-label={edit ? "Cancel edit" : "Edit source"} onClick={() => onEdit(edit ? null : { revision: preview.revision, texts: preview.source.paragraphs.map(part => part.text), parts: preview.source.paragraphs })}>{edit ? <PencilOff size={16} /> : <Pencil size={16} />}</button>}
     source={inspect => <><ReadState loading={loading} error={readError} retry={actions.reload} />{preview && <>
@@ -520,7 +520,7 @@ function CaptureHistoryMenu({ session, dir, instance, row = null }: { session: S
   const parts = row?.captures && row.captures.length > 1 ? row.captures : null;
   const href = (target: string) => routeHash({ screen: "capture", instance: instance.traces, dir: target, step: null, piece: null });
   const when = (time: string | null | undefined) => time && !Number.isNaN(Date.parse(time)) ? new Date(time).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
-  return <details className="capture-history-menu"><summary title="Capture history of this session"><History size={15} aria-hidden="true" />{instance.local ? "Capture history" : "History"}</summary><div>{parts
+  return <details className="capture-history-menu"><summary title="Capture history of this session"><History size={15} aria-hidden="true" />Capture history</summary><div>{parts
     ? parts.map((part, index) => <a key={part.dir} aria-current={sameDir(part.dir, dir) ? "true" : undefined} href={href(part.dir)} data-history-part={index + 1}>{`Part ${index + 1}`}{when(part.time) && <span className="history-part-time">{`, ${when(part.time)}`}</span>}<small>{partWords(part)}</small></a>)
     : session.captures.map(capture => <a key={capture.dir} aria-current={capture.dir === dir ? "true" : undefined} href={href(capture.dir)}>{capture.startedAt ? new Date(capture.startedAt).toLocaleString() : capture.name}<small>{capture.automatic ? `Automatic. ${capitalize(resultWords(capture).word)}.` : capitalize(resultWords(capture).word)}</small></a>)}</div></details>;
 }
@@ -586,13 +586,13 @@ export function InspectionLayout({ title, meta, instance, phase, outcome = null,
     <header className="session-heading">
       <div className="session-heading-text">{instance.local ? <h2 title={title}>{title}</h2> : <h1 title={title}>{title}</h1>}{meta && <div className="session-meta">{meta}</div>}</div>
       {showSteps && <StepTrack phase={phase} outcome={outcome} />}
-      <div className="session-heading-actions">{actions ?? <a href={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })}><History size={15} aria-hidden="true" />{instance.local ? "Capture history" : "History"}</a>}</div>
+      <div className="session-heading-actions">{actions ?? <a href={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })}><History size={15} aria-hidden="true" />Capture history</a>}</div>
     </header>
     <div className="inspection-panes" ref={panes}>
       {pane("source", "Source", <MessageSquare size={17} aria-hidden="true" />, source(inspect), { count: sourceCount, tools: sourceTools })}
       {pane("why", why === "rule" ? "Rule change" : "Why", why === "rule" ? <ListChecks size={17} aria-hidden="true" /> : <MessageCircleQuestion size={17} aria-hidden="true" />, <div className="review-dock" ref={setTarget} />, { collapse: false, end: <span className="why-head-tools" ref={setHead} /> })}
       {pane("proposal", "Proposal", <FileText size={17} aria-hidden="true" />, proposal, { tools: proposalTools, sub: proposalSub })}
-      {pane("calls", instance.local ? "Model calls" : "AI calls", <SquareTerminal size={17} aria-hidden="true" />, callsError ? <ReadState error={callsError} /> : <CallInspector calls={calls} selected={selected} onSelect={setSelected} />, { count: calls.length })}
+      {pane("calls", "Model calls", <SquareTerminal size={17} aria-hidden="true" />, callsError ? <ReadState error={callsError} /> : <CallInspector calls={calls} selected={selected} onSelect={setSelected} />, { count: calls.length })}
     </div>
     <footer className="action-dock" aria-label="Actions" data-dim={why ? "" : undefined}>{dock}</footer>
   </div></ReviewDockContext.Provider>;
@@ -636,7 +636,7 @@ function Pane({ name, label, icon, mode, edge, width, count, tools, end, sub, sw
   name: PaneName; label: string; icon: ReactNode; mode: PaneMode; edge: "left" | "right"; width: number; count?: number; tools?: ReactNode; end?: ReactNode; sub?: ReactNode;
   swap?: { label: string; go: () => void }; onOpen: () => void; onCollapse?: () => void; onExpand: () => void; onWidth: (value: number | null) => void; onDrag: (value: boolean) => void; children: ReactNode;
 }) {
-  const lower = label === "AI calls" ? "AI calls" : label === "Model calls" ? "model calls" : label.toLowerCase();
+  const lower = label.toLowerCase();
   return <section className={`inspection-pane pane-${name}`} data-pane={name} data-mode={mode} data-edge={edge} aria-label={label} hidden={mode === "hidden"} style={{ "--pane-width": `${width}px` } as CSSProperties} {...(name === "why" ? { "data-why-pane": "" } : {})}>
     {mode === "side" && <ResizeHandle label={lower} width={width} edge={edge} onWidth={onWidth} onDrag={onDrag} />}
     {mode === "rail" && <button type="button" className="pane-strip" title={`Show ${lower}`} aria-label={`Show ${lower}`} onClick={onOpen}>{icon}{count !== undefined && <span className="inspect-count">{count}</span>}<span className="pane-strip-label">{label}</span></button>}

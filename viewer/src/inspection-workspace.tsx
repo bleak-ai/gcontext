@@ -360,15 +360,17 @@ export function HandbookTopBar({ mode, collapsed, toggle, catalog, instance, tod
 }
 
 // The main area with no session open. All done (sessions, and none to do): a check, "Nothing to do", and "Show all
-// sessions". Else "Select a session", or "No sessions yet". missing: the session of the address is not in the list.
+// sessions". Else "Select a session" with the link to Capture history, or, with no session at all, one sentence and no
+// link (the rail has Capture history). missing: the session of the address is not in the list.
 export function SessionsEmpty({ rows, missing, history, showAll }: { rows: RecordItem[]; missing: boolean; history: string; showAll: () => void }) {
-  const alert = missing && <p role="alert">The selected session is no longer in the reader list.</p>;
+  const alert = missing && <p role="alert">The selected session is no longer in the list.</p>;
   if (rows.length && !rows.some(pendingSession)) return <div className="inspect-empty-state all-done" data-all-done="">
     <span className="done-mark done-mark-big" aria-hidden="true"><Check size={24} strokeWidth={2.25} /></span>
     <h1>Nothing to do</h1>{alert}
     <button type="button" className="inspect-text-button all-done-link" onClick={showAll}>Show all sessions</button>
   </div>;
-  return <div className="inspect-empty-state"><BookOpen size={28} aria-hidden="true" /><h1>{rows.length ? "Select a session" : "No sessions yet"}</h1>{!rows.length && <p>Sessions will appear when the reader finds them in the project.</p>}{alert}<a href={history}>Open capture history</a></div>;
+  if (!rows.length) return <div className="inspect-empty-state" data-no-session=""><BookOpen size={28} aria-hidden="true" /><h1>No session yet</h1><p>A session shows here when one of your agents ends it.</p>{alert}</div>;
+  return <div className="inspect-empty-state"><BookOpen size={28} aria-hidden="true" /><h1>Select a session</h1>{alert}<a href={history}>Open capture history</a></div>;
 }
 
 // The glyph of a session state. The state word is in the tooltip and in the accessible name of the row.
@@ -448,5 +450,5 @@ function CaptureHistory({ instance, version, rows }: { instance: WorkspaceInstan
   const state = useInspectionData(`history:${instance.name}`, version, () => loadInstance(browserReader, instance.traces));
   const titleOf = rowTitleOf(rows);
   const captures = state.data?.sessions.flatMap(session => session.captures).sort((a, b) => (b.startedAt ?? b.time ?? "").localeCompare(a.startedAt ?? a.time ?? "")) ?? [];
-  return <section className="inspect-history"><h1>Capture history</h1><ReadState loading={state.loading && !state.data} error={state.error} />{captures.map(capture => <a key={capture.dir} href={routeHash({ screen: "capture", instance: instance.traces, dir: capture.dir, piece: null, step: null })}><span><strong>{titleOf(capture.dir) || capture.title || capture.name}</strong><small>{capture.startedAt ? new Date(capture.startedAt).toLocaleString() : capture.time}</small></span><span>{resultWords(capture).word}{capture.automatic && <span className="auto-mark" data-auto-mark="" title={`Automatic capture of ${capture.automatic.agent}`}>auto</span>}</span><ArrowUpRight size={16} /></a>)}{state.data && !captures.length && <p className="inspect-note">No captures yet.</p>}</section>;
+  return <section className="inspect-history"><h1>Capture history</h1><ReadState loading={state.loading && !state.data} error={state.error} />{captures.map(capture => <a key={capture.dir} href={routeHash({ screen: "capture", instance: instance.traces, dir: capture.dir, piece: null, step: null })}><span><strong>{titleOf(capture.dir) || capture.title || capture.name}</strong><small>{capture.startedAt ? reportTime(capture.startedAt) : capture.time}</small></span><span>{resultWords(capture).word}{capture.automatic && <span className="auto-mark" data-auto-mark="" title={`Automatic capture of ${capture.automatic.agent}`}>auto</span>}</span><ArrowUpRight size={16} /></a>)}{state.data && !captures.length && <p className="inspect-note">No captures yet.</p>}</section>;
 }

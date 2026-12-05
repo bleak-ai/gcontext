@@ -166,7 +166,7 @@ try {
   const lockedList = (status: string) => [capturedRow(changed.capture.dir, status), second];
   const runningLock = { state: "running", lockTime: null, dir: changed.capture.dir, session: base.name, name: changed.capture.name, startedAt: new Date(Date.now() - 65000).toISOString(), status: "running", stages: null, calls: [], pieces: null, addition: null };
   const views = {
-    new: render("New", "A new session: the source leads. The proposal and the AI calls are strips.", frame(sessionScreen(), sessionRoute, [newRow])),
+    new: render("New", "A new session: the source leads. The proposal and the model calls are strips.", frame(sessionScreen(), sessionRoute, [newRow])),
     capturingSession: render("Capturing, from the session page", "A capture job of this page runs. The proposal leads and shows the progress.", frame(sessionScreen({ job: { id: "proof-job", state: "running" }, jobStarted: Date.now() - 42000 }), sessionRoute, [newRow])),
     capturingCapture: render("Capturing, from the capture page", "The capture lock names this capture folder.", frame(captureScreen({ ...changed, capture: { ...changed.capture, addition: null, status: "running" } }, { running: runningLock }), captureRoute(changed.capture.dir), [capturedRow(changed.capture.dir, "running")])),
     review: render("Review", "The capture with changes, with the status proposed in memory.", frame(captureScreen(withStatus(changed, "proposed")), captureRoute(changed.capture.dir), [capturedRow(changed.capture.dir, "proposed"), second])),
@@ -198,9 +198,9 @@ try {
   check("The current step is marked for a screen reader", /data-state="now"[^>]*aria-current="step"/.test(views.review) && views.review.includes("current step"));
 
   group = "Phase 1: the pane modes";
-  check("New: the source leads, the proposal and the AI calls are strips", modeLine(modesOf(views.new)) === "source focus, why hidden, proposal rail, calls rail", modeLine(modesOf(views.new)));
-  check("Capturing: the proposal leads, the source is a side column, the AI calls are a strip", modeLine(modesOf(views.capturingSession)) === lead && modeLine(modesOf(views.capturingCapture)) === lead);
-  check("Review and Locked: the proposal leads, the source is a side column, the AI calls are a strip", [views.review, views.accepted, views.rejected, views.noChange].every(markup => modeLine(modesOf(markup)) === lead));
+  check("New: the source leads, the proposal and the model calls are strips", modeLine(modesOf(views.new)) === "source focus, why hidden, proposal rail, calls rail", modeLine(modesOf(views.new)));
+  check("Capturing: the proposal leads, the source is a side column, the model calls are a strip", modeLine(modesOf(views.capturingSession)) === lead && modeLine(modesOf(views.capturingCapture)) === lead);
+  check("Review and Locked: the proposal leads, the source is a side column, the model calls are a strip", [views.review, views.accepted, views.rejected, views.noChange].every(markup => modeLine(modesOf(markup)) === lead));
   check("The Why column opens next to the main pane and makes the source a strip", modeLine(screens.paneModes("review", true)) === "source rail, why side, proposal focus, calls rail");
   check("At half a screen one pane shows: the proposal during Review, the source during Session, the other panes as strips; the Why column stays (the viewer review, item 9)",
     modeLine(screens.onePane(screens.paneModes("review", false), true)) === "source rail, why hidden, proposal focus, calls rail" && modeLine(screens.onePane(screens.paneModes("new", false), true)) === "source focus, why hidden, proposal rail, calls rail"
@@ -208,11 +208,11 @@ try {
   check("Capturing shows the two capture stages in the proposal pane", views.capturingSession.includes("aria-label=\"Capture progress\"") && /Extract[\s\S]*Propose/.test(section(views.capturingSession, "aria-label=\"Capture progress\"", "</ol>")));
   check("New: the empty proposal says only No proposal yet", section(views.new, "data-pane=\"proposal\"", "</section>").includes("No proposal yet"));
   check("Each side pane head has the expand icon; the main pane head has none", paneHead(views.review, "source").includes("aria-label=\"Make the source the main pane\"") && !paneHead(views.review, "proposal").includes("main pane") && !paneHead(views.new, "source").includes("main pane"));
-  check("Each strip opens its pane with one button", views.new.includes("aria-label=\"Show proposal\"") && views.new.includes("aria-label=\"Show AI calls\"") && views.review.includes("aria-label=\"Show AI calls\""));
-  check("A side column has a resize border with the range 300 to 640 px; the main pane and the strips have none", /role="separator"[^>]*aria-label="Resize the source"[^>]*aria-valuemin="300" aria-valuemax="640" aria-valuenow="\d+"/.test(views.review) && !/aria-label="Resize the (proposal|AI calls)"/.test(views.review) && !/aria-label="Resize the /.test(views.new));
+  check("Each strip opens its pane with one button", views.new.includes("aria-label=\"Show proposal\"") && views.new.includes("aria-label=\"Show model calls\"") && views.review.includes("aria-label=\"Show model calls\""));
+  check("A side column has a resize border with the range 300 to 640 px; the main pane and the strips have none", /role="separator"[^>]*aria-label="Resize the source"[^>]*aria-valuemin="300" aria-valuemax="640" aria-valuenow="\d+"/.test(views.review) && !/aria-label="Resize the (proposal|model calls)"/.test(views.review) && !/aria-label="Resize the /.test(views.new));
   check("Edit source is a pencil icon in the source pane head, not a text button in the pane", paneHead(views.new, "source").includes("aria-label=\"Edit source\"") && !/>Edit source</.test(views.new));
   check("A locked proposal shows the lock mark in its pane head", paneHead(views.accepted, "proposal").includes("pane-lock") && !paneHead(views.review, "proposal").includes("pane-lock"));
-  check("The production components render the four named panes and the action dock", ["Source", "Why", "Proposal", "AI calls"].every(label => views.review.includes(`aria-label="${label}"`)) && views.review.includes("<footer class=\"action-dock\""));
+  check("The production components render the four named panes and the action dock", ["Source", "Why", "Proposal", "Model calls"].every(label => views.review.includes(`aria-label="${label}"`)) && views.review.includes("<footer class=\"action-dock\""));
   check("The render includes saved messages, Preanalyse, calls, and proposed files", views.review.includes("preanalyse-summary") && views.review.includes("source-message") && views.review.includes("call-text") && views.review.includes("proposal-files") && views.review.includes("data-handbook-change"));
 
   group = "Phase 1: the action dock (failure 1)";
@@ -590,7 +590,9 @@ try {
   check("All done shows a check, Nothing to do, and Show all sessions", /data-all-done=""><span class="done-mark done-mark-big" aria-hidden="true"><svg/.test(doneMain) && doneMain.includes("<h1>Nothing to do</h1>") && buttons(doneMain).map(item => item.name).join() === "Show all sessions" && !doneMain.includes("Select a session"));
   check("All done: the top bar has no to do count, and the filter says 0", !navCount(p3.allDone) && todoCount(p3.allDone).join() === "0");
   const someToDo = renderToStaticMarkup(h(shell.SessionsEmpty, { rows: [newRow], missing: true, history: "#history", showAll: noop }));
-  check("With a session to do, the empty main area says Select a session, and keeps the alert of a session that is not in the list", someToDo.includes("Select a session") && !someToDo.includes("Nothing to do") && someToDo.includes("The selected session is no longer in the reader list."));
+  check("With a session to do, the empty main area says Select a session, and keeps the alert of a session that is not in the list", someToDo.includes("Select a session") && !someToDo.includes("Nothing to do") && someToDo.includes("The selected session is no longer in the list."));
+  const noSession = renderToStaticMarkup(h(shell.SessionsEmpty, { rows: [], missing: false, history: "#history", showAll: noop }));
+  check("With no session at all, the empty main area says one sentence with no inside word, and no second link to Capture history", noSession.includes("<h1>No session yet</h1><p>A session shows here when one of your agents ends it.</p>") && !noSession.includes("<a ") && !/reader/.test(noSession));
 
   group = "Phase 3: a discarded session";
   const discardDock = dockOf(p3.discarded);
