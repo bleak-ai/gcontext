@@ -12,6 +12,7 @@
 // node:sqlite loads only when the history reads the saved versions (sqliteOf): it needs no flag only from Node 22.13,
 // and on Node 22 it prints an ExperimentalWarning on stderr. A static import would load it in every worker of every
 // action, and that stderr can become the error text of the route.
+import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
@@ -231,12 +232,55 @@ export function sqliteOf(): Sqlite | undefined {
   }
 }
 type VersionRow = { id: string; name: string; createdAt: string; fileCount: number; revision: string; metadata: string | null };
-type Metadata = { parentId?: string; shown?: string; score?: number | null; scoreReason?: string | null; changedFiles?: Array<{ path: string; kind: string }>; appliedFixes?: Array<{ title?: string }> };
-type ResultRow = { versionId: string; status: string | null; lookups: number | null; elapsed: number | null; revision: string | null };
+type Metadata = { parentId?: string; shown?: string; score?: number | null; scoreReason?: string | null; changedFiles?: Array<{ path: string; kind: string }>; appliedFixes?: Array<{ title?: string }>; discarded?: boolean };
+type ResultRow = { versionId: string; questionId: string; status: string | null; lookups: number | null; elapsedMs: number | null; revision: string | null; questionRevision?: string | null; sourceBaseline?: Partial<ResultRow> };
+type Test = { question: string; expected: string; grading?: string; expectedFile?: string; expectedRev?: number; retired?: unknown; revision: string; firstRevision: string };
 const average = (values: Array<number | null>) => {
   const numbers = values.filter((value): value is number => typeof value === "number");
   return numbers.length ? numbers.reduce((sum, value) => sum + value, 0) / numbers.length : null;
 };
+// The hash of the expected answer of a test: questionRevision of context-health (src/ui/map-versions.mjs). A result
+// counts only for the expected answer it was graded on.
+const revisionOf = (test: Omit<Test, "revision" | "firstRevision">) => createHash("sha256").update(JSON.stringify((test.expectedRev ?? 1) > 1
+  ? [test.question, test.expected, "rev", test.expectedRev] : test.grading === "source" ? [test.question, test.grading, test.expectedFile] : [test.question, test.expected])).digest("hex");
+const parsed = <T,>(text: string | null, empty: T): T => { try { return text ? JSON.parse(text) as T : empty; } catch { return empty; } };
+
+// The results that count, as the Tests view counts them (state() of src/ui/map-versions.mjs): a result graded on the
+// expected answer of the test now, and after an Undo of the expected answer, the newest one of resultLog on the same
+// files. A removed test (metadata.retired, version 7) keeps its rows, but it counts no more.
+function countedResults(db: DatabaseSync, schema: number, revisions: Map<string, string>): ResultRow[] {
+  const rows = db.prepare(`SELECT id, question, expected, ${schema >= 2 ? "metadata" : "NULL AS metadata"} FROM questions`).all() as unknown as Array<{ id: string; question: string; expected: string; metadata: string | null }>;
+  const tests = new Map<string, Test>(), retired = new Set<string>();
+  for (const row of rows) {
+    const value = { ...row, ...parsed<Record<string, unknown>>(row.metadata, {}) } as Omit<Test, "revision" | "firstRevision">;
+    if (value.retired) { retired.add(row.id); continue; }
+    tests.set(row.id, { ...value, revision: revisionOf(value), firstRevision: revisionOf({ ...value, expectedRev: 1 }) });
+  }
+  const gradedOn = (test: Test, result: ResultRow) => (result.questionRevision ?? test.firstRevision) === test.revision;
+  const kept = new Set<string>(), out: ResultRow[] = [];
+  // The version and the test of a row are its columns; the data of an old store may not repeat them.
+  type Row = { versionId: string; questionId: string; data: string };
+  const read = (row: Row) => ({ ...parsed<ResultRow>(row.data, {} as ResultRow), versionId: row.versionId, questionId: row.questionId });
+  for (const row of db.prepare("SELECT versionId, questionId, data FROM results ORDER BY rowid").all() as unknown as Row[]) {
+    const { sourceBaseline, ...result } = read(row);
+    if (retired.has(result.questionId)) continue;
+    const test = tests.get(result.questionId), key = `${result.versionId} ${result.questionId}`;
+    if (!test || (test.grading !== "source" && gradedOn(test, result))) { kept.add(key); out.push(result); }
+    else if (test.grading === "source" && result.questionRevision === test.revision) { kept.add(key); out.push(result); }
+    else if (test.grading === "source" && sourceBaseline?.questionRevision === test.revision) { kept.add(key); out.push({ ...result, ...sourceBaseline }); }
+  }
+  if (schema >= 7) {
+    for (const row of db.prepare("SELECT versionId, questionId, data FROM resultLog ORDER BY id DESC").all() as unknown as Row[]) {
+      const { sourceBaseline: _baseline, ...result } = read(row);
+      const test = tests.get(result.questionId), key = `${result.versionId} ${result.questionId}`;
+      if (kept.has(key) || !test || test.grading === "source" || !gradedOn(test, result) || revisions.get(result.versionId) !== result.revision) continue;
+      kept.add(key);
+      out.push(result);
+    }
+  }
+  return out;
+}
+
 function versionsOf(dir: string): HistoryView["versions"] {
   const file = join(dir, "map-versions", "versions.sqlite");
   if (!existsSync(file)) return null;
@@ -251,18 +295,15 @@ function versionsOf(dir: string): HistoryView["versions"] {
     // A removed test (metadata.retired, version 7) keeps its rows, but it counts no more, as in the Tests view.
     const retired = schema >= 2 ? "json_extract(metadata, '$.retired') IS NOT NULL" : "0";
     const questions = (db.prepare(`SELECT count(*) AS n FROM questions WHERE NOT (${retired})`).get() as { n: number }).n;
-    const results = db.prepare(`SELECT versionId, json_extract(data, '$.status') AS status, json_extract(data, '$.lookups') AS lookups,
-      json_extract(data, '$.elapsedMs') AS elapsed, json_extract(data, '$.revision') AS revision FROM results
-      WHERE questionId NOT IN (SELECT id FROM questions WHERE ${retired})`).all() as unknown as ResultRow[];
+    const results = countedResults(db, schema, new Map(rows.map((row) => [row.id, row.revision] as const)));
     const names = new Map(rows.map((row) => [row.id, row.name] as const));
-    const list = rows.map((row): HistoryVersion => {
-      let meta: Metadata = {};
-      try { meta = JSON.parse(row.metadata || "{}") as Metadata; } catch { /* a version with no metadata */ }
+    // A discarded draft (Discard the draft of Propose changes) leaves the list, as in Versions. Its row stays.
+    const list = rows.map((row) => ({ row, meta: parsed<Metadata>(row.metadata, {}) })).filter(({ meta }) => meta.discarded !== true).map(({ row, meta }): HistoryVersion => {
       const changed = meta.changedFiles ?? [];
       // A result of an older revision of the version does not count: context-health clears those, this is a guard.
       const all = results.filter((result) => result.versionId === row.id && result.status !== "error" && (!result.revision || result.revision === row.revision));
       const mine = all.filter((result) => !WAITING.has(result.status ?? "")), waiting = all.length - mine.length;
-      const lookups = average(mine.map((result) => result.lookups)), elapsed = average(mine.map((result) => result.elapsed));
+      const lookups = average(mine.map((result) => result.lookups ?? null)), elapsed = average(mine.map((result) => result.elapsedMs ?? null));
       const scored = meta.shown === "score" && meta.score != null;
       return {
         id: row.id, name: row.name, at: row.createdAt, parent: meta.parentId ? names.get(meta.parentId) ?? null : null, files: row.fileCount,

@@ -76,35 +76,36 @@ function removedLinks(root, from) {
   return removed;
 }
 
-// Benchmark questions whose last answer used a saved map in which a file pointed to `from`.
+// Benchmark questions whose last answer used a saved map in which a file pointed to `from`. The answers are the ones the
+// Tests view counts (mapState): graded on the expected answer of now, and of a test that is not removed.
 async function questionsThrough(outDir, from) {
   const file = path.join(outDir, 'map-versions', 'versions.sqlite');
   if (!existsSync(file)) return [];
-  const { DatabaseSync } = await import('node:sqlite');
-  const db = new DatabaseSync(file, { readOnly: true });
+  const { mapState, readSnapshot } = await import('./ui/map-versions.mjs');
+  let saved, snapshot;
   try {
-    const versions = new Map(db.prepare('SELECT id, name, createdAt, snapshot FROM versions').all().map(row => [row.id, row]));
-    // Only an answer on the newest saved map counts: after a new map is saved, the question waits for a new run.
-    const newest = [...versions.values()].sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1))[0];
-    const found = [];
-    for (const row of db.prepare('SELECT q.id, q.question, q.expected, r.versionId, r.data FROM questions q JOIN results r ON r.questionId = q.id').all()) {
-      const version = versions.get(row.versionId);
-      if (!version || version.id !== newest?.id) continue;
-      let snapshot = null, data = null;
-      try { snapshot = JSON.parse(version.snapshot); data = JSON.parse(row.data); } catch { continue; }
-      // Only a real link to the old place counts: a markdown link whose target, read from the folder of its file, is
-      // the old path. A link to the new place of the file is fine.
-      const oldLine = file => file.text.split('\n').find(line => [...line.matchAll(/\]\(([^)#\s]+)/g)]
-        .some(m => path.posix.normalize(path.posix.join(path.posix.dirname(file.path), m[1])) === from));
-      const linking = (snapshot.files ?? []).filter(file => typeof file.text === 'string' && file.path !== from && oldLine(file));
-      if (!linking.length) continue;
-      const pick = linking.find(file => file.path.endsWith('index.md')) ?? linking[0];
-      const line = { file: pick.path, text: oldLine(pick)?.trim() };
-      found.push({ questionId: row.id, question: row.question, expected: row.expected, versionId: version.id, version: version.name,
-        answeredAt: day(data.at ?? data.finishedAt ?? version.createdAt), status: data.status ?? null, source: data.source ?? null, link: line });
-    }
-    return found;
-  } finally { db.close(); }
+    saved = mapState({ dir: outDir });
+    // Only an answer on the newest saved map counts: after a new map is saved, the question waits for a new run. A
+    // draft is not the map of the project.
+    const newest = saved.versions.filter(v => !v.draft && v.discarded !== true).sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1))[0];
+    if (!newest) return [];
+    snapshot = { ...readSnapshot({ dir: outDir, versionId: newest.id }), version: newest };
+  } catch { return []; }
+  const questions = new Map(saved.questions.map(q => [q.id, q]));
+  // Only a real link to the old place counts: a markdown link whose target, read from the folder of its file, is the old
+  // path. A link to the new place of the file is fine.
+  const oldLine = file => file.text.split('\n').find(line => [...line.matchAll(/\]\(([^)#\s]+)/g)]
+    .some(m => path.posix.normalize(path.posix.join(path.posix.dirname(file.path), m[1])) === from));
+  const linking = (snapshot.files ?? []).filter(file => typeof file.text === 'string' && file.path !== from && oldLine(file));
+  if (!linking.length) return [];
+  const pick = linking.find(file => file.path.endsWith('index.md')) ?? linking[0];
+  const line = { file: pick.path, text: oldLine(pick)?.trim() };
+  const version = snapshot.version;
+  return saved.results.filter(data => data.versionId === version.id && questions.has(data.questionId)).map(data => {
+    const q = questions.get(data.questionId);
+    return { questionId: q.id, question: q.question, expected: q.expected, versionId: version.id, version: version.name,
+      answeredAt: day(data.at ?? data.finishedAt ?? version.createdAt), status: data.status ?? null, source: data.source ?? null, link: line };
+  });
 }
 
 // sessions: [{ id, startedAt, steps }] from rule-check.readSession. The sessions that opened one of the paths.

@@ -165,6 +165,8 @@ export default async function fix(ctx: Ctx): Promise<void> {
   check("Discard: the proposal is discarded, the version row stays and is marked discarded", closed.status === 200 && closed.body?.work?.status === "discarded"
     && gone?.discarded === true);
   check("Discard: the draft leaves the versions list", !versionViews({ dir: s.dir, root: s.root }).list.some((v: any) => v.id === work?.draftId));
+  const history = (await post("health-history", { project })).body?.versions?.list as any[] | undefined;
+  check("Discard: the draft leaves the History too", !!history?.length && !history.some((v) => v.id === work?.draftId), `${history?.length} versions`);
   const usedGone = await post("screen-version-use", { project, versionId: work?.draftId, shown: ["docs/run.md"] });
   check("Use this version refuses a discarded draft, and writes nothing", usedGone.status !== 200 && /discarded/.test(usedGone.body?.error ?? "")
     && JSON.stringify(files()) === before, JSON.stringify(usedGone.body));

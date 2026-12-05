@@ -83,6 +83,9 @@ export default async function expected(ctx: Ctx) {
     wrong.status !== 200 && /not in the file/.test(wrong.body?.error ?? "") && afterWrong?.quote === quote && afterWrong?.source === "docs/run.md" && !afterWrong?.expectedRev && resultNow()?.status === "found",
     wrong.body?.error ?? "");
 
+  // History (Tested versions) counts the results as the Tests view does: only on the expected answer of now.
+  const benchOf = async () => (await post("health-history", { project: key })).body?.versions?.list?.find((v: any) => v.id === versionId)?.bench;
+  const benchBefore = await benchOf();
   const byHand = await set("by-hand", 1, { answer: "The other file says it.", points: ["the other file"], quote: otherQuote, source: other?.path ?? "", mine: false });
   const t2 = testNow();
   const old = history().find((r) => r.status === "found");
@@ -91,6 +94,10 @@ export default async function expected(ctx: Ctx) {
     && !resultNow() && !!old && old.current === false && old.rev === 1,
     `${byHand.status} ${byHand.body?.error ?? ""} rev ${byHand.body?.rev}; result now ${resultNow()?.status ?? "none"}; history ${history().map((r) => `${r.status} rev ${r.rev} ${r.current ? "current" : "old"}`).join(", ")}`);
 
+  const benchEdited = await benchOf();
+  check("History stops counting the result of the old expected answer, as Tests says not run",
+    !!benchBefore && (benchEdited?.run ?? 0) + (benchEdited?.waiting ?? 0) === benchBefore.run + benchBefore.waiting - 1 && (benchEdited?.passed ?? 0) === benchBefore.passed - 1,
+    `before ${JSON.stringify(benchBefore)}, after ${JSON.stringify(benchEdited)}`);
   const stale = await set("by-hand", 1, { answer: "Something else.", points: ["else"], quote, source: "docs/run.md", mine: false });
   check("A change from an old page (its number is behind) is refused, and the test keeps its answer",
     stale.status !== 200 && /changed since/.test(stale.body?.error ?? "") && testNow()?.expectedRev === 2 && testNow()?.quote === otherQuote, stale.body?.error ?? "");
@@ -100,6 +107,9 @@ export default async function expected(ctx: Ctx) {
   check("Undo puts the expected answer of before back, and the old result counts again",
     undo.status === 200 && undo.body?.rev === 1 && t3?.quote === quote && t3?.source === "docs/run.md" && resultNow()?.status === "found",
     `${undo.status} ${undo.body?.error ?? ""}; result ${resultNow()?.status ?? "none"}`);
+
+  const benchUndone = await benchOf();
+  check("After Undo, History counts the old result again", JSON.stringify(benchUndone) === JSON.stringify(benchBefore), `${JSON.stringify(benchUndone)}`);
 
   // ---------- my words ----------
   const ownerWords = "Start it with make run, and never by hand.";
