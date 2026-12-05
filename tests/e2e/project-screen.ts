@@ -26,13 +26,31 @@ import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 //      the problem whose fix the version holds leaves every list instead of "Fixed, waiting to see".
 //   7. A rendered text has an en dash or an em dash.
 //
-//   npm run e2e:project-screen   writes tests/e2e/artifacts/project-screen.md. Exit 0 only when every check passes.
+//
+// After section 7, each part of tests/e2e/project-screen-parts/ runs in the order of PARTS, with the context of
+// project-screen-parts/context.ts. A part that has no file yet runs no check.
+//
+//   npm run e2e:project-screen                   writes tests/e2e/artifacts/project-screen.md. Exit 0 only when every check passes.
+//   npm run e2e:project-screen -- --only=<part>  the setup, sections 1 to 7 and that part. It writes no artifact.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+import type { Ctx, Part } from "./project-screen-parts/context.js";
+
+// The parts, in the order they run. Each one is tests/e2e/project-screen-parts/<name>.ts.
+const PARTS = ["store", "engine", "view-list", "view-page", "tests-data", "expected", "fix", "view-expected", "view-fix", "flow"];
+const onlyArg = process.argv.slice(2).find((arg) => arg.startsWith("--only="));
+const only = onlyArg ? onlyArg.slice("--only=".length) : null;
+if (only !== null && !PARTS.includes(only)) {
+  console.error(`Unknown part "${only}". The parts: ${PARTS.join(", ")}.`);
+  process.exit(2);
+}
 
 const repo = resolve(".");
 const run = makeTempRun("gcontext-project-screen-");
@@ -105,7 +123,7 @@ answer(`${U3}.intents.json`, { intents: [{ start: 1, goal: "Know which sources t
 const analyse = () => spawnSync(process.execPath, [cli, project, "--no-open", "--ignore", "none", "--intents"], { encoding: "utf8", env: process.env });
 writeFileSync(join(answers, "recurring-intents.json"), JSON.stringify({ exit: 1, stderr: "fake failure" }));
 const probe = analyse();
-const calls = () => readFileSync(callLog, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { stdin: string });
+const calls = () => readFileSync(callLog, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { argv: string[]; cwd: string; stdin: string });
 const input = calls().filter((call) => call.stdin.startsWith("context-health recurring-intents ")).at(-1)?.stdin ?? "";
 const momentLines = input.split("\n").filter((line) => /^\d+\. /.test(line));
 const m = (piece: string) => Number(momentLines.find((line) => line.includes(piece))?.split(".")[0] ?? -1);
@@ -116,7 +134,7 @@ answer("recurring-intents.json", { project: "A pipeline that reads tide tables."
 const analysed = analyse();
 
 // The saved rule check of one session, as `context-health rules` writes it: two rules of CLAUDE.md were broken.
-const key = `tides-${(await import("node:crypto")).createHash("sha256").update(project).digest("hex").slice(0, 6)}`;
+const key = `tides-${createHash("sha256").update(project).digest("hex").slice(0, 6)}`;
 const SESSION = "b1b1b1b1-0000-0000-0000-000000000000";
 write(join(health, key, "rule-check", `${SESSION}.json`), JSON.stringify({ sessionId: SESSION, startedAt: "2026-11-25T10:00:00.000Z",
   key: "fixture", at: "2026-11-25T11:00:00.000Z", model: "sonnet", ok: true, tokens: 10, rules: [
@@ -151,6 +169,8 @@ const cmd = (...args: string[]) => {
   try { value = JSON.parse(out.stdout.trim().split("\n").at(-1) ?? ""); } catch { /* no JSON */ }
   return { status: out.status, value, stderr: out.stderr };
 };
+// Waits until the job of the project is no longer running, and gives the job.
+const waitJob = async () => { for (let n = 0; n < 600; n += 1) { const job = (await post("screen-job", { project: key })).body; if (job?.state !== "running") return job; await new Promise((done) => setTimeout(done, 100)); } return null; };
 // Every file of the project with its text, and the git status, to prove what changed.
 function snapshot() {
   const all: Record<string, string> = {};
@@ -250,7 +270,6 @@ try {
   check("The opened test draws the button \"Run this test\" with its cost, 1 model call", /data-run-one="[^"]+"/.test(openPage) && text(openPage).includes("Run this test 1 model call (Sonnet)."));
   const wrong = await post("screen-questions-run", { project: key, versionId: on, questionId: "not-a-test", expect: 1, confirmed: true });
   const gone = await post("screen-questions-run", { project: key, versionId: on, questionId: "00000000-0000-0000-0000-00000000dead", expect: 1, confirmed: true });
-  const waitJob = async () => { for (let n = 0; n < 600; n += 1) { const job = (await post("screen-job", { project: key })).body; if (job?.state !== "running") return job; await new Promise((done) => setTimeout(done, 100)); } return null; };
   const goneJob = await waitJob();
   check("A test id that is not valid, or not saved, runs nothing", wrong.status !== 200 && goneJob?.state === "failed" && /not saved any more/.test(goneJob?.error ?? ""), `${wrong.body?.error ?? wrong.status}; ${goneJob?.error ?? goneJob?.state}`);
   const callsBefore = calls().length;
@@ -394,9 +413,51 @@ try {
   const dashed = rendered.filter((page) => /[\u2013\u2014]/.test(text(page.html)));
   check("No rendered text has an en dash or an em dash", dashed.length === 0, dashed.map((page) => page.name).join(", ") || `${rendered.length} pages`);
   check("The model calls of the analysis went to the fake claude, which wrote each one to its log", calls().length > 0, `${calls().length} fake calls`);
+
+  // ---------- the parts ----------
+  const fake = (task: string, table: Record<string, unknown>) => {
+    writeFileSync(join(answers, `${task}.json`), JSON.stringify(table));
+    writeFileSync(join(answers, `${task}.json.used`), "{}");
+  };
+  let copies = 0;
+  // A new copy of the tides project, with the files of version B of the fixture store, and that store.
+  const v6Store = () => {
+    copies += 1;
+    const root = join(run, `v6-${copies}`, "tides");
+    const texts = { ...files, "CLAUDE.md": "# Tides\n\n- Run Python with uv run.\n- Read [the docs](docs/index.md) first.\n",
+      "docs/run.md": "# Run\n\nRun the pipeline with make run. Python runs with uv run.\n" };
+    for (const [name, value] of Object.entries(texts)) write(join(root, name), value);
+    for (const args of [["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start"]]) execFileSync("git", ["-C", root, ...args]);
+    const rootKey = `tides-${createHash("sha256").update(root).digest("hex").slice(0, 6)}`;
+    const dir = join(health, rootKey), file = join(dir, "map-versions", "versions.sqlite");
+    mkdirSync(dirname(file), { recursive: true });
+    copyFileSync(join(repo, "tests/e2e/fixtures/project-screen/versions-v6.sqlite"), file);
+    // The fixture was built in another folder, and holds the project path "/fixture/tides". This sets the path of the copy.
+    const db = new DatabaseSync(file);
+    try {
+      db.prepare("UPDATE versions SET basis = replace(basis, ?, ?)").run("/fixture/tides", root);
+      db.prepare("UPDATE questionBatches SET projectRoot = replace(projectRoot, ?, ?)").run("/fixture/tides", root);
+    } finally { db.close(); }
+    return { root, key: rootKey, dir, file };
+  };
+  const ctx: Ctx = { repo, run, project, key, health, cli, answers, post, get, cmd, draw, load: (path) => vite.ssrLoadModule(path), text, rendered,
+    check, section, snapshot, calls, waitJob, fake, v6Store };
+  for (const name of PARTS) {
+    if (only !== null && name !== only) continue;
+    const path = join(repo, "tests/e2e/project-screen-parts", `${name}.ts`);
+    if (!existsSync(path)) { if (only !== null) console.log(`\nThe part "${name}" has no file yet: no check.`); continue; }
+    try {
+      const part = (await import(pathToFileURL(path).href)).default as Part;
+      await part(ctx);
+    } catch (error) {
+      check(`The part "${name}" runs to its end`, false, error instanceof Error ? error.stack ?? error.message : String(error));
+    }
+  }
 } finally { await vite.close(); }
 
-lines.push("", failed ? `${failed} checks failed.` : "All checks pass.", "", "Repeat: `npm run e2e:project-screen`");
-writeFileSync(join(repo, "tests/e2e/artifacts/project-screen.md"), lines.join("\n") + "\n");
-console.log(`\n${failed ? `${failed} checks failed` : "All checks pass"}. Artifact: tests/e2e/artifacts/project-screen.md`);
+if (only === null) {
+  lines.push("", failed ? `${failed} checks failed.` : "All checks pass.", "", "Repeat: `npm run e2e:project-screen`");
+  writeFileSync(join(repo, "tests/e2e/artifacts/project-screen.md"), lines.join("\n") + "\n");
+}
+console.log(`\n${failed ? `${failed} checks failed` : "All checks pass"}.${only === null ? " Artifact: tests/e2e/artifacts/project-screen.md" : ` Only the part "${only}": no artifact.`}`);
 await exitTempRun(failed ? 1 : 0);

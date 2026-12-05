@@ -9,7 +9,8 @@
 // With CONTEXT_HEALTH_FAKE_ANSWERS set (a folder that a test writes), the answer comes first from
 // <folder>/<sessionId>.<task>.json, then from <folder>/<task>.json (one answer for any run), then from fixtures/fake-claude.
 // With CONTEXT_HEALTH_FAKE_LOG set, it appends one JSON line per call: { argv, cwd, stdin }.
-import { appendFileSync, existsSync, readFileSync, writeSync } from 'node:fs';
+// A JSON task (stdin starts with {) answers from its fixed plans below, or from an answer file: see fileAnswer.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,8 +40,90 @@ function emit(envelope, code = 0) {
 }
 const controlFile = process.env.CONTEXT_HEALTH_FAKE_CONTROL;
 const control = controlFile && existsSync(controlFile) ? JSON.parse(readFileSync(controlFile, 'utf8')) : {};
+// A JSON task can take its answer from <CONTEXT_HEALTH_FAKE_ANSWERS>/<task>.json, which wins over the fixed plans below.
+// That file maps a question text, or "*" for any question, to one answer, or to a list of answers that the calls of
+// that key use in order (the last one repeats; the count lives in <task>.json.used). One answer:
+//   { result, total_cost_usd, num_turns, duration_ms, usage, modelUsage, steps, edits } or { exit, stderr }
+// steps: tool calls, printed as stream events, so a find result has steps:
+//   { tool: "Read", path, text? } (text: the file in the folder of the call), { tool: "Grep", query, text? }, { tool, input, text }
+// edits (only for context-health-test-fix-v1): { path, text } writes the whole file, { path, old, new } replaces old once.
+// Each edit is written to the folder of the call, and printed as a Write or Edit step.
+function fileAnswer(task) {
+  const folder = process.env.CONTEXT_HEALTH_FAKE_ANSWERS;
+  const file = folder && typeof task.task === 'string' && path.join(folder, `${task.task}.json`);
+  if (!file || !existsSync(file)) return null;
+  const table = JSON.parse(readFileSync(file, 'utf8'));
+  const key = typeof task.question === 'string' && Object.hasOwn(table, task.question) ? task.question : '*';
+  if (!Object.hasOwn(table, key)) return null;
+  if (!Array.isArray(table[key])) return table[key];
+  const usedFile = `${file}.used`;
+  const used = existsSync(usedFile) ? JSON.parse(readFileSync(usedFile, 'utf8')) : {};
+  const n = used[key] ?? 0;
+  writeFileSync(usedFile, JSON.stringify({ ...used, [key]: n + 1 }));
+  return table[key][Math.min(n, table[key].length - 1)];
+}
+const inFolder = file => {
+  const full = path.resolve(process.cwd(), file);
+  if (path.relative(process.cwd(), full).startsWith('..')) throw new Error(`fake claude: ${file} is outside the folder of the call`);
+  return full;
+};
+function emitWithSteps(answer, task) {
+  if (answer.exit) {
+    process.stderr.write(`${answer.stderr || 'fake claude: error'}\n`);
+    process.exit(answer.exit);
+  }
+  const calls = (answer.steps ?? []).map(step => {
+    if (step.input) return { name: step.tool, input: step.input, text: step.text ?? '' };
+    if (step.tool === 'Read') {
+      const full = inFolder(step.path);
+      return { name: 'Read', input: { file_path: full }, text: step.text ?? (existsSync(full) ? readFileSync(full, 'utf8') : 'File does not exist.') };
+    }
+    return { name: step.tool, input: { pattern: step.query ?? '', path: step.path ? inFolder(step.path) : process.cwd() }, text: step.text ?? 'No files found' };
+  });
+  if (task.task === 'context-health-test-fix-v1') {
+    for (const edit of answer.edits ?? []) {
+      const full = inFolder(edit.path);
+      if (typeof edit.text === 'string') {
+        mkdirSync(path.dirname(full), { recursive: true });
+        writeFileSync(full, edit.text);
+        calls.push({ name: 'Write', input: { file_path: full, content: edit.text }, text: `File created successfully at: ${full}` });
+      } else {
+        const before = readFileSync(full, 'utf8');
+        if (!before.includes(edit.old)) throw new Error(`fake claude: the text to replace is not in ${edit.path}`);
+        writeFileSync(full, before.replace(edit.old, () => edit.new));
+        calls.push({ name: 'Edit', input: { file_path: full, old_string: edit.old, new_string: edit.new }, text: `The file ${full} has been updated.` });
+      }
+    }
+  }
+  const events = [{ type: 'system', subtype: 'init', cwd: process.cwd(), tools: [...new Set(calls.map(call => call.name))] }];
+  calls.forEach((call, n) => {
+    const id = 'toolu_fake_' + String(n).padStart(4, '0');
+    events.push({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id, name: call.name, input: call.input }] } });
+    events.push({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: call.text }] } });
+  });
+  const { steps, edits, ...envelope } = answer;
+  let result = envelope.result;
+  if (result !== undefined && typeof result !== 'string') result = JSON.stringify(result);
+  const models = Object.keys(envelope.modelUsage ?? {});
+  if (models.length === 1) events.push({ type: 'stream_event', event: { type: 'message_start', message: { model: models[0] } } });
+  if (result) events.push({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: result } } });
+  events.push({ type: 'result', subtype: 'success', is_error: false, num_turns: calls.length + 1, total_cost_usd: 0,
+    ...envelope, ...(result !== undefined && { result }) });
+  const data = Buffer.from(events.map(event => JSON.stringify(event)).join('\n') + '\n');
+  for (let at = 0; at < data.length;) {
+    try { at += writeSync(1, data, at); } catch (error) { if (error.code !== 'EAGAIN') throw error; }
+  }
+  process.exit(0);
+}
 if (stdin.startsWith('{')) {
   const task = JSON.parse(stdin);
+  const fromFile = fileAnswer(task);
+  if (fromFile) emitWithSteps(fromFile, task);
+  // The two tasks of a test page answer only from a file: with no file there is no answer.
+  if (['context-health-expected-rewrite-v1', 'context-health-test-fix-v1'].includes(task.task)) {
+    process.stderr.write(`fake claude: no answer file for ${task.task}\n`);
+    process.exit(2);
+  }
   if (task.task === 'context-health-map-questions-v1') {
     if (task.intents.some(intent => intent.id === control.pauseIntent)) await new Promise(resolve => setTimeout(resolve, 15000));
     const intent = task.intents.find(item => item.label === 'Ship a release') ?? task.intents[0];
