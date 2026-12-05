@@ -21,9 +21,17 @@ export type Route =
   | { screen: "instances"; classic?: boolean }
   | { screen: "new" }
   | { screen: "home"; name: string; tab?: "rules" | "dashboard" }
-  | { screen: "project"; key: string; view?: "map" | "history" | "session"; id?: string; transcript?: boolean; invalidLocator?: boolean; readId?: string; message?: number; version?: string; file?: string; files?: boolean; mapSession?: string; fullReport?: boolean }
+  | ({ screen: "project"; key: string; view?: "map" | "history" | "session"; id?: string; transcript?: boolean; invalidLocator?: boolean; readId?: string; message?: number; version?: string; file?: string; files?: boolean; mapSession?: string; fullReport?: boolean } & ScreenPlace)
   | { screen: "instance"; instance: string; mode?: InstanceMode; session?: string; display?: string; file?: string; editCapture?: string; input?: string; path?: string; agent?: string; start?: boolean }
   | { screen: "capture"; instance: string; dir: string; piece: string | null; step: string | null; filter?: string };
+
+// The place on the project screen (viewer/src/screen/). No view and no tab is the intents. Addresses:
+// #/project/<key> (intents), /i/<intent id>, /problems/<problem id>, /tests/<test id>, /versions/<version id>,
+// /versions/new?fix=<problem id>, /versions/compare/<a>/<b>, /lanes?intent=<id> or /lanes?file=<path>, /sessions, /score.
+// ?v=<version id> on any of them: the version the person looks at. No v: the version in the handbook.
+// open: the row to open (an intent on /i/, else the item of the tab), encoded as one part of the address.
+export type ScreenTab = "problems" | "tests" | "versions" | "lanes" | "sessions" | "score";
+export type ScreenPlace = { tab?: ScreenTab; open?: string; sub?: "new" | "compare"; a?: string; b?: string; fix?: string; intent?: string; mark?: string; v?: string };
 
 export function parseRoute(hash: string): Route {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
@@ -62,6 +70,27 @@ export function parseRoute(hash: string): Route {
   if (recent) return { screen: "instance", instance: recent[1]! };
   const home = /^\/home\/([A-Za-z0-9][A-Za-z0-9._-]*)(?:\/(rules|dashboard))?$/.exec(path);
   if (home) return { screen: "home", name: home[1]!, ...(home[2] && { tab: home[2] as "rules" | "dashboard" }) };
+  // The tabs of the project screen, and an opened intent.
+  const tabbed = /^\/project\/([^/]+)\/(i|problems|tests|versions|lanes|sessions|score)(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(path);
+  const tabKey = tabbed ? decoded(tabbed[1]!) : null;
+  if (tabbed && tabKey) {
+    const [, , part, first, second, third] = tabbed;
+    const one = first ? decoded(first) : null, two = second ? decoded(second) : null, three = third ? decoded(third) : null;
+    const place: ScreenPlace = screenParams(params);
+    if (part === "i") { if (one) place.open = one; }
+    else {
+      place.tab = part as ScreenTab;
+      if (part === "versions" && one === "new") { place.sub = "new"; const fix = params.get("fix"); if (fix && fix.length <= 512) place.fix = fix; }
+      else if (part === "versions" && one === "compare") { place.sub = "compare"; if (two && safeId(two)) place.a = two; if (three && safeId(three)) place.b = three; }
+      else if (one && (part === "problems" || part === "tests" || part === "versions") && one.length <= 512) place.open = one;
+      if (part === "lanes") {
+        const intent = params.get("intent"), file = params.get("file");
+        if (intent && safeId(intent)) place.intent = intent;
+        if (file && file.length <= 2048) place.mark = file;
+      }
+    }
+    return { screen: "project", key: tabKey, ...place };
+  }
   // The pages of a project: its Dashboard, its context map, its history, and one session.
   // The key is the name of the folder and a hash, so it can hold a space or another sign: it is encoded in the address,
   // as one part with no slash. The id of a session keeps its strict form.
@@ -76,7 +105,7 @@ export function parseRoute(hash: string): Route {
     const version = params.get("version") ?? "";
     const file = params.get("file");
     const mapSession = params.get("session") ?? "";
-    return { screen: "project", key, ...(project[2] && { view: project[2] as "map" | "history" }),
+    return { screen: "project", key, ...(!project[2] && !project[3] && screenParams(params)), ...(project[2] && { view: project[2] as "map" | "history" }),
       ...(project[2] === "map" && params.get("report") === "full" && { fullReport: true }),
       ...(project[2] === "map" && /^[a-f0-9][a-f0-9-]{7,63}$/.test(mapSession) && { mapSession }),
       ...(project[2] === "map" && params.get("files") === "1" && { files: true }),
@@ -85,6 +114,28 @@ export function parseRoute(hash: string): Route {
         ...(invalidLocator ? { invalidLocator: true } : validRead ? { readId } : validMessage ? { message } : {}) }) }) };
   }
   return { screen: "instances" };
+}
+
+// A version id or an intent id in the address: the strict form of the version store.
+const safeId = (value: string) => /^[A-Za-z0-9._-]{1,128}$/.test(value);
+// The version that the person looks at, on any place of the project screen.
+const screenParams = (params: URLSearchParams): ScreenPlace => { const v = params.get("v"); return v && safeId(v) ? { v } : {}; };
+
+// The path of a place of the project screen. It adds its parameters to scope.
+function screenPath(route: ScreenPlace, scope: URLSearchParams): string {
+  const part = (value: string) => `/${encodeURIComponent(value)}`;
+  let path = "";
+  if (!route.tab) path = route.open ? `/i${part(route.open)}` : "";
+  else if (route.tab === "versions" && route.sub === "new") { path = "/versions/new"; if (route.fix) scope.set("fix", route.fix); }
+  else if (route.tab === "versions" && route.sub === "compare") path = `/versions/compare${route.a ? part(route.a) : ""}${route.a && route.b ? part(route.b) : ""}`;
+  else {
+    const opens = route.tab === "problems" || route.tab === "tests" || route.tab === "versions";
+    path = `/${route.tab}${opens && route.open ? part(route.open) : ""}`;
+    if (route.tab === "lanes" && route.intent) scope.set("intent", route.intent);
+    if (route.tab === "lanes" && route.mark) scope.set("file", route.mark);
+  }
+  if (route.v) scope.set("v", route.v);
+  return path;
 }
 
 // A part of the address, decoded. null: a broken escape, or a part that would be a slash or "." or "..".
@@ -112,7 +163,8 @@ export function routeHash(route: Route): string {
       scope.set("version", route.version);
       if (route.file) scope.set("file", route.file);
     }
-    return `#/project/${encodeURIComponent(route.key)}${route.view === "session" && route.id ? `/session/${route.id}` : route.view === "map" || route.view === "history" ? `/${route.view}` : ""}${scope.size ? `?${scope}` : ""}`;
+    const place = route.view ? "" : screenPath(route, scope);
+    return `#/project/${encodeURIComponent(route.key)}${route.view === "session" && route.id ? `/session/${route.id}` : route.view === "map" || route.view === "history" ? `/${route.view}` : place}${scope.size ? `?${scope}` : ""}`;
   }
   const params = new URLSearchParams({ instance: route.instance });
   if (route.screen === "instance") {

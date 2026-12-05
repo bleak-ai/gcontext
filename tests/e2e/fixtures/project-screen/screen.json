@@ -1,0 +1,248 @@
+{
+  "name": "tides",
+  "root": "/Users/example/projects/tides",
+  "key": "tides-abc123",
+  "path": "/Users/example/projects/tides",
+  "handbook": null,
+  "auto": false,
+  "job": null,
+  "project": "When is the water high enough to sail out of the harbor?",
+  "intents": {
+    "status": "ok",
+    "list": [
+      {
+        "id": "r1", "name": "How a tide table is read", "group": "knowledge", "status": "same",
+        "meaning": "Each row is one high or low water, in local time, with the height above chart datum.",
+        "sessions": 9,
+        "moments": [
+          { "kind": "explained", "sessionId": "a1f0c2d4-0001-4000-8000-000000000001", "at": "2026-11-28T09:12:00.000Z", "message": 3, "quote": "no, the times in the table are local time, not UTC" },
+          { "kind": "read", "sessionId": null, "at": "2026-12-03T16:40:00.000Z", "path": "src/tables/parse.ts", "sessions": 7 },
+          { "kind": "asked", "sessionId": "a1f0c2d4-0004-4000-8000-000000000004", "at": "2026-12-03T08:05:00.000Z", "message": 1, "quote": "what is chart datum again, and why is the height negative here?" }
+        ],
+        "homes": [{ "path": "handbook/product/tide-tables.md", "steps": 1, "tokens": 1840 }],
+        "verdict": "handbook/product/tide-tables.md has it, 1 link from the start.",
+        "problems": ["report:searched:handbook/product/index.md"], "tests": ["q1", "q2"]
+      },
+      {
+        "id": "r2", "name": "When a boat can leave the harbor", "group": "knowledge", "status": "changed",
+        "meaning": "Leave when the water over the bar is the draft plus half a meter, two hours each side of high water.",
+        "sessions": 4,
+        "moments": [
+          { "kind": "explained", "sessionId": "a1f0c2d4-0002-4000-8000-000000000002", "at": "2026-11-30T14:20:00.000Z", "message": 2, "quote": "the safety margin is half a meter, not a full meter" },
+          { "kind": "explained", "sessionId": "a1f0c2d4-0004-4000-8000-000000000004", "at": "2026-12-03T08:05:00.000Z", "message": 4, "quote": "remember the bar, the harbor itself is always deep enough" }
+        ],
+        "homes": [],
+        "verdict": "Not written in the handbook.",
+        "problems": ["report:told:handbook/index.md"], "tests": ["q3"]
+      },
+      {
+        "id": "r3", "name": "How to run the forecast locally", "group": "know-how", "status": "new",
+        "meaning": "Start the worker with uv run, then open the page on port 5173.",
+        "sessions": 3,
+        "moments": [
+          { "kind": "asked", "sessionId": "a1f0c2d4-0001-4000-8000-000000000001", "at": "2026-11-28T09:12:00.000Z", "message": 1, "quote": "how do I start the forecast worker on my machine?" },
+          { "kind": "asked", "sessionId": "a1f0c2d4-0003-4000-8000-000000000003", "at": "2026-12-01T18:44:00.000Z", "message": 1, "quote": "run it for me, I just want to see the chart" }
+        ],
+        "homes": [{ "path": "handbook/architecture/run.md", "steps": 2, "tokens": 960 }],
+        "verdict": "handbook/index.md: Agents ran the worker with python instead of uv run.",
+        "problems": ["rule:handbook/index.md:12", "report:no-route:handbook/architecture/run.md"], "tests": ["q4"]
+      },
+      {
+        "id": "r4", "name": "How you like to work", "group": "know-how", "status": "same",
+        "meaning": "Ask before you write in the handbook. Keep changes small.",
+        "sessions": 2,
+        "moments": [
+          { "kind": "explained", "sessionId": "a1f0c2d4-0002-4000-8000-000000000002", "at": "2026-11-30T14:20:00.000Z", "message": 5, "quote": "show me the text first, then write it" },
+          { "kind": "explained", "sessionId": "a1f0c2d4-0004-4000-8000-000000000004", "at": "2026-12-03T08:05:00.000Z", "message": 7, "quote": "smaller please, one file at a time" }
+        ],
+        "homes": [{ "path": "handbook/index.md", "steps": 0, "tokens": 620 }],
+        "verdict": "handbook/index.md has it, 0 links from the start.",
+        "problems": ["rule:handbook/index.md:9"], "tests": []
+      }
+    ]
+  },
+  "problems": {
+    "open": [
+      {
+        "id": "rule:handbook/index.md:12", "type": "not-followed",
+        "title": "Agents ran the worker with python instead of uv run",
+        "what": "The rule was loaded, but agents started the worker with python in 2 sessions.",
+        "where": "handbook/index.md, line 12", "files": ["handbook/index.md"],
+        "rule": "Run Python only with uv run.", "newestAt": "2026-12-01T18:44:00.000Z",
+        "evidence": [
+          { "sessionId": "a1f0c2d4-0001-4000-8000-000000000001", "startedAt": "2026-11-28T09:12:00.000Z", "quotes": ["python worker/main.py --port 8001"], "why": "The agent started the worker with python." },
+          { "sessionId": "a1f0c2d4-0003-4000-8000-000000000003", "startedAt": "2026-12-01T18:44:00.000Z", "quotes": ["python -m worker"], "why": "The agent used python again to see the chart." }
+        ],
+        "intents": ["r3"],
+        "fix": { "how": "diff", "file": "handbook/index.md", "diff": "@@ -12 +12 @@\n-- Run Python only with uv run.\n+- Run Python only with uv run, also the worker: uv run worker/main.py.", "same": false, "prompt": "In handbook/index.md, line 12, say that the worker also starts with uv run." },
+        "fixName": "Say the worker starts with uv run"
+      },
+      {
+        "id": "rule:handbook/index.md:9", "type": "not-followed",
+        "title": "Agents wrote in the handbook before asking you",
+        "what": "Agents changed the handbook before they showed you the text.",
+        "where": "handbook/index.md, line 9", "files": ["handbook/index.md"],
+        "rule": "Show the text of a handbook change before you write it.", "newestAt": "2026-11-30T14:20:00.000Z",
+        "evidence": [
+          { "sessionId": "a1f0c2d4-0002-4000-8000-000000000002", "startedAt": "2026-11-30T14:20:00.000Z", "quotes": ["cat >> handbook/product/tide-tables.md"], "why": "The agent appended to the handbook with no question first." }
+        ],
+        "intents": ["r4"],
+        "fix": { "how": "diff", "file": "handbook/index.md", "diff": "@@ -9 +9 @@\n-- Show the text of a handbook change before you write it.\n+- Show the text of a handbook change before you write it.", "same": true, "prompt": "Agents wrote in the handbook before they showed the text. Make the rule on line 9 of handbook/index.md harder to miss." },
+        "fixName": "Ask before writing in the handbook"
+      },
+      {
+        "id": "report:searched:handbook/product/index.md", "type": "hard-to-find",
+        "title": "Agents searched for tide-tables.md and datum.md",
+        "what": "The links in product/index.md do not say what each file holds, so agents searched for the files.",
+        "where": "handbook/product/index.md", "files": ["handbook/product/index.md", "handbook/product/tide-tables.md", "handbook/product/datum.md"],
+        "rule": null, "newestAt": "2026-12-03T08:05:00.000Z",
+        "evidence": [
+          { "sessionId": "a1f0c2d4-0004-4000-8000-000000000004", "startedAt": "2026-12-03T08:05:00.000Z", "text": "Searched for datum.md with grep before it read it." }
+        ],
+        "intents": ["r1"],
+        "fix": { "how": "agent", "target": "handbook/product/index.md", "files": ["handbook/product/index.md"], "reportId": "searched:handbook/product/index.md", "prompt": "Make each link of handbook/product/index.md say what the file holds and when to read it." },
+        "fixName": "Say what tide-tables.md and datum.md hold"
+      },
+      {
+        "id": "report:no-route:handbook/architecture/run.md", "type": "hard-to-find",
+        "title": "No link leads to run.md",
+        "what": "No file links to run.md, so agents had to search for it.",
+        "where": "AGENTS.md", "files": ["AGENTS.md", "handbook/architecture/run.md"],
+        "rule": null, "newestAt": "2026-12-01T18:44:00.000Z",
+        "evidence": [
+          { "sessionId": "a1f0c2d4-0003-4000-8000-000000000003", "startedAt": "2026-12-01T18:44:00.000Z", "text": "Searched for run.md with a glob." }
+        ],
+        "intents": ["r3"],
+        "fix": { "how": "prompt", "text": "Add a link to handbook/architecture/run.md in AGENTS.md that says when to read it.", "prompt": "Add a link to handbook/architecture/run.md in AGENTS.md that says when to read it." },
+        "fixName": "Link run.md from AGENTS.md"
+      },
+      {
+        "id": "report:told:handbook/index.md", "type": "missing",
+        "title": "The bar rule is not written down",
+        "what": "You explained the safety margin over the bar twice, but the handbook does not have it.",
+        "where": "handbook/index.md", "files": ["handbook/index.md"],
+        "rule": null, "newestAt": "2026-12-03T08:05:00.000Z",
+        "evidence": [
+          { "sessionId": "a1f0c2d4-0002-4000-8000-000000000002", "startedAt": "2026-11-30T14:20:00.000Z", "quotes": ["the safety margin is half a meter, not a full meter"] },
+          { "sessionId": "a1f0c2d4-0004-4000-8000-000000000004", "startedAt": "2026-12-03T08:05:00.000Z", "quotes": ["remember the bar, the harbor itself is always deep enough"] }
+        ],
+        "intents": ["r2"],
+        "fix": { "how": "rerun", "questionId": "q3", "text": "Write the bar rule in handbook/product/tide-tables.md, then run the test again.", "prompt": "Write in handbook/product/tide-tables.md: leave when the water over the bar is the draft plus half a meter." },
+        "fixName": "Write the bar rule"
+      }
+    ],
+    "fixed": [
+      { "id": "rule:handbook/index.md:15", "title": "Agents skipped the index.md of a folder", "where": "handbook/index.md, line 15", "text": "Waiting for the next session." }
+    ],
+    "works": [
+      { "id": "rule:handbook/index.md:7", "title": "No en or em dashes", "where": "handbook/index.md, line 7", "text": "Obeyed in 4 sessions" },
+      { "id": "rule:AGENTS.md:3", "title": "Prefer E2E tests", "where": "AGENTS.md, line 3", "text": "Obeyed in 3 sessions" }
+    ],
+    "dismissed": [
+      { "id": "rule:AGENTS.md:5", "title": "Use npm, not yarn", "where": "AGENTS.md, line 5", "text": "Dismissed 2 Dec" }
+    ]
+  },
+  "tests": {
+    "list": [
+      {
+        "id": "q1", "question": "In which time zone are the times of the tide table?", "expectedFile": "handbook/product/tide-tables.md", "expected": null, "intentId": "r1",
+        "from": { "sessionId": "a1f0c2d4-0001-4000-8000-000000000001", "startedAt": "2026-11-28T09:12:00.000Z" },
+        "results": {
+          "v1": { "verdict": "missed", "seconds": 24, "files": [{ "path": "AGENTS.md", "tokens": 410 }, { "path": "handbook/index.md", "tokens": 620 }, { "path": "handbook/product/index.md", "tokens": 380 }, { "path": "src/tables/parse.ts", "tokens": 5200 }], "tokens": 6610, "citedFile": "src/tables/parse.ts", "answer": "The parser reads the times as UTC.", "at": "2026-12-02T10:00:00.000Z" },
+          "v2": { "verdict": "found", "seconds": 9, "files": [{ "path": "AGENTS.md", "tokens": 410 }, { "path": "handbook/index.md", "tokens": 620 }, { "path": "handbook/product/tide-tables.md", "tokens": 1840 }], "tokens": 2870, "citedFile": "handbook/product/tide-tables.md", "answer": "The times are local time of the harbor.", "at": "2026-12-04T11:10:00.000Z" }
+        }
+      },
+      {
+        "id": "q2", "question": "What does a negative height in the table mean?", "expectedFile": "handbook/product/datum.md", "expected": null, "intentId": "r1",
+        "from": { "sessionId": "a1f0c2d4-0004-4000-8000-000000000004", "startedAt": "2026-12-03T08:05:00.000Z" },
+        "results": {
+          "v1": { "verdict": "found", "seconds": 14, "files": [{ "path": "AGENTS.md", "tokens": 410 }, { "path": "handbook/index.md", "tokens": 620 }, { "path": "handbook/product/index.md", "tokens": 380 }, { "path": "handbook/product/datum.md", "tokens": 720 }], "tokens": 2130, "citedFile": "handbook/product/datum.md", "answer": "The water is below chart datum.", "at": "2026-12-02T10:01:00.000Z" },
+          "v2": { "verdict": "found", "seconds": 33, "files": [{ "path": "AGENTS.md", "tokens": 410 }, { "path": "handbook/index.md", "tokens": 620 }, { "path": "handbook/product/index.md", "tokens": 380 }, { "path": "handbook/product/tide-tables.md", "tokens": 1840 }, { "path": "src/tables/parse.ts", "tokens": 5200 }, { "path": "handbook/product/datum.md", "tokens": 720 }], "tokens": 9170, "citedFile": "handbook/product/datum.md", "answer": "The water is below chart datum, so lower than the lowest tide of the chart.", "at": "2026-12-04T11:11:00.000Z" }
+        }
+      },
+      {
+        "id": "q3", "question": "How much water must be over the bar to leave?", "expectedFile": "handbook/product/tide-tables.md", "expected": null, "intentId": "r2",
+        "from": { "sessionId": "a1f0c2d4-0002-4000-8000-000000000002", "startedAt": "2026-11-30T14:20:00.000Z" },
+        "results": {
+          "v2": { "verdict": "missed", "seconds": 18, "files": [{ "path": "AGENTS.md", "tokens": 410 }, { "path": "handbook/index.md", "tokens": 620 }, { "path": "handbook/product/tide-tables.md", "tokens": 1840 }], "tokens": 2870, "citedFile": "handbook/index.md", "answer": null, "at": "2026-12-04T11:12:00.000Z" }
+        }
+      },
+      {
+        "id": "q4", "question": "How do I start the forecast worker?", "expectedFile": "handbook/architecture/run.md", "expected": null, "intentId": null,
+        "from": null,
+        "results": {}
+      }
+    ],
+    "suggestions": [
+      { "key": "s-run", "question": "Which command starts the forecast worker?", "expectedFile": "handbook/architecture/run.md", "intentId": "r3", "sessionId": "a1f0c2d4-0003-4000-8000-000000000003", "intentRef": "a1f0c2d4-0003-4000-8000-000000000003:1", "startedAt": "2026-12-01T18:44:00.000Z", "why": "An agent searched for run.md before it found it." }
+    ],
+    "problem": null
+  },
+  "versions": {
+    "list": [
+      { "id": "v1", "name": "Version of 2 Dec", "at": "2026-12-02T09:30:00.000Z", "parentId": null, "draft": false, "changes": [], "fixes": [] },
+      { "id": "v2", "name": "Version of 4 Dec", "at": "2026-12-04T11:00:00.000Z", "parentId": "v1", "draft": false,
+        "changes": [
+          { "path": "handbook/product/tide-tables.md", "kind": "added", "add": 42, "rm": 0 },
+          { "path": "handbook/product/index.md", "kind": "edited", "add": 3, "rm": 1 },
+          { "path": "handbook/architecture/run.md", "kind": "added", "add": 18, "rm": 0, "movedFrom": "docs/run.md" }
+        ],
+        "fixes": [{ "id": "rule:handbook/index.md:15", "name": "Read the index.md of each folder" }] },
+      { "id": "v3", "name": "Worker starts with uv run", "at": "2026-12-04T18:20:00.000Z", "parentId": "v2", "draft": true,
+        "changes": [{ "path": "handbook/index.md", "kind": "edited", "add": 1, "rm": 1 }],
+        "fixes": [{ "id": "rule:handbook/index.md:12", "name": "Say the worker starts with uv run" }] }
+    ],
+    "inHandbook": "v2",
+    "changed": false
+  },
+  "map": {
+    "entries": ["AGENTS.md", "handbook/index.md"],
+    "files": [
+      { "path": "AGENTS.md", "steps": 0, "tokens": 410 },
+      { "path": "handbook/index.md", "steps": 0, "tokens": 620 },
+      { "path": "handbook/product/index.md", "steps": 1, "tokens": 380 },
+      { "path": "handbook/architecture/index.md", "steps": 1, "tokens": 300 },
+      { "path": "handbook/product/tide-tables.md", "steps": 1, "tokens": 1840 },
+      { "path": "handbook/product/datum.md", "steps": 2, "tokens": 720 },
+      { "path": "handbook/architecture/forecast.md", "steps": 2, "tokens": 2100 },
+      { "path": "handbook/architecture/run.md", "steps": null, "tokens": 960 },
+      { "path": "handbook/plans/harbor-alerts.md", "steps": 3, "tokens": 1500 }
+    ],
+    "links": [
+      { "from": "AGENTS.md", "to": "handbook/index.md", "via": "Start here" },
+      { "from": "handbook/index.md", "to": "handbook/product/index.md", "via": "Product" },
+      { "from": "handbook/index.md", "to": "handbook/architecture/index.md", "via": "Architecture" },
+      { "from": "handbook/index.md", "to": "handbook/product/tide-tables.md", "via": "Tide tables" },
+      { "from": "handbook/product/index.md", "to": "handbook/product/datum.md", "via": "datum.md" },
+      { "from": "handbook/architecture/index.md", "to": "handbook/architecture/forecast.md", "via": "forecast.md" },
+      { "from": "handbook/architecture/forecast.md", "to": "handbook/plans/harbor-alerts.md", "via": "Alerts plan" }
+    ]
+  },
+  "score": {
+    "value": 64, "checkedAt": "2026-12-04T12:30:00.000Z", "goals": 7,
+    "parts": {
+      "found": { "value": 58, "facts": { "found": 7, "counted": 12, "searched": 4, "noLink": 1 } },
+      "cheap": { "value": 71, "facts": { "readTokens": 18400, "neededTokens": 13100 } },
+      "missing": { "value": 80, "facts": { "count": 2 } }
+    },
+    "sessions": [
+      { "sessionId": "a1f0c2d4-0004-4000-8000-000000000004", "startedAt": "2026-12-03T08:05:00.000Z", "score": 58, "goals": [50, 66] },
+      { "sessionId": "a1f0c2d4-0002-4000-8000-000000000002", "startedAt": "2026-11-30T14:20:00.000Z", "score": 72, "goals": [72, 60, 84] },
+      { "sessionId": "a1f0c2d4-0001-4000-8000-000000000001", "startedAt": "2026-11-28T09:12:00.000Z", "score": 61, "goals": [61, 61] }
+    ],
+    "recheck": { "sessions": 1 }
+  },
+  "sessions": {
+    "list": [
+      { "id": "b7e1a9c3-0006-4000-8000-000000000006", "at": "2026-12-04T15:31:00.000Z", "by": "agent", "first": "Run the forecast for the next 48 hours and save the chart.", "messages": 1, "intents": ["r3"] },
+      { "id": "b7e1a9c3-0005-4000-8000-000000000005", "at": "2026-12-04T15:30:00.000Z", "by": "agent", "first": "Run the forecast for the next 48 hours and save the chart.", "messages": 1, "intents": ["r3"] },
+      { "id": "b7e1a9c3-0007-4000-8000-000000000007", "at": "2026-12-04T15:29:00.000Z", "by": "agent", "first": "Run the forecast for the next 48 hours and save the chart.", "messages": 1, "intents": ["r3"] },
+      { "id": "a1f0c2d4-0004-4000-8000-000000000004", "at": "2026-12-03T08:05:00.000Z", "by": "you", "first": "what is chart datum again, and why is the height negative here?", "messages": 9, "intents": ["r1", "r2", "r4"] },
+      { "id": "a1f0c2d4-0003-4000-8000-000000000003", "at": "2026-12-01T18:44:00.000Z", "by": "you", "first": "run it for me, I just want to see the chart", "messages": 3, "intents": ["r3"] },
+      { "id": "a1f0c2d4-0002-4000-8000-000000000002", "at": "2026-11-30T14:20:00.000Z", "by": "you", "first": "the leave window looks wrong for the boat with 1.8 m draft", "messages": 6, "intents": ["r2", "r4"] },
+      { "id": "a1f0c2d4-0001-4000-8000-000000000001", "at": "2026-11-28T09:12:00.000Z", "by": "you", "first": "how do I start the forecast worker on my machine?", "messages": 5, "intents": ["r1", "r3"] }
+    ],
+    "you": 4,
+    "agents": 3
+  }
+}

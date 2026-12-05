@@ -27,8 +27,9 @@ import { ProjectsScreen } from "./simple.tsx";
 // loads (the Dashboard sets the name of the folder of its project). The key of a project is the name of its folder and
 // a dash with 6 signs of a hash.
 const PROJECT_PAGES = { map: "Context map", history: "History", session: "Session" } as const;
+const SCREEN_PAGES = { problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Score" } as const;
 export function pageTitle(route: Route): string {
-  if (route.screen === "project") return `${route.key.replace(/-[0-9a-f]{6}$/, "")} · ${route.view ? PROJECT_PAGES[route.view] : "Project"}`;
+  if (route.screen === "project") return `${route.key.replace(/-[0-9a-f]{6}$/, "")} · ${route.view ? PROJECT_PAGES[route.view] : route.tab ? SCREEN_PAGES[route.tab] : "Project"}`;
   if (route.screen === "home") return `${shortName(route.name)} · ${route.tab === "rules" ? "Rules" : route.tab === "dashboard" ? "Dashboard" : "Handbook"}`;
   if (route.screen === "instance") return `${instanceLabel(route.instance)} · gcontext`;
   if (route.screen === "new") return "Start a handbook · gcontext";

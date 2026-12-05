@@ -1,0 +1,288 @@
+// The project screen: the first page of a project (#/project/<key>), under the one top bar of project-screen.tsx.
+// The approved form is the prototype project-screen-v5 (docs/viewer/design/choices/approved/project-screen.md).
+// This file is the shell: it loads the data of `context-health screen` (the action `screen`, viewer/server/screen.ts),
+// draws the head (the project, the version chip, the score chip), the six cards, the title and the line of the tab,
+// and gives each view its data and its place through useScreen(). Each tab is one file of this folder.
+//
+// In development, ?fixture=1 before the hash shows the made-up project of tests/e2e/fixtures/project-screen/screen.json
+// instead of a real answer: http://127.0.0.1:4332/?fixture=1#/project/tides-abc123
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { go as goRoute, replaceRoute, routeHash, type Route, type ScreenPlace, type ScreenTab } from "../common.tsx";
+import { PageError, PageLoading, message as errorText } from "../page-kit.tsx";
+import { workspace } from "../workspace.tsx";
+import { Icon, plural, type IconName } from "./kit.tsx";
+import { IntentsView } from "./intents.tsx";
+import { ProblemsView } from "./problems.tsx";
+import { TestsView } from "./tests.tsx";
+import { VersionsView } from "./versions.tsx";
+import { LaneMapView } from "./lane-map.tsx";
+import { SessionsView } from "./sessions.tsx";
+import { ScoreView } from "./score.tsx";
+import type { ScreenData, Version } from "./types.ts";
+import "./screen.css";
+
+export type Place = ScreenPlace;
+
+// What every view of the screen gets from useScreen().
+export type ScreenApi = {
+  data: ScreenData;
+  // The key of the project (its report folder), for the actions and the addresses.
+  project: string;
+  // Where the person is: the tab (none = intents), the opened row, and the version. See ScreenPlace in common.tsx.
+  place: Place;
+  // The id of the version the person looks at: place.v, else the version in the handbook. null: the files in the
+  // handbook are not a saved version (versions.changed).
+  viewed: string | null;
+  // True when the person looks at the files in the handbook, not at another version.
+  atHandbook: boolean;
+  // The address of a place. It keeps the version the person looks at, unless the place names its own v.
+  href: (place: Place) => string;
+  // Goes to a place (a new entry in the history), or replaces the address with no new entry and no new render.
+  go: (place: Place) => void;
+  replace: (place: Place) => void;
+  // Runs an action of viewer/server/screen.ts with the project, then reads the screen again. A failure throws its text.
+  act: <T = unknown>(action: string, body?: Record<string, unknown>) => Promise<T>;
+  // Reads the screen again.
+  reload: () => Promise<void>;
+  // The page of one session, at one message of the person.
+  sessionHref: (id: string, message?: number) => string;
+  openSession: (id: string, message?: number) => void;
+};
+
+const ScreenContext = createContext<ScreenApi | null>(null);
+
+// The data and the place of the project screen, for a view inside it.
+export function useScreen(): ScreenApi {
+  const api = useContext(ScreenContext);
+  if (!api) throw new Error("useScreen() is only for a view inside the project screen.");
+  return api;
+}
+
+type ProjectRoute = Extract<Route, { screen: "project" }>;
+
+// The six cards, in the order of the prototype.
+const CARDS: Array<{ tab: ScreenTab | null; icon: IconName; name: string }> = [
+  { tab: null, icon: "intents", name: "Intents" },
+  { tab: "problems", icon: "problems", name: "Problems" },
+  { tab: "tests", icon: "tests", name: "Tests" },
+  { tab: "versions", icon: "versions", name: "Versions" },
+  { tab: "lanes", icon: "map", name: "Map" },
+  { tab: "sessions", icon: "sessions", name: "Sessions" },
+];
+const VIEW_NAMES: Record<ScreenTab, string> = { problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Score" };
+
+// The line under the title of each tab.
+function lede(tab: ScreenTab | null, data: ScreenData): string | null {
+  if (!tab) return data.intents.status === "ok" && data.intents.list.length ? `${plural(data.intents.list.length, "thing")} the agent had to learn again and again.` : null;
+  if (tab === "problems") return "Where the handbook did not help the agent.";
+  if (tab === "tests") return "A fresh agent answers each question from the handbook. We check the file it used and how much it read.";
+  if (tab === "versions") return "Saved copies of the handbook. Try changes in a draft, test it, and compare.";
+  if (tab === "lanes") return "How many links the agent follows from the start to reach each file. Pick an intent to see where it is written.";
+  if (tab === "sessions") {
+    const { you, agents } = data.sessions;
+    return `${plural(you + agents, "session")}, newest first: ${you} yours, ${agents} started by agents.`;
+  }
+  return "How well the agent finds what it needs in the handbook.";
+}
+
+// The pass line of the tests on one version: always out of all the tests, so two versions can be compared.
+export function passFact(data: ScreenData, versionId: string | null): string {
+  const results = versionId ? data.tests.list.map((test) => test.results[versionId]).filter((result) => result && result.verdict !== "waiting") : [];
+  if (!results.length) return "Not tested";
+  return `${results.filter((result) => result!.verdict === "found").length} of ${data.tests.list.length} pass`;
+}
+
+// The data of an older server, or of a server that does not have a part yet: each missing part gets its empty form,
+// so the screen draws what it has.
+type Loose = Partial<ScreenData> & Record<string, unknown>;
+function normalized(raw: Loose): ScreenData {
+  const oldMap = (raw.map as { now?: ScreenData["map"] } | null | undefined)?.now;
+  const map = raw.map && Array.isArray((raw.map as { files?: unknown }).files) ? raw.map : oldMap && Array.isArray(oldMap.files) ? oldMap : null;
+  const header = raw.header as { score?: number | null; checkedAt?: string | null } | undefined;
+  const part = { value: null, facts: {} };
+  const score = raw.score && typeof raw.score === "object" && "parts" in raw.score ? raw.score
+    : { value: header?.score ?? null, checkedAt: header?.checkedAt ?? null, goals: 0, parts: { found: part, cheap: part, missing: part }, sessions: [], recheck: { sessions: null } };
+  return {
+    name: raw.name ?? "", root: raw.root ?? "", key: raw.key ?? "", path: raw.path ?? raw.root ?? "", handbook: raw.handbook ?? null,
+    auto: raw.auto ?? false, job: raw.job ?? null, project: raw.project ?? null,
+    intents: raw.intents?.list ? raw.intents : { status: "not-analysed", list: [] },
+    problems: { open: [], fixed: [], works: [], dismissed: [], ...(raw.problems && Array.isArray(raw.problems.open) ? raw.problems : {}) },
+    tests: raw.tests?.list ? { list: raw.tests.list, suggestions: raw.tests.suggestions ?? [], problem: raw.tests.problem ?? null } : { list: [], suggestions: [], problem: null },
+    versions: raw.versions?.list ? raw.versions : { list: [], inHandbook: null, changed: false },
+    map: map ? { files: map.files, entries: map.entries ?? [], links: map.links ?? [] } : null,
+    score,
+    sessions: raw.sessions && Array.isArray(raw.sessions.list) ? raw.sessions : { list: [], you: 0, agents: 0 },
+  };
+}
+
+// The made-up project of the proofs, only in development and only with ?fixture=1.
+const FIXTURE = import.meta.glob("../../../tests/e2e/fixtures/project-screen/screen.json", { import: "default" });
+const wantsFixture = () => import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fixture") === "1";
+
+export function ProjectScreenView({ project, route, initial }: { project: string; route: ProjectRoute; initial?: ScreenData }) {
+  const [data, setData] = useState<ScreenData | null>(initial ?? null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const loader = wantsFixture() ? Object.values(FIXTURE)[0] : undefined;
+      const raw = loader ? await loader() as Loose : await workspace<Loose>("screen", { project });
+      setData(normalized(raw));
+      setError(null);
+    } catch (failure) { setError(errorText(failure)); }
+  }, [project]);
+  useEffect(() => { if (!initial) void load(); }, [load, initial]);
+  // While a job runs, the screen reads again every 4 seconds.
+  const running = data?.job?.state === "running";
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => void load(), 4000);
+    return () => window.clearInterval(timer);
+  }, [running, load]);
+
+  const place: Place = useMemo(() => {
+    const { tab, open, sub, a, b, fix, intent, mark, v } = route;
+    return Object.fromEntries(Object.entries({ tab, open, sub, a, b, fix, intent, mark, v }).filter(([, value]) => value !== undefined)) as Place;
+  }, [route]);
+
+  const api = useMemo<ScreenApi | null>(() => {
+    if (!data) return null;
+    const inHandbook = data.versions.changed ? null : data.versions.inHandbook;
+    const viewed = place.v && data.versions.list.some((version) => version.id === place.v) ? place.v : inHandbook;
+    const to = (next: Place): Route => ({ screen: "project", key: project, ...next, ...("v" in next ? {} : place.v ? { v: place.v } : {}) });
+    const sessionHref = (id: string, message?: number) => routeHash({ screen: "project", key: project, view: "session", id, transcript: true, ...(message ? { message } : {}) });
+    return {
+      data, project, place, viewed, atHandbook: viewed === inHandbook,
+      href: (next) => routeHash(to(next)),
+      go: (next) => goRoute(to(next)),
+      replace: (next) => replaceRoute(to(next)),
+      act: async <T,>(action: string, body: Record<string, unknown> = {}) => {
+        const answer = await workspace<T>(action, { project, ...body });
+        await load();
+        return answer;
+      },
+      reload: load,
+      sessionHref,
+      openSession: (id, message) => { window.location.hash = sessionHref(id, message); },
+    };
+  }, [data, place, project, load]);
+
+  // A new tab starts at the top. An address that names a row brings that row into view.
+  const where = `${place.tab ?? ""}/${place.sub ?? ""}/${place.open ?? ""}`;
+  const shownWhere = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!api || shownWhere.current === where) return;
+    const first = shownWhere.current === null;
+    shownWhere.current = where;
+    const frame = requestAnimationFrame(() => {
+      const row = place.open ? document.querySelector<HTMLElement>(`[data-open-id="${CSS.escape(place.open)}"]`) : null;
+      if (row) row.scrollIntoView({ block: "center" });
+      else if (!first) window.scrollTo(0, 0);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [api, where, place.open]);
+
+  if (!api) return error
+    ? <PageError actions={<button type="button" className="page-act" onClick={() => void load()}>Try again</button>}>{error}</PageError>
+    : <PageLoading />;
+  return <ScreenContext.Provider value={api}><Shell /></ScreenContext.Provider>;
+}
+
+function Shell() {
+  const { data, place, href } = useScreen();
+  const tab = place.tab ?? null;
+  const title = tab ? VIEW_NAMES[tab] : data.project ?? data.name;
+  const line = lede(tab, data);
+  return <main className="ps" data-project-screen={tab ?? "intents"}>
+    <div className="ps-top">
+      <a className="ps-project" href={href({})}>{data.name}</a>
+      <div className="ps-top-right"><VersionChip /><ScoreChip /></div>
+    </div>
+    <Cards />
+    <h1 className={`ps-title${tab ? " sr" : ""}`}>{title}</h1>
+    {line && <p className="ps-lede">{line}</p>}
+    <View tab={tab} />
+  </main>;
+}
+
+function View({ tab }: { tab: ScreenTab | null }): ReactNode {
+  if (!tab) return <IntentsView />;
+  if (tab === "problems") return <ProblemsView />;
+  if (tab === "tests") return <TestsView />;
+  if (tab === "versions") return <VersionsView />;
+  if (tab === "lanes") return <LaneMapView />;
+  if (tab === "sessions") return <SessionsView />;
+  return <ScoreView />;
+}
+
+function Cards() {
+  const { data, place, href, viewed } = useScreen();
+  const active = place.tab === "score" ? undefined : place.tab ?? null;
+  const facts: Record<string, string> = {
+    intents: data.intents.status === "ok" ? String(data.intents.list.length) : "None yet",
+    problems: String(data.problems.open.length),
+    tests: data.tests.list.length ? passFact(data, viewed) : "None yet",
+    versions: String(data.versions.list.length),
+    map: data.map ? plural(data.map.files.length, "file") : "No map yet",
+    sessions: String(data.sessions.you + data.sessions.agents),
+  };
+  return <nav className="ps-nav" aria-label="Parts of the project">
+    {CARDS.map((card) => {
+      const on = active === card.tab;
+      return <a key={card.name} className="ps-nav-card" href={href(card.tab ? { tab: card.tab } : {})} aria-current={on ? "page" : undefined} data-card={card.tab ?? "intents"}>
+        <span className="ps-nav-name"><Icon name={card.icon} />{card.name}</span>
+        <span className="ps-nav-fact">{facts[card.icon]}</span>
+      </a>;
+    })}
+  </nav>;
+}
+
+// The newest first, by the time of the version.
+const newestFirst = (list: Version[]) => list.slice().sort((a, b) => b.at.localeCompare(a.at));
+
+// The version the person looks at, and a list to pick another one. Picking one sets v in the address.
+function VersionChip() {
+  const { data, place, viewed, atHandbook, go } = useScreen();
+  const select = useRef<HTMLSelectElement>(null);
+  const { list, inHandbook, changed } = data.versions;
+  const saved = newestFirst(list).filter((version) => !version.draft);
+  const options: Array<{ value: string; label: string }> = [];
+  // The files in the handbook that differ from every saved version are the first choice, with no version id.
+  if (changed) options.push({ value: "", label: saved[0] ? `In the handbook: changed since ${saved[0].name}` : "In the handbook" });
+  for (const version of newestFirst(list)) {
+    options.push({ value: version.id, label: version.id === inHandbook && !changed ? `In the handbook: ${version.name}` : version.draft ? `Draft: ${version.name}` : version.name });
+  }
+  if (!options.length) options.push({ value: "", label: "In the handbook" });
+  const value = changed && atHandbook ? "" : viewed ?? "";
+  const label = options.find((option) => option.value === value)?.label ?? options[0]!.label;
+  // The select is as wide as its text, up to 300 px: the browser gives it the width of its longest option.
+  useLayoutEffect(() => {
+    const node = select.current;
+    if (!node) return;
+    const style = getComputedStyle(node);
+    const context = document.createElement("canvas").getContext("2d");
+    if (!context) return;
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    node.style.width = `${Math.min(300, Math.ceil(context.measureText(label).width) + 22)}px`;
+  }, [label]);
+  return <label className={`ps-ver-chip${atHandbook ? "" : " away"}`}>
+    <Icon name="versions" />
+    <select ref={select} aria-label="The version you look at" value={value} disabled={options.length < 2}
+      onChange={(event) => {
+        const next = event.target.value;
+        const handbook = next === "" || (!changed && next === inHandbook);
+        go({ ...place, open: undefined, v: handbook ? undefined : next });
+      }}>
+      {options.map((option) => <option key={option.value || "handbook"} value={option.value}>{option.label}</option>)}
+    </select>
+    <Icon name="chev" className="ps-chip-chev" />
+  </label>;
+}
+
+// The score of the files in the handbook. Another version has no score: the score comes from sessions.
+function ScoreChip() {
+  const { data, atHandbook, href } = useScreen();
+  const value = atHandbook ? data.score.value : null;
+  return <a className="ps-score-chip" href={href({ tab: "score" })} title="How well the agent finds what it needs in the handbook.">
+    {value == null ? "No score yet" : <>Score <b>{value}</b></>}
+  </a>;
+}

@@ -3,7 +3,7 @@ import { ContextMapPage, HistoryPage } from "./context-pages.tsx";
 import { useHealth } from "./project-health.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BrandBar, HomeTop, knownTop } from "./home.tsx";
-import { ProjectBody } from "./simple.tsx";
+import { ProjectScreenView } from "./screen/index.tsx";
 import { SessionPage } from "./session-page.tsx";
 import { workspace } from "./workspace.tsx";
 import { PageError, PageLoading, message as errorText } from "./page-kit.tsx";
@@ -103,7 +103,7 @@ function MapFrame({ project, route }: { project: string; route: ProjectRoute }) 
 }
 
 // Every page of a project: one top bar (HomeTop, the same as on the handbook pages), then the project screen
-// (simple.tsx) or one of its older views under Details: the map explorer, the history, a session.
+// (screen/index.tsx) or one of its older views under Details: the map explorer, the history, a session.
 export function ProjectScreen({ project, route }: { route: ProjectRoute; project: string }) {
   const { view, id, transcript, invalidLocator, readId, message, version, mapSession } = route;
   const { view: health, error, load } = useHealth({ project });
@@ -112,8 +112,9 @@ export function ProjectScreen({ project, route }: { route: ProjectRoute; project
   return <div className="inspection-app home-app">
     {!health ? (knownTop(project) && !error ? <HomeTop project={project} running={false} tab="dashboard" /> : <BrandBar loading={!error} />)
       : <HomeTop name={health.handbook ?? undefined} title={health.name} traces={health.handbook ?? undefined} project={project} dashboard running={false} tab="dashboard" />}
-    {error && !health ? <OpenError error={error} retry={load} />
-      : !view ? <ProjectBody project={project} />
+    {/* The project screen shows its own error: it reads its data on its own. */}
+    {!view ? <ProjectScreenView project={project} route={route} />
+      : error && !health ? <OpenError error={error} retry={load} />
       : <>
         {view === "map" && (!version || version === "current-project-files") && !mapSession && <details className="project-map-summary">
           <summary>Context map summary</summary>
