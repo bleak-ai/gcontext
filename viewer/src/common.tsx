@@ -75,7 +75,8 @@ export function parseRoute(hash: string): Route {
   const tabKey = tabbed ? decoded(tabbed[1]!) : null;
   if (tabbed && tabKey) {
     const [, , part, first, second, third] = tabbed;
-    const one = first ? decoded(first) : null, two = second ? decoded(second) : null, three = third ? decoded(third) : null;
+    // An item id can hold a slash (a problem id names its file), so it is decoded with no rule on its signs.
+    const one = first ? decodedId(first) : null, two = second ? decoded(second) : null, three = third ? decoded(third) : null;
     const place: ScreenPlace = screenParams(params);
     if (part === "i") { if (one) place.open = one; }
     else {
@@ -136,6 +137,11 @@ function screenPath(route: ScreenPlace, scope: URLSearchParams): string {
   }
   if (route.v) scope.set("v", route.v);
   return path;
+}
+
+// An id of an item of the project screen, decoded: any sign but a control sign, up to 512.
+function decodedId(part: string): string | null {
+  try { const value = decodeURIComponent(part); return value && value.length <= 512 && !/[\0-\x1f]/.test(value) ? value : null; } catch { return null; }
 }
 
 // A part of the address, decoded. null: a broken escape, or a part that would be a slash or "." or "..".
