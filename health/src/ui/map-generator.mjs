@@ -254,6 +254,9 @@ export function checkSet(questions, summary, overviews, outcomes = []) {
 }
 
 const generatorTools = ['Read', 'Grep', 'Glob'];
+// The agent run streams every tool call and its output, as in find mode (map-find.mjs). The default limit of
+// requestMapModel (256 KB) stops it after a few reads.
+const MAX_STREAM_BYTES = 16 * 1024 * 1024;
 const initialLabel = 'Explore the saved project and draft questions';
 const repairLabel = 'Repair gaps in question coverage';
 const snapshotNote = 'The runner prepares a temporary copy of the saved version. It sends entry and overview paths, a folder summary and a session summary. The agent can read the saved files as needed.';
@@ -280,7 +283,7 @@ export async function generateAgentQuestions({ snapshot, report, model, folder, 
   const deadline = AbortSignal.timeout(TIME_LIMIT_MS);
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const call = (instructions, callInput, label) => requestMapModel({ model, input: callInput, signal: stop, onModel, instructions,
-    tools: generatorTools, cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(budgetUsd)], parse: generatorReply, label });
+    tools: generatorTools, cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(budgetUsd)], parse: generatorReply, label, maxOutputBytes: MAX_STREAM_BYTES });
   const first = await call(GENERATOR_INSTRUCTIONS, input, initialLabel);
   const firstQuestions = checkQuestions(Array.isArray(first.action.questions) ? first.action.questions : [], snapshot, summary);
   let outcomes = Array.isArray(first.action.corrections) ? first.action.corrections : [];
