@@ -12,8 +12,9 @@ export const SOURCE_METHOD = 'context-health-map-benchmark-source-v1';
 // Questions with grading "judge" (AI-made why, how and process questions) take an open answer and a judge.
 export const JUDGED_METHOD = 'context-health-map-benchmark-v2';
 const MAX_LOOKUPS = 6;
-const CHUNK_SIZE = 6000;
-const START_BUDGET = 16000;
+// The project screen counts the tokens that a test read with the same rule (src/screen-questions.mjs).
+export const CHUNK_SIZE = 6000;
+export const START_BUDGET = 16000;
 const TIME_LIMIT_MS = 3 * 60 * 1000;
 // Each caller stops a call with its own signal. This is only a last limit.
 const CALL_LIMIT_MS = 60 * 60 * 1000;
@@ -155,13 +156,13 @@ export async function requestMapModel({ model, input, signal, instructions, labe
   catch (error) { throw error instanceof SyntaxError ? new Error('Claude returned a response this benchmark could not read.') : error; }
 }
 
-function excerpt(file, offset, limit) {
+export function excerpt(file, offset, limit) {
   const text = file.text.slice(offset, offset + limit);
   const end = offset + text.length;
   return { path: file.path, offset, text, nextOffset: end < file.text.length ? end : null };
 }
 
-function entryExcerpts(snapshot, files) {
+export function entryExcerpts(snapshot, files) {
   let budget = START_BUDGET;
   return snapshot.entries.map(name => {
     const file = files.get(name);

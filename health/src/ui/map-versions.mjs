@@ -366,7 +366,8 @@ function insertVersion(db, name, saved) {
   return id;
 }
 
-export function createVersion({ dir, root, name, parentId = null, matchWorking = false }) {
+// metadata: more fields to keep with the version (the project screen keeps the fixes that made it).
+export function createVersion({ dir, root, name, parentId = null, matchWorking = false, metadata = null }) {
   name = input(name, 'a version name', 80);
   const project = readProjectMap({ dir, root });
   return store(dir, true, (db) => {
@@ -380,6 +381,7 @@ export function createVersion({ dir, root, name, parentId = null, matchWorking =
     if (parentId && !parent) throw new Error('Choose an existing map version.');
     const saved = capture({ dir, root }, project);
     if (parent) saved.metadata = { ...saved.metadata, parentId, parentRevision: parent.revision };
+    if (metadata) saved.metadata = { ...saved.metadata, ...metadata };
     const createdVersionId = insertVersion(db, name, saved);
     return { ...state(db), createdVersionId };
   });
@@ -399,6 +401,32 @@ function compareWorking(db, contents) {
     if (bestCount === 0) break;
   }
   return { current, working };
+}
+
+// A version of the files of the project now, changed in memory by edit(contents), saved only in the store. The files
+// of the project do not change. The project screen makes its drafts with it (src/screen-versions.mjs).
+export function createEditedVersion({ dir, root, name, edit, metadata = {} }) {
+  name = input(name, 'a version name', 80);
+  const project = readProjectMap({ dir, root });
+  return store(dir, true, (db) => {
+    const saved = capture({ dir, root }, project);
+    const contents = edit(structuredClone(project.contents));
+    contents.links = evaluateVersion(contents, saved.basis).links;
+    const text = JSON.stringify(contents);
+    const createdVersionId = insertVersion(db, name, { ...saved, snapshot: text, revision: digest(text), fileCount: contents.files.length,
+      metadata: { ...untestedVersionScore(), scoreScope: saved.basis.scope, ...metadata } });
+    return { ...state(db), createdVersionId };
+  });
+}
+
+// Merge fields into the metadata of one version.
+export function patchVersionMetadata({ dir, versionId, patch }) {
+  return store(dir, true, (db) => {
+    const row = db.prepare('SELECT metadata FROM versions WHERE id = ?').get(versionId);
+    if (!row) throw new Error('Choose an existing map version.');
+    db.prepare('UPDATE versions SET metadata = ? WHERE id = ?').run(JSON.stringify({ ...JSON.parse(row.metadata || '{}'), ...patch }), versionId);
+    return state(db);
+  });
 }
 
 // The context files, start files and links of the project as they are now, in the form of a saved map. Free.
@@ -506,7 +534,9 @@ function insertQuestion(db, { question, expected, questionKey, reference }, inte
 export function addQuestion({ dir, root, ...values }) {
   if (root) checkFolder(dir, root);
   return store(dir, true, (db) => {
-    insertQuestion(db, checkQuestion(db, values), intentOf(values));
+    // recurringId: the recurring intent that the question tests (the project screen).
+    const recurring = typeof values.recurringId === 'string' && /^r\d{1,6}$/.test(values.recurringId) ? { recurringId: values.recurringId } : {};
+    insertQuestion(db, checkQuestion(db, values), { ...intentOf(values), ...recurring });
     return state(db);
   });
 }
@@ -971,7 +1001,7 @@ function scanForRefactor(options) {
   return { contents, text, workingRevision: digest(text), filesHash: digest(JSON.stringify(contents.files)) };
 }
 
-function changedFiles(parent, current) {
+export function changedFiles(parent, current) {
   const before = new Map(parent.files.map((file) => [file.path, file.text]));
   const after = new Map(current.files.map((file) => [file.path, file.text]));
   const paths = [...new Set([...before.keys(), ...after.keys()])].sort();

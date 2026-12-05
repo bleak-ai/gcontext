@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resultsOf, verdictOf } from './bench.mjs';
 import { addTokens } from './rule-check.mjs';
+import { CHUNK_SIZE, entryExcerpts, excerpt } from './ui/map-benchmark.mjs';
 import { addQuestion, createVersion, mapWorkingState, projectContents, readSnapshot, removeQuestion } from './ui/map-versions.mjs';
 
 const SESSION = 'session:';
@@ -35,7 +36,7 @@ function distances(contents) {
   return out;
 }
 
-function mapOf(contents) {
+export function mapOf(contents) {
   const steps = distances(contents);
   const files = contents.files.map(file => ({ path: file.path, steps: steps.get(file.path) ?? null, tokens: Math.round(file.text.length / 4) }))
     .sort((a, b) => (a.steps ?? 99) - (b.steps ?? 99) || a.path.localeCompare(b.path));
@@ -195,14 +196,72 @@ export function questionsAndMap({ root, outDir, report, applied }) {
   };
 }
 
+// ---------- the tests of the new screen ----------
+
+const tokensOf = chars => Math.round(chars / 4);
+
+// The files that a test opened, in order, with the tokens of the text it got: the start files (the same budget as
+// the run), then each read of its steps (one chunk from the offset). A find run (method find) has its own steps with
+// the characters it read. The same file twice is one row with the sum. The tokens of the text, not the usage of the model.
+export function openedFiles(result, snapshot) {
+  const rows = new Map();
+  const add = (file, chars) => rows.set(file, (rows.get(file) ?? 0) + tokensOf(chars));
+  if (String(result.method ?? '').includes('find')) {
+    for (const step of result.steps ?? []) if (step.tool === 'Read' && step.path) add(step.path, Number(step.chars) || 0);
+  } else {
+    if (!snapshot) return null;
+    const files = new Map(snapshot.files.map(file => [file.path, file]));
+    try { for (const part of entryExcerpts(snapshot, files)) add(part.path, part.text.length); } catch { return null; }
+    for (const step of result.steps ?? []) {
+      const file = step.action === 'read' && files.get(step.path);
+      if (!file) continue;
+      const offset = Number(step.offset) || 0;
+      if (offset > file.text.length) continue;
+      add(step.path, excerpt(file, offset, CHUNK_SIZE).text.length);
+    }
+  }
+  return [...rows].map(([file, tokens]) => ({ path: file, tokens }));
+}
+
+// Each test with its result on every saved version. No key for a version = not run there.
+// started: the start of each session, for the test that came from a session.
+export function testsOf({ outDir, root, started = new Map() }) {
+  let saved = { versions: [], questions: [], results: [] }, problem = null;
+  try { ({ saved } = mapWorkingState({ dir: outDir, root })); } catch (error) { problem = error.message; }
+  const result = resultsOf(saved);
+  const snapshots = new Map();
+  const snapshotOf = id => {
+    if (!snapshots.has(id)) { try { snapshots.set(id, readSnapshot({ dir: outDir, versionId: id })); } catch { snapshots.set(id, null); } }
+    return snapshots.get(id);
+  };
+  const list = saved.questions.map(q => {
+    const origin = originOf(q);
+    const sessionId = origin === 'session' ? q.intentId.slice(SESSION.length).split(':')[0] : null;
+    const results = {};
+    for (const version of saved.versions) {
+      const row = result(version.id, q.id);
+      const verdict = verdictOf(row);
+      if (verdict === 'not-run') continue;
+      const files = openedFiles(row, snapshotOf(version.id));
+      results[version.id] = { verdict, seconds: Number.isFinite(row.elapsedMs) ? Math.round(row.elapsedMs / 100) / 10 : null,
+        files: files ?? [], tokens: files ? files.reduce((sum, file) => sum + file.tokens, 0) : null,
+        citedFile: row.source || null, answer: (row.finding?.quote ?? row.answer ?? null) || null, at: row.measuredAt ?? null };
+    }
+    return { id: q.id, question: q.question, expectedFile: q.grading === 'source' ? q.expectedFile : q.source ?? null,
+      expected: q.grading === 'source' ? null : q.expected ?? null, intentId: q.recurringId ?? null,
+      from: sessionId ? { sessionId, startedAt: started.get(sessionId) ?? null } : null, results };
+  });
+  return { list, problem };
+}
+
 // ---------- the actions ----------
 
 // A question by hand (words or a file as the answer) or from a suggestion of the sessions (--session <id>:<intent>).
-export function addScreenQuestion({ root, outDir, question, expected, expectedFile, session, goal }) {
+export function addScreenQuestion({ root, outDir, question, expected, expectedFile, session, goal, intent }) {
   if (expectedFile && !existsSync(path.join(root, expectedFile))) throw new Error(`${expectedFile} is not a file of the project.`);
   mkdirSync(outDir, { recursive: true });
   const from = session ? { intentId: `${SESSION}${session}`, intentLabel: goal || 'A past session' } : {};
-  addQuestion({ dir: outDir, root, question, ...(expectedFile ? { expectedFile } : { expected }), ...from });
+  addQuestion({ dir: outDir, root, question, ...(expectedFile ? { expectedFile } : { expected }), ...from, ...(intent && { recurringId: intent }) });
   return { ok: true };
 }
 
@@ -244,7 +303,9 @@ export function removeScreenQuestion({ outDir, id }) {
 
 // Run the questions that have no result: on the current files (saved as a new map when they changed) and on the map
 // from before the fixes. One bench run for each map. Paid: Sonnet.
-export async function runQuestions({ root, outDir, toolRoot, applied, expect, log }) {
+// versionId: run only on this saved version (a draft, for example), the tests that have no result there.
+export async function runQuestions({ root, outDir, toolRoot, applied, expect, log, versionId = null }) {
+  if (versionId) return runOnVersion({ root, outDir, toolRoot, expect, log, versionId });
   // The run answers what the screen showed and the person confirmed, never more.
   if (expect !== undefined) {
     const shown = questionsAndMap({ root, outDir, report: null, applied }).questions.toRun;
@@ -274,4 +335,25 @@ export async function runQuestions({ root, outDir, toolRoot, applied, expect, lo
   addTokens(outDir, 'questions', runTokens(outDir, started));
   if (failed) throw new Error('A run of the questions failed. Run them again; the questions that have a result do not run twice.');
   return { ran: targets.length };
+}
+
+async function runOnVersion({ root, outDir, toolRoot, expect, log, versionId }) {
+  const { saved } = mapWorkingState({ dir: outDir, root });
+  const version = saved.versions.find(item => item.id === versionId);
+  if (!version) throw new Error('This version is not saved any more. Reload the page.');
+  if (!saved.questions.length) throw new Error('Add a test first.');
+  const result = resultsOf(saved);
+  const missing = saved.questions.filter(q => verdictOf(result(versionId, q.id)) === 'not-run').length;
+  if (expect !== undefined && missing !== expect) throw new Error('The tests changed since the page showed them. Reload the page and run again.');
+  const started = new Date().toISOString();
+  log(`Running the tests on ${version.name}`);
+  const code = await new Promise(resolve => {
+    const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, '--yes'],
+      { stdio: ['ignore', 'ignore', 'inherit'] });
+    child.on('exit', resolve);
+    child.on('error', () => resolve(1));
+  });
+  addTokens(outDir, 'questions', runTokens(outDir, started));
+  if (code !== 0) throw new Error('A run of the tests failed. Run them again; the tests that have a result do not run twice.');
+  return { ran: 1 };
 }

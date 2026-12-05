@@ -15,7 +15,9 @@ import { parseArgs } from 'node:util';
 import { dataRootOf, projectKey, readJson } from './data-folder.mjs';
 import { projectSessions, readSession, ruleCheck, ruleFiles, savedRuleChecks, usedTokens } from './rule-check.mjs';
 import { stalePointers } from './stale-pointers.mjs';
-import { addScreenQuestion, questionsAndMap, removeScreenQuestion, runQuestions, uniqueName } from './screen-questions.mjs';
+import { addScreenQuestion, questionsAndMap, removeScreenQuestion, runQuestions, testsOf, uniqueName } from './screen-questions.mjs';
+import { newScreen } from './screen-data.mjs';
+import { createDraftVersion, preparedPatches, useVersion, versionDiff, versionMap, versionViews } from './screen-versions.mjs';
 
 const print = value => process.stdout.write(JSON.stringify(value) + '\n');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -201,7 +203,7 @@ export async function buildScreen({ root, home, outDir }) {
     if (item.broken.length && !worksNow) {
       const fix = ruleFix(root, item, files);
       const times = item.broken.reduce((sum, seen) => sum + (seen.times || 1), 0);
-      failing.push({ id: `rule:${item.key}`, kind: 'rule', weight: 100 + item.broken.length * 10 + times, files: [item.file],
+      failing.push({ id: `rule:${item.key}`, kind: 'rule', line: item.line, ruleText: item.text, weight: 100 + item.broken.length * 10 + times, files: [item.file],
         title: `Agents broke the rule "${item.text}"`,
         sentence: `The rule is in ${item.file} (line ${item.line}${item.also.length ? `, also line ${item.also.join(', ')}` : ''}) and was loaded, but agents broke it in ${plural(item.broken.length, 'session')}${times > item.broken.length ? ` (${times} times)` : ''}.`,
         evidence: evidence(item.broken), fix: { how: 'diff', ...fix, prompt: rulePrompt(root, item, fix) } });
@@ -224,7 +226,7 @@ export async function buildScreen({ root, home, outDir }) {
       ...item.files.map(file => ({ kind: 'file', text: `${file} still names the old path ${item.from}.` })),
       ...item.sessions.map(s => ({ kind: 'session', sessionId: s.id, startedAt: s.startedAt, text: 'This session opened the old file.' })),
     ];
-    failing.push({ id: item.id, kind: 'stale', weight: 90, files: [...new Set([item.from, item.to, ...item.files])],
+    failing.push({ id: item.id, kind: 'stale', from: item.from, to: item.to, nameFiles: item.files, weight: 90, files: [...new Set([item.from, item.to, ...item.files])],
       title: question ? `The question "${question.question}" was answered through an old link` : `Pointers still lead to ${item.from}, which moved`,
       sentence: `${item.to} ${item.mark ? 'is marked as old' : 'moved'}${item.mark ? '' : ` from ${item.from}`}, so ${question ? 'the last answer of this question does not test the context you have now' : 'what points to it leads agents to an old place'}.`,
       evidence,
@@ -236,7 +238,7 @@ export async function buildScreen({ root, home, outDir }) {
             prompt: `In ${root}, ${item.files.join(', ')} still point to ${item.from}, which moved to ${item.to}${item.mark ? ' and is marked old' : ''}. Point them to the file that is the source now.` } });
   }
   for (const fix of report?.fixes?.list ?? []) {
-    failing.push({ id: `report:${fix.kind}:${(fix.files ?? []).join(',') || fix.target}`, kind: 'report', reportId: fix.id, weight: Math.min(80, 20 + (fix.needs ?? 0) * 5), files: fix.files?.length ? fix.files : [fix.target].filter(Boolean),
+    failing.push({ id: `report:${fix.kind}:${(fix.files ?? []).join(',') || fix.target}`, kind: 'report', reportId: fix.id, fixKind: fix.kind, target: fix.target ?? null, line: fix.line ?? null, weight: Math.min(80, 20 + (fix.needs ?? 0) * 5), files: fix.files?.length ? fix.files : [fix.target].filter(Boolean),
       title: fixTitle(fix), sentence: fix.text.length > 260 ? `${fix.text.slice(0, 257)}…` : fix.text,
       evidence: sessionsNeeding(report, fix.files ?? []).slice(0, 4).map(s => ({ sessionId: s.sessionId, startedAt: s.startedAt, quotes: [s.quote] })),
       fix: { how: 'agent', files: fix.files ?? [], target: fix.target ?? null, text: 'An agent prepares the change in a copy of the project. You see the diff, then write the files.', prompt: fix.text } });
@@ -264,8 +266,13 @@ export async function buildScreen({ root, home, outDir }) {
     failing: shownFailing, working: workingNow, watching, questions: measured.questions, map: measured.map,
     dismissed: failing.filter(item => state.dismissed[item.id]).map(item => ({ id: item.id, title: item.title, at: state.dismissed[item.id] })),
   };
+  // The data of the new screen (viewer/src/screen/types.ts), beside the old fields that the old views still read.
+  Object.assign(screen, newScreen({ root, outDir, report, summary, state, failing, shownFailing, working: workingNow, watching, measured, checkedAt,
+    tests: testsOf({ outDir, root, started: new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null])) }),
+    versions: versionViews({ dir: outDir, root }), preparedPatches: reportId => preparedPatches(outDir, reportId) }));
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(path.join(outDir, 'screen-summary.json'), JSON.stringify({ at: new Date().toISOString(), score: screen.header.score,
+  // The list of projects shows the same score as the screen (the score of report.score.project).
+  writeFileSync(path.join(outDir, 'screen-summary.json'), JSON.stringify({ at: new Date().toISOString(), score: screen.score.value ?? screen.header.score,
     label: screen.header.label, toFix: shownFailing.length, sample: screen.header.sample.text, early: screen.header.sample.early }) + '\n');
   return screen;
 }
@@ -374,10 +381,40 @@ async function apply({ root, home, outDir, toolRoot, id, files, shown }) {
     if (result.conflicts.length) throw new Error(`These files changed after the change was prepared: ${result.conflicts.join(', ')}`);
     Object.assign(record, { files });
   }
+  // A written rule fix or report fix is saved as a new version, with the fix that made it.
+  if (item.kind !== 'stale') {
+    const { createVersion, mapState } = await import('./ui/map-versions.mjs');
+    const fixName = screen.problems.open.find(entry => entry.id === id)?.fixName ?? item.title;
+    try {
+      const made = createVersion({ dir: outDir, root, name: uniqueName(mapState({ dir: outDir }).versions), matchWorking: true,
+        metadata: { fixes: [{ id, name: fixName }] } });
+      record.versionId = made.createdVersionId;
+    } catch (error) {
+      // The files are the same as a saved version (the fix changed no context file): no new version.
+      if (!/are the same as in the version/.test(error.message)) throw error;
+    }
+  }
   const state = readState(outDir);
   state.applied = [...state.applied.filter(entry => entry.id !== id), record];
   writeState(outDir, state);
   return { applied: record };
+}
+
+// A draft: the files now plus the picked fixes, saved only as a version. Only a fix with a known change can go in:
+// a rule fix that changes its line, or the prepared change of a report problem.
+async function draftVersion({ root, home, outDir, name, ids }) {
+  if (!ids.length) throw new Error('Pick at least one fix.');
+  const screen = await buildScreen({ root, home, outDir });
+  const fixes = ids.map(id => {
+    const item = screen.failing.find(entry => entry.id === id);
+    const problem = screen.problems.open.find(entry => entry.id === id);
+    if (!item || !problem) throw new Error('A picked problem is not in the list any more. Reload the page.');
+    if (item.kind === 'rule' && !problem.fix.same) return { id, name: problem.fixName, fix: { how: 'diff', file: item.fix.file, edits: item.fix.edits } };
+    const patches = item.kind === 'report' ? preparedPatches(outDir, item.reportId) : null;
+    if (patches?.length) return { id, name: problem.fixName, fix: { how: 'agent', patches } };
+    throw new Error(`The fix of "${problem.title}" has no known change yet.`);
+  });
+  return createDraftVersion({ dir: outDir, root, name, fixes });
 }
 
 // Run the report and the rule check on the new sessions. calls: false uses only what is saved.
@@ -399,7 +436,8 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
     ({ values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
       yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: '10' }, id: { type: 'string' },
       file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' },
-      question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' }, expect: { type: 'string' } } }));
+      question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' }, expect: { type: 'string' },
+      intent: { type: 'string' }, version: { type: 'string' }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, a: { type: 'string' }, b: { type: 'string' } } }));
     const root = path.resolve(positionals[0] ?? '.');
     const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));
     const sessions = Math.max(1, Number(values.sessions) || 10);
@@ -411,17 +449,30 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
     else if (command === 'question-add') {
       if (!values.question) throw new Error('Write a question.');
       if (!values.expected && !values['expected-file']) throw new Error('Give the expected answer: a few words or a file.');
-      print(addScreenQuestion({ root, outDir, question: values.question, expected: values.expected, expectedFile: values['expected-file'], session: values.session, goal: values.goal }));
+      if (values.intent && !/^r\d{1,6}$/.test(values.intent)) throw new Error('Choose an intent of the list.');
+      print(addScreenQuestion({ root, outDir, question: values.question, expected: values.expected, expectedFile: values['expected-file'], session: values.session, goal: values.goal, intent: values.intent }));
     } else if (command === 'question-remove') {
       if (!values.id) throw new Error('Give --id.');
       print(removeScreenQuestion({ outDir, id: values.id }));
     } else if (command === 'questions-run') {
       if (!values.yes) throw new Error('Running the questions makes model calls (Sonnet). Add --yes.');
       const expect = values.expect === undefined ? undefined : Number(values.expect);
-      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, expect, log: line => console.error(line) }));
+      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, expect, versionId: values.version ?? null, log: line => console.error(line) }));
     } else if (command === 'apply') {
       if (!values.id) throw new Error('Give --id.');
       print(await apply({ root, home, outDir, toolRoot, id: values.id, files: values.file ?? [], shown: values.shown }));
+    } else if (command === 'version-new') {
+      if (!values.name) throw new Error('Give the version a name.');
+      print(await draftVersion({ root, home, outDir, name: values.name, ids: values.fix ?? [] }));
+    } else if (command === 'version-diff') {
+      if (!values.a || !values.b) throw new Error('Give --a and --b: a version id, or handbook for the files now.');
+      print(versionDiff({ dir: outDir, root, a: values.a, b: values.b }));
+    } else if (command === 'version-map') {
+      if (!values.version) throw new Error('Give --version.');
+      print(versionMap({ dir: outDir, versionId: values.version }));
+    } else if (command === 'version-use') {
+      if (!values.version) throw new Error('Give --version.');
+      print(useVersion({ dir: outDir, root, versionId: values.version, shown: values.file ?? [] }));
     } else if (command === 'dismiss') {
       if (!values.id) throw new Error('Give --id.');
       const state = readState(outDir);
