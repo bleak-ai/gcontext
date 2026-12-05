@@ -374,7 +374,7 @@ function Rewrite({ test }: { test: Test }) {
 type Check = { found: boolean; line: number | null } | { error: string };
 // Are the words in the file of the version: screen-test-quote-check, a short while after the last key.
 function useQuoteCheck(versionId: string | null, draft: Draft): Check | "checking" | null {
-  const { act } = useScreen();
+  const { read } = useScreen();
   const words = draft.quote.trim();
   const key = `${versionId}\n${draft.file}\n${words}`;
   const [state, setState] = useState<{ key: string; check: Check } | null>(null);
@@ -382,12 +382,12 @@ function useQuoteCheck(versionId: string | null, draft: Draft): Check | "checkin
     if (draft.mode !== "file" || !words || !versionId || !draft.file) return;
     let live = true;
     const timer = window.setTimeout(() => {
-      act<{ found?: boolean; line?: number | null }>("screen-test-quote-check", { versionId, file: draft.file, words })
+      read<{ found?: boolean; line?: number | null }>("screen-test-quote-check", { versionId, file: draft.file, words })
         .then((answer) => { if (live) setState({ key, check: { found: !!answer?.found, line: answer?.line ?? null } }); })
         .catch((failure) => { if (live) setState({ key, check: { error: errorText(failure) } }); });
     }, 400);
     return () => { live = false; window.clearTimeout(timer); };
-    // act changes after each read of the screen; the check depends only on the words, the file and the version.
+    // read changes after each read of the screen; the check depends only on the words, the file and the version.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, draft.mode]);
   if (draft.mode !== "file" || !words || !versionId || !draft.file) return null;

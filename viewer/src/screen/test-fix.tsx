@@ -168,7 +168,7 @@ function ContextLine({ test, other }: { test: Test; other: Test | null }) {
 // ---------- fix the context ----------
 
 function FixPaths({ test, versionId, older, asked }: { test: Test; versionId: string; older: boolean; asked: boolean }) {
-  const { data, act } = useScreen();
+  const { data, act, read } = useScreen();
   const place = placeName(data);
   const [prompt, setPrompt] = useState<string | null>(null);
   const [showing, setShowing] = useState(false);
@@ -185,7 +185,7 @@ function FixPaths({ test, versionId, older, asked }: { test: Test; versionId: st
     setShowing(true);
     setError(null);
     try {
-      const answer = await act<{ prompt: string }>("screen-test-prompt", { id: test.id, versionId });
+      const answer = await read<{ prompt: string }>("screen-test-prompt", { id: test.id, versionId });
       setPrompt(answer.prompt);
     } catch (failure) { setError({ where: "prompt", text: errorText(failure) }); setShowing(false); }
   };

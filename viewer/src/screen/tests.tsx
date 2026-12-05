@@ -273,7 +273,7 @@ type Draft = { batchId: string; at?: string; candidates: Candidate[] };
 // With a draft that has tests to review, it opens the review and makes no call. Else it asks once, then runs the
 // generator (1 or 2 model calls, Opus) as a job, with the waiting line and the live run.
 function SuggestTests({ onKept }: { onKept: (n: number) => void }) {
-  const { data, act } = useScreen();
+  const { data, act, read } = useScreen();
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
   const [review, setReview] = useState<Draft | null>(null);
@@ -291,7 +291,7 @@ function SuggestTests({ onKept }: { onKept: (n: number) => void }) {
   const openReview = async () => {
     setSending(true);
     setError(null);
-    try { setReview(await act<Draft>("screen-tests-draft")); } catch (failure) { setError(errorText(failure)); }
+    try { setReview(await read<Draft>("screen-tests-draft")); } catch (failure) { setError(errorText(failure)); }
     setSending(false);
   };
   const start = async () => {

@@ -43,6 +43,8 @@ export type ScreenApi = {
   replace: (place: Place) => void;
   // Runs an action of viewer/server/screen.ts with the project, then reads the screen again. A failure throws its text.
   act: <T = unknown>(action: string, body?: Record<string, unknown>) => Promise<T>;
+  // Runs an action that writes nothing (the quote check, a prompt, a draft to review), with no new read of the screen.
+  read: <T = unknown>(action: string, body?: Record<string, unknown>) => Promise<T>;
   // Reads the screen again.
   reload: () => Promise<void>;
   // The page of one session, at one message of the person.
@@ -208,6 +210,7 @@ export function ProjectScreenView({ project, route, initial }: { project: string
         await load();
         return answer;
       },
+      read: <T,>(action: string, body: Record<string, unknown> = {}) => workspace<T>(action, { project, ...body }),
       reload: load,
       sessionHref,
       openSession: (id, message) => { window.location.hash = sessionHref(id, message); },
