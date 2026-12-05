@@ -130,10 +130,12 @@ function useVersionId(): string | null {
   return data.versions.list.filter((version) => !version.draft).sort((a, b) => b.at.localeCompare(a.at))[0]?.id ?? null;
 }
 
-// Save a new expected answer. rev: the number the page showed, so a second change of an old page is refused.
+// Save a new expected answer. rev: the number the page showed, so a second change of an old page is refused. The version
+// the page shows goes with it, so the server checks the quote in the same files as the quote check of the page.
 function useSave(test: Test) {
   const { act } = useScreen();
   const editor = useExpectedEditor();
+  const versionId = useVersionId();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async (way: Way, after: Proposal, workId?: string) => {
@@ -142,7 +144,7 @@ function useSave(test: Test) {
     try {
       const mine = after.mine || !after.source;
       await act("screen-test-expected-set", {
-        id: test.id, way, rev: test.reference.rev,
+        id: test.id, way, rev: test.reference.rev, ...(versionId ? { versionId } : {}), ...(workId ? { workId } : {}),
         reference: { answer: after.answer.trim(), points: after.points.map((point) => point.trim()).filter(Boolean), quote: after.quote?.trim() || null, source: mine ? null : after.source, mine },
       });
       if (workId) editor?.hide(workId);

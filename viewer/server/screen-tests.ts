@@ -80,12 +80,16 @@ export function screenTestQuoteCheck(body: unknown) {
   return run(["test-quote-check", root, "--version", request.versionId, "--file", request.file, "--words", request.words]);
 }
 
-// Save a new expected answer. rev: the number of the expected answer that the page showed.
+// Save a new expected answer. rev: the number of the expected answer that the page showed. versionId: the version the
+// page shows, whose files the quote check reads (else the version in the project). workId: the proposal of Rewrite with
+// AI that the page saves.
 export function screenTestExpectedSet(body: unknown) {
-  const request = HealthRequest.extend({ id: TestId, way: Way, rev: z.number().int().min(1).max(100000), reference: Reference }).parse(body);
+  const request = HealthRequest.extend({ id: TestId, way: Way, rev: z.number().int().min(1).max(100000), reference: Reference,
+    versionId: VersionId.optional(), workId: RowId.optional() }).parse(body);
   const { root, key } = target(request);
   notWhileTestsRun(key);
-  return run(["test-expected-set", root, "--id", request.id, "--way", request.way, "--rev", String(request.rev), "--json", JSON.stringify(request.reference)]);
+  return run(["test-expected-set", root, "--id", request.id, "--way", request.way, "--rev", String(request.rev), "--json", JSON.stringify(request.reference),
+    ...(request.versionId ? ["--version", request.versionId] : []), ...(request.workId ? ["--work", request.workId] : [])]);
 }
 
 // Put the expected answer of before a change back.

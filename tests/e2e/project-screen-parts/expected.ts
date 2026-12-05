@@ -57,6 +57,13 @@ export default async function expected(ctx: Ctx) {
 
   // ---------- by hand ----------
   const set = (way: string, rev: number, reference: object) => post("screen-test-expected-set", { project: key, id, way, rev, reference });
+  // The version of the page goes with the save: the server checks the quote in the files of that version. A version that
+  // no store holds is refused, also when the words are in the files of the version in the project.
+  const otherVersion = await post("screen-test-expected-set", { project: key, id, way: "by-hand", rev: 1, versionId: "00000000-0000-4000-8000-0000000000ee",
+    reference: { answer: "With make run, from the other version.", points: ["make run"], quote, source: "docs/run.md", mine: false } });
+  check("Save with the version of the page checks the quote in that version: an unknown version is refused, and the test does not change",
+    otherVersion.status !== 200 && otherVersion.body?.error === "Choose a saved version." && testNow()?.answer !== "With make run, from the other version." && !testNow()?.expectedRev,
+    `${otherVersion.status} ${otherVersion.body?.error ?? ""}`);
   const badId = await post("screen-test-expected-set", { project: key, id: "q1", way: "by-hand", rev: 1,
     reference: { answer: "With make run.", points: ["make run"], quote, source: "docs/run.md", mine: false } });
   check("A body that fails its check gives one plain sentence, not the list of issues", badId.status !== 200 && badId.body?.error === "Choose a saved test.", JSON.stringify(badId.body?.error));
@@ -159,7 +166,8 @@ export default async function expected(ctx: Ctx) {
   check("Nothing changes on the test before Save", testNow()?.expectedRev === revBefore && testNow()?.quote === quoteBefore && testNow()?.answer !== proposal.answer,
     `rev ${testNow()?.expectedRev}, answer ${testNow()?.answer}`);
 
-  const save = await set("ai", revBefore ?? 1, { answer: proposal.answer, points: proposal.points, quote: proposal.quote, source: proposal.source, mine: false });
+  const save = await post("screen-test-expected-set", { project: key, id, way: "ai", rev: revBefore ?? 1, versionId, workId: work?.id,
+    reference: { answer: proposal.answer, points: proposal.points, quote: proposal.quote, source: proposal.source, mine: false } });
   const savedChange = (store.questionChangesOf({ dir, questionId: id }) as Array<any>).at(-1);
   const closed = (store.readTestWork({ dir, id: work?.id }) as Array<any>)[0];
   check("Save as the expected answer writes the proposal, keeps the sentence and the call in the change, and marks the proposal as saved",
