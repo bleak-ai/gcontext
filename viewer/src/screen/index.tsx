@@ -182,7 +182,7 @@ export function ProjectScreenView({ project, route, initial }: { project: string
   }, [api, where, place.open]);
 
   if (!api) return error
-    ? <PageError actions={<button type="button" className="page-act" onClick={() => void load()}>Try again</button>}>{error}</PageError>
+    ? <main className="page-main"><PageError actions={<button type="button" className="page-act" onClick={() => void load()}>Try again</button>}>{error}</PageError></main>
     : <PageLoading />;
   return <ScreenContext.Provider value={api}><Shell /></ScreenContext.Provider>;
 }
