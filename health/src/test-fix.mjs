@@ -58,8 +58,9 @@ export function lineOf(text, quote) {
   return null;
 }
 const day = at => { const d = new Date(at ?? ''); return Number.isNaN(d.getTime()) ? null : `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+// Only the frame of the prompt loses its long dashes. The values keep them: a quote holds the exact words of a file.
 const noDash = text => String(text).replace(/[–—]/g, '-');
-const fill = (template, values) => noDash(template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? ''));
+const fill = (template, values) => noDash(template).replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? '');
 const at = (file, line) => (line ? `${file}:${line}` : file);
 
 // ---------- the test, its result and the files ----------
@@ -290,12 +291,12 @@ function writeRunFile(file, info) {
 export async function testFix({ root, outDir, home, values, log }) {
   checkIds(values);
   const dir = outDir, id = values.id, versionId = values.version;
-  // One open proposal for each test. An empty or failed one is closed by the new run.
-  for (const work of readTestWork({ dir, questionId: id, kind: 'fix', open: true })) {
-    if (work.status === 'ready') throw new Error('A proposal for this test is open. Use it or discard it first.');
-    closeTestWork({ dir, id: work.id });
-  }
   const loaded = loadTest({ dir, id, versionId });
+  // One open proposal for each test. An empty or failed one is closed by the new run, once the test and the version
+  // are known to be saved.
+  const open = readTestWork({ dir, questionId: id, kind: 'fix', open: true });
+  if (open.some(work => work.status === 'ready')) throw new Error('A proposal for this test is open. Use it or discard it first.');
+  for (const work of open) closeTestWork({ dir, id: work.id });
   const { saved, snapshot, numbers } = loaded;
   const brief = testFixBrief({ ...loaded, place: placeOf(root, home) });
   const n = numbers.get(id) ?? null;
@@ -325,24 +326,32 @@ export async function testFix({ root, outDir, home, values, log }) {
     } catch (error) {
       return { work: saveTestWork({ dir, questionId: id, kind: 'fix', status: 'failed', data: { ...base, reason: error.message, trace } }) };
     }
-    // Code reads the folder back. The answer of the agent is not trusted for what changed.
-    const changes = changedFiles(snapshot, folderFiles(cwd, snapshot));
     const done = { ...base, summary: reply.summary, trace, model: reply.resolvedModel };
-    if (!changes.length)
-      return { work: saveTestWork({ dir, questionId: id, kind: 'fix', status: 'empty', data: { ...done, reason: 'The agent proposed no change.' } }) };
-    const draftName = uniqueDraftName(saved.versions, n);
-    const made = createChildFromFiles({ dir, root, versionId, revision: snapshot.revision, name: draftName,
-      files: changes.map(change => ({ path: change.path, text: change.after })),
-      metadata: { draft: true, source: 'test-fix', testId: id, fixes: [{ id: `test:${id}`, name: `Fix for test ${n ?? ''}`.trim() }] } });
-    const draft = readSnapshot({ dir, versionId: made.createdVersionId });
-    // The other tests whose exact words were in a file of the parent and are in no file of the draft.
-    const quotesGone = saved.questions.filter(q => q.id !== id && q.quote && q.inContext !== false).flatMap(q => {
-      const file = snapshot.files.find(f => holds(f.text, q.quote));
-      return file && !draft.files.some(f => holds(f.text, q.quote)) ? [{ testId: q.id, n: numbers.get(q.id) ?? null, file: file.path }] : [];
-    });
-    const files = changes.map(change => ({ path: change.path, status: change.kind, patch: patchOf(change), ...lineCounts(change.before, change.after) }));
-    return { work: saveTestWork({ dir, questionId: id, kind: 'fix', status: 'ready',
-      data: { ...done, draftId: made.createdVersionId, draftName, files, quotesGone } }) };
+    // Code reads the folder back. The answer of the agent is not trusted for what changed. A folder that code cannot
+    // read back or save (a folder where a file was, a name the store refuses, a file too large) gives a failed proposal
+    // that keeps the recorded call. The draft is saved last, so a failure before it leaves no version.
+    let ready;
+    try {
+      const after = folderFiles(cwd, snapshot);
+      const changes = changedFiles(snapshot, after);
+      if (!changes.length)
+        return { work: saveTestWork({ dir, questionId: id, kind: 'fix', status: 'empty', data: { ...done, reason: 'The agent proposed no change.' } }) };
+      // The other tests whose exact words were in a file of the parent and are in no file of the draft.
+      const quotesGone = saved.questions.filter(q => q.id !== id && q.quote && q.inContext !== false).flatMap(q => {
+        const file = snapshot.files.find(f => holds(f.text, q.quote));
+        return file && !after.files.some(f => holds(f.text, q.quote)) ? [{ testId: q.id, n: numbers.get(q.id) ?? null, file: file.path }] : [];
+      });
+      const files = changes.map(change => ({ path: change.path, status: change.kind, patch: patchOf(change), ...lineCounts(change.before, change.after) }));
+      const draftName = uniqueDraftName(saved.versions, n);
+      const made = createChildFromFiles({ dir, root, versionId, revision: snapshot.revision, name: draftName,
+        files: changes.map(change => ({ path: change.path, text: change.after })),
+        metadata: { draft: true, source: 'test-fix', testId: id, fixes: [{ id: `test:${id}`, name: `Fix for test ${n ?? ''}`.trim() }] } });
+      ready = { ...done, draftId: made.createdVersionId, draftName, files, quotesGone };
+    } catch (error) {
+      return { work: saveTestWork({ dir, questionId: id, kind: 'fix', status: 'failed',
+        data: { ...done, reason: `The changes of the agent could not be saved: ${error.message}` } }) };
+    }
+    return { work: saveTestWork({ dir, questionId: id, kind: 'fix', status: 'ready', data: ready }) };
   } finally {
     try { if (work) rmSync(work, { recursive: true, force: true }); rmSync(runFile, { force: true }); } finally {
       process.off('SIGTERM', stop);

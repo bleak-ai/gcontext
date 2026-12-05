@@ -86,6 +86,14 @@ export default async function fix(ctx: Ctx): Promise<void> {
   check("The prompt has no price, no dash, and says project (no handbook here)",
     !/\$|usd|price|cost|free|paid/i.test(text) && !/[–—]/.test(text) && !/handbook/i.test(text) && text.includes("context files of the project"));
   check("Copy a prompt makes no model call", fixCalls().length === 0);
+  // The exact words of a quote stay exact in the prompt, also a long dash: only the frame of the prompt loses its dashes.
+  const DASHED = "Start it with uv run tides \u2013 never with make run.";
+  const dashChange = store.setExpected({ dir: s.dir, questionId: gapId, way: "by-hand", rev: 1,
+    reference: { answer: "With uv run tides.", points: ["uv run tides"], quote: DASHED, source: null, mine: true } });
+  const dashed = String((await post("screen-test-prompt", { project, id: gapId, versionId: versionB.id })).body?.prompt ?? "");
+  store.undoExpected({ dir: s.dir, questionId: gapId, changeId: dashChange.changeId });
+  check("The prompt keeps the exact words of a quote, with their long dash", dashed.includes(`"${DASHED}"`),
+    dashed.split("\n").find((line) => line.includes("never with make run")) ?? "no line");
 
   // ---------- Propose changes ----------
   ctx.fake(FIX, { [QUESTION]: [
@@ -168,6 +176,13 @@ export default async function fix(ctx: Ctx): Promise<void> {
     && (store.mapState({ dir: s.dir }).versions as any[]).length === count, JSON.stringify(empty).slice(0, 300));
   check("The project still has not changed", JSON.stringify(files()) === before && count === versionsBefore + 1);
 
+  // A version that is not saved is refused before the empty proposal is closed: it stays as it was.
+  const noVersion = await post("screen-test-fix", { project, id: gapId, versionId: "00000000-0000-4000-8000-0000000000ee", confirmed: true });
+  const noVersionJob = await waitJob();
+  check("Propose changes on a version that is not saved fails, and the empty proposal stays open",
+    noVersion.status === 200 && noVersionJob?.state === "failed" && (store.readTestWork({ dir: s.dir, id: empty?.id }) as any[])[0]?.status === "empty",
+    `${noVersionJob?.state} ${noVersionJob?.error ?? ""}; ${(store.readTestWork({ dir: s.dir, id: empty?.id }) as any[])[0]?.status}`);
+
   // ---------- Use this version ----------
   await post("screen-test-fix", { project, id: gapId, versionId: versionB.id, confirmed: true });
   await waitJob();
@@ -187,4 +202,16 @@ export default async function fix(ctx: Ctx): Promise<void> {
     `${JSON.stringify(used.body).slice(0, 200)} written ${JSON.stringify(writtenPaths)}`);
   check("The used proposal is no longer open", (store.readTestWork({ dir: s.dir, id: third?.id }) as any[])[0]?.status === "used"
     && store.readTestWork({ dir: s.dir, questionId: gapId, open: true }).length === 0);
+
+  // ---------- a change that the store cannot save ----------
+  // The agent writes a file whose name the store refuses (a ":"). The proposal is failed, with the reason and the call.
+  ctx.fake(FIX, { [QUESTION]: { result: { summary: "A new page." }, modelUsage: { "fixture-opus": {} }, edits: [{ path: "docs/odd:name.md", text: "# Odd\n" }] } });
+  const versionsAt = (store.mapState({ dir: s.dir }).versions as any[]).length;
+  await post("screen-test-fix", { project, id: gapId, versionId: versionB.id, confirmed: true });
+  const oddJob = await waitJob();
+  const odd = (store.readTestWork({ dir: s.dir, questionId: gapId, kind: "fix" }) as any[])[0];
+  check("A change that the store cannot save gives a failed proposal with its reason and its recorded call, and no draft",
+    oddJob?.state === "done" && odd?.status === "failed" && /could not be saved/.test(odd?.reason ?? "") && /^[0-9a-f-]{36}$/.test(odd?.trace?.runId ?? "")
+    && odd?.draftId === null && (store.mapState({ dir: s.dir }).versions as any[]).length === versionsAt,
+    `${oddJob?.state} ${oddJob?.error ?? ""}; ${odd?.status}: ${odd?.reason}`);
 }
