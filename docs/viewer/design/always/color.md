@@ -2,9 +2,9 @@
 
 These rules hold for each screen of the viewer.
 
-- Dark only. Use the tokens of `inspection.css`. No light theme, no other hex in a component.
+- Dark only. Use the tokens of `inspection.css`. No light theme, no other hex in a component. One accent in the whole app: the amber `oklch(0.83 0.13 85)` of the project screen (`--primary`, `--ring`), with dark ink `#1a1609` on a filled button. It marks actions and what is selected. Green (`--ok`) is only for done and added, and warn is a deeper orange (`oklch(0.8 0.13 65)`), so a warning never looks like the accent.
 - Two surface levels. Hairlines between rows, no card in a card.
-- State color is a dot or a word, never a filled slab. Four colors, one job each: ok, bad, warn, new. A control has a lighter grey border on focus, never a colored ring. The keyboard outline (`:focus-visible`) stays for access: on each page of a project and on the list of projects it is 2 px and light grey, the same on every control. The pages of `gcontext serve` keep the green one.
+- State color is a dot or a word, never a filled slab. Four colors, one job each: ok, bad, warn, new. A control has a lighter grey border on focus, never a colored ring. The keyboard outline (`:focus-visible`) stays for access: on each page of a project and on the list of projects it is 2 px and light grey, the same on every control. The pages of `gcontext serve` keep the colored one, now in the amber accent.
 - No colored strip on the edge or the top of a card: "this looks very AI". Put the accent in an icon, a dot, an arrow, or a word.
 - No uppercase labels. Sentence case for the UI. Data values keep their own case.
 - A badge is only for a status. Kinds, counts, and reasons are plain words. The only badges now are "auto" and "Request" in a row.

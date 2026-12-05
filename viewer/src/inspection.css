@@ -1,16 +1,18 @@
-/* The approved B workspace. One accent marks actions and selected content. */
+/* The approved B workspace. One amber accent marks actions and selected content, the same as on the project screen
+   (screen.css). Green (--ok) is only for done and added. */
 :root {
   color-scheme: dark;
   --background: #161719; --foreground: #eeefed; --rail: #131416;
   --card: #1c1d20; --card-foreground: #eeefed; --popover: #202125; --popover-foreground: #eeefed;
-  --primary: #c5d8b4; --primary-foreground: #172016; --secondary: #25272a; --secondary-foreground: #eeefed;
+  --primary: oklch(0.83 0.13 85); --primary-foreground: #1a1609; --secondary: #25272a; --secondary-foreground: #eeefed;
   --muted: #25272a; --muted-foreground: #b0b2b3; --faint: #969b9e;
   --accent: #292c29; --accent-foreground: #eeefed; --line-strong: #34363a; --line: #2c2e32;
-  --wire: #6c7270; --input: #45484c; --ok: #b7d0a6; --bad: #e5a69b; --warn: #e5ca7b; --new: #b9c9d7; --ring: #c5d8b4;
+  --wire: #6c7270; --input: #45484c; --ok: #b7d0a6; --bad: #e5a69b; --warn: oklch(0.8 0.13 65); --new: #b9c9d7; --ring: oklch(0.83 0.13 85);
   --handbook-paper: #1a1c1e; --handbook-header: #1a1c1e; --handbook-added: #24302a; --handbook-removed: #382725;
   --handbook-context: #202225; --handbook-context-ink: #a0a6a2;
-  /* Two soft steps of the accent, for marks on dark surfaces. */
-  --primary-soft: rgba(197, 216, 180, .11); --primary-line: rgba(197, 216, 180, .38);
+  /* Two soft steps of the accent, for marks on dark surfaces. A soft step of ok, and the ink on a filled ok dot. */
+  --primary-soft: oklch(0.83 0.13 85 / .12); --primary-line: oklch(0.83 0.13 85 / .38);
+  --ok-tint: rgba(183, 208, 166, .12); --ok-ink: #172016;
 }
 body { margin: 0; }
 button, summary, select { -webkit-tap-highlight-color: transparent; }
@@ -109,8 +111,8 @@ select option { background: var(--popover); color: var(--foreground); }
 .step + .step::before { content: ""; position: absolute; top: 11px; right: calc(50% + 15px); width: calc(100% - 30px); height: 1.5px; background: var(--line-strong); }
 .step-dot { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: flex; align-items: center; justify-content: center; }
 .step[data-state=done] { color: var(--muted-foreground); }
-.step[data-state=done] .step-dot { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
-.step[data-state=done]::before, .step[data-state=now]::before, .step[data-state=failed]::before { background: var(--primary) !important; }
+.step[data-state=done] .step-dot { background: var(--ok); border-color: var(--ok); color: var(--ok-ink); }
+.step[data-state=done]::before, .step[data-state=now]::before, .step[data-state=failed]::before { background: var(--ok) !important; }
 .step[data-state=now] { color: var(--foreground); font-weight: 550; }
 .step[data-state=now] .step-dot { border-color: var(--primary); }
 .step[data-state=now] .step-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
@@ -158,7 +160,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .capture-progress { max-width: 420px; width: calc(100% - 44px); margin: 9vh auto 0; padding: 0; list-style: none; }
 .capture-progress li { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 14px; align-items: center; padding: 15px 2px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
 .progress-mark { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-.capture-progress li[data-state=done] .progress-mark { background: var(--primary-soft); color: var(--primary); }
+.capture-progress li[data-state=done] .progress-mark { background: var(--ok-tint); color: var(--ok); }
 .capture-progress li[data-state=now] .progress-mark { border: 2px solid var(--line-strong); border-top-color: var(--primary); animation: inspect-spin .9s linear infinite; }
 .capture-progress li[data-state=next] { color: var(--faint); }
 .capture-progress li[data-state=next] .progress-mark { border: 1.5px solid var(--line-strong); }
@@ -442,6 +444,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .conn-card .src { display: block; margin-top: 10px; font-size: 11px; color: var(--faint); }
 .conn-actions { margin-top: 22px; }
 .conn-create { padding: 7px 14px; border: 1px solid var(--foreground); border-radius: 6px; background: var(--foreground); color: var(--background); }
+.conn-new-note { margin: 12px 0 0; font-size: 13px; color: var(--muted-foreground); }
 .inspect-new-link { display: block; padding: 20px 4px; font-size: 14px; color: var(--muted-foreground); text-decoration: none; }
 .inspect-new-link:hover { color: var(--foreground); }
 /* Start a handbook: the Start box on the Agents tab of a new
@@ -458,7 +461,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .conn-start-checks li:last-child { border-bottom: 1px solid var(--line); }
 .conn-start-checks li.wait { color: var(--muted-foreground); }
 .conn-start-dot { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--wire); }
-.conn-start-checks li.done .conn-start-dot { border-color: var(--ok); background: var(--ok); color: var(--primary-foreground); }
+.conn-start-checks li.done .conn-start-dot { border-color: var(--ok); background: var(--ok); color: var(--ok-ink); }
 @media (max-width: 700px) { .conn-start-cols { grid-template-columns: minmax(0, 1fr); } }
 .rules-none { margin-bottom: 36px; padding: 18px 20px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); }
 .rules-none b { display: block; font-weight: 550; }
@@ -714,7 +717,7 @@ button.ask-popover:hover { background: #d4e4c6; }
 .rules-button { flex-shrink: 0; height: 30px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); }
 .rules-button:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
 .rules-primary { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
-.rules-primary:hover:not(:disabled) { background: #d4e4c6; color: var(--primary-foreground); }
+.rules-primary:hover:not(:disabled) { background: oklch(0.87 0.12 85); color: var(--primary-foreground); }
 .rules-remove { color: var(--faint); }
 .rules-remove:hover:not(:disabled) { background: rgba(229, 166, 155, .08); color: var(--bad); }
 /* rules.md that does not read: one alert, one action. */
@@ -851,7 +854,7 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .slot[data-kind=data] { border-style: dashed; background: none; }
 .slot[data-kind=value] { height: auto; padding: 0; border: 0; background: none; vertical-align: baseline; color: var(--foreground); font: inherit; font-weight: 550; white-space: normal; }
 .slot-fill { display: block; margin: 10px 0 16px; padding: 12px 16px 4px; border-radius: 10px; background: #1e2023; border: 1px solid var(--line); }
-.slot-fill[data-kind=yours] { background: rgba(197, 216, 180, .05); border-color: rgba(197, 216, 180, .22); }
+.slot-fill[data-kind=yours] { background: oklch(0.83 0.13 85 / .05); border-color: oklch(0.83 0.13 85 / .22); }
 .slot-fill-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .slot-fill-head .slot { margin: 0; }
 .slot-src { margin-left: auto; font: 11.5px/1 var(--font-mono); color: var(--wire); }
@@ -927,10 +930,10 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 
 /* The marks of a review (review-marks.tsx): one button for each file and each change, one bar at the cursor, one panel
    at the same place. The button carries the mark: Out, Good, or "2 of 6 lines out". */
-:root { --bad-soft: rgba(229, 166, 155, .10); --bad-line: rgba(229, 166, 155, .45); --warn-soft: rgba(229, 202, 123, .10); --hold: rgba(185, 201, 215, .6); }
+:root { --bad-soft: rgba(229, 166, 155, .10); --bad-line: rgba(229, 166, 155, .45); --warn-soft: oklch(0.8 0.13 65 / .10); --hold: rgba(185, 201, 215, .6); }
 .mark-trigger { height: 32px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; font: 450 12.5px/1 var(--font-sans); color: var(--faint); background: transparent; border: 1px solid transparent; white-space: nowrap; }
 .mark-trigger:hover, .mark-trigger[aria-expanded=true] { color: var(--foreground); background: rgba(255, 255, 255, .05); border-color: var(--line-strong); }
-.mark-trigger[data-m=good] { color: var(--ok); background: var(--primary-soft); }
+.mark-trigger[data-m=good] { color: var(--ok); background: var(--ok-tint); }
 .mark-trigger[data-m=bad] { color: var(--bad); background: var(--bad-soft); }
 .mark-trigger[data-m=mixed] { color: var(--warn); background: var(--warn-soft); }
 .handbook-file-mark { display: inline-flex; margin-left: 8px; }
