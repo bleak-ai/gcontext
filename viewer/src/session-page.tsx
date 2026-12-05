@@ -204,14 +204,14 @@ export function stateOf(view: Pick<SessionView, "report" | "analysis" | "limit">
   return { key: view.report, word: IN_REPORT[view.report] };
 }
 export function SessionBody({ view, tool, now = new Date() }: { view: SessionView; tool: SessionTool; now?: Date }) {
-  const back = routeHash({ screen: "project", key: view.project });
+  const back = routeHash({ screen: "project", key: view.project, tab: "sessions" });
   const t = view.totals, state = stateOf(view);
   // How the numbers are counted is a closed part of the panel, as How this is scored is on the Dashboard.
   const [how, setHow] = usePlaceState("how counted", false);
   const of = [plural(t.messages, "message", "messages"), t.commands ? plural(t.commands, "command", "commands") : "", t.tasks ? plural(t.tasks, "background task", "background tasks") : ""].filter(Boolean);
   const answers = of.length > 1 ? `${of.slice(0, -1).join(", ")} and ${of.at(-1)}` : of[0];
   return <main className="page-main sess-main" data-session-page={view.id} data-sess-open={view.open ? "" : undefined}>
-    <a className="page-back" href={back} data-sess-back=""><ArrowLeft size={14} aria-hidden="true" />Dashboard</a>
+    <a className="page-back" href={back} data-sess-back=""><ArrowLeft size={14} aria-hidden="true" />Sessions</a>
     <h1>{view.title}</h1>
     <div className="page-where sess-where">
       {view.open && <span className="home-now" data-sess-now=""><i aria-hidden="true" />{NOT_ENDED}</span>}
@@ -226,15 +226,15 @@ export function SessionBody({ view, tool, now = new Date() }: { view: SessionVie
       <ul className="page-facts">
         <li data-sess-total="main"><b>{count(t.readTokens)}</b><span>tokens: all that the main agent read (files, searches, tool output), in {plural(t.reads, "read", "reads")} for {answers}</span></li>
         {t.files && <li data-sess-total="files"><b>{count(t.files.tokens)}</b><span>tokens: files only, workers included, in {plural(t.files.reads, "read", "reads")}</span></li>}
-        <li data-sess-total="start"><b>{t.startTokens == null ? "?" : count(t.startTokens)}</b><span>{t.reportStart ? `tokens load at the start. Your project files: ${count(t.reportStart.tokens)} tokens, as on the Dashboard` : `tokens load at the start${t.projectStart != null ? `, ${count(t.projectStart)} of them your project files, by the measure of this session` : ""}`}</span></li>
+        <li data-sess-total="start"><b>{t.startTokens == null ? "?" : count(t.startTokens)}</b><span>{t.reportStart ? `tokens load at the start. Your project files: ${count(t.reportStart.tokens)} tokens, as on the project screen` : `tokens load at the start${t.projectStart != null ? `, ${count(t.projectStart)} of them your project files, by the measure of this session` : ""}`}</span></li>
         <li data-sess-total="context"><b>{t.lastInput == null ? "?" : count(t.lastInput)}</b><span>{view.open ? "tokens in the context now" : "tokens in the context at the end"}{t.compactions ? `, after ${plural(t.compactions, "compaction", "compactions")}` : ""}</span></li>
       </ul>
       <details className="page-more sess-how-counted" open={how} onToggle={(event) => setHow(event.currentTarget.open)} data-sess-how="">
         <summary>How these are counted</summary>
         <div>
           <p>The tokens of a read of the main agent are an estimate from the growth of its input.</p>
-          {t.files && <p data-sess-why="">The Dashboard counts the files read, subagents included, from their length. The number of the main agent holds all it read: files, searches, skills, web pages and tools. So the same read can show two numbers that differ a little.</p>}
-          {t.reportStart && <p data-sess-start-why="">Your project files are counted as on the Dashboard, from their length. The measure of this session splits the whole start by length, so its number for a file can differ.</p>}
+          {t.files && <p data-sess-why="">The project screen counts the files read, subagents included, from their length. The number of the main agent holds all it read: files, searches, skills, web pages and tools. So the same read can show two numbers that differ a little.</p>}
+          {t.reportStart && <p data-sess-start-why="">Your project files are counted as on the project screen, from their length. The measure of this session splits the whole start by length, so its number for a file can differ.</p>}
         </div>
       </details>
     </section>
@@ -267,7 +267,7 @@ export function SessionPage({ project, session }: { project: string; session: st
   const tool = sessionTool(project, session);
   if (view) return <SessionBody view={view} tool={tool} />;
   return <main className="page-main sess-main" data-session-page={session}>
-    <a className="page-back" href={routeHash({ screen: "project", key: project })}><ArrowLeft size={14} aria-hidden="true" />Dashboard</a>
+    <a className="page-back" href={routeHash({ screen: "project", key: project, tab: "sessions" })}><ArrowLeft size={14} aria-hidden="true" />Sessions</a>
     {error ? <SessionFailed error={error} retry={() => void load()} tool={tool} /> : <PageLoading />}
   </main>;
 }

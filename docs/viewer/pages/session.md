@@ -1,6 +1,6 @@
 # The page of one session
 
-The page answers one question of the person: "what did my agent read in this session, and was it a lot?". It is at `#/project/<report folder>/session/<session id>`, inside the pages of the project, in the look of the viewer. A row of Sessions on the Dashboard leads here. Opening it makes no model call.
+The page answers one question of the person: "what did my agent read in this session, and was it a lot?". It is at `#/project/<report folder>/session/<session id>`, inside the pages of the project, in the look of the viewer. The transcript of a session on the Sessions tab of the project screen leads here. The way back, "Sessions", goes to that tab (`#/project/<key>/sessions`). The page says "the project screen", never "Dashboard". Opening it makes no model call.
 
 The data comes from show-context, which stays its own tool and its own repo. The viewer uses it as a library: it finds the show-context command on PATH, takes the folder of the tool behind it, and runs `parseTranscript` of its `src/show-context.mjs` in a worker thread. `viewer/server/session-data.ts` turns the result into a small view, and `viewer/src/session-page.tsx` draws it. Why a library and not the page of the tool: the person stays in one place with one look, and the tool can change on its own. Why a worker thread: the module of the tool is loaded fresh for each read (a new version counts at once), and an error, an exit, or a hang of the tool ends the worker, never the viewer. The worker reads the saved chat itself and sends back only the small model, so the server thread never holds the chat. One worker runs at a time in the viewer: a second request for the same chat shares its read, and at most 4 other reads wait; a read past them gets "The viewer reads other sessions now. Try again in a moment." (`tool-failed`).
 
@@ -11,7 +11,7 @@ The two tools count different things, so either number can be the larger one:
 - The report of the context analysis (context-health, the Dashboard row) counts the **files read**: by the Read tool and by commands that print a file, by the main agent and its subagents, each read again counted again, with tokens estimated from the characters. Searches are not in it.
 - show-context counts **everything the main agent read**: files, searches, listings, skills, web pages and tools, measured from the growth of the input. Subagents are not in it.
 
-The page names each number by what it counts: "28,015 tokens: all that the main agent read (files, searches, tool output)", and, when the report lists the session, "24,191 tokens: files only, workers included". One line under them says why the Dashboard row can differ. An open session or one that is not analyzed has only the number of the main agent. The Dashboard row says "tokens of files read".
+The page names each number by what it counts: "28,015 tokens: all that the main agent read (files, searches, tool output)", and, when the report lists the session, "24,191 tokens: files only, workers included". One line under them says why the count of the project screen can differ. An open session or one that is not analyzed has only the number of the main agent. The Dashboard row says "tokens of files read".
 
 ## What it shows
 
