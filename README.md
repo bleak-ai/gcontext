@@ -46,9 +46,7 @@ Work as usual. Your status line shows the health of the context of the project:
 context 67 · 5 to fix · early, 4 sessions · view and fix
 ```
 
-The score goes from 0 to 100. "early, 4 sessions" means the score comes from few sessions and can still move a lot. Click **view and fix**, or type `/gcontext`, to open the project screen. It shows what your agent has to learn again and again in this project, where the context did not help, and if a fix made it better. Opening it makes no model call.
-
-The screen has seven tabs:
+The score goes from 0 to 100. "early, 4 sessions" means the score comes from few sessions and can still move a lot. Click **view and fix**, or type `/gcontext`, to open the project screen. It shows what your agent has to learn again and again in this project, where the context did not help, and if a fix made it better. Opening it makes no model call. It has seven tabs:
 
 - **Intents**: the things the agent had to learn again and again, each with the number of sessions where it came back.
 - **Problems**: each place where the context did not help, with the evidence and a fix. **Write the fix** writes it, **Ask an agent for a fix** lets an agent write it in a copy of the project and shows you the change first, and **Dismiss** hides it.
