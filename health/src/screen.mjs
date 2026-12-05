@@ -366,6 +366,10 @@ async function apply({ root, home, outDir, toolRoot, id, files, shown }) {
   if (!item) throw new Error('This problem is not in the list any more. Reload the page.');
   if (item.kind === 'rule' && shown !== undefined && shown !== item.fix.diff) throw new Error('The fix changed since the page showed it. Reload the page and look at it again.');
   const record = { id, kind: item.kind, title: item.title, at: new Date().toISOString() };
+  // The saved version that the files are before the fix: the parent of the version the fix makes.
+  const { mapWorkingState } = await import('./ui/map-versions.mjs');
+  let parentId = null;
+  try { const { working } = mapWorkingState({ dir: outDir, root }); parentId = working && !working.filesChanged ? working.versionId : null; } catch { /* no store yet */ }
   if (item.kind === 'rule') {
     applyEdits(root, item.fix);
     Object.assign(record, { files: [item.fix.file], watch: item.fix.watch, diff: item.fix.diff });
@@ -381,17 +385,19 @@ async function apply({ root, home, outDir, toolRoot, id, files, shown }) {
     if (result.conflicts.length) throw new Error(`These files changed after the change was prepared: ${result.conflicts.join(', ')}`);
     Object.assign(record, { files });
   }
-  // A written rule fix or report fix is saved as a new version, with the fix that made it.
+  // A written rule fix or report fix is saved as a new version, with the fix that made it. When the files are now the
+  // same as a saved version (a draft with this fix, for example), that version is the one in the handbook.
   if (item.kind !== 'stale') {
-    const { createVersion, mapState } = await import('./ui/map-versions.mjs');
-    const fixName = screen.problems.open.find(entry => entry.id === id)?.fixName ?? item.title;
-    try {
-      const made = createVersion({ dir: outDir, root, name: uniqueName(mapState({ dir: outDir }).versions), matchWorking: true,
-        metadata: { fixes: [{ id, name: fixName }] } });
-      record.versionId = made.createdVersionId;
-    } catch (error) {
-      // The files are the same as a saved version (the fix changed no context file): no new version.
-      if (!/are the same as in the version/.test(error.message)) throw error;
+    const { createVersion, patchVersionMetadata } = await import('./ui/map-versions.mjs');
+    const fix = { id, name: screen.problems.open.find(entry => entry.id === id)?.fixName ?? item.title };
+    const { saved, working } = mapWorkingState({ dir: outDir, root });
+    if (working && !working.filesChanged) {
+      const version = saved.versions.find(entry => entry.id === working.versionId);
+      const fixes = [...(Array.isArray(version?.fixes) ? version.fixes : []).filter(entry => entry?.id !== id), fix];
+      patchVersionMetadata({ dir: outDir, versionId: working.versionId, patch: { draft: false, fixes } });
+      record.versionId = working.versionId;
+    } else {
+      record.versionId = createVersion({ dir: outDir, root, name: uniqueName(saved.versions), parentId, metadata: { fixes: [fix] } }).createdVersionId;
     }
   }
   const state = readState(outDir);
