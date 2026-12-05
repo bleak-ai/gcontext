@@ -138,6 +138,7 @@ export function RunOne({ test, versionId, saves, label = "Run this test" }: { te
           <p>A fresh agent answers this question from {saves ? "the files now, saved first as a new version" : "the saved files"}: {calls}{again ? " The new result replaces the old one." : ""} The {placeName(data)} does not change.</p>
         </Confirm>
       : <Act><Btn ghost onClick={() => setAsking(true)} data={{ "data-run-one-open": "" }}>{again ? "Run again" : label}</Btn><Cost>{calls}{saves ? " Saves the files now as a new version." : ""}</Cost></Act>}
+    {job?.state === "failed" && job.error && (job.id === versionId || !job.id) && <p className="ps-error" role="alert" data-run-failed="">The last run failed: {job.error}</p>}
     {error && <p className="ps-error" role="alert">{error}</p>}
   </div>;
 }
