@@ -1,0 +1,15 @@
+/* Problems (problems.tsx): the evidence lines of an opened problem, and the files under Where. The rest is screen.css. */
+.ps .ps-evidence { margin-top: 10px; }
+.ps .ps-evidence li > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ps .ps-ev-quote { display: block; }
+.ps .ps-ev-text { color: var(--fg); }
+.ps .ps-evidence .ps-why { font-size: 13.5px; }
+.ps .ps-where { display: flex; flex-direction: column; gap: 4px; }
+.ps .ps-where .ps-file { color: var(--fg); }
+.ps .ps-detail > .ps-links { margin-top: 12px; }
+.ps .ps-compact-row .ps-text-btn { padding: 0; }
+@media (max-width: 640px) {
+  .ps .ps-compact-row .ps-text-btn { padding: 7px 0; }
+}
+.ps .ps-evidence q { quotes: "\201C" "\201D"; }
+.ps .ps-detail .ps-diff + .ps-now { margin: 10px 0 0; }
