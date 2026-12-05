@@ -56,9 +56,9 @@ The score goes from 0 to 100. "early, 4 sessions" means the score comes from few
 - **Sessions**: your sessions and the sessions of your agents, by day.
 - **Score**: the score, how many sessions it comes from, and its three parts.
 
-The handbook edition adds the tabs **Handbook** (what your sessions added to it, with undo) and **Rules** to the top bar.
+The handbook edition adds the tabs **Handbook** (what your sessions added to it, with undo), **Rules**, **Review** (the sessions that wait for you) and **Agents** to the top bar.
 
-Three buttons make model calls, and each one says its cost beside it: **Check again** reads the new sessions, **Ask an agent for a fix** runs one agent, and **Run the tests** makes one call for each test. The check after each session makes model calls too: it finds what each session needed and which rules the agent obeyed or broke.
+Three buttons make model calls, and each one says its cost beside it: **Check again** reads the new sessions, **Ask an agent for a fix** runs one agent, and the buttons that run tests make one call for each test. The check after each session makes model calls too: it finds what each session needed and which rules the agent obeyed or broke.
 
 ## Remove gcontext
 

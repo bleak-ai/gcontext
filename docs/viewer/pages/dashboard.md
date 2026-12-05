@@ -33,7 +33,7 @@ Compare shows only the tests whose result differs, and the totals always count a
 
 Every button says what it does and what it costs beside it.
 
-- **Model calls:** Check again (says how many new sessions it reads with the model, the analysis, one call for the intents, and the rule check, then asks once), Ask an agent for a fix (one agent run in a copy of the project, you see the diff first), Run the tests (one call per test with no result, the count is in the button; on files that are not saved yet, it saves them first as a version and runs every test on it). Each needs a click. No key starts one.
+- **Model calls:** Check again (says how many new sessions it reads with the model, the analysis, one call for the intents, and the rule check, then asks once), Ask an agent for a fix (one agent run in a copy of the project, you see the diff first), the buttons that run tests, in Tests and in Versions (one call per test with no result, the count is in the button; on files that are not saved yet, it saves them first as a version and runs every test on it). Each needs a click. No key starts one.
 - **Writes, no model call:** Write the fix (saves the files from before the fix as a version when no version holds them, writes the file, and saves a new version), Use this version (first says which files it writes, never deletes a file), Save as a draft (only in the version store, the handbook does not change), Dismiss and Put back, Add a test, Remove a test (after 6 seconds, with Undo).
 - **Free:** opening any tab or row, Suggest tests, Compare, the map of another version.
 
