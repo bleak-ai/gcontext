@@ -107,12 +107,53 @@ export function screenCheck(body: unknown) {
 }
 
 // Run the questions with no result, on the current files and on the map from before the fixes (model calls, Sonnet).
+// versionId: only on that saved version, the tests with no result there (one call per test).
 export function screenQuestionsRun(body: unknown) {
   if ((body as { confirmed?: unknown } | null)?.confirmed !== true) throw new Error("Confirm the run before it makes model calls.");
   const { root, key } = target(body);
   const expect = (body as { expect?: unknown } | null)?.expect;
   if (!Number.isSafeInteger(expect) || (expect as number) < 0) throw new Error("Reload the page and run again.");
-  return jobView(startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`]));
+  const versionId = (body as { versionId?: unknown } | null)?.versionId;
+  if (versionId !== undefined && (typeof versionId !== "string" || !VERSION_ID.test(versionId))) throw new Error("Choose a saved version.");
+  return jobView(startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : [])], versionId));
+}
+
+// ---------- versions ----------
+
+const VERSION_ID = /^[0-9a-f-]{36}$/;
+const VersionId = z.string().regex(VERSION_ID, "Choose a saved version.");
+
+// A draft: the files now plus the picked fixes, saved only as a version. No file of the project changes. Free.
+export async function screenVersionNew(body: unknown) {
+  const request = HealthRequest.extend({
+    name: z.string().trim().min(1, "Give the version a name.").max(80),
+    fixes: z.array(z.string().min(1).max(600)).min(1, "Pick at least one fix.").max(40),
+  }).parse(body);
+  const { root } = target(request);
+  return run(["version-new", root, `--name=${request.name}`, ...request.fixes.flatMap((id) => [`--fix=${id}`])]);
+}
+
+// The changed files between two versions. "handbook" is the files now. Free.
+export async function screenVersionDiff(body: unknown) {
+  const side = z.union([z.literal("handbook"), VersionId]);
+  const request = HealthRequest.extend({ a: side, b: side }).parse(body);
+  const { root } = target(request);
+  return run(["version-diff", root, `--a=${request.a}`, `--b=${request.b}`]);
+}
+
+// The map of one saved version. Free.
+export async function screenVersionMap(body: unknown) {
+  const request = HealthRequest.extend({ versionId: VersionId }).parse(body);
+  const { root } = target(request);
+  return run(["version-map", root, `--version=${request.versionId}`]);
+}
+
+// Write the added and edited files of a version into the project. shown: the files the confirm showed. It deletes nothing.
+export async function screenVersionUse(body: unknown) {
+  const request = HealthRequest.extend({ versionId: VersionId, shown: z.array(z.string().min(1).max(1000)).max(500) }).parse(body);
+  const { root, key } = target(request);
+  if (jobs.get(key)?.state === "running") throw new Error("A job of this project is running. Use the version when it is over.");
+  return run(["version-use", root, `--version=${request.versionId}`, ...request.shown.flatMap((file) => ["--file", file])]);
 }
 
 // Add a question: words or a file as the expected answer. A question from a session keeps the session and its goal.
@@ -123,12 +164,14 @@ export async function screenQuestionAdd(body: unknown) {
     expectedFile: z.string().trim().max(1024).optional(),
     session: z.string().regex(/^[0-9a-f-]{8,64}:[A-Za-z0-9_-]{1,40}$/).optional(),
     goal: z.string().max(500).optional(),
+    intent: z.string().regex(/^r\d{1,6}$/, "Choose an intent of the list.").optional(),
   }).parse(body);
   if (!request.expected && !request.expectedFile) throw new Error("Give the expected answer: a few words or a file.");
   const { root } = target(request);
   return run(["question-add", root, `--question=${request.question}`,
     ...(request.expectedFile ? [`--expected-file=${request.expectedFile}`] : [`--expected=${request.expected}`]),
-    ...(request.session ? [`--session=${request.session}`, `--goal=${request.goal ?? ""}`] : [])]);
+    ...(request.session ? [`--session=${request.session}`, `--goal=${request.goal ?? ""}`] : []),
+    ...(request.intent ? [`--intent=${request.intent}`] : [])]);
 }
 
 // Delete a question and its results. Not while the questions run: the run would write a result for it.
