@@ -56,7 +56,7 @@ export function QuestionsView({ project, questions, files, running, failed, chos
   const row = rows.find((item) => item.id === current);
   const run = async () => {
     setBusy(true); setProblem(null);
-    try { await workspace("screen-questions-run", { project, confirmed: true, expect: toRun }); setConfirm(false); await onChanged("The questions are running. The page updates by itself when they finish."); }
+    try { await workspace("screen-questions-run", { project, confirmed: true, expect: toRun, byMap: true }); setConfirm(false); await onChanged("The questions are running. The page updates by itself when they finish."); }
     catch (failure) { setProblem(errorText(failure)); }
     finally { setBusy(false); }
   };

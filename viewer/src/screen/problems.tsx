@@ -221,6 +221,7 @@ function FixBlock({ problem, onWritten, onDismissed }: { problem: Problem; onWri
     const ask = () => run(async () => { await act("screen-prepare", { id: problem.id, reportId: fix.reportId }); });
     const otherJob = data.job?.state === "running";
     return <>
+      {fix.text && <p className="ps-now"><WithCode text={fix.text} /></p>}
       <Act>
         <Btn onClick={() => void ask()} disabled={busy || otherJob} data={{ "data-ask": "" }}>Ask an agent for a fix</Btn>
         <Cost>{otherJob ? "Another job of this project runs. Ask when it is over." : <>An agent changes <code>{target}</code> in a copy. One agent run (Sonnet). You see the diff first.</>}</Cost>
@@ -244,13 +245,22 @@ function FixBlock({ problem, onWritten, onDismissed }: { problem: Problem; onWri
   </>;
 }
 
-// One row of a fold: the title, then where and what is known.
+// One row of a fold: the title, then where and what is known. A part that is empty is left out.
 function Compact({ id, title, where, text, action }: { id: string; title: string; where: string; text: string; action?: ReactNode }) {
+  const parts = [where, text].filter(Boolean);
   return <div className="ps-compact-row" data-open-id={id}>
     <span>{title}</span>
-    <span className="ps-meta"><WithCode text={where} /> · {text}</span>
+    {parts.length > 0 && <span className="ps-meta">{parts.map((part, index) => <span key={index}>{index ? " · " : ""}<WithCode text={part} /></span>)}</span>}
     {action}
   </div>;
+}
+
+// The line of a fold row, with the day of the write or the dismiss in local time.
+function foldText(fold: Fold, item: Settled): string {
+  const on = item.at ? day(item.at) : "";
+  if (fold === "dismissed") return on ? `Dismissed on ${on}.` : item.text;
+  if (fold === "fixed" && on) return `Written on ${on}. ${item.text}`.trim();
+  return item.text;
 }
 
 function Folds({ open, onToggle }: { open: Record<Fold, boolean>; onToggle: (fold: Fold) => void }) {
@@ -271,7 +281,7 @@ function Folds({ open, onToggle }: { open: Record<Fold, boolean>; onToggle: (fol
     <CardList className="ps-folds">{shown.map((fold) => <div key={fold.key} className="ps-row-block" data-fold={fold.key}>
       <OpenRow id={`fold-${fold.key}`} open={open[fold.key]} onToggle={() => onToggle(fold.key)} className="ps-fold-row" title={fold.name} side={String(fold.items.length)} controls={`ps-fold-${fold.key}`} />
       <Detail open={open[fold.key]} id={`ps-fold-${fold.key}`} className="ps-fold-body">
-        {fold.items.map((item) => <Compact key={item.id} id={item.id} title={item.title} where={item.where} text={item.text}
+        {fold.items.map((item) => <Compact key={item.id} id={item.id} title={item.title} where={item.where} text={foldText(fold.key, item)}
           action={fold.key === "dismissed" ? <TextBtn onClick={() => void putBack(item)} data={{ "data-put-back": "" }}>Put back</TextBtn> : undefined} />)}
       </Detail>
     </div>)}</CardList>

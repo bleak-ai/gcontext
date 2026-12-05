@@ -10,7 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { go as goRoute, replaceRoute, routeHash, type Route, type ScreenPlace, type ScreenTab } from "../common.tsx";
 import { PageError, PageLoading, message as errorText } from "../page-kit.tsx";
 import { workspace } from "../workspace.tsx";
-import { Icon, plural, type IconName } from "./kit.tsx";
+import { Icon, day, plural, type IconName } from "./kit.tsx";
 import { IntentsView } from "./intents.tsx";
 import { ProblemsView } from "./problems.tsx";
 import { TestsView } from "./tests.tsx";
@@ -80,9 +80,24 @@ function lede(tab: ScreenTab | null, data: ScreenData): string | null {
   if (tab === "lanes") return "How many links the agent follows from the start to reach each file. Pick an intent to see where it is written.";
   if (tab === "sessions") {
     const { you, agents } = data.sessions;
-    return `${plural(you + agents, "session")}, newest first: ${you} yours, ${agents} started by agents.`;
+    const at = data.score.checkedAt ? ` at the check of ${day(data.score.checkedAt)}` : "";
+    const waiting = data.score.recheck.sessions;
+    return `${plural(you + agents, "session")} read${at}${agents ? `: ${you} yours, ${agents} started by agents` : ""}.`
+      + (waiting ? ` ${plural(waiting, "newer session")} ${waiting === 1 ? "waits" : "wait"}.` : "");
   }
   return "How well the agent finds what it needs in the handbook.";
+}
+
+// The version whose test results the page shows. The files in the handbook that no version holds have no results, so
+// the page shows the version in the handbook (the closest saved one) when it ran tests, else the newest saved version
+// that ran tests. other: true when the results are of another version than the one you look at.
+export function testedOf(data: ScreenData, viewed: string | null): { id: string | null; other: boolean } {
+  if (viewed || !data.versions.changed) return { id: viewed, other: false };
+  const ran = (id: string) => data.tests.list.some((test) => test.results[id] && test.results[id]!.verdict !== "waiting");
+  const near = data.versions.inHandbook;
+  if (near && ran(near)) return { id: near, other: true };
+  const newest = data.versions.list.filter((version) => !version.draft && ran(version.id)).sort((a, b) => b.at.localeCompare(a.at))[0];
+  return newest ? { id: newest.id, other: true } : { id: null, other: false };
 }
 
 // The pass line of the tests on one version: always out of all the tests, so two versions can be compared.
@@ -220,7 +235,7 @@ function Cards() {
   const facts: Record<string, string> = {
     intents: data.intents.status === "ok" ? String(data.intents.list.length) : "None yet",
     problems: String(data.problems.open.length),
-    tests: data.tests.list.length ? passFact(data, viewed) : "None yet",
+    tests: data.tests.list.length ? passFact(data, testedOf(data, viewed).id) : "None yet",
     versions: String(data.versions.list.length),
     map: data.map ? plural(data.map.files.length, "file") : "No map yet",
     sessions: String(data.sessions.you + data.sessions.agents),
@@ -236,6 +251,19 @@ function Cards() {
   </nav>;
 }
 
+// True under 640 px, and it follows the window.
+function useNarrow(): boolean {
+  const query = "(max-width: 639px)";
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const change = () => setNarrow(list.matches);
+    list.addEventListener("change", change);
+    return () => list.removeEventListener("change", change);
+  }, []);
+  return narrow;
+}
+
 // The newest first, by the time of the version.
 const newestFirst = (list: Version[]) => list.slice().sort((a, b) => b.at.localeCompare(a.at));
 
@@ -245,11 +273,15 @@ function VersionChip() {
   const select = useRef<HTMLSelectElement>(null);
   const { list, inHandbook, changed } = data.versions;
   const saved = newestFirst(list).filter((version) => !version.draft);
+  // On a phone the start "In the handbook: " is left out: the green icon says it.
+  const narrow = useNarrow();
+  const here = (text: string) => narrow ? text.charAt(0).toUpperCase() + text.slice(1) : `In the handbook: ${text}`;
   const options: Array<{ value: string; label: string }> = [];
-  // The files in the handbook that differ from every saved version are the first choice, with no version id.
-  if (changed) options.push({ value: "", label: saved[0] ? `In the handbook: changed since ${saved[0].name}` : "In the handbook" });
+  // The files in the handbook that differ from every saved version are the first choice, with no version id. The
+  // Versions tab says since which version.
+  if (changed) options.push({ value: "", label: saved[0] ? here("not saved yet") : "In the handbook" });
   for (const version of newestFirst(list)) {
-    options.push({ value: version.id, label: version.id === inHandbook && !changed ? `In the handbook: ${version.name}` : version.draft ? `Draft: ${version.name}` : version.name });
+    options.push({ value: version.id, label: version.id === inHandbook && !changed ? here(version.name) : version.draft ? `Draft: ${version.name}` : version.name });
   }
   if (!options.length) options.push({ value: "", label: "In the handbook" });
   const value = changed && atHandbook ? "" : viewed ?? "";

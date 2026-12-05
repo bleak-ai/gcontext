@@ -102,6 +102,7 @@ export function screenProjects() {
 
 // Check new sessions: the report and the rule check, with model calls (the person clicked the button).
 export function screenCheck(body: unknown) {
+  if ((body as { confirmed?: unknown } | null)?.confirmed !== true) throw new Error("Confirm the check before it makes model calls.");
   const { root, key } = target(body);
   return jobView(startJob(key, root, "check", ["check", root, "--yes"]));
 }
@@ -115,7 +116,9 @@ export function screenQuestionsRun(body: unknown) {
   if (!Number.isSafeInteger(expect) || (expect as number) < 0) throw new Error("Reload the page and run again.");
   const versionId = (body as { versionId?: unknown } | null)?.versionId;
   if (versionId !== undefined && (typeof versionId !== "string" || !VERSION_ID.test(versionId))) throw new Error("Choose a saved version.");
-  return jobView(startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : [])], versionId));
+  // byMap: the old Questions view, which runs on the files now and on the map from before the fixes.
+  const byMap = (body as { byMap?: unknown } | null)?.byMap === true;
+  return jobView(startJob(key, root, "questions", ["questions-run", root, "--yes", `--expect=${expect}`, ...(versionId ? [`--version=${versionId}`] : []), ...(byMap ? ["--by-map"] : [])], versionId));
 }
 
 // ---------- versions ----------

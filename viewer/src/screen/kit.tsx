@@ -26,6 +26,8 @@
 // Formats
 //   fmtTok(3200) "3.2k", fmtTime(75) "1 min 15 s", plural(3, "file") "3 files", day(iso) "4 Dec", hm(iso) "12:37",
 //   shortPath("a/b/c.md") "c.md", checkCost(data) the cost line of Check again, groupTitle(group, name).
+// Actions
+//   CheckAgain       the button that reads the new sessions with the model: it says how many, and asks once first.
 import { useEffect, useState, type ReactNode } from "react";
 import { useScreen } from "./index.tsx";
 import type { Moment, ScreenData } from "./types.ts";
@@ -42,10 +44,11 @@ export const hm = (iso: string | null | undefined) => { const d = iso ? new Date
 export const shortPath = (path: string) => path.split("/").pop() ?? path;
 // The title of a group of intents.
 export const groupTitle = (group: "knowledge" | "know-how", name: string) => group === "knowledge" ? `What ${name} is` : "How to work on it";
-// The cost line of Check again: it reads the new sessions with the model.
+// The cost line of Check again: the session files that the last check did not read. They are read with the model.
 export const checkCost = (data: ScreenData) => {
   const n = data.score.recheck.sessions;
-  return n ? `Reads your ${plural(n, "new session")} with the model.` : "Reads the new sessions with the model.";
+  if (n === 0) return "No new session since the last check.";
+  return n ? `Reads ${plural(n, "new session")} with the model.` : "Reads the new sessions with the model.";
 };
 
 // ---------- icons ----------
@@ -169,6 +172,36 @@ export const Confirm = ({ children, actions }: { children: ReactNode; actions: R
 export const UndoBar = ({ children, onUndo }: { children: ReactNode; onUndo: () => void }) =>
   <div className="ps-undo-bar" role="status"><span>{children}</span><TextBtn tight onClick={onUndo}>Undo</TextBtn></div>;
 export const Notice = ({ children }: { children: ReactNode }) => <p className="ps-undo-bar ps-notice" role="status">{children}</p>;
+
+// Check again: the analysis of the new sessions, one call for the intents, and the rule check. It says the count of
+// new sessions, and asks once before it sends. No key starts it. extra: a sentence after the cost line.
+export function CheckAgain({ extra }: { extra?: string }) {
+  const { data, act } = useScreen();
+  const [asking, setAsking] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const job = data.job?.kind === "check" ? data.job : null;
+  const n = data.score.recheck.sessions;
+  const send = async () => {
+    setSending(true);
+    setError(null);
+    try { await act("screen-check", { confirmed: true }); setAsking(false); } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    setSending(false);
+  };
+  const what = n ? `${plural(n, "new session")}` : "the new sessions";
+  return <div data-check-again="">
+    {job?.state === "running" ? <Working>Checking the new sessions. The page updates by itself.</Working>
+      : asking ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-check-go": "" }}>{sending ? "Starting" : "Check now"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
+          <p>This reads {what} with the model: the analysis of each session, one call for the intents, and the rule check. The handbook does not change.</p>
+        </Confirm>
+      : <Act>
+        <Btn onClick={() => setAsking(true)} disabled={data.job?.state === "running"} data={{ "data-check": "" }}>Check again</Btn>
+        <Cost>{checkCost(data)}{extra ? ` ${extra}` : ""}</Cost>
+      </Act>}
+    {job?.state === "failed" && job.error && <p className="ps-error" role="alert">The last check failed: {job.error}</p>}
+    {error && <p className="ps-error" role="alert">{error}</p>}
+  </div>;
+}
 
 // ---------- small parts ----------
 

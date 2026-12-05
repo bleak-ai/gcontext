@@ -1,9 +1,8 @@
 // The first view of the project screen: what the agent had to learn again and again, in two groups ("What <project>
 // is", "How to work on it"). A row opens in place: the dated words of the person (each opens its session), one
 // sentence about the handbook, one button to where the work is (Problems or Tests), and small links.
-import { useState } from "react";
 import { useScreen } from "./index.tsx";
-import { Act, Btn, CardList, Cost, Links, Quotes, Row, WithCode, Working, checkCost, groupTitle, momentLine, plural, shortPath, useOpenRow } from "./kit.tsx";
+import { Act, Btn, CardList, CheckAgain, Links, Quotes, Row, WithCode, groupTitle, momentLine, plural, shortPath, useOpenRow, type QuoteLine } from "./kit.tsx";
 import type { Intent } from "./types.ts";
 
 export function IntentsView() {
@@ -31,7 +30,8 @@ function IntentDetail({ intent }: { intent: Intent }) {
   // The one problem whose fix answers the intent: the first open one. The others are a link.
   const main = open[0];
   const others = open.slice(1);
-  const home = intent.homes.find((item) => !item.missing) ?? intent.homes[0];
+  // The map link names the file of the verdict.
+  const home = intent.homes.find((item) => item.path === intent.verdictFile) ?? intent.homes.find((item) => !item.missing) ?? intent.homes[0];
   // A fixed problem and nothing open: the fix waits for the next session that needs this intent.
   const verdict = !main && fixed
     ? <>Fixed in <code>{shortPath(fixed.where.split(",")[0]!.trim())}</code>. Waiting for the next session to see if it holds.</>
@@ -46,9 +46,16 @@ function IntentDetail({ intent }: { intent: Intent }) {
     !main && fixed && <a key="fixed" href={href({ tab: "problems", open: fixed.id })}>{plural(fixedCount, "problem")}</a>,
     tests[0] && (!testButton || tests.length > 1) && <a key="tests" href={href({ tab: "tests", open: tests[0] })}>{plural(tests.length, "test")}</a>,
   ].filter(Boolean);
-  const quotes = intent.moments.map((moment) => momentLine(moment, (path, sessions) =>
-    <>{plural(sessions, "session")} read <code>{shortPath(path)}</code> to learn this.</>))
-    .map((line) => line.quote === undefined && !line.sessionId ? { ...line, href: href({ tab: "sessions" }) } : line);
+  // The words of the person, each a line. All the read moments are one line: the file most sessions read, and how
+  // many more files.
+  const quotes: QuoteLine[] = intent.moments.filter((moment) => moment.kind !== "read").map((moment) => momentLine(moment, () => null));
+  const reads = intent.moments.filter((moment) => moment.kind === "read" && moment.path).sort((a, b) => (b.sessions ?? 0) - (a.sessions ?? 0));
+  const top = reads[0];
+  if (top) {
+    const others = new Set(reads.slice(1).map((moment) => moment.path)).size;
+    const at = reads.map((moment) => moment.at).filter((value): value is string => !!value).sort().at(-1) ?? null;
+    quotes.push({ at, href: href({ tab: "sessions" }), text: <>{plural(top.sessions ?? 0, "session")} read <code>{top.path}</code> to learn this{others ? <>, and {plural(others, "more code file")}</> : null}.</> });
+  }
   return <>
     <Quotes items={quotes} />
     <p className="ps-hb">{verdict}</p>
@@ -58,22 +65,13 @@ function IntentDetail({ intent }: { intent: Intent }) {
 
 // No intents to show: the check has not looked for them yet, it failed, or too few sessions came back to one thing.
 function NoIntents() {
-  const { data, act } = useScreen();
-  const [error, setError] = useState<string | null>(null);
-  const job = data.job?.kind === "check" ? data.job : null;
+  const { data } = useScreen();
   const { status } = data.intents;
   const sentence = status === "failed" ? "The search for intents failed. Check again to try once more."
     : status === "not-analysed" ? "No intents yet. A check reads your sessions and finds what the agent had to learn again and again."
     : "No intents yet. No piece of the project came back in two or more sessions.";
-  const check = async () => {
-    setError(null);
-    try { await act("screen-check"); } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
-  };
   return <section className="ps-none" data-intents={status}>
     <p className="ps-view-intro">{sentence}</p>
-    {job?.state === "running" ? <Working>Checking the new sessions. The page updates by itself.</Working>
-      : <Act><Btn onClick={() => void check()} data={{ "data-check": "" }}>Check again</Btn><Cost>{checkCost(data)}</Cost></Act>}
-    {job?.state === "failed" && job.error && <p className="ps-error" role="alert">The last check failed: {job.error}</p>}
-    {error && <p className="ps-error" role="alert">{error}</p>}
+    <CheckAgain />
   </section>;
 }

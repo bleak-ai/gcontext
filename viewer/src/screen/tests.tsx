@@ -4,7 +4,7 @@
 // the files that agents searched for), remove one with Undo, and run the tests that have no result (paid, asks first).
 // The parts that versions.tsx also uses (the pass line, the cost line, the better rule, the run button) live here.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useScreen } from "./index.tsx";
+import { testedOf, useScreen } from "./index.tsx";
 import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Panel, ResultWord, Row, TextBtn, UndoBar, Working, day, fmtTime, fmtTok, plural, shortPath, useOpenRow } from "./kit.tsx";
 import type { ScreenData, Suggestion, Test, TestResult } from "./types.ts";
 import "./tests.css";
@@ -54,7 +54,7 @@ export function CostLine({ result }: { result: TestResult }) {
 }
 
 // Which of two results is better: -1 the first, 1 the second, 0 no real difference.
-// A pass beats a miss. Else 15 percent fewer tokens. Else 15 percent less time.
+// A pass beats a miss. Else 15 percent fewer tokens. Else 15 percent and 5 seconds less time.
 export function better(a: TestResult | null, b: TestResult | null): number {
   if (!done(a) || !done(b)) return 0;
   if (a.verdict !== b.verdict) return a.verdict === "found" ? -1 : 1;
@@ -64,7 +64,7 @@ export function better(a: TestResult | null, b: TestResult | null): number {
 export function betterCost(a: Pick<TestResult, "tokens" | "seconds">, b: Pick<TestResult, "tokens" | "seconds">): number {
   const apart = (x: number, y: number) => Math.max(x, y) > 0 && Math.abs(x - y) / Math.max(x, y) >= 0.15;
   if (a.tokens != null && b.tokens != null && apart(a.tokens, b.tokens)) return a.tokens < b.tokens ? -1 : 1;
-  if (a.seconds != null && b.seconds != null && apart(a.seconds, b.seconds)) return a.seconds < b.seconds ? -1 : 1;
+  if (a.seconds != null && b.seconds != null && apart(a.seconds, b.seconds) && Math.abs(a.seconds - b.seconds) >= 5) return a.seconds < b.seconds ? -1 : 1;
   return 0;
 }
 
@@ -75,7 +75,8 @@ export const notRunOn = (data: ScreenData, versionId: string | null) =>
 const errorText = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
 
 // The button that runs the tests with no result on one version. It says the model calls, then asks once before it
-// sends. While the run goes on, a waiting line. versionId null: the files in the handbook now.
+// sends. While the run goes on, a waiting line. versionId null: the files in the handbook now, which no version holds:
+// the run saves them first as a new version, and runs every test on it.
 export function RunTests({ versionId, label, primary = true, note }: { versionId: string | null; label: string; primary?: boolean; note?: string }) {
   const { data, act } = useScreen();
   const [asking, setAsking] = useState(false);
@@ -100,7 +101,7 @@ export function RunTests({ versionId, label, primary = true, note }: { versionId
   return <div data-run-tests={versionId ?? "handbook"}>
     {asking
       ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-go": "" }}>{sending ? "Starting" : `Run ${plural(n, "test")}`}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-          <p>A fresh agent answers {n === 1 ? "the question" : `each of the ${n} questions`} from the saved files: {calls} The handbook does not change.</p>
+          <p>A fresh agent answers {n === 1 ? "the question" : `each of the ${n} questions`} from {versionId ? "the saved files" : "the files now, saved first as a new version"}: {calls} The handbook does not change.</p>
         </Confirm>
       : <Act><Btn ghost={!primary} onClick={() => setAsking(true)}>{label}</Btn><Cost>{calls}{note ? ` ${note}` : ""}</Cost></Act>}
     {job?.state === "failed" && job.error && (job.id === versionId || !job.id) && <p className="ps-error" role="alert">The last run failed: {job.error}</p>}
@@ -148,6 +149,10 @@ export function TestsView() {
 
   const tests = data.tests.list.filter((test) => test.id !== removal?.test.id);
   const all = data.tests.list.length;
+  // The files now that no version holds have no results: the rows show the results of the closest tested version.
+  const tested = testedOf(data, viewed);
+  const shownOn = tested.id;
+  const shownName = data.versions.list.find((version) => version.id === shownOn)?.name;
   const current = data.versions.list.find((version) => version.id === viewed);
   // Compare with the parent of the version you look at, else with the version in the handbook.
   const other = current?.parentId ?? (data.versions.inHandbook && data.versions.inHandbook !== viewed ? data.versions.inHandbook : null);
@@ -157,7 +162,9 @@ export function TestsView() {
 
   return <>
     <p className="ps-view-intro">
-      {all ? <strong>{passLine(data, viewed)}.</strong> : "No tests yet. Add a question that a fresh agent should answer from the handbook."}
+      {!all ? "No tests yet. Add a question that a fresh agent should answer from the handbook."
+        : tested.other && shownName ? <><strong>{passLine(data, shownOn)} on {shownName}.</strong> The handbook changed since then, so these are the results of that version.</>
+        : <strong>{passLine(data, viewed)}.</strong>}
       {all > 0 && viewed && other && otherName && <> <a href={href({ tab: "versions", sub: "compare", a: other, b: viewed })}>Compare with {otherName}</a></>}
     </p>
     {data.tests.problem && <p className="ps-now">{data.tests.problem}</p>}
@@ -170,16 +177,18 @@ export function TestsView() {
     {removal && <UndoBar onUndo={undo}>Removed <q>{removal.test.question}</q></UndoBar>}
     {error && <p className="ps-error" role="alert">{error}</p>}
     {tests.length > 0 && <CardList>{tests.map((test) => {
-      const result = resultOn(test, viewed);
+      const result = resultOn(test, shownOn);
       return <Row key={test.id} id={test.id} open={open === test.id} onToggle={() => toggle(test.id)}
         title={test.question} meta={done(result) ? <CostLine result={result} /> : undefined}
         side={<ResultWord verdict={result?.verdict ?? null} />}>
-        <TestDetail test={test} result={result} onRemove={() => remove(test)} />
+        <TestDetail test={test} result={result} onRemove={() => remove(test)} of={tested.other ? shownName : undefined} />
       </Row>;
     })}</CardList>}
     {tests.length > 0 && <div className="ps-run-row">
       <RunTests versionId={viewed} primary={notRun > 0}
-        label={notRun < all ? `Run the ${plural(notRun, "test")} not run yet` : all === 1 ? "Run the test" : `Run all ${all} tests`} />
+        label={!viewed && data.versions.changed ? (all === 1 ? "Run the test on the files now" : `Run all ${all} tests on the files now`)
+          : notRun < all ? `Run the ${plural(notRun, "test")} not run yet` : all === 1 ? "Run the test" : `Run all ${all} tests`}
+        note={!viewed && data.versions.changed ? "Saves the files now as a new version." : undefined} />
     </div>}
     {notice && <p className="ps-done" role="status">{notice}</p>}
   </>;
@@ -187,14 +196,15 @@ export function TestsView() {
 
 // ---------- one test, opened ----------
 
-function TestDetail({ test, result, onRemove }: { test: Test; result: TestResult | null; onRemove: () => void }) {
+// of: the name of the version the result comes from, when it is not the one you look at.
+function TestDetail({ test, result, onRemove, of }: { test: Test; result: TestResult | null; onRemove: () => void; of?: string }) {
   const { data, href, sessionHref } = useScreen();
   const intent = test.intentId ? data.intents.list.find((item) => item.id === test.intentId) : undefined;
   return <>
     {intent && <p className="ps-tests-intent">Tests the intent <a href={href({ open: intent.id })}>{intent.name}</a></p>}
     <h3 className="ps-sub">We expected</h3>
     {test.expectedFile ? <div><FileLink path={test.expectedFile} /></div> : <blockquote>{test.expected}</blockquote>}
-    <h3 className="ps-sub">We got</h3>
+    <h3 className="ps-sub">We got{of && result ? ` on ${of}` : ""}</h3>
     {!result ? <div className="ps-faint">Not run yet on this version.</div>
       : result.verdict === "waiting" ? <div className="ps-faint">The answer is not graded yet.</div>
       : <>
@@ -206,7 +216,7 @@ function TestDetail({ test, result, onRemove }: { test: Test; result: TestResult
       <div className={`ps-result-big ${result.verdict === "found" ? "ok" : "bad"}`}>{resultSentence(test, result)}</div>
       {result.files.length > 0 && <>
         <p className="ps-now ps-opened-head">The files it opened, in order:</p>
-        <ol className="ps-opened">{result.files.map((file, index) => <li key={`${file.path}-${index}`}><FileLink path={file.path} /><span>{fmtTok(file.tokens)}</span></li>)}</ol>
+        <ol className="ps-opened">{result.files.map((file, index) => <li key={`${file.path}-${index}`}><FileLink path={file.path} /><span>{fmtTok(file.tokens)} tokens</span></li>)}</ol>
       </>}
     </>}
     <div className="ps-act ps-remove-row">

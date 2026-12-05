@@ -19,6 +19,7 @@ export type Intent = {
   moments: Moment[];                   // oldest first
   homes: Home[];
   verdict: string;                     // the sentence about the handbook, written by code
+  verdictFile?: string | null;         // the home that the verdict names
   problems: string[]; tests: string[]; // ids
 };
 
@@ -26,7 +27,7 @@ export type ProblemType = "not-followed" | "hard-to-find" | "out-of-date" | "con
 export type Evidence = { sessionId?: string; startedAt?: string | null; quotes?: string[]; why?: string; text?: string };
 export type Fix =
   | { how: "diff"; file: string; diff: string; same: boolean; prompt: string }     // a rule: the diff is known
-  | { how: "agent"; target: string | null; files: string[]; reportId: string; prompt: string }  // an agent prepares it
+  | { how: "agent"; target: string | null; files: string[]; reportId: string; prompt: string; text?: string }  // an agent prepares it; text: what the change does
   | { how: "rerun"; questionId: string; text: string; prompt: string }
   | { how: "prompt"; text: string; prompt: string };
 export type Problem = {
@@ -37,7 +38,7 @@ export type Problem = {
   evidence: Evidence[]; intents: string[]; fix: Fix;
   fixName: string;                     // the name of the fix in a version
 };
-export type Settled = { id: string; title: string; where: string; text: string }; // rows of the three folds
+export type Settled = { id: string; title: string; where: string; text: string; at?: string | null }; // rows of the three folds; at: written or dismissed
 
 export type Opened = { path: string; tokens: number };
 export type TestResult = {
@@ -70,7 +71,7 @@ export type Score = {
   value: number | null; checkedAt: string | null; goals: number;
   parts: { found: ScorePart; cheap: ScorePart; missing: ScorePart };
   sessions: Array<{ sessionId: string; startedAt: string | null; score: number; goals: number[] }>;
-  recheck: { sessions: number | null }; // sessions a check would read with the model. null: not known
+  recheck: { sessions: number | null }; // session files the last check did not read: a check reads them with the model. null: not known
 };
 
 export type SessionRow = { id: string; at: string | null; by: "you" | "agent"; first: string; messages: number; intents: string[] };

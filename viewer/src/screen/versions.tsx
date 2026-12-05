@@ -167,7 +167,11 @@ function UseVersion({ version, tested, onUsed, cmp }: { version: Version; tested
     setError(null);
     try {
       const answer = await act<{ written: string[]; stays: string[]; savedAs: string | null }>("screen-version-use", { versionId: version.id, shown: write.map((change) => change.path) });
-      onUsed(`Written. This version is in the handbook now.${answer.savedAs ? " The files from before are saved as a version, so you can go back." : ""}`);
+      const stays = answer.stays ?? [];
+      onUsed((stays.length
+        ? `Written. ${plural(stays.length, "file")} that this version does not have ${stays.length === 1 ? "stays" : "stay"}, so the handbook is not exactly this version.`
+        : "Written. This version is in the handbook now.")
+        + (answer.savedAs ? " The files from before are saved as a version, so you can go back." : ""));
     } catch (failure) { setError(errorText(failure)); }
     setSending(false);
     setAsking(false);
@@ -199,7 +203,7 @@ function UseVersion({ version, tested, onUsed, cmp }: { version: Version; tested
 
 // ---------- make a new version ----------
 
-type ReadyFix = { id: string; name: string; file: string; add: number; rm: number };
+type ReadyFix = { id: string; name: string; file: string; where: string; add: number; rm: number };
 
 // The lines that a unified diff adds and removes, without its head lines.
 function countDiff(diff: string) {
@@ -230,10 +234,11 @@ function useReadyFixes(): ReadyFix[] | null {
     const picks: ReadyFix[] = [];
     for (const problem of data.problems.open as Problem[]) {
       const fix = problem.fix;
-      if (fix.how === "diff" && !fix.same) picks.push({ id: problem.id, name: problem.fixName, file: fix.file, ...countDiff(fix.diff) });
+      if (fix.how === "diff" && !fix.same) picks.push({ id: problem.id, name: problem.fixName, file: fix.file, where: problem.where.startsWith(`${fix.file},`) ? problem.where : `${fix.file}, end of file`, ...countDiff(fix.diff) });
       if (fix.how === "agent" && prepared?.findings.includes(fix.reportId)) {
         const counts = prepared.files.map((file) => countDiff(file.patch));
-        picks.push({ id: problem.id, name: problem.fixName, file: prepared.files.length === 1 ? prepared.files[0]!.path : plural(prepared.files.length, "file"), ...lineSum(counts) });
+        const file = prepared.files.length === 1 ? prepared.files[0]!.path : plural(prepared.files.length, "file");
+        picks.push({ id: problem.id, name: problem.fixName, file, where: prepared.files.length === 1 ? file : problem.where, ...lineSum(counts) });
       }
     }
     return picks;
@@ -286,7 +291,7 @@ function NewVersion() {
       {fixes === null ? <p className="ps-now ps-working">Looking for the fixes that are ready.</p>
         : fixes.length ? <div className="ps-pick-list" data-pick-list="">{fixes.map((fix) =>
           <label key={fix.id} className="ps-pick"><input type="checkbox" checked={picks.has(fix.id)} onChange={() => toggle(fix.id)} data-pick={fix.id} />
-            <span><span className="ps-pick-name">{fix.name}</span><span className="ps-row-meta"><span className="ps-file">{shortPath(fix.file)}</span><PlusMinus add={fix.add} rm={fix.rm} /></span></span>
+            <span><span className="ps-pick-name">{fix.name}</span><span className="ps-row-meta"><span className="ps-file">{fix.where}</span><PlusMinus add={fix.add} rm={fix.rm} /></span></span>
           </label>)}</div>
         : <p className="ps-now">No fix is ready. <a href={href({ tab: "problems" })}>See the problems</a></p>}
       {offers.length > 0 && <>

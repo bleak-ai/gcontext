@@ -1,9 +1,8 @@
 // Score: how well the agent finds what it needs in the handbook, from the sessions that a check scored. The number,
 // when it was checked, three parts with a bar and one sentence each, how a goal counts, the sessions with a score,
 // and "Check again" with its cost. Another version than the handbook has no score: no session used it.
-import { useState } from "react";
 import { useScreen } from "./index.tsx";
-import { Act, Btn, CardList, Cost, Working, checkCost, day, fmtTok, hm, plural } from "./kit.tsx";
+import { CardList, CheckAgain as Check, day, fmtTok, hm, plural } from "./kit.tsx";
 import type { ProblemType, ScorePart } from "./types.ts";
 import "./score.css";
 
@@ -38,7 +37,7 @@ export function ScoreView() {
   return <div className="ps-score-view" data-score={score.value}>
     <div className="ps-score-big">
       <span className="ps-score-n">{score.value}</span>
-      <span className="ps-now">of 100. Checked{score.checkedAt ? ` ${day(score.checkedAt)} at ${hm(score.checkedAt)}` : ""}, from {score.sessions.length} of the {plural(total, "session")} so far.</span>
+      <span className="ps-now">of 100. Checked{score.checkedAt ? ` ${day(score.checkedAt)} at ${hm(score.checkedAt)}` : ""}, from {score.sessions.length} of the {plural(total, "session")} read.</span>
     </div>
     <CardList className="ps-parts">
       <Part name="Finds the file" part={found} text={foundText(found)} link={firstOf("hard-to-find")?.id} linkName="Hard to find" />
@@ -90,21 +89,7 @@ function ScoredRow({ sessionId, startedAt, score, goals }: { sessionId: string; 
 }
 
 function CheckAgain() {
-  const { data, act } = useScreen();
-  const [error, setError] = useState<string | null>(null);
-  const job = data.job?.kind === "check" ? data.job : null;
-  const check = async () => {
-    setError(null);
-    try { await act("screen-check"); } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
-  };
+  const { data } = useScreen();
   const agents = data.sessions.agents;
-  return <>
-    {job?.state === "running" ? <Working>Checking the new sessions. The page updates by itself.</Working>
-      : <Act>
-        <Btn onClick={() => void check()} disabled={data.job?.state === "running"} data={{ "data-check": "" }}>Check again</Btn>
-        <Cost>{checkCost(data)}{agents ? ` The ${plural(agents, "session")} started by agents get no score.` : ""}</Cost>
-      </Act>}
-    {job?.state === "failed" && job.error && <p className="ps-error" role="alert">The last check failed: {job.error}</p>}
-    {error && <p className="ps-error" role="alert">{error}</p>}
-  </>;
+  return <Check extra={agents ? `The ${plural(agents, "session")} started by agents get no score.` : undefined} />;
 }

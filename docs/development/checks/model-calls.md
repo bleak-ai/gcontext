@@ -12,7 +12,7 @@
 | An analysis with calls (Start, Check again, `context-health --intents`) | Also one call per run for the recurring intents of the project, after the goal groups. A run with the same moments as the last one makes none |
 | On the project screen: **Run the tests** | One Sonnet call per test with no result on the version, after a confirm that names the count |
 | On the project screen: **Ask an agent for a fix** | One agent run (Sonnet) in a copy of the project |
-| On the project screen: **Check again** | Claude, through context-health: the new sessions and the rule check |
+| On the project screen: **Check again** | Claude, through context-health: the new sessions (the analysis and one call for the intents) and the rule check, after a confirm that names the count of new sessions |
 | On the project screen: Suggest tests, Write the fix, a draft (Save as a draft), Compare, Use this version, the map of a version | None |
 | The end of a Claude Code session in a project whose Dashboard updates by itself | Claude, through context-health: the sessions that wait and the follow-up calls. Turn this on by choosing **Analyze when a Claude Code session ends** before starting an analysis. Turn it off from the Dashboard. |
 | `gcontext capture`, `preanalyse`, a viewer click on Capture, Preanalyse, Propose changes, Ask why, or Generate | Yes, for the mode and the click ([modes](../../capture/modes/index.md)) |
