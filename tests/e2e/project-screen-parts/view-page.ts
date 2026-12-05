@@ -72,17 +72,34 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("20: the points and the source have an empty actual side", row(p20, "point").every((part) => cellsOf(part)[1]?.empty === true) && cellsOf(row(p20, "source")[0] ?? "")[1]?.empty === true);
   ctx.check("The old file test shows only the bands it has data for", !/data-band="points"|data-band="why"/.test(pOld) && /data-band="source"/.test(pOld) && ctx.text(pOld).includes("the same file"));
 
-  // The words on the page. The text of the fixture (answers, quotes, paths) is left out: only the words of the page count.
+  // The labels of the page: buttons, links that act, headings, band labels and notes, cell keys, menu entries and the
+  // notes beside a button. Test data (questions, answers, quotes) is in none of them, so a word of an answer such as
+  // "a free port" cannot count. File paths in a label are data too, and are left out.
+  const LABEL = /<(button|a|h[1-6]|span|i)\b([^>]*)>/g;
+  // The heading of the page is the question of the test (ps-tp-q): data, not a label.
+  const isLabel = (tag: string, attrs: string) => tag === "button" || (/^h[1-6]$/.test(tag) && !/class="ps-tp-q"/.test(attrs)) || /role="menuitem"/.test(attrs)
+    || (tag === "a" && /class="ps-(?:text-)?btn/.test(attrs)) || /class="(?:ps-band-label|ps-band-note|ps-cost|ps-cell-key)\b/.test(attrs);
   const own = (html: string) => {
-    // Tags go with no space, so a text with `code` in it reads as in the fixture.
-    let text = html.replace(/<[^>]+>/g, "").replace(/&quot;/g, "\"").replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
-    for (const test of fixture.tests.list) {
-      const parts = [test.question, test.reference.answer, test.reference.quote, test.need, ...test.reference.points, test.rewrite?.sentence, test.rewrite?.proposal?.answer, test.rewrite?.proposal?.quote, ...(test.rewrite?.proposal?.points ?? []), ...test.changes.flatMap((change: any) => [change.before.answer, change.after.answer]), ...Object.values(test.results).map((result: any) => result.answer), ...Object.values(test.results).map((result: any) => result.reason)];
-      for (const part of parts) if (part) text = text.split(String(part).replace(/`/g, "")).join(" ");
+    const found: string[] = [];
+    for (const match of html.matchAll(LABEL)) {
+      const [open, tag, attrs] = match as unknown as [string, string, string];
+      if (!isLabel(tag, attrs)) continue;
+      // The matching end tag: count the same tags inside.
+      const from = match.index! + open.length;
+      const same = new RegExp(`<(/?)${tag}\\b[^>]*>`, "g");
+      same.lastIndex = from;
+      let depth = 1, end = html.length;
+      for (let next = same.exec(html); next; next = same.exec(html)) {
+        depth += next[1] ? -1 : 1;
+        if (!depth) { end = next.index; break; }
+      }
+      found.push(ctx.text(html.slice(from, end)));
     }
-    return text.replace(/(?:[\w.-]+\/)+[\w.-]+(?::\d+)?/g, " ");
+    return found.join("\n").replace(/(?:[\w.-]+\/)+[\w.-]+(?::\d+)?/g, " ");
   };
   const words = [p26, p6, p2, p20, pOld].map(own).join("\n");
+  ctx.check("The word checks read the labels of the page and no test data", words.includes("Run again") && words.includes("1 model call (Sonnet).") && words.includes("Edit")
+    && !words.includes(fixture.tests.list[0].question), words.slice(0, 300));
   ctx.check("No price word on the page", !/\$\s?\d|\bprice\b|\bfree\b|\bpaid\b|\bcosts?\b|\bUSD\b/i.test(words), words.match(/.{60}(\$\s?\d|\bprice\b|\bfree\b|\bpaid\b|\bcosts?\b|\bUSD\b).{30}/i)?.[0]);
   ctx.check("No en dash or em dash on the page", ![p26, p6, p2, p20, pOld].some((html) => /[\u2013\u2014]/.test(ctx.text(html))));
   ctx.check("No handbook word in a project with no handbook", !/\bhandbook\b/i.test(words), words.match(/.{30}\bhandbook\b.{30}/i)?.[0]);
