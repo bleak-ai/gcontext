@@ -108,7 +108,8 @@ export function RunTests({ versionId, label, primary = true, note }: { versionId
 
 // The button of one opened test: it runs only that test on the version you look at, one model call. With a result
 // there, it says Run again and the new result replaces the old one. It asks once before it sends, as RunTests does.
-export function RunOne({ test, versionId, saves }: { test: Test; versionId: string | null; saves: boolean }) {
+// label: the words of the button when the test has no result there, for example "Run this test on the draft".
+export function RunOne({ test, versionId, saves, label = "Run this test" }: { test: Test; versionId: string | null; saves: boolean; label?: string }) {
   const { data, act } = useScreen();
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
@@ -132,7 +133,7 @@ export function RunOne({ test, versionId, saves }: { test: Test; versionId: stri
       ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-one-go": "" }}>{sending ? "Starting" : again ? "Run it again" : "Run it"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
           <p>A fresh agent answers this question from {saves ? "the files now, saved first as a new version" : "the saved files"}: {calls}{again ? " The new result replaces the old one." : ""} The {placeName(data)} does not change.</p>
         </Confirm>
-      : <Act><Btn ghost onClick={() => setAsking(true)} data={{ "data-run-one-open": "" }}>{again ? "Run again" : "Run this test"}</Btn><Cost>{calls}{saves ? " Saves the files now as a new version." : ""}</Cost></Act>}
+      : <Act><Btn ghost onClick={() => setAsking(true)} data={{ "data-run-one-open": "" }}>{again ? "Run again" : label}</Btn><Cost>{calls}{saves ? " Saves the files now as a new version." : ""}</Cost></Act>}
     {error && <p className="ps-error" role="alert">{error}</p>}
   </div>;
 }

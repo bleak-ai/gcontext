@@ -8,15 +8,16 @@
 //   proposed changes the diff of each file of the open fix row (test.fix), the tests whose quote changed, and the draft.
 //   before and after the same test on the parent version and on the draft, Run all tests on the draft, Compare, and
 //                   Use this version (UseVersion of versions.tsx).
-// The pick "What the handbook says" offers the handbook line as the expected answer (before and after, then
-// screen-test-expected-set with way context-line) and Remove this test.
+// The pick "What the handbook says" offers the handbook line as the expected answer (the editor of the Expected column,
+// opened with the line filled in, then screen-test-expected-set with way context-line) and Remove this test.
 import { useState, type ReactNode } from "react";
 import { testedOf, useScreen } from "./index.tsx";
 import { Act, ActEnd, Btn, Confirm, Cost, Diff, Icon, StatusWord, TextBtn, Working, day, fmtTime, placeName, plural, shortPath } from "./kit.tsx";
-import { Band, Cells, CellKey, ReportCard } from "./test-page.tsx";
+import { Band, Cells, ReportCard } from "./test-page.tsx";
+import { useExpectedEditor } from "./test-expected.tsx";
 import { LiveTrace, RunOne, RunTests, better, done, errorText, resultOn } from "./test-run.tsx";
 import { UseVersion } from "./versions.tsx";
-import type { Expected, FixWork, Test, TestPick, TestResult, Version } from "./types.ts";
+import type { FixWork, Test, TestPick, TestResult, Version } from "./types.ts";
 import "./test-fix.css";
 
 type Case = "conflict" | "duplicate" | "fine" | "fix";
@@ -124,78 +125,34 @@ function AcceptBoth({ test, file }: { test: Test; file: string }) {
   </>} />;
 }
 
-// The answer, the points and the source of an expected answer, in one cell.
-function Brief({ value }: { value: Pick<Expected, "answer" | "points" | "source" | "line" | "mine"> }) {
-  return <>
-    {value.answer && <span className="ps-fx-answer">{value.answer}</span>}
-    {value.points.length > 0 && <ul className="ps-fx-points">{value.points.map((point, index) => <li key={index}>{point}</li>)}</ul>}
-    {value.source ? <span className="ps-fx-src">{at(value.source, value.line)}</span>
-      : value.mine ? <span className="ps-fx-src ps-faint">your words, no file says it (a gap test)</span> : null}
-  </>;
-}
-
-// What the handbook says is true: the handbook line becomes the expected answer, or the test leaves. The answer and the
-// points come from the test that already expects this line; else the line itself is the answer, with no points.
+// What the handbook says is true: the handbook line becomes the expected answer, or the test leaves. Use the line opens
+// the editor of the Expected column (test-expected.tsx) with the line of the file filled in, saved as context-line.
 function ContextLine({ test, other }: { test: Test; other: Test | null }) {
   const { data, act } = useScreen();
+  const editor = useExpectedEditor();
   const place = placeName(data);
-  const conflict = test.conflict!;
-  const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const same = other && other.reference.source === conflict.file && other.reference.quote ? other : null;
-  const line = conflict.text.replace(/^-\s+/, "");
-  const after = {
-    answer: same?.reference.answer ?? line,
-    points: same?.reference.points ?? [],
-    quote: same?.reference.quote ?? conflict.text,
-    source: conflict.file,
-    line: conflict.line,
-    mine: false,
-  };
-  const save = async () => {
-    setSending(true);
-    setError(null);
-    try {
-      await act("screen-test-expected-set", { id: test.id, way: "context-line", rev: test.reference.rev,
-        reference: { answer: after.answer, points: after.points, quote: after.quote, source: after.source, mine: false } });
-      setSaved(true); setOpen(false);
-    } catch (failure) { setError(errorText(failure)); }
-    setSending(false);
-  };
   const remove = async () => {
     setSending(true);
     setError(null);
     try { await act("screen-test-retire", { id: test.id, why: `What the ${place} says is true now` }); setRemoving(false); } catch (failure) { setError(errorText(failure)); }
     setSending(false);
   };
-  const errorCell = error && <Cells wide left={<p className="ps-error" role="alert" data-fx-error="context">{error}</p>} />;
-  if (saved) return <Line ok data={{ "data-context-saved": "" }}>Saved as the expected answer. The old result stays in History.</Line>;
-  if (open) return <>
-    <Band label={`take the ${place} line as the expected answer`} note={same ? `answer and points of test ${same.n}` : "no points yet"} data={{ "data-band": "context-line" }} />
-    <Cells sides={["before", "after"]} tones={["old", undefined]} data={{ "data-row": "context-line" }}
-      left={<><CellKey>before</CellKey><Brief value={test.reference} /></>}
-      right={<><CellKey>after</CellKey><Brief value={after} /></>} />
-    <Cells wide left={<Act>
-      <Btn onClick={() => void save()} disabled={sending} data={{ "data-context-save": "" }}>{sending ? "Saving" : "Save as the expected answer"}</Btn>
-      <Cost>No model call. The old result stays in History.</Cost>
-      <ActEnd><TextBtn onClick={() => setOpen(false)}>Cancel</TextBtn></ActEnd>
-    </Act>} />
-    {errorCell}
-  </>;
+  // While the editor is open, the Expected column holds the line, and its Save writes it.
+  if (editor?.editing) return null;
   return <>
     <Cells wide data={{ "data-context-line": "" }} left={removing
       ? <Confirm actions={<><Btn onClick={() => void remove()} disabled={sending} data={{ "data-context-remove-go": "" }}>{sending ? "Removing" : "Remove the test"}</Btn><Btn ghost onClick={() => setRemoving(false)}>Cancel</Btn></>}>
           <p>The test leaves the list and the runs. Its results stay. {other ? `Test ${other.n} keeps the ${place} line.` : ""}</p>
         </Confirm>
       : <Act>
-        <Btn onClick={() => setOpen(true)} data={{ "data-context-use": "" }}>Use the {place} line as the expected answer</Btn>
+        <Btn onClick={() => editor?.start("context")} disabled={!editor} data={{ "data-context-use": "" }}>Use the {place} line as the expected answer</Btn>
         <Cost>No model call.{other ? ` Test ${other.n} already expects this line.` : ""}</Cost>
         <ActEnd><TextBtn onClick={() => setRemoving(true)} data={{ "data-context-remove": "" }}>Remove this test</TextBtn></ActEnd>
       </Act>} />
-    {errorCell}
+    {error && <Cells wide left={<p className="ps-error" role="alert" data-fx-error="context">{error}</p>} />}
   </>;
 }
 
@@ -344,7 +301,7 @@ function OnDraft({ test, fix, draft, parent }: { test: Test; fix: FixWork; draft
     <Cells wide data={{ "data-draft-run": "" }} left={<>
       <div className="ps-fx-run">
         {after ? <RunTests versionId={draft.id} label={`Run all ${plural(all, "test")} on the draft`} primary={false} />
-          : <RunOne test={test} versionId={draft.id} saves={false} />}
+          : <RunOne test={test} versionId={draft.id} saves={false} label="Run this test on the draft" />}
         <ActEnd><TextBtn onClick={() => void discard()} data={{ "data-discard": fix.id }}>{closing ? "Discarding" : "Discard the draft"}</TextBtn></ActEnd>
       </div>
       {error && <p className="ps-error" role="alert" data-fx-error="discard">{error}</p>}

@@ -51,7 +51,7 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("26: before and after has the parent and the draft, with the result now and Not run on the draft yet", /data-band="before-after"/.test(c26) && /data-before-after/.test(c26)
     && t26.includes("Version of 4 Dec") && t26.includes("in the project") && t26.includes("Fix for test 26") && t26.includes("Not run on the draft yet.")
     && /data-cmp="steps"><div class="ps-fx-cmp-k">Steps<\/div><div class="ps-cell" data-cell="before">16<\/div>/.test(c26) && /data-cmp="tokens">.*?133\.6k/.test(c26));
-  ctx.check("26: Run this test on the draft (1 model call), Discard the draft, Compare and Use this version", /data-draft-run/.test(c26) && /data-run-one="2cde4b4b/.test(c26)
+  ctx.check("26: Run this test on the draft (1 model call), Discard the draft, Compare and Use this version", /data-draft-run/.test(c26) && /data-run-one="2cde4b4b/.test(c26) && t26.includes("Run this test on the draft")
     && t26.includes("1 model call (Sonnet).") && /data-discard="f4b2c1d0/.test(c26) && /data-compare/.test(c26) && c26.includes("/versions/compare/v2/v4") && /data-use="v4"/.test(c26));
 
   // 26 with a result on the draft: the band says what changed, the after cells are green, and Run all tests on the draft.

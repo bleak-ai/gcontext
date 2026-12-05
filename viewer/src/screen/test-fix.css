@@ -52,10 +52,6 @@
 .ps .ps-fx .ps-use-row { margin-top: 0; padding-top: 0; border-top: 0; }
 
 /* the expected answer in one cell, before and after */
-.ps .ps-fx-answer { display: block; }
-.ps .ps-cell.old .ps-fx-answer { color: var(--muted); }
-.ps .ps-fx-points { margin: 8px 0 0; padding-left: 18px; list-style: disc; font-size: 13.5px; }
-.ps .ps-fx-src { display: block; margin-top: 8px; font-size: 13px; }
 
 @media (max-width: 640px) {
   .ps .ps-cells > .ps-fx-choice + .ps-fx-choice { border-left: 0; border-top: 1px solid var(--line); }
