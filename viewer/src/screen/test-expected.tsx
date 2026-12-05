@@ -43,7 +43,8 @@ export type EditorApi = {
   hidden: string[]; hide: (workId: string) => void; // rewrite rows closed or saved here, before the server says so
 };
 
-const WAYS: Record<string, string> = {
+// The words of each way, in the band of a saved change and in the History of the page.
+export const WAYS: Record<string, string> = {
   "by-hand": "edited by hand", "agent-answer": "took the agent's answer", "ai": "rewritten with AI",
   "context-line": "took the line of a file", "accept-file": "accepted another file", "undo": "the last change was undone",
 };
@@ -172,14 +173,17 @@ export function EditMenu({ test, result }: { test: Test; result: TestResult | nu
   const editor = useExpectedEditor();
   const box = useRef<HTMLSpanElement>(null);
   const open = editor?.flow?.kind === "menu";
+  // The editor is a new object at each draw: the listeners read its close through a ref, so they are added once.
+  const close = useRef(editor?.close);
+  close.current = editor?.close;
   useEffect(() => {
     if (!open) return;
-    const away = (event: Event) => { if (box.current && !box.current.contains(event.target as Node)) editor?.close(); };
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") editor?.close(); };
+    const away = (event: Event) => { if (box.current && !box.current.contains(event.target as Node)) close.current?.(); };
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") close.current?.(); };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", key); };
-  }, [open, editor]);
+  }, [open]);
   if (!editor) return null;
   const item = (start: Start, name: string, what: string) =>
     <button type="button" role="menuitem" onClick={() => editor.start(start)} data-edit-entry={start}><span>{name}</span><i>{what}</i></button>;

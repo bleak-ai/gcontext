@@ -26,7 +26,7 @@
 //   PlusMinus        "+12 -3" in green and red.
 //   WithCode         a sentence with each path in it set in mono.
 // Formats
-//   fmtTok(3200) "3.2k", fmtTime(75) "1 min 15 s", plural(3, "file") "3 files", day(iso) "4 Dec", hm(iso) "12:37",
+//   fmtTok(3200) "3.2k", fmtTokFine(133602) "133.6k", fmtTime(75) "1 min 15 s", plural(3, "file") "3 files", day(iso) "4 Dec", hm(iso) "12:37",
 //   shortPath("a/b/c.md") "c.md", checkCost(data) the cost line of Check again, groupTitle(group, name).
 // Actions
 //   CheckAgain       the button that reads the new sessions with the model: it says how many, and asks once first.
@@ -37,6 +37,8 @@ import type { Moment, ScreenData, TestResult, TestStatus } from "./types.ts";
 // ---------- formats ----------
 
 export const fmtTok = (n: number) => n < 1000 ? String(n) : (n / 1000).toFixed(n < 10000 ? 1 : 0).replace(/\.0$/, "") + "k";
+// 133602 gives "133.6k": one decimal, so two runs of the same size can be told apart (the tests, the page of a test).
+export const fmtTokFine = (n: number) => n < 1000 ? String(n) : `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
 export const fmtTime = (s: number) => s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

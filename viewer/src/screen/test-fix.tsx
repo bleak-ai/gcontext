@@ -12,8 +12,8 @@
 // opened with the line filled in, then screen-test-expected-set with way context-line) and Remove this test.
 import { useState, type ReactNode } from "react";
 import { testedOf, useScreen } from "./index.tsx";
-import { Act, ActEnd, Btn, Confirm, Cost, Diff, Icon, StatusWord, TextBtn, Working, day, fmtTime, placeName, plural, shortPath } from "./kit.tsx";
-import { Band, Cells, ReportCard } from "./test-page.tsx";
+import { Act, ActEnd, Btn, Confirm, Cost, Diff, Icon, StatusWord, TextBtn, Working, day, fmtTime, fmtTokFine, placeName, plural, shortPath } from "./kit.tsx";
+import { Band, Cells, ReportCard, fileAt as at } from "./test-page.tsx";
 import { useExpectedEditor } from "./test-expected.tsx";
 import { LiveTrace, RunOne, RunTests, better, done, errorText, notRunOn, resultOn } from "./test-run.tsx";
 import { UseVersion } from "./versions.tsx";
@@ -31,9 +31,6 @@ function caseOf(test: Test, result: TestResult): Case | null {
   return null;
 }
 
-// 133602 gives "133.6k", as the line of numbers of the page.
-const tok = (n: number) => n < 1000 ? String(n) : `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
-const at = (file: string, line: number | null) => <code>{file}{line ? `:${line}` : ""}</code>;
 
 export function ActionCard({ test }: { test: Test }): ReactNode {
   const { data, viewed, act } = useScreen();
@@ -247,6 +244,9 @@ const firstLine = (patch: string) => Number(patch.match(/^@@ -(\d+)/m)?.[1] ?? 0
 function Proposal({ test, fix }: { test: Test; fix: FixWork }) {
   const { data } = useScreen();
   const place = placeName(data);
+  // The words of Use this version (which files stay, the version saved before). After the write the row is used, so
+  // OnDraft leaves the page, and the line of this part says them.
+  const [used, setUsed] = useState<string | null>(null);
   if (fix.status === "empty") return <Line data={{ "data-fix-status": "empty" }}>The agent proposed no change.{fix.reason ? ` ${fix.reason}` : ""}</Line>;
   if (fix.status === "failed") return <Cells wide data={{ "data-fix-status": "failed" }} left={<p className="ps-error" role="alert">The agent could not propose changes.{fix.reason ? ` ${fix.reason}` : ""}</p>} />;
   if (fix.status === "discarded") return null;
@@ -263,18 +263,17 @@ function Proposal({ test, fix }: { test: Test; fix: FixWork }) {
       return <Line key={gone.testId} data={{ "data-quote-gone": gone.testId }}>Test {gone.n} quotes a line of {at(gone.file, null)} that changed. Its expected words are in no file of the draft. {other && <TestLink test={other}>Open test {gone.n}</TestLink>}</Line>;
     })}
     {fix.status === "used"
-      ? <Line ok data={{ "data-fix-status": "used" }}>Used. <b>{name}</b> is in the {place} now.</Line>
+      ? <Line ok data={{ "data-fix-status": "used" }}>{used ?? <>Used. <b>{name}</b> is in the {place} now.</>}</Line>
       : <Line ok data={{ "data-draft-saved": fix.draftId ?? "" }}>Saved as the draft <b>{name}</b>. Your {place} did not change.</Line>}
-    {draft && fix.status === "ready" && <OnDraft test={test} fix={fix} draft={draft} parent={parent} />}
+    {draft && fix.status === "ready" && <OnDraft test={test} fix={fix} draft={draft} parent={parent} onUsed={setUsed} />}
   </>;
 }
 
 // The same test on the parent version and on the draft, then the steps that use the draft.
-function OnDraft({ test, fix, draft, parent }: { test: Test; fix: FixWork; draft: Version; parent: Version | null }) {
+function OnDraft({ test, fix, draft, parent, onUsed }: { test: Test; fix: FixWork; draft: Version; parent: Version | null; onUsed: (text: string) => void }) {
   const { data, act, href } = useScreen();
   const place = placeName(data);
   const [error, setError] = useState<string | null>(null);
-  const [used, setUsed] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   const before = done(resultOn(test, fix.parentId)) ? resultOn(test, fix.parentId) : null;
   const after = done(resultOn(test, draft.id)) ? resultOn(test, draft.id) : null;
@@ -295,7 +294,7 @@ function OnDraft({ test, fix, draft, parent }: { test: Test; fix: FixWork; draft
     ["Result", cell(before, (r) => <><StatusWord result={r} />{r.citedFile && <span className="ps-fx-file">{r.citedFile}</span>}</>),
       after ? <><StatusWord result={after} />{after.citedFile && <span className="ps-fx-file">{after.citedFile}</span>}</> : <span className="ps-faint">Not run on the draft yet.</span>],
     ["Steps", cell(before, (r) => r.steps ?? ""), cell(after, (r) => r.steps ?? "")],
-    ["Tokens", cell(before, (r) => r.tokens != null ? tok(r.tokens) : ""), cell(after, (r) => r.tokens != null ? tok(r.tokens) : "")],
+    ["Tokens", cell(before, (r) => r.tokens != null ? fmtTokFine(r.tokens) : ""), cell(after, (r) => r.tokens != null ? fmtTokFine(r.tokens) : "")],
     ["Time", cell(before, (r) => r.seconds != null ? fmtTime(r.seconds) : ""), cell(after, (r) => r.seconds != null ? fmtTime(r.seconds) : "")],
   ];
   return <>
@@ -316,10 +315,8 @@ function OnDraft({ test, fix, draft, parent }: { test: Test; fix: FixWork; draft
       </div>
       {error && <p className="ps-error" role="alert" data-fx-error="discard">{error}</p>}
     </>} />
-    <Cells wide data={{ "data-draft-use": "" }} left={used
-      ? <span className="ps-fx-line ok"><Icon name="check" /><span>{used}</span></span>
-      : <UseVersion version={draft} tested={tested} onUsed={setUsed}
-        cmp={<TextBtn tight href={href({ tab: "versions", sub: "compare", a: fix.parentId, b: draft.id })} data={{ "data-compare": "" }}>Compare</TextBtn>} />} />
+    <Cells wide data={{ "data-draft-use": "" }} left={<UseVersion version={draft} tested={tested} onUsed={onUsed}
+      cmp={<TextBtn tight href={href({ tab: "versions", sub: "compare", a: fix.parentId, b: draft.id })} data={{ "data-compare": "" }}>Compare</TextBtn>} />} />
   </>;
 }
 

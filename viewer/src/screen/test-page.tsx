@@ -10,9 +10,9 @@
 //   CellKey      the small label at the top of a cell ("from your words").
 import { Fragment, useState, type ReactNode } from "react";
 import { testedOf, useScreen } from "./index.tsx";
-import { Btn, Cost, Icon, StatusWord, TextBtn, day, fmtTime, placeName, plural } from "./kit.tsx";
+import { Btn, Cost, Icon, StatusWord, TextBtn, day, fmtTime, fmtTokFine, placeName, plural } from "./kit.tsx";
 import { AgentTrace, RunOne, done, errorText, resultOn } from "./test-run.tsx";
-import { EditMenu, ExpectedColumn, ExpectedEditProvider, ExpectedEditor, UseAgentAnswer, useExpectedEditor } from "./test-expected.tsx";
+import { EditMenu, WAYS, ExpectedColumn, ExpectedEditProvider, ExpectedEditor, UseAgentAnswer, useExpectedEditor } from "./test-expected.tsx";
 import { ActionCard } from "./test-fix.tsx";
 import type { ScreenData, Test, TestResult, TestStatus, Version } from "./types.ts";
 import "./test-page.css";
@@ -122,8 +122,6 @@ function headReason(test: Test, raw: TestResult | null, version: Version | null)
 
 // ---------- the line of numbers ----------
 
-// 133602 gives "133.6k", as the prototype: one decimal, so two runs of the same size can be told apart.
-const tok = (n: number) => n < 1000 ? String(n) : `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
 // "claude-sonnet-5-5" gives "Sonnet".
 const modelName = (model: string | null) => {
   const family = model?.match(/opus|sonnet|haiku|fable/i)?.[0];
@@ -133,7 +131,7 @@ const modelName = (model: string | null) => {
 function RunLine({ result, version }: { result: TestResult; version: Version | null }) {
   const effort = [
     result.steps != null ? plural(result.steps, "step") : null,
-    result.tokens != null ? `${tok(result.tokens)} tokens` : null,
+    result.tokens != null ? `${fmtTokFine(result.tokens)} tokens` : null,
     result.seconds != null ? fmtTime(result.seconds) : null,
   ].filter(Boolean).join(" · ");
   const rest = [modelName(result.model), version?.name, result.at ? `run on ${day(result.at)}` : null].filter(Boolean).join(" · ");
@@ -162,37 +160,42 @@ function HeadActions({ test, result, onRemoved }: { test: Test; result: TestResu
         <button type="button" className="ps-text-btn tight" onClick={() => setBad((now) => !now)} aria-expanded={bad} data-not-good={test.id}>Not a good test?</button>
       </span>
     </div>
-    {bad && <NotGood test={test} onClose={() => setBad(false)} onRemoved={onRemoved} />}
+    {bad && <NotGoodOnPage test={test} onClose={() => setBad(false)} onRemoved={onRemoved} />}
   </>;
 }
 
-const REASONS = [["vague", "The question is vague"], ["old", "It is out of date"], ["wrong", "The expected answer is wrong"]] as const;
-
-// Why it is not a good test, then Remove the test. The removal has Undo.
-function NotGood({ test, onClose, onRemoved }: { test: Test; onClose: () => void; onRemoved: (test: Test) => void }) {
+// On the page, Edit the expected answer opens the editor of the Expected column.
+function NotGoodOnPage({ test, onClose, onRemoved }: { test: Test; onClose: () => void; onRemoved: (test: Test) => void }) {
   const { act } = useScreen();
   const editor = useExpectedEditor();
+  return <NotGood test={test} onClose={onClose}
+    edit={editor && <Btn ghost onClick={() => { editor.start("hand"); onClose(); }} data={{ "data-bad-edit": test.id }}>Edit the expected answer</Btn>}
+    onRemove={async (why) => { await act("screen-test-retire", { id: test.id, why }); onRemoved(test); }} />;
+}
+
+const REASONS = ["The question is vague", "It is out of date", "The expected answer is wrong"];
+
+// Not a good test?: why, then edit the expected answer, or remove the test. The removal has Undo. The page of a test and
+// the short form of the list (tests.tsx) both use it. edit: the Edit button of that place. onRemove: the removal with
+// its reason; a failure shows in the card.
+export function NotGood({ test, edit, onRemove, onClose }: { test: Test; edit: ReactNode; onRemove: (why: string) => Promise<void>; onClose: () => void }) {
   const [reason, setReason] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const remove = async () => {
     setSending(true);
     setError(null);
-    try {
-      const why = REASONS.find(([key]) => key === reason)?.[1] ?? "";
-      await act("screen-test-retire", { id: test.id, why });
-      onRemoved(test);
-    } catch (failure) { setError(errorText(failure)); }
+    try { await onRemove(reason ?? ""); } catch (failure) { setError(errorText(failure)); }
     setSending(false);
   };
   return <ReportCard className="ps-tp-bad" data={{ "data-not-good-card": test.id }}>
     <Band ask label="Why is it not a good test?" />
     <Cells wide left={<div className="ps-tp-reasons" role="radiogroup" aria-label="Why it is not a good test">
-      {REASONS.map(([key, text]) => <button key={key} type="button" role="radio" aria-checked={reason === key} className="ps-tp-reason" onClick={() => setReason(key)}>{text}</button>)}
+      {REASONS.map((text) => <button key={text} type="button" role="radio" aria-checked={reason === text} className="ps-tp-reason" onClick={() => setReason(text)}>{text}</button>)}
     </div>} />
     <Cells wide left={<>
       <div className="ps-act">
-        {editor && <Btn ghost onClick={() => { editor.start("hand"); onClose(); }} data={{ "data-bad-edit": test.id }}>Edit the expected answer</Btn>}
+        {edit}
         <Btn ghost onClick={() => void remove()} disabled={sending} data={{ "data-retire": test.id }}>{sending ? "Removing" : "Remove the test"}</Btn>
         <Cost>It leaves the list and the runs. Its results stay. You can undo it.</Cost>
         <span className="ps-act-end"><TextBtn tight onClick={onClose}>Close</TextBtn></span>
@@ -226,7 +229,8 @@ function Removed({ test, onBack }: { test: Test; onBack: () => void }) {
 export function Md({ text }: { text: string }) {
   return <>{text.split(/`([^`]+)`/).map((part, index) => index % 2 ? <code key={index}>{part}</code> : part)}</>;
 }
-const at = (file: string, line: number | null) => <code>{file}{line ? `:${line}` : ""}</code>;
+// "handbook/index.md:16" in mono.
+export const fileAt = (file: string, line: number | null) => <code>{file}{line ? `:${line}` : ""}</code>;
 
 function MainBands({ test, result, version, editing }: { test: Test; result: TestResult | null; version: Version | null; editing: boolean }) {
   const { sessionHref } = useScreen();
@@ -251,7 +255,7 @@ function MainBands({ test, result, version, editing }: { test: Test; result: Tes
     answerTone = "miss";
     answerNote = ["nothing found", "bad"];
   } else {
-    actualAnswer = result.answer ? <Md text={result.answer} /> : <>The agent cited {at(cited, result.citedLine)}.</>;
+    actualAnswer = result.answer ? <Md text={result.answer} /> : <>The agent cited {fileAt(cited, result.citedLine)}.</>;
     if (status === "opposite") { answerTone = "other"; answerNote = ["the opposite", "warn"]; }
   }
 
@@ -262,7 +266,7 @@ function MainBands({ test, result, version, editing }: { test: Test; result: Tes
 
   // source
   const expectedSource: ReactNode = ref.source
-    ? <>{at(ref.source, ref.line)}{ref.quote ? <p className="ps-tp-quote"><Md text={ref.quote} /></p> : null}
+    ? <>{fileAt(ref.source, ref.line)}{ref.quote ? <p className="ps-tp-quote"><Md text={ref.quote} /></p> : null}
       {ref.accepted.length ? <p className="ps-tp-also">also accepted: {ref.accepted.join(", ")}</p> : null}</>
     : ref.mine ? <>Your words{test.corrections[0]?.at ? `, ${day(test.corrections[0].at)}` : ""}. No file says it yet.{ref.quote ? <p className="ps-tp-quote"><q>{ref.quote}</q></p> : null}</>
     : null;
@@ -274,12 +278,12 @@ function MainBands({ test, result, version, editing }: { test: Test; result: Tes
     if (conflict) {
       sourceTone = "other"; sourceNote = ["the opposite is written", "warn"];
       actualSource = <span data-opposite="">No file. {conflict.readAtStep
-        ? <>The agent read {at(conflict.file, conflict.line)} in step {conflict.readAtStep}{result.steps ? ` of ${result.steps}` : ""}. It says the opposite:</>
-        : <>{at(conflict.file, conflict.line)} says the opposite:</>}
+        ? <>The agent read {fileAt(conflict.file, conflict.line)} in step {conflict.readAtStep}{result.steps ? ` of ${result.steps}` : ""}. It says the opposite:</>
+        : <>{fileAt(conflict.file, conflict.line)} says the opposite:</>}
         <p className="ps-tp-quote"><mark>{conflict.text.replace(/^-\s+/, "")}</mark></p></span>;
     } else { sourceTone = "miss"; sourceNote = ["no file", "bad"]; actualSource = "No file."; }
   } else if (result && cited) {
-    const where = at(cited, result.citedLine);
+    const where = fileAt(cited, result.citedLine);
     const same = cited === (ref.source ?? test.expectedFile) || ref.accepted.includes(cited);
     if (status === "found-elsewhere") {
       sourceTone = "other"; sourceNote = ["another file", "warn"];
@@ -337,11 +341,6 @@ function MainBands({ test, result, version, editing }: { test: Test; result: Tes
 
 // ---------- History ----------
 
-const WAYS: Record<string, string> = {
-  "by-hand": "edited by hand", "agent-answer": "took the agent's answer", "ai": "rewritten with AI",
-  "context-line": "took the line of a file", "accept-file": "accepted another file", "undo": "the last change was undone",
-};
-
 // One row for each version with a result, the results on an older expected answer with their mark, and each change of
 // the expected answer. The newest first.
 function History({ test }: { test: Test }) {
@@ -359,12 +358,12 @@ function History({ test }: { test: Test }) {
     const version = data.versions.list.find((item) => item.id === versionId);
     const where = !version ? null : version.draft ? "draft" : version.id === data.versions.inHandbook && !data.versions.changed ? `in the ${placeName(data)}` : null;
     const sub = [where, `run on ${day(result.at)}${result.model ? ` with ${modelName(result.model)}` : ""}`].filter(Boolean).join(" · ");
-    const cost = [result.steps != null ? plural(result.steps, "step") : null, result.tokens != null ? `${tok(result.tokens)} tokens` : null, result.seconds != null ? fmtTime(result.seconds) : null].filter(Boolean).join(" · ");
+    const cost = [result.steps != null ? plural(result.steps, "step") : null, result.tokens != null ? `${fmtTokFine(result.tokens)} tokens` : null, result.seconds != null ? fmtTime(result.seconds) : null].filter(Boolean).join(" · ");
     entries.push({ at: result.at, key, node: <div className="ps-h-row" data-history-row={versionId} {...(old ? { "data-history-old": "" } : {})}>
       <div className="ps-cell">{version?.name ?? versionId}<small>{sub}</small></div>
       <div className="ps-cell"><StatusWord result={result} className="ps-tp-word" />{old && <small className="ps-tp-old">against the old expected answer</small>}<small className="ps-only-m">{cost}</small></div>
       <div className="ps-cell r">{result.steps ?? ""}</div>
-      <div className="ps-cell r">{result.tokens != null ? tok(result.tokens) : ""}</div>
+      <div className="ps-cell r">{result.tokens != null ? fmtTokFine(result.tokens) : ""}</div>
       <div className="ps-cell r">{result.seconds != null ? fmtTime(result.seconds) : ""}</div>
     </div> });
   };

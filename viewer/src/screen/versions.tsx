@@ -7,11 +7,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { workspace } from "../workspace.tsx";
 import { useScreen } from "./index.tsx";
 import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Icon, Panel, PlusMinus, ResultWord, Row, Sub, TextBtn, day, fmtTime, fmtTok, hm, placeName, plural, shortPath, useOpenRow } from "./kit.tsx";
-import { CostLine, RunTests, better, betterCost, notRunOn, passLine, resultOn, sumLine, totals } from "./test-run.tsx";
+import { CostLine, RunTests, better, betterCost, errorText, notRunOn, passLine, resultOn, sumLine, totals } from "./test-run.tsx";
 import type { Change, Problem, ScreenData, Test, Version } from "./types.ts";
 import "./tests.css";
 
-const errorText = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
 const when = (iso: string) => [day(iso), hm(iso)].filter(Boolean).join(", ");
 const lineSum = (changes: Array<Pick<Change, "add" | "rm">>) => ({ add: changes.reduce((n, c) => n + c.add, 0), rm: changes.reduce((n, c) => n + c.rm, 0) });
 const newestFirst = (list: Version[]) => list.slice().sort((a, b) => b.at.localeCompare(a.at));

@@ -19,6 +19,7 @@ import { VersionsView } from "./versions.tsx";
 import { LaneMapView } from "./lane-map.tsx";
 import { SessionsView } from "./sessions.tsx";
 import { ScoreView } from "./score.tsx";
+import { done, resultOn, totals } from "./test-run.tsx";
 import type { Expected, ScreenData, Test, TestResult, TestsPart, Version } from "./types.ts";
 import "./screen.css";
 
@@ -96,18 +97,18 @@ function lede(tab: ScreenTab | null, data: ScreenData): string | null {
 // that ran tests. other: true when the results are of another version than the one you look at.
 export function testedOf(data: ScreenData, viewed: string | null): { id: string | null; other: boolean } {
   if (viewed || !data.versions.changed) return { id: viewed, other: false };
-  const ran = (id: string) => data.tests.list.some((test) => test.results[id] && test.results[id]!.verdict !== "waiting");
+  const ran = (id: string) => data.tests.list.some((test) => done(resultOn(test, id)));
   const near = data.versions.inHandbook;
   if (near && ran(near)) return { id: near, other: true };
   const newest = data.versions.list.filter((version) => !version.draft && ran(version.id)).sort((a, b) => b.at.localeCompare(a.at))[0];
   return newest ? { id: newest.id, other: true } : { id: null, other: false };
 }
 
-// The pass line of the tests on one version: always out of all the tests, so two versions can be compared.
+// The pass line of the tests on one version for the Tests card: always out of all the tests, so two versions can be
+// compared. The short form of passLine (test-run.tsx), with no "not run" part.
 export function passFact(data: ScreenData, versionId: string | null): string {
-  const results = versionId ? data.tests.list.map((test) => test.results[versionId]).filter((result) => result && result.verdict !== "waiting") : [];
-  if (!results.length) return "Not tested";
-  return `${results.filter((result) => result!.verdict === "found").length} of ${data.tests.list.length} pass`;
+  const { run, found } = totals(data.tests.list, versionId);
+  return run ? `${found} of ${data.tests.list.length} pass` : "Not tested";
 }
 
 // The data of an older server, or of a server that does not have a part yet: each missing part gets its empty form,
@@ -170,7 +171,8 @@ const FIXTURE = import.meta.glob("../../../tests/e2e/fixtures/project-screen/scr
 const wantsFixture = () => import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fixture") === "1";
 
 export function ProjectScreenView({ project, route, initial }: { project: string; route: ProjectRoute; initial?: ScreenData }) {
-  const [data, setData] = useState<ScreenData | null>(initial ?? null);
+  // initial (the proofs draw with it) gets the same empty forms as an answer of the server.
+  const [data, setData] = useState<ScreenData | null>(() => initial ? normalized(initial as Loose) : null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {

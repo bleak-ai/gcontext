@@ -9,13 +9,15 @@
 // A row opens in place on the short form: expected next to actual, the reason, "Open the full test" (the page of
 // test-page.tsx), "Run again", and "Not a good test?" (a reason, then edit the expected answer on the page, or remove
 // the test with Undo). The short form is drawn here: the card parts of test-page.tsx did not exist when it was built.
+// The card of Not a good test? is the one of test-page.tsx.
 // The parts that versions.tsx and the page of one test also use live in test-run.tsx.
 import { useState } from "react";
 import { testedOf, useScreen } from "./index.tsx";
-import { Btn, CardList, Confirm, Cost, Icon, Panel, Row, StatusWord, TextBtn, UndoBar, Working, day, fmtTime, placeName, plural, shortPath, useOpenRow, type IconName } from "./kit.tsx";
+import { Btn, CardList, Confirm, Cost, Icon, Panel, Row, StatusWord, TextBtn, UndoBar, Working, day, fmtTime, fmtTokFine, placeName, plural, shortPath, useOpenRow, type IconName } from "./kit.tsx";
 import { AgentTrace, LiveTrace, RunOne, RunTests, done, errorText, notRunOn, resultOn } from "./test-run.tsx";
-import type { Expected, Test, TestKind, TestResult, TestsPart } from "./types.ts";
+import type { Test, TestKind, TestResult } from "./types.ts";
 import { plainClick, startEditor } from "./test-expected.tsx";
+import { NotGood } from "./test-page.tsx";
 import "./tests.css";
 
 // ---------- the words of the list ----------
@@ -62,31 +64,23 @@ function groupHelp(key: GroupKey, tests: Test[], shownOn: string | null, shownNa
   return shownName ? `No result on ${shownName}.` : "No result yet.";
 }
 
-// 133602 is "133.6k": one decimal, as the prototype, so two rows of the same size still differ.
-const tokK = (n: number) => n < 1000 ? String(n) : `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
 // "16 steps · 133.6k tokens · 26 s", each part only when the result has it. An old result counts the files it opened.
 function runCost(result: TestResult): string {
   const parts = [
     result.steps != null ? plural(result.steps, "step") : result.files.length ? plural(result.files.length, "file") : null,
-    result.tokens != null ? `${tokK(result.tokens)} tokens` : null,
+    result.tokens != null ? `${fmtTokFine(result.tokens)} tokens` : null,
     result.seconds != null ? fmtTime(result.seconds) : null,
   ];
   return parts.filter(Boolean).join(" · ");
 }
 
-// The screen data of an older server, as the proof draws it with no normalizing, lacks the new fields: they read empty.
-const NO_REFERENCE: Expected = { rev: 1, answer: null, points: [], quote: null, source: null, line: null, mine: false, accepted: [] };
-const correctionsOf = (test: Test) => test.corrections ?? [];
-const referenceOf = (test: Test) => test.reference ?? NO_REFERENCE;
-const NO_SUGGEST: TestsPart["suggest"] = { ready: false, reason: null, draft: null };
-
 // "from your correction on 3 Dec" (the test asks what no file says yet), or "you corrected this on 3 Dec".
 function yours(test: Test): string | null {
-  const corrections = correctionsOf(test);
+  const corrections = test.corrections;
   const last = corrections[corrections.length - 1];
   if (!last) return null;
   const on = last.at ? ` on ${day(last.at)}` : "";
-  return `${referenceOf(test).mine ? "from your correction" : "you corrected this"}${on}`;
+  return `${test.reference.mine ? "from your correction" : "you corrected this"}${on}`;
 }
 
 // ---------- the view ----------
@@ -111,21 +105,20 @@ export function TestsView() {
   const otherName = data.versions.list.find((version) => version.id === other)?.name;
   const withResult = list.filter((test) => done(resultOn(test, shownOn))).length;
   const notRun = notRunOn(data, viewed);
-  const draft = (data.tests.suggest ?? NO_SUGGEST).draft;
+  const draft = data.tests.suggest.draft;
 
-  const count = (key: Filter) => key === "all" ? all : key === "yours" ? list.filter((test) => correctionsOf(test).length).length : list.filter((test) => test.kind === key).length;
-  const shown = list.filter((test) => filter === "all" || (filter === "yours" ? correctionsOf(test).length > 0 : test.kind === filter));
+  const count = (key: Filter) => key === "all" ? all : key === "yours" ? list.filter((test) => test.corrections.length).length : list.filter((test) => test.kind === key).length;
+  const shown = list.filter((test) => filter === "all" || (filter === "yours" ? test.corrections.length > 0 : test.kind === filter));
   const kinds = KINDS.filter(([key]) => count(key) > 0);
   const help = filter === "all" ? null : filter === "yours" ? "Tests that come from a moment when you corrected the agent. These are the most important ones." : KINDS.find(([key]) => key === filter)?.[2];
 
+  // A failure shows in the card of Not a good test?.
   const remove = async (test: Test, why: string) => {
     setError(null);
     setNotice(null);
-    try {
-      await act("screen-test-retire", { id: test.id, why });
-      setRemoved(test);
-      if (open === test.id) toggle(test.id);
-    } catch (failure) { setError(`The test could not be removed: ${errorText(failure)}`); }
+    await act("screen-test-retire", { id: test.id, why });
+    setRemoved(test);
+    if (open === test.id) toggle(test.id);
   };
   const undo = async (test: Test) => {
     setError(null);
@@ -206,8 +199,8 @@ function RowMeta({ test }: { test: Test }) {
 function ShortForm({ test, result, onRemove }: { test: Test; result: TestResult | null; onRemove: (why: string) => Promise<void> }) {
   const { data, viewed, href } = useScreen();
   const [bad, setBad] = useState(false);
-  const ref = referenceOf(test);
-  const firstSaid = correctionsOf(test)[0];
+  const ref = test.reference;
+  const firstSaid = test.corrections[0];
   const conflictAt = test.conflict ? `${test.conflict.file}${test.conflict.line != null ? `:${test.conflict.line}` : ""}` : null;
   const nothing = !!result && !result.citedFile;
   const actualTone = !result ? "" : nothing ? "miss" : result.status === "found-elsewhere" ? "other" : result.verdict === "missed" ? "miss" : "";
@@ -239,27 +232,8 @@ function ShortForm({ test, result, onRemove }: { test: Test; result: TestResult 
       <span className="ps-act-end"><TextBtn tight onClick={() => setBad((now) => !now)} data={{ "data-bad": test.id }}>Not a good test?</TextBtn></span>
     </div>
     {result?.trace && <AgentTrace project={data.key} trace={result.trace} />}
-    {bad && <NotGood test={test} onRemove={onRemove} onClose={() => setBad(false)} />}
-  </div>;
-}
-
-// Not a good test?: a reason, then edit the expected answer on the page of the test, or remove the test (Undo puts it back).
-const REASONS = ["The question is vague", "It is out of date", "The expected answer is wrong"];
-function NotGood({ test, onRemove, onClose }: { test: Test; onRemove: (why: string) => Promise<void>; onClose: () => void }) {
-  const { href } = useScreen();
-  const [why, setWhy] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  return <div className="ps-bad-card" data-bad-card={test.id}>
-    <div className="ps-bad-ask">Why is it not a good test?</div>
-    <div className="ps-bad-reasons" role="radiogroup" aria-label="Why it is not a good test">
-      {REASONS.map((text) => <button key={text} type="button" role="radio" className="ps-reason" aria-checked={why === text} onClick={() => setWhy(text)}>{text}</button>)}
-    </div>
-    <div className="ps-bad-act">
-      <Btn ghost href={href({ tab: "tests", open: test.id, full: true })} onClick={(event) => { if (plainClick(event)) startEditor(test.id, "hand"); }} data={{ "data-bad-edit": test.id }}>Edit the expected answer</Btn>
-      <Btn ghost disabled={sending} onClick={() => { setSending(true); void onRemove(why ?? "").finally(() => setSending(false)); }} data={{ "data-bad-remove": test.id }}>{sending ? "Removing" : "Remove the test"}</Btn>
-      <Cost>No model call. You can undo a removal.</Cost>
-      <span className="ps-act-end"><TextBtn tight onClick={onClose}>Close</TextBtn></span>
-    </div>
+    {bad && <NotGood test={test} onRemove={onRemove} onClose={() => setBad(false)}
+      edit={<Btn ghost href={href({ tab: "tests", open: test.id, full: true })} onClick={(event) => { if (plainClick(event)) startEditor(test.id, "hand"); }} data={{ "data-bad-edit": test.id }}>Edit the expected answer</Btn>} />}
   </div>;
 }
 
@@ -278,7 +252,7 @@ function SuggestTests({ onKept }: { onKept: (n: number) => void }) {
   const [sending, setSending] = useState(false);
   const [review, setReview] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { ready, reason, draft } = data.tests.suggest ?? NO_SUGGEST;
+  const { ready, reason, draft } = data.tests.suggest;
   const job = data.job?.kind === "suggest" ? data.job : null;
   const toReview = draft && draft.open > 0 && !draft.stale ? draft.open : 0;
   const busy = data.job?.state === "running";
