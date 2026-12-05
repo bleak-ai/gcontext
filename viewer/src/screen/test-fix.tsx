@@ -94,6 +94,10 @@ export function ActionCard({ test }: { test: Test }): ReactNode {
   </ReportCard>;
 }
 
+// The confirm of Propose changes shows after a click, unless a proposal of this test runs now. A finished job (done or
+// failed) stays in the screen data, so it must not hide the confirm of a second click.
+export const proposeConfirm = (asking: boolean, job: { state: string } | null) => asking && job?.state !== "running";
+
 // One line of the card, in one wide cell. ok: with a green check.
 function Line({ children, ok, data = {} }: { children: ReactNode; ok?: boolean; data?: Record<`data-${string}`, string> }) {
   return <Cells wide data={data} left={<span className={`ps-fx-line${ok ? " ok" : ""}`}>{ok && <Icon name="check" />}<span>{children}</span></span>} />;
@@ -210,7 +214,7 @@ function FixPaths({ test, versionId, asked }: { test: Test; versionId: string; a
       </div>
     </div>
 
-    {asking && !job && <Cells wide data={{ "data-propose-confirm": "" }} left={<>
+    {proposeConfirm(asking, job) && <Cells wide data={{ "data-propose-confirm": "" }} left={<>
       <Confirm actions={<><Btn onClick={() => void propose()} disabled={sending || busy} data={{ "data-propose-go": "" }}>{sending ? "Starting" : "Propose changes"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
         <p>An agent reads this test and changes a copy of the saved files{version ? ` of ${version.name}` : ""}: 1 agent run (Opus). It saves the changes as a draft version. Your {place} does not change.</p>
       </Confirm>

@@ -66,6 +66,16 @@ export default async function (ctx: Ctx): Promise<void> {
   const fresh = card(page(withTest(T26, (test) => { test.decision = null; test.fix = null; }), T26));
   ctx.check("26 before a pick: two cells, none picked, no fix band", choices(fresh) === 2 && picked(fresh).length === 0 && !/data-fix-paths|data-band="fix"|data-band="proposal"/.test(fresh));
 
+  // 26 after a proposal that ended with no change: the finished job stays in the screen data. Propose changes is on, and
+  // a click must open its confirm again. The proof has no DOM to click in, so it asks the rule that the card draws with.
+  const fixCard = await ctx.load("/src/screen/test-fix.tsx");
+  const doneJob = { kind: "test-fix", id: T26, state: "done", at: "2026-12-05T13:30:00.000Z", error: null, traceRunId: null };
+  const empty = card(page(withTest(T26, (test) => { test.fix = { ...test.fix, status: "empty", reason: "The files already say it.", files: [], quotesGone: [] }; }, (data) => { data.job = doneJob; }), T26));
+  ctx.check("26 after an empty proposal: the card says so, and Propose changes is on", /data-fix-status="empty"/.test(empty) && ctx.text(empty).includes("The agent proposed no change.")
+    && /<button type="button" class="ps-btn" data-propose=""/.test(empty) && !/data-propose-running/.test(empty), empty.match(/<button[^>]*data-propose=""/)?.[0]);
+  ctx.check("A second click on Propose changes opens the confirm after a finished job, and not while one runs", fixCard.proposeConfirm(true, doneJob) === true
+    && fixCard.proposeConfirm(true, { ...doneJob, state: "failed" }) === true && fixCard.proposeConfirm(true, { ...doneJob, state: "running" }) === false && fixCard.proposeConfirm(false, null) === false);
+
   // 26 with What the project says: the line as the expected answer, and Remove this test.
   const ctxPick = card(page(withTest(T26, (test) => { test.decision = { pick: "context", at: "2026-12-05T13:20:00.000Z" }; test.fix = null; }), T26)), tCtx = ctx.text(ctxPick);
   ctx.check("26, the file is true: Use the line as the expected answer and Remove this test, no fix band", /data-context-use/.test(ctxPick) && tCtx.includes("Use the project line as the expected answer")
