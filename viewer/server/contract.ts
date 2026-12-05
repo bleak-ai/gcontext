@@ -195,6 +195,13 @@ export const pendingRow = (row: Pick<RecordItem, "status" | "addition" | "localS
 // get the general words.
 export const opensWhen = (adapter?: string) => adapter === "claude-code/2" ? "Capture opens 30 minutes after the last message, or when you close the session." : "Capture opens when the session ends.";
 // Old queue paths can name a /2 cut. They reserve the same row as the full conversation.
+// The text of a failed action for the page. A failed check of the body (a zod error) gives the message of its first
+// issue, a plain sentence, and never the list of issues as JSON.
+export function failureText(error: unknown): string {
+  const issues = (error as { issues?: Array<{ message?: unknown }> } | null)?.issues;
+  if (error instanceof Error && Array.isArray(issues)) return typeof issues[0]?.message === "string" && issues[0].message ? issues[0].message : "The request is not valid.";
+  return error instanceof Error ? error.message : String(error);
+}
 export const sessionRowKey = (input: unknown, path: unknown) => JSON.stringify([input,
   typeof path === "string" ? path.replace(/(\.jsonl)#\d{8}T\d{6}Z$/, "$1") : path]);
 // The one stop of a capture from the viewer: after the extraction (D22). On the handbook path every capture stops

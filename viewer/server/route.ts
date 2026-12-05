@@ -1,4 +1,4 @@
-import { sessionRowKey } from "./contract.js";
+import { failureText, sessionRowKey } from "./contract.js";
 import { GuidedQueues, QueueConflict } from "./guided-queue.js";
 import { AutomaticCaptures } from "./automatic.js";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -277,7 +277,7 @@ export function workspaceRoute(repoRoot: string, options: {
     });
     child.stdin.end(JSON.stringify(body));
   });
-  const failure = (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) });
+  const failure = (error: unknown) => ({ error: failureText(error) });
   // An action of the server process. Its error is its answer, as the worker answers it: it never stops the server.
   const inProcess = async (action: string, body: unknown): Promise<unknown> => {
     let code: Action;

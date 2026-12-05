@@ -1,5 +1,6 @@
 import { USER_STOP } from "../../src/gateway/extraction/trace.js";
 import { workspaceAction } from "./actions.js";
+import { failureText } from "./contract.js";
 
 // A capture worker has a channel to the server (plans/sessions-any-rows.md, D37, D38). The server sends { stop: true }
 // for the stop of the user. This process reports with { storage: true } the point after which it does not stop: the
@@ -20,7 +21,7 @@ try {
   const result = await workspaceAction(process.argv[2] ?? "", JSON.parse(text || "{}"), (output) => process.stderr.write(output), control);
   process.stdout.write(JSON.stringify(result));
 } catch (error) {
-  process.stdout.write(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
+  process.stdout.write(JSON.stringify({ error: failureText(error) }));
   process.exitCode = 1;
 } finally {
   // The channel must not keep this process alive after its one action.
