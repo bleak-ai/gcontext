@@ -81,6 +81,7 @@
     "e2e:context-pages": "node --import tsx tests/e2e/context-pages.ts",
     "e2e:shell-pages": "node --import tsx tests/e2e/shell-pages.ts",
     "e2e:session-page": "node --import tsx tests/e2e/session-page.ts",
+    "e2e:project-screen": "node --import tsx tests/e2e/project-screen.ts",
     "e2e:view": "node --import tsx tests/e2e/setup-recent.ts",
     "e2e:view-idle": "node --import tsx tests/e2e/view-idle.ts",
     "e2e:setup-capture": "node --import tsx tests/e2e/setup-capture.ts",

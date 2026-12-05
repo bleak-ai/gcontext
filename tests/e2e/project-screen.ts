@@ -1,0 +1,225 @@
+import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
+// The proof of the project screen (viewer/server/screen.ts, viewer/src/screen/, health/src/screen*.mjs): the four most
+// important flows, on a small project with its own git repository in a temporary folder. It makes no model call: the
+// analysis runs with the fake claude binary (health/test/fake-claude.mjs) and answers that this file writes.
+//
+// The ways the screen can fail, written before the code. Each one is a check.
+//   1. Open the screen: `context-health screen` misses a key of ScreenData, or the `screen` action of the real route
+//      does not answer it (wrong project key, the tool not found, an error text instead of the data).
+//   2. Open an intent: the saved recurring answer does not reach the screen; a moment has no date or no session id;
+//      the intents view does not draw the name, "asked in N sessions", or the dated quotes of the person.
+//   3. Write a fix: `screen-apply` does not change the file, writes another line, saves no new version, or the
+//      problem stays open instead of moving to "Fixed, waiting to see".
+//   4. Compare two versions: `screen-version-diff` lists a file that did not change, or wrong line counts; a draft from
+//      `screen-version-new` changes a file of the project.
+//   5. A rendered text has an en dash or an em dash.
+//
+//   npm run e2e:project-screen   writes tests/e2e/artifacts/project-screen.md. Exit 0 only when every check passes.
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
+
+const repo = resolve(".");
+const run = makeTempRun("gcontext-project-screen-");
+const project = join(run, "tides"), home = join(run, "home"), health = join(run, "health"), answers = join(run, "answers");
+const callLog = join(run, "calls.jsonl");
+// No model call and no real folder: every place the tools write is in the temporary folder.
+for (const name of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"]) delete process.env[name];
+Object.assign(process.env, {
+  HOME: home, GCONTEXT_DATA_DIR: join(run, "gcontext"), CONTEXT_HEALTH_HOME: health, GCONTEXT_HEALTH_TOOL: join(repo, "health"),
+  CONTEXT_HEALTH_CLAUDE_BIN: join(repo, "health", "test", "fake-claude.mjs"), CONTEXT_HEALTH_FAKE_ANSWERS: answers, CONTEXT_HEALTH_FAKE_LOG: callLog,
+});
+for (const folder of [home, health, answers, join(run, "gcontext")]) mkdirSync(folder, { recursive: true });
+writeFileSync(callLog, "");
+const cli = join(repo, "health", "bin", "context-health.mjs");
+
+let failed = 0;
+const lines: string[] = ["# Proof of the project screen", "",
+  "No model call. A small project with its own git repository, three sessions, and the fake claude binary with answers that the proof writes, all in a temporary folder.", ""];
+const check = (name: string, ok: boolean, detail = "") => { if (!ok) failed += 1; lines.push(`- ${ok ? "ok" : "FAILED"}: ${name}${detail ? ` (${detail})` : ""}`); console.log(`${ok ? "ok    " : "FAILED"} ${name}${detail ? ` (${detail})` : ""}`); };
+const section = (title: string) => { lines.push("", `## ${title}`, ""); console.log(`\n${title}`); };
+
+// ---------- the project, its git repository, and its sessions ----------
+const files: Record<string, string> = {
+  "CLAUDE.md": "# Tides\n\n- Run Python with uv run.\n- Read [the docs](docs/index.md) first.\n",
+  "docs/index.md": "# Docs\n\n- [How to run](run.md)\n",
+  "docs/run.md": "# Run\n\nRun the pipeline with make run.\n",
+  "pipeline/METHOD.md": "# Method\n\nThe sources and the steps.\n",
+};
+const write = (path: string, text: string) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); };
+for (const [name, text] of Object.entries(files)) write(join(project, name), text);
+const git = (...args: string[]) => execFileSync("git", ["-C", project, ...args], { encoding: "utf8" });
+git("init", "-q"); git("add", "-A"); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start");
+
+// One session file in the Claude folder of the temporary home. items: { user }, { agent }, { read: <project path> }.
+type Item = { user?: string; agent?: string; read?: string };
+function writeSession(sessionId: string, start: string, items: Item[]) {
+  const base = { isSidechain: false, userType: "external", cwd: project, sessionId, version: "2.1.300", gitBranch: "main", entrypoint: "cli" };
+  const usage = { input_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: 1 };
+  let k = 0;
+  const rec = (extra: object) => { k += 1; return { ...base, uuid: `${sessionId.slice(0, 8)}-${k}`, timestamp: new Date(Date.parse(start) + k * 1000).toISOString(), ...extra }; };
+  const records: object[] = [];
+  for (const item of items) {
+    if (item.user != null) records.push(rec({ type: "user", message: { role: "user", content: item.user }, promptSource: "typed", origin: { kind: "human" } }));
+    if (item.agent != null) records.push(rec({ type: "assistant", message: { id: `msg_${k}`, role: "assistant", model: "claude-test", content: [{ type: "text", text: item.agent }], usage } }));
+    if (item.read != null) {
+      const toolId = `toolu_${sessionId.slice(0, 8)}_${k}`;
+      records.push(rec({ type: "assistant", message: { id: `msg_${k}`, role: "assistant", model: "claude-test", content: [{ type: "tool_use", id: toolId, name: "Read", input: { file_path: join(project, item.read) } }], usage } }));
+      records.push(rec({ type: "user", message: { role: "user", content: [{ tool_use_id: toolId, type: "tool_result", content: files[item.read] ?? "text" }] } }));
+    }
+  }
+  write(join(home, ".claude", "projects", project.replace(/[^A-Za-z0-9]/g, "-"), `${sessionId}.jsonl`), `${records.map((record) => JSON.stringify(record)).join("\n")}\n`);
+}
+const answer = (name: string, result: unknown) => writeFileSync(join(answers, name), JSON.stringify({ result, total_cost_usd: 0 }));
+const fix = (message: number, quote: string, text: string) => ({ message, quote, text, cause: "missing-context" });
+const id = (n: string) => `000000${n}-0000-0000-0000-000000000000`;
+const U1 = id("a1"), U2 = id("a2"), U3 = id("a3");
+writeSession(U1, "2026-11-20T10:00:00.000Z", [{ user: "How do I run the pipeline here?" }, { read: "docs/run.md" }, { agent: "I run it with pip." },
+  { user: "No, always use uv run for Python, never pip." }, { agent: "Done." }, { user: "Thanks, that works." }]);
+answer(`${U1}.intents.json`, { intents: [{ start: 1, goal: "Know how to run the pipeline", corrections: [fix(2, "always use uv run for Python, never pip", "Python runs with uv run")] }] });
+writeSession(U2, "2026-11-22T10:00:00.000Z", [{ user: "Run the pipeline for Madrid." }, { read: "docs/run.md" }, { agent: "Running python." },
+  { user: "Use uv run, not python directly." }, { agent: "Done." }, { user: "Good." }]);
+answer(`${U2}.intents.json`, { intents: [{ start: 1, goal: "Run the pipeline for Madrid", corrections: [fix(2, "Use uv run, not python directly", "Python runs with uv run")] }] });
+writeSession(U3, "2026-11-24T10:00:00.000Z", [{ user: "What does METHOD.md say about sources?" }, { read: "pipeline/METHOD.md" }, { agent: "Any source." },
+  { user: "No, sources are only public records." }, { agent: "Noted." }, { user: "Good." }]);
+answer(`${U3}.intents.json`, { intents: [{ start: 1, goal: "Know which sources the pipeline uses", corrections: [fix(2, "sources are only public records", "The pipeline uses public records only")] }] });
+
+// ---------- the analysis, with the fake claude ----------
+// The first run fails the recurring call on purpose, so its input gives the numbers of the moments. The second run gets
+// the answer, and the report keeps it: that is the cached recurring answer the screen reads.
+const analyse = () => spawnSync(process.execPath, [cli, project, "--no-open", "--ignore", "none", "--intents"], { encoding: "utf8", env: process.env });
+writeFileSync(join(answers, "recurring-intents.json"), JSON.stringify({ exit: 1, stderr: "fake failure" }));
+const probe = analyse();
+const calls = () => readFileSync(callLog, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { stdin: string });
+const input = calls().filter((call) => call.stdin.startsWith("context-health recurring-intents ")).at(-1)?.stdin ?? "";
+const momentLines = input.split("\n").filter((line) => /^\d+\. /.test(line));
+const m = (piece: string) => Number(momentLines.find((line) => line.includes(piece))?.split(".")[0] ?? -1);
+answer("recurring-intents.json", { project: "A pipeline that reads tide tables.", intents: [
+  { id: "new", name: "How to run Python here", meaning: "Python runs with uv run, never pip.", group: "know-how",
+    moments: [m("always use uv run"), m("Use uv run, not python"), m("Know how to run the pipeline")], change: [], home: ["docs/run.md"] },
+] });
+const analysed = analyse();
+
+// The saved rule check of one session, as `context-health rules` writes it: two rules of CLAUDE.md were broken.
+const key = `tides-${(await import("node:crypto")).createHash("sha256").update(project).digest("hex").slice(0, 6)}`;
+const SESSION = "b1b1b1b1-0000-0000-0000-000000000000";
+write(join(health, key, "rule-check", `${SESSION}.json`), JSON.stringify({ sessionId: SESSION, startedAt: "2026-11-25T10:00:00.000Z",
+  key: "fixture", at: "2026-11-25T11:00:00.000Z", model: "sonnet", ok: true, tokens: 10, rules: [
+    { file: "CLAUDE.md", line: 3, rule: "Run Python with uv run", verdict: "broken", times: 1, evidence: [{ step: "S1", quote: "pip install tides" }],
+      why: "The agent ran pip instead of uv run. It read the rule first.", sharper: "Run every Python command with uv run, never pip.", text: "- Run Python with uv run." },
+    { file: "CLAUDE.md", line: 4, rule: "Read the docs first", verdict: "broken", times: 1, evidence: [{ step: "S2", quote: "cat docs/run.md" }],
+      why: "The agent opened run.md before the index.", sharper: "Open docs/index.md before any other file.", text: "- Read [the docs](docs/index.md) first." }] }));
+
+// ---------- the real route ----------
+const { workspaceAction } = await import("../../viewer/server/actions.js");
+const { workspaceRoute } = await import("../../viewer/server/route.js");
+const handler = workspaceRoute(repo, { run: (action: string, body: unknown) => workspaceAction(action, body) }) as unknown as (req: unknown, res: unknown) => Promise<void>;
+const post = (action: string, body: unknown) => new Promise<{ status: number; body: any }>((done) => {
+  const chunks: string[] = [];
+  const req = Object.assign((async function* () { yield Buffer.from(JSON.stringify(body)); })(), { method: "POST", url: `/workspace/${action}`, headers: { host: "127.0.0.1", "content-type": "application/json" } });
+  const res = { statusCode: 0, setHeader() {}, writeHead(status: number) { this.statusCode = status; return this; }, write(text: string) { chunks.push(String(text)); }, end(text?: string) { if (text) chunks.push(String(text)); let value: unknown = null; try { value = JSON.parse(chunks.join("")); } catch { /* not JSON */ } done({ status: this.statusCode, body: value }); } };
+  void handler(req, res);
+});
+const cmd = (...args: string[]) => {
+  const out = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", env: process.env });
+  let value: any = null;
+  try { value = JSON.parse(out.stdout.trim().split("\n").at(-1) ?? ""); } catch { /* no JSON */ }
+  return { status: out.status, value, stderr: out.stderr };
+};
+// Every file of the project with its text, and the git status, to prove what changed.
+function snapshot() {
+  const all: Record<string, string> = {};
+  const walk = (dir: string) => { for (const name of readdirSync(dir)) { if (name === ".git") continue; const full = join(dir, name); if (statSync(full).isDirectory()) walk(full); else all[relative(project, full)] = readFileSync(full, "utf8"); } };
+  walk(project);
+  return JSON.stringify({ all, status: git("status", "--porcelain", "--untracked-files=all") });
+}
+const rendered: Array<{ name: string; html: string }> = [];
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&quot;/g, "\"").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+
+const vite = await createServer({ root: join(repo, "viewer"), configFile: join(repo, "viewer/vite.config.ts"), server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+try {
+  const screenModule = await vite.ssrLoadModule("/src/screen/index.tsx");
+  const draw = (data: unknown, place: Record<string, string> = {}) => renderToStaticMarkup(h(screenModule.ProjectScreenView, { project: key, route: { screen: "project", key, ...place }, initial: data }));
+
+  // ---------- 1. open the project screen ----------
+  section("1. Open the project screen");
+  check("The analysis with the fake claude ran and saved its report", probe.status === 0 && analysed.status === 0 && momentLines.length > 0, `${probe.status} ${analysed.status}, ${momentLines.length} moments in the input`);
+  const KEYS = ["name", "root", "key", "project", "intents", "problems", "tests", "versions", "map", "score", "sessions"];
+  const s0 = cmd("screen", project);
+  check("`context-health screen` gives every key of ScreenData", s0.status === 0 && KEYS.every((name) => s0.value && Object.hasOwn(s0.value, name)), KEYS.filter((name) => !s0.value || !Object.hasOwn(s0.value, name)).join(", ") || s0.stderr.trim().split("\n").at(-1));
+  check("Its parts have their keys", JSON.stringify(Object.keys(s0.value?.problems ?? {})) === JSON.stringify(["open", "fixed", "works", "dismissed"])
+    && JSON.stringify(Object.keys(s0.value?.tests ?? {})) === JSON.stringify(["list", "suggestions", "problem"])
+    && JSON.stringify(Object.keys(s0.value?.versions ?? {})) === JSON.stringify(["list", "inHandbook", "changed"])
+    && JSON.stringify(Object.keys(s0.value?.sessions ?? {})) === JSON.stringify(["list", "you", "agents"]));
+  const viaRoute = await post("screen", { project: key });
+  check("The `screen` action through the real route answers the same data, with the edition and the job", viaRoute.status === 200 && KEYS.every((name) => Object.hasOwn(viaRoute.body ?? {}, name))
+    && viaRoute.body?.key === key && viaRoute.body?.edition === "basic" && viaRoute.body?.job === null && viaRoute.body?.intents?.list?.length === s0.value?.intents?.list?.length,
+    `${viaRoute.status}${viaRoute.body?.error ? ` ${viaRoute.body.error}` : ""}`);
+
+  // ---------- 2. open an intent ----------
+  section("2. Open an intent");
+  const intent = viaRoute.body?.intents?.list?.[0];
+  check("The cached recurring answer reaches the screen: status ok, one intent", viaRoute.body?.intents?.status === "ok" && viaRoute.body?.intents?.list?.length === 1 && intent?.name === "How to run Python here", `${viaRoute.body?.intents?.status} ${intent?.name}`);
+  const asked = (intent?.moments ?? []).filter((moment: { kind: string }) => moment.kind !== "read");
+  check("Each moment of the person has its date and its session id", asked.length === 3 && asked.every((moment: { at: string | null; sessionId: string | null }) => /^2026-11-2\dT/.test(moment.at ?? "") && [U1, U2].includes(moment.sessionId ?? "")),
+    asked.map((moment: { at: string; sessionId: string }) => `${moment.at?.slice(0, 10)} ${moment.sessionId?.slice(0, 8)}`).join(", "));
+  check("The intent counts its sessions", intent?.sessions === 2, String(intent?.sessions));
+  const intentsPage = draw(viaRoute.body, { open: intent?.id ?? "" });
+  rendered.push({ name: "intents, the intent open", html: intentsPage });
+  const quotes = [...intentsPage.matchAll(/<li><a class="ps-date"[^>]*>([^<]+)<\/a><a href="([^"]+)"><q>([^<]+)<\/q>/g)].map((match) => ({ day: match[1] ?? "", href: match[2] ?? "", quote: match[3] ?? "" }));
+  check("The intents view draws the name and \"asked in 2 sessions\"", intentsPage.includes("How to run Python here") && intentsPage.includes("asked in 2 sessions"));
+  check("The open intent draws the dated quotes of the person, each opening its session", quotes.length === 3 && quotes.some((quote) => quote.day === "20 Nov" && quote.quote === "always use uv run for Python, never pip")
+    && quotes.some((quote) => quote.day === "22 Nov") && quotes.every((quote) => [U1, U2].some((id) => quote.href.includes(id))),
+    quotes.map((quote) => `${quote.day}: ${quote.quote}`).join(" | "));
+
+  // ---------- 3. write a fix ----------
+  section("3. Write a fix");
+  const RULE = "rule:CLAUDE.md:4";
+  const problem = viaRoute.body?.problems?.open?.find((item: { id: string }) => item.id === RULE);
+  check("The broken rule is an open problem with a known diff", problem?.fix?.how === "diff" && typeof problem?.fix?.diff === "string", problem ? problem.fix?.how : "no problem");
+  const versionsBefore = viaRoute.body?.versions?.list?.length ?? 0;
+  const applied = await post("screen-apply", { project: key, id: RULE, shown: problem?.fix?.diff });
+  const claude = readFileSync(join(project, "CLAUDE.md"), "utf8");
+  check("`screen-apply` writes the sharper rule in the file of the project, and only that line", applied.status === 200 && /^- Open docs\/index\.md before any other file\.$/m.test(claude)
+    && claude.includes("- Run Python with uv run.") && !claude.includes("- Read [the docs](docs/index.md) first."), `${applied.status}${applied.body?.error ? ` ${applied.body.error}` : ""}`);
+  const s1 = await post("screen", { project: key });
+  const made = s1.body?.versions?.list?.find((version: { id: string }) => version.id === applied.body?.applied?.versionId);
+  check("It saves a new version with the fix, and that version is in the handbook", s1.body?.versions?.list?.length > versionsBefore && JSON.stringify(made?.fixes?.map((item: { id: string }) => item.id)) === JSON.stringify([RULE]) && s1.body?.versions?.inHandbook === made?.id,
+    `${versionsBefore} to ${s1.body?.versions?.list?.length} versions`);
+  check("The problem moves to \"Fixed, waiting to see\"", !s1.body?.problems?.open?.some((item: { id: string }) => item.id === RULE) && s1.body?.problems?.fixed?.some((item: { id: string }) => item.id === RULE));
+  const problemsPage = draw(s1.body, { tab: "problems", open: RULE });
+  rendered.push({ name: "problems after the fix", html: problemsPage });
+  const fixedTitle = s1.body?.problems?.fixed?.find((item: { id: string }) => item.id === RULE)?.title ?? "no title";
+  const fold = problemsPage.split('data-fold="fixed"')[1]?.split('data-fold="')[0] ?? "";
+  check("The Problems view draws the fold \"Fixed, waiting to see\" with a count of 1, and the address of the fixed problem opens it", fold.includes("Fixed, waiting to see") && /<[^>]*>1<\//.test(fold) && fold.includes(fixedTitle.replace(/"/g, "&quot;")), fixedTitle);
+
+  // ---------- 4. compare two versions ----------
+  section("4. Compare two versions");
+  const OTHER = "rule:CLAUDE.md:3";
+  const before = snapshot();
+  const draft = await post("screen-version-new", { project: key, name: "Draft with the uv rule", fixes: [OTHER] });
+  check("`screen-version-new` saves a draft and changes no file of the project", draft.status === 200 && typeof draft.body?.versionId === "string" && snapshot() === before, `${draft.status}${draft.body?.error ? ` ${draft.body.error}` : ""}`);
+  const diff = await post("screen-version-diff", { project: key, a: made?.id, b: draft.body?.versionId });
+  check("`screen-version-diff` between the two saved versions gives only the changed file, with its line counts", diff.status === 200
+    && JSON.stringify(diff.body?.changes) === JSON.stringify([{ path: "CLAUDE.md", kind: "edited", add: 1, rm: 1 }]), JSON.stringify(diff.body?.changes ?? diff.body));
+  const same = await post("screen-version-diff", { project: key, a: "handbook", b: made?.id });
+  check("A version against the files it holds has no change", same.status === 200 && Array.isArray(same.body?.changes) && same.body.changes.length === 0, JSON.stringify(same.body?.changes ?? same.body));
+  const s2 = await post("screen", { project: key });
+  const versionsPage = draw(s2.body, { tab: "versions" });
+  rendered.push({ name: "versions with the draft", html: versionsPage });
+  check("The Versions view lists the draft", versionsPage.includes("Draft with the uv rule"));
+
+  // ---------- 5. no dash ----------
+  section("5. The words");
+  const dashed = rendered.filter((page) => /[\u2013\u2014]/.test(text(page.html)));
+  check("No rendered text has an en dash or an em dash", dashed.length === 0, dashed.map((page) => page.name).join(", ") || `${rendered.length} pages`);
+  check("The model calls of the analysis went to the fake claude, which wrote each one to its log", calls().length > 0, `${calls().length} fake calls`);
+} finally { await vite.close(); }
+
+lines.push("", failed ? `${failed} checks failed.` : "All checks pass.", "", "Repeat: `npm run e2e:project-screen`");
+writeFileSync(join(repo, "tests/e2e/artifacts/project-screen.md"), lines.join("\n") + "\n");
+console.log(`\n${failed ? `${failed} checks failed` : "All checks pass"}. Artifact: tests/e2e/artifacts/project-screen.md`);
+await exitTempRun(failed ? 1 : 0);
