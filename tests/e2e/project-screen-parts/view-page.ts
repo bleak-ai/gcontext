@@ -58,7 +58,7 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("No steps list on the page", [p26, p6, p2, p20, pOld].every((html) => !/ps-opened|data-step|<ol/.test(html) && !/turn \d/.test(ctx.text(html))));
   ctx.check("The trace links show only with a recorded call", /data-trace-show="e0e2c1a7/.test(p26) && /data-trace-tab/.test(p26) && /data-trace-show="0bc66a80/.test(p6)
     && !/data-trace-show|data-trace-tab/.test(pOld) && !/data-trace-show|data-trace-tab/.test(p20));
-  ctx.check("Run again with its call, and Not a good test?", ctx.text(p26).includes("Run again") && ctx.text(p26).includes("1 model call (Sonnet).") && /data-not-good=/.test(p26));
+  ctx.check("Run again with its call, and Not a good test?", ctx.text(p26).includes("Run again") && ctx.text(p26).includes("1 or 2 model calls (Sonnet).") && /data-not-good=/.test(p26));
 
   // History: one row for each version with a result, the older result with its mark, the change of the expected answer.
   ctx.check("History of 26: the result now, the older result with its mark, and the change", /data-history-row="v2"/.test(p26) && /data-history-row="v1"[^>]*data-history-old/.test(p26)
@@ -98,7 +98,7 @@ export default async function (ctx: Ctx): Promise<void> {
     return found.join("\n").replace(/(?:[\w.-]+\/)+[\w.-]+(?::\d+)?/g, " ");
   };
   const words = [p26, p6, p2, p20, pOld].map(own).join("\n");
-  ctx.check("The word checks read the labels of the page and no test data", words.includes("Run again") && words.includes("1 model call (Sonnet).") && words.includes("Edit")
+  ctx.check("The word checks read the labels of the page and no test data", words.includes("Run again") && words.includes("1 or 2 model calls (Sonnet).") && words.includes("Edit")
     && !words.includes(fixture.tests.list[0].question), words.slice(0, 300));
   ctx.check("No price word on the page", !/\$\s?\d|\bprice\b|\bfree\b|\bpaid\b|\bcosts?\b|\bUSD\b/i.test(words), words.match(/.{60}(\$\s?\d|\bprice\b|\bfree\b|\bpaid\b|\bcosts?\b|\bUSD\b).{30}/i)?.[0]);
   ctx.check("No en dash or em dash on the page", ![p26, p6, p2, p20, pOld].some((html) => /[\u2013\u2014]/.test(ctx.text(html))));

@@ -176,8 +176,8 @@ function pending(saved, versionId, questionId) {
 }
 
 async function inspectRequests({ dir, root, toolRoot, home, operation, versionId, runId }) {
-  if (!['generate', 'benchmark', 'analysis'].includes(operation))
-    throw new BenchError('Choose --operation generate, benchmark or analysis.');
+  if (!['generate', 'benchmark', 'analysis', 'rewrite', 'test-fix'].includes(operation))
+    throw new BenchError('Choose --operation generate, benchmark, analysis, rewrite or test-fix.');
   if (operation === 'analysis' && versionId)
     throw new BenchError('Session analysis is for the project, without a saved version.');
   if (operation !== 'analysis' && !versionId) versionId = mapWorkingState({ dir, root }).working?.versionId;
@@ -191,6 +191,9 @@ async function inspectRequests({ dir, root, toolRoot, home, operation, versionId
     const { previewAnalysis } = await import('./analysis-inspection.mjs');
     return { ...result, preview: await prepareRequestPreview(runs, () => previewAnalysis({ root, dir, toolRoot, home })) };
   }
+  // Rewrite with AI and Propose changes start from the page of one test: only their recorded runs show here.
+  if (operation === 'rewrite' || operation === 'test-fix')
+    return { ...result, preview: { steps: [], note: 'This run starts from the page of one test. Its recorded runs are listed here.' } };
   const preview = await prepareRequestPreview(runs, () => inspectMapPreview({ dir, root, operation, versionId }));
   return { ...result, preview };
 }

@@ -64,9 +64,13 @@ export function betterCost(a: Pick<TestResult, "tokens" | "seconds">, b: Pick<Te
   return 0;
 }
 
-// The tests with no result on a version: one model call each when they run.
+// The tests with no result on a version: one model call each when they run, and one more for the point check of each
+// answer that cites real text.
 export const notRunOn = (data: ScreenData, versionId: string | null) =>
   data.tests.list.filter((test) => !resultOn(test, versionId)).length;
+
+// The model calls of a run of n tests: one find call each, and the point check (one judge call) for each cited answer.
+export const callsOf = (n: number) => `${n === 1 ? "1 or 2" : `${n} to ${2 * n}`} model calls (Sonnet).`;
 
 export const errorText = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
 
@@ -85,7 +89,7 @@ export function RunTests({ versionId, label, primary = true, note }: { versionId
       {job.traceRunId && <LiveTrace project={data.key} runId={job.traceRunId} />}</> : null;
   }
   if (!n) return null;
-  const calls = `${plural(n, "model call")} (Sonnet).`;
+  const calls = callsOf(n);
   const send = async () => {
     setSending(true);
     setError(null);
@@ -118,7 +122,7 @@ export function RunOne({ test, versionId, saves, label = "Run this test" }: { te
   if (job?.state === "running") return job.id === versionId || !job.id ? <><Working>A run of the tests goes on. The result comes in when it is ready.</Working>
     {job.traceRunId && <LiveTrace project={data.key} runId={job.traceRunId} />}</> : null;
   const again = !!resultOn(test, versionId);
-  const calls = `${plural(1, "model call")} (Sonnet).`;
+  const calls = callsOf(1);
   const send = async () => {
     setSending(true);
     setError(null);

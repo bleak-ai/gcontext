@@ -45,3 +45,19 @@ Each decision has its date, the reason and the evidence. Read the decision befor
 ## 11. A fact found in another file is not a failure
 
 2026-11-29. "Found in another file" means a real quote from a file that does not hold the reference text. It shows that the fact lives in more than one place, which is a finding about the context. It is reported, not counted as missed.
+
+## 12. The point check runs on each run, with one judge call after a cited finding
+
+2026-12-05. Find mode grades the file and the quote, not the points of a good answer. Four ways were weighed: the points inside the find call (they give the answer away), a judge call after the find call, a judge call only on a click, and a word match by code (a point is a paraphrase). The owner picked the judge call on each run, so every test has the same bands on its page. The judge reads the quote and the passage around it in the cited file, not the other files. A finding with no citation makes no call: every point is "not found". A run of N tests makes up to 2N calls.
+
+## 13. On the project screen a gap test fails until the context says it
+
+2026-12-05. The bench counts "not in the context" as found, which is right for the file structure check: the agent did not invent an answer. On the owner's screen it is wrong: the draft that fixes a gap test would lose in Compare. The screen has its own verdict: "not in the context" is missed, and "found now" (a cited file with every point marked) is found. The owner approved it.
+
+## 14. Propose changes runs an agent in a copy of the saved files, with Opus
+
+2026-12-05. The fix of Problems works on a git worktree of the whole project and can change code that a draft version cannot hold. Propose changes writes the saved files of the version of the result to a temporary folder, lets one Opus agent edit only there, and code compares the folder with the version. The changed files become a draft version. No file of the project changes until Use this version. The owner picked Opus.
+
+## 15. The store only adds
+
+2026-12-05. The history of a test needs every result and every expected answer. Store version 7 keeps a result log, a change row for each new expected answer, and `retired` instead of a deleted test. An undo makes the older results count again. The first write to an older store copies it to `versions.v<old>.sqlite`.

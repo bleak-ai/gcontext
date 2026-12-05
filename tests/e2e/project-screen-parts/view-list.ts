@@ -34,7 +34,7 @@ export default async function (ctx: Ctx): Promise<void> {
   check("The short form of test 26 has the expected side with the owner's words", short.includes('data-side="expected"') && shortText.includes("Implementation is done by Opus subagents.") && shortText.includes("Your words, 3 Dec"), shortText.slice(0, 160));
   check("The short form of test 26 has the actual side: nothing found, and the line that says the opposite", short.includes('data-side="actual"') && shortText.includes("Nothing found.") && shortText.includes("handbook/index.md:16 says the opposite"), shortText.slice(0, 400));
   check("The short form has the reason, Open the full test, Run again with its calls, and Not a good test?", shortText.includes("You decide which one is true.") && shortText.includes("Open the full test")
-    && shortText.includes("Run again 1 model call (Sonnet).") && shortText.includes("Not a good test?") && open.includes(`href="#/project/${ctx.key}/test/${T26}"`), shortText.slice(-260));
+    && shortText.includes("Run again 1 or 2 model calls (Sonnet).") && shortText.includes("Not a good test?") && open.includes(`href="#/project/${ctx.key}/test/${T26}"`), shortText.slice(-260));
 
   const all = [list, open, withBook].map(text).join("\n");
   check("No text says a price, free or paid", !/\$\s?\d|\bUSD\b|\bprice\b|\bfree\b|\bpaid\b/i.test(all));
