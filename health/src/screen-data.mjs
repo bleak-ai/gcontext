@@ -125,7 +125,7 @@ function verdictOf(intent, open) {
   if (!homes.length) return 'Not written in the handbook.';
   const problem = open.find(item => item.intents.includes(intent.id) && homes.some(home => item.files.includes(home.path)))
     ?? open.find(item => item.intents.includes(intent.id));
-  if (problem) return `${problem.files.find(file => homes.some(home => home.path === file)) ?? homes[0].path}: ${problem.title.replace(/\.$/, '')}.`;
+  if (problem) return `${problem.files.find(file => homes.some(home => home.path === file)) ?? homes[0].path}: ${problem.title}${/[.!?]$/.test(problem.title) ? '' : '.'}`;
   const home = homes[0];
   return home.steps == null ? `${home.path} has it, but no link leads to it from the start.`
     : `${home.path} has it, ${plural(home.steps, 'link')} from the start.`;
