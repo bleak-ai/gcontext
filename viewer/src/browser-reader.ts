@@ -14,7 +14,8 @@ export const browserReader: Reader = {
     if (!response.ok) throw new Error(`${path}: ${await response.text()}`);
     return response.text();
   },
-  // The dev server reads the lock and checks its pid. The browser cannot check a pid.
+  // The dev server reads the lock and checks its pid. The browser cannot check a pid. No lock: null (an older server
+  // answers 404).
   async lock(instanceDir: string): Promise<LockState | null> {
     const response = await fetch(`/fs/lock?path=${encodeURIComponent(instanceDir)}`);
     if (response.status === 404) return null;

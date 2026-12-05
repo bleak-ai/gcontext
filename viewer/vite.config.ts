@@ -60,10 +60,11 @@ const pidAlive = (pid: number) => {
 // The folder reader, the lock reader, and the workspace route.
 //   GET /fs/list?path=<absolute folder>            [{ name, isDirectory }]
 //   GET /fs/read?path=<absolute file>              the file as text
-//   GET /fs/lock?path=<absolute state folder>      { pid, time, trace, alive } of <state folder>/lock
+//   GET /fs/lock?path=<absolute state folder>      { pid, time, trace, alive } of <state folder>/lock, or null
 //   POST /workspace/<action>                       see server/route.ts
-// A relative path gets 400. A path outside the data folder and the handbook folders gets 403. A missing path gets 404,
-// and so does a state folder with no lock.
+// A relative path gets 400. A path outside the data folder and the handbook folders gets 403. A missing path gets 404.
+// A state folder with no lock gets 200 and null: the Review page asks every few seconds, and a 404 there was an error
+// line in the console of the browser at each ask.
 // /fs/lock checks the pid of the lock on this server: the browser cannot. trace is null until the capture
 // folder opens. A lock that is not JSON yet (half written) gives null fields and alive true.
 // Only the workspace actions write, each in its own process.
@@ -83,7 +84,7 @@ function folderReader(): Plugin {
     if (!inside(realOf(path), readableRoots())) return send(403, "outside the data folder and the handbook folders");
     if (url.pathname === "/fs/lock") {
       let text: string;
-      try { text = await readFile(resolve(path, "lock"), "utf8"); } catch { return send(404, "no lock"); }
+      try { text = await readFile(resolve(path, "lock"), "utf8"); } catch { return send(200, "null", "application/json; charset=utf-8"); }
       return send(200, JSON.stringify(lockState(text, pidAlive)), "application/json; charset=utf-8");
     }
     try {
