@@ -74,6 +74,9 @@ export default async function expected(ctx: Ctx) {
   const badId = await post("screen-test-expected-set", { project: key, id: "q1", way: "by-hand", rev: 1,
     reference: { answer: "With make run.", points: ["make run"], quote, source: "docs/run.md", mine: false } });
   check("A body that fails its check gives one plain sentence, not the list of issues", badId.status !== 200 && badId.body?.error === "Choose a saved test.", JSON.stringify(badId.body?.error));
+  const nine = await set("by-hand", 1, { answer: "With make run.", points: Array.from({ length: 9 }, (_, n) => `point ${n + 1}`), quote, source: "docs/run.md", mine: false });
+  check("Nine points are refused by the route with the limit of the store, 8, and the test does not change",
+    nine.status !== 200 && nine.body?.error === "Keep 8 points or fewer." && !testNow()?.expectedRev, `${nine.status} ${nine.body?.error ?? ""}`);
   const wrong = await set("by-hand", 1, { answer: "With make ship.", points: ["make ship"], quote: "Deploy it with make ship.", source: "docs/run.md", mine: false });
   const afterWrong = testNow();
   check("A quote that is not in the file is refused, and the test does not change",

@@ -20,7 +20,8 @@ const Pick = z.enum(["owner", "context", "both", "clean", "other"]);
 // must be the exact words of the source file. The health tool checks the words in the file.
 const Reference = z.object({
   answer: z.string().trim().min(1, "Write the expected answer.").max(4000),
-  points: z.array(z.string().trim().min(1).max(500)).max(20, "Keep 20 points or fewer."),
+  // The same limit as the store (checkedExpected in health/src/ui/map-versions.mjs) and the rewrite prompt: 8 points.
+  points: z.array(z.string().trim().min(1).max(500)).max(8, "Keep 8 points or fewer."),
   quote: z.string().trim().max(2000).nullable(),
   source: FilePath.nullable(),
   mine: z.boolean(),
