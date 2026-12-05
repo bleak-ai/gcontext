@@ -1502,7 +1502,7 @@ await check(42, (note) => {
   outputs.push(["gcontext doctor on a new handbook", good.out]);
 });
 await check(43, (note) => {
-  const commands = ["setup", "log", "undo", "on", "off", "doctor", "uninstall", "viewer", "show", "remember", "version", "serve", "connect"];
+  const commands = ["setup", "log", "undo", "on", "off", "doctor", "uninstall", "reset", "restore", "viewer", "show", "remember", "version", "serve", "connect"];
   const before = files(data).length, main = runIn(tmp, baseEnv, "--help");
   const texts = commands.map((command) => {
     const result = runIn(tmp, baseEnv, command, "--help");

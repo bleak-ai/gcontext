@@ -352,6 +352,8 @@ Usage: gcontext <command> [options]
   off [<name>]                               Stop capture and loading for Claude Code and Codex.
   doctor                                     Check the setup on this machine.
   uninstall [--dry-run]                      Take gcontext off this Mac.
+  reset --project <root>                     Move the gcontext state of one project to a recoverable folder.
+  restore <manifest>                         Put back the files that reset or uninstall moved.
   viewer [--port <n>]                        Open the viewer.
   show                                       Show what this Claude Code session read. /gcontext-show runs it.
   remember [<name>] --file <path> <line>     Add one line to the handbook.
