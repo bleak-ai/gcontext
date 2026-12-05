@@ -1,1 +1,37 @@
-/* The look of the page of one test (test-page.tsx), scoped to .ps like screen.css. Empty for now. */
+/* The look of the page of one test (test-page.tsx), scoped to .ps like screen.css. The prototype tests-v1: the classes
+   assert, as-band, as-row and as-cell, renamed ps-rc, ps-band, ps-cells and ps-cell. */
+
+/* ---------- the card parts: ReportCard, Band, Cells ---------- */
+.ps .ps-rc { margin-top: 22px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); overflow: hidden; box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 12px 32px -16px rgb(0 0 0 / .7); }
+.ps .ps-rc + .ps-rc { margin-top: 14px; }
+.ps .ps-rc > * + * { border-top: 1px solid var(--line); }
+.ps .ps-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 4px 14px; background: var(--bg); color: var(--faint); font: 12px/1.7 var(--mono); }
+.ps .ps-band.ask { padding: 9px 14px; background: var(--surface-2); color: var(--fg); font: 600 14.5px/1.5 var(--sans); }
+.ps .ps-band-note { display: inline-flex; align-items: center; gap: 10px; }
+.ps .ps-band-note.ok { color: var(--ok); }
+.ps .ps-band-note.bad { color: var(--bad); }
+.ps .ps-band-note.warn { color: var(--warn); }
+.ps .ps-band-note .ps-text-btn { font: 12.5px var(--sans); }
+.ps .ps-cells { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ps .ps-cells.wide { grid-template-columns: minmax(0, 1fr); }
+.ps .ps-cell { min-width: 0; padding: 11px 14px; overflow-wrap: anywhere; }
+.ps .ps-cell + .ps-cell { border-left: 1px solid var(--line); }
+.ps .ps-cell.miss { background: oklch(0.72 0.14 30 / .10); }
+.ps .ps-cell.other { background: oklch(0.8 0.13 65 / .09); }
+.ps .ps-cell.hit { background: oklch(0.76 0.13 150 / .10); }
+.ps .ps-cell.old, .ps .ps-cell.old code { color: var(--muted); }
+.ps .ps-cell-side { display: none; margin-bottom: 3px; color: var(--faint); font: 11.5px var(--mono); }
+.ps .ps-cell-key { display: block; margin-bottom: 3px; color: var(--faint); font: 11.5px var(--mono); }
+.ps .ps-cells.head .ps-cell { display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: var(--surface-2); font-weight: 600; }
+.ps .ps-cells.head small { color: var(--faint); font-size: 12.5px; font-weight: 400; }
+.ps .ps-cells.point .ps-cell { padding: 7px 14px; }
+
+@media (max-width: 640px) {
+  .ps .ps-cells { grid-template-columns: minmax(0, 1fr); }
+  .ps .ps-cells .ps-cell + .ps-cell { border-left: 0; border-top: 1px solid var(--line); }
+  .ps .ps-cell.empty { display: none; }
+  .ps .ps-cell-side { display: block; }
+  .ps .ps-cells.head .ps-cell + .ps-cell, .ps .ps-cells.head small { display: none; }
+  .ps .ps-cells.point { grid-template-columns: minmax(0, 1fr) auto; }
+  .ps .ps-cells.point .ps-cell + .ps-cell { border-top: 0; }
+}
