@@ -131,11 +131,13 @@ export function folderList(snapshot) {
   return [...folders.values()].sort((a, b) => a.folder.localeCompare(b.folder));
 }
 
-// What the owner worked on and corrected, built by code from the report. No grades of navigation.
-export function sessionSummary(report) {
+// The work groups of the report with what their sessions hold, in the order of the report. sessionSummary and
+// correctionSources both read this one walk, so the corrections come in the same order in both.
+function groupWalk(report) {
   const intentsOf = new Map((report?.intents?.sessions ?? []).filter(s => s.status === 'ok')
     .map(s => [s.sessionId, new Map((s.intents ?? []).map(i => [i.id, i]))]));
   const needsOf = new Map((report?.needs?.sessions ?? []).map(s => [s.sessionId, new Map((s.intents ?? []).map(i => [i.intentId, i.needs ?? []]))]));
+  const startOf = new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null]));
   const groups = [];
   const corrections = [];
   for (const group of report?.groups?.list ?? []) {
@@ -145,7 +147,8 @@ export function sessionSummary(report) {
       const intent = intentsOf.get(member.sessionId)?.get(member.intentId);
       if (intent?.goal && !goals.includes(intent.goal)) goals.push(intent.goal);
       for (const c of intent?.corrections ?? []) {
-        corrections.push({ work: group.label, said: c.quote ?? '', meaning: c.text ?? '', cause: c.cause ?? null });
+        corrections.push({ work: group.label, said: c.quote ?? '', meaning: c.text ?? '', cause: c.cause ?? null,
+          sessionId: member.sessionId ?? null, message: Number.isInteger(c.message) ? c.message : null, at: startOf.get(member.sessionId) ?? null });
       }
       for (const need of needsOf.get(member.sessionId)?.get(member.intentId) ?? []) {
         if (need.kind === 'file' && need.scope === 'project' && !need.ignored && need.path) files.set(need.path, (files.get(need.path) ?? 0) + 1);
@@ -156,6 +159,31 @@ export function sessionSummary(report) {
   }
   const titles = [...new Set((report?.sessions?.list ?? []).map(s => s.title).filter(Boolean))];
   return { groups, corrections, titles };
+}
+
+// What the owner worked on and corrected, built by code from the report. No grades of navigation. The model gets
+// these four fields of a correction and nothing more, so the input and the report key stay the same.
+export function sessionSummary(report) {
+  const { groups, corrections, titles } = groupWalk(report);
+  return { groups, corrections: corrections.map(({ work, said, meaning, cause }) => ({ work, said, meaning, cause })), titles };
+}
+
+// Where each correction of sessionSummary was said, in the same order: the session, the number of the message in
+// that session, and the start of the session.
+export function correctionSources(report) {
+  return groupWalk(report).corrections.map(({ sessionId, message, at }) => ({ sessionId, message, at }));
+}
+
+// The correction link: for each correction of the summary, its outcome and the final position of its question in
+// the saved candidates (after the drops and the adds of the repair run), with where the owner said it. outcomes carry
+// that position, or null for a dropped or unknown question.
+function linksOf(summary, sources, outcomes) {
+  return summary.corrections.map((c, n) => {
+    const found = outcomes.findLast(o => o?.n === n);
+    const outcome = ['question', 'covered', 'not-lasting'].includes(found?.outcome) ? found.outcome : null;
+    const question = outcome === 'question' || outcome === 'covered' ? found.position ?? null : null;
+    return { n, said: c.said, meaning: c.meaning, outcome, question, ...(sources[n] ?? { sessionId: null, message: null, at: null }) };
+  });
 }
 
 // Markdown marks often get dropped when a model copies a quote. Compare with and without them.
@@ -286,7 +314,10 @@ export async function generateAgentQuestions({ snapshot, report, model, folder, 
     tools: generatorTools, cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(budgetUsd)], parse: generatorReply, label, maxOutputBytes: MAX_STREAM_BYTES });
   const first = await call(GENERATOR_INSTRUCTIONS, input, initialLabel);
   const firstQuestions = checkQuestions(Array.isArray(first.action.questions) ? first.action.questions : [], snapshot, summary);
-  let outcomes = Array.isArray(first.action.corrections) ? first.action.corrections : [];
+  // place: from the number of a question in its own run to its position in the final list. In the first run they are the same.
+  const placed = place => o => ({ ...o, position: Number.isInteger(o?.question) ? place(o.question) : null });
+  const inFirst = i => (i >= 0 && i < firstQuestions.length ? i : null);
+  let outcomes = (Array.isArray(first.action.corrections) ? first.action.corrections : []).map(placed(inFirst));
   const runs = [{ step: 'generate', ...first.run, setProblems: checkSet(firstQuestions, summary, overviews, outcomes) }];
   let questions = firstQuestions;
   if (runs[0].setProblems.length) {
@@ -296,12 +327,19 @@ export async function generateAgentQuestions({ snapshot, report, model, folder, 
     const added = Array.isArray(repair.action.add) ? repair.action.add.map(q => ({ ...q, addedBy: 'repair' })) : [];
     const merged = [...shown.map((q, i) => ({ q, i })).filter(({ i }) => !drop.has(i)).map(({ q }) => q), ...added];
     questions = checkQuestions(merged, snapshot, summary);
-    const fixed = Array.isArray(repair.action.corrections) ? repair.action.corrections : [];
+    // An old number moves down by the dropped questions before it. An added number comes after the kept old ones.
+    const keptOld = shown.map((q, i) => i).filter(i => !drop.has(i));
+    const fromOld = i => (keptOld.includes(i) ? keptOld.indexOf(i) : null);
+    const inRepair = i => (i < shown.length ? fromOld(i) : i - shown.length < added.length ? keptOld.length + i - shown.length : null);
+    outcomes = outcomes.map(o => ({ ...o, position: o.position == null ? null : fromOld(o.position) }));
+    const fixed = (Array.isArray(repair.action.corrections) ? repair.action.corrections : []).map(placed(i => (i >= 0 ? inRepair(i) : null)));
     outcomes = [...outcomes.filter(o => !fixed.some(f => f?.n === o?.n)), ...fixed];
     runs.push({ step: 'repair', ...repair.run, dropped: [...drop].map(i => shown[i]?.question), added: added.length,
       setProblems: checkSet(questions, summary, overviews, outcomes) });
   }
   const sum = key => runs.reduce((a, r) => a + (r[key] ?? 0), 0);
-  return { input, parts: first.action.parts ?? [], questions, firstQuestions, corrections: outcomes, setProblems: runs.at(-1).setProblems,
+  const plainOutcomes = outcomes.map(({ position, ...o }) => o);
+  return { input, parts: first.action.parts ?? [], questions, firstQuestions, corrections: plainOutcomes, setProblems: runs.at(-1).setProblems,
+    correctionLinks: linksOf(summary, correctionSources(report), outcomes), groups: summary.groups.map(({ work, times }) => ({ work, times })),
     resolvedModel: first.resolvedModel, runs, run: { costUsd: sum('costUsd'), turns: sum('turns'), durationMs: sum('durationMs') } };
 }

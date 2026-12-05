@@ -8,6 +8,7 @@
 //   --estimate --version <id>                 free: the questions with no result on that version, and the least calls
 //   --run --version <id> --yes                paid: runs only the questions with no result on that version
 //   --run --version <id> --question-id <id> --yes  paid: runs that one question, also when it has a result (the new result replaces it)
+//   --run ... --points                        also checks the expected points of each find question (1 more call for a cited answer)
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -132,6 +133,7 @@ async function generate({ dir, root, versionId, revision, reportKey, yes }) {
   const claim = claimRun(dir);
   const controller = new AbortController();
   const stop = () => controller.abort();
+  const runFile = path.join(dir, 'map-versions', 'suggest-run.json');
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
   let work;
@@ -141,7 +143,11 @@ async function generate({ dir, root, versionId, revision, reportKey, yes }) {
     const snapshot = readSnapshot({ dir, versionId });
     if (snapshot.revision !== revision) throw new BenchError('The version changed before generation started.');
     work = mkdtempSync(path.join(os.tmpdir(), 'context-health-generate-'));
-    return await traceRun({ dir, root, operation: 'generate', versionId, revision }, async () => {
+    // traceRunId: the recorded run of the generator calls, for the live viewer of Suggest tests (viewer/server/screen.ts),
+    // as bench-run.json for --run. The file is deleted at the end.
+    const info = { pid: process.pid, versionId, startedAt: new Date().toISOString(), traceRunId: randomUUID() };
+    writeRunFile(runFile, info);
+    return await traceRun({ dir, root, operation: 'generate', versionId, revision, id: info.traceRunId }, async () => {
       const result = await generateAgentQuestions({ snapshot, report, model: GENERATION.model, folder: path.join(work, 'files'),
         budgetUsd: GENERATION_PASS_BUDGET, signal: controller.signal,
         onModel: process.send && (active => process.send({ type: active ? 'modelStart' : 'modelEnd' })) });
@@ -150,7 +156,7 @@ async function generate({ dir, root, versionId, revision, reportKey, yes }) {
       return saved;
     });
   } finally {
-    try { if (work) rmSync(work, { recursive: true, force: true }); } finally { claim.close(); }
+    try { if (work) rmSync(work, { recursive: true, force: true }); rmSync(runFile, { force: true }); } finally { claim.close(); }
     process.off('SIGTERM', stop);
     process.off('SIGINT', stop);
   }
@@ -213,15 +219,22 @@ function inspectMapPreview({ dir, root, operation, versionId }) {
 
 // The same run as the dashboard (src/ui/server.mjs, runFind): find mode needs the saved files of the version in a
 // folder of their own, removed after the session.
-async function runFind({ snapshot, question, signal }) {
+async function runFind({ snapshot, question, signal, points = false }) {
   const work = mkdtempSync(path.join(os.tmpdir(), 'context-health-find-'));
   try {
     const cwd = writeSnapshotFolder(snapshot, path.join(work, 'files'));
-    const found = await findAnswer({ question, snapshot, cwd, model: MODEL, signal });
+    const found = await findAnswer({ question, snapshot, cwd, model: MODEL, signal, points });
     return { answer: found.finding?.quote ?? '', model: MODEL, resolvedModel: found.resolvedModel ?? null, lookups: found.steps?.length ?? 0, ...found };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+// The file of a running job, written whole or not at all.
+function writeRunFile(file, info) {
+  const tempFile = file + '.tmp';
+  writeFileSync(tempFile, JSON.stringify(info) + '\n', { mode: 0o600 });
+  renameSync(tempFile, file);
 }
 
 // A separate SQLite lock allows results to be written during a run. The operating system releases it
@@ -240,7 +253,7 @@ function claimRun(dir) {
   return db;
 }
 
-async function run({ dir, root, versionId, questionId, hasPending }) {
+async function run({ dir, root, versionId, questionId, hasPending, points = false }) {
   const done = { versionId, ran: 0, found: 0, missed: 0, waiting: 0, failed: 0, stopped: false };
   if (!hasPending) return print({ done });
   const controller = new AbortController();
@@ -259,15 +272,13 @@ async function run({ dir, root, versionId, questionId, hasPending }) {
     // traceRunId: the recorded run of these calls. The viewer reads it from this file while the run goes on, so the page
     // can show the run live (viewer/server/screen.ts).
     const info = { pid: process.pid, versionId, questions: questions.length, startedAt: new Date().toISOString(), traceRunId: randomUUID() };
-    const tempFile = pidFile + '.tmp';
-    writeFileSync(tempFile, JSON.stringify(info) + '\n', { mode: 0o600 });
-    renameSync(tempFile, pidFile);
+    writeRunFile(pidFile, info);
     print({ started: { ...info, pidFile, versionName: version.name } });
     await traceRun({ dir, root, operation: 'benchmark', versionId, revision: snapshot.revision, id: info.traceRunId }, async () => {
       for (const question of questions) {
         if (controller.signal.aborted) break;
         const runner = question.grading === 'find' ? runFind : runBenchmark;
-        const measured = await runner({ snapshot, question, model: MODEL, signal: controller.signal });
+        const measured = await runner({ snapshot, question, model: MODEL, signal: controller.signal, points });
         if (controller.signal.aborted) break;
         const result = { ...measured, versionId, questionId: question.id, measuredAt: new Date().toISOString() };
         recordResult({ dir, result, revision: snapshot.revision, questionRevision: question.revision });
@@ -296,6 +307,7 @@ const USAGE = `Usage: context-health bench <folder> <action>
   --estimate --version <id>                    check how many questions still need a result
   --run --version <id> --yes                   check pending questions against the saved files and save the results
   --run --version <id> --question-id <id> --yes  check that one question again, and replace its result
+  --run ... --points                           also check the expected points of each question the agent finds
   --generate-estimate --version <id>           check the report, saved version and any draft for those inputs
   --generate --version <id> --revision <rev> --report-key <key> --yes  draft questions from saved guides and session evidence
   --generated --batch <id>                     review a saved batch (free)
@@ -314,7 +326,7 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
       'save-generated': { type: 'boolean' }, revision: { type: 'string' }, batch: { type: 'string' },
       'report-key': { type: 'string' },
       'inspect-requests': { type: 'boolean' }, operation: { type: 'string' }, 'run-id': { type: 'string' },
-      candidate: { type: 'string', multiple: true }, 'question-id': { type: 'string' },
+      candidate: { type: 'string', multiple: true }, 'question-id': { type: 'string' }, points: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false } } }));
   } catch (error) {
     print({ error: error.message });
@@ -357,7 +369,7 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
       const questionId = values['question-id'];
       const { questions } = pending(saved, values.version, questionId);
       if (!values.yes) throw new BenchError(`An agent checks ${questions.length} pending question${questions.length === 1 ? '' : 's'} against the saved files. The benchmark saves the results and supporting evidence. Add --yes to start it.`);
-      await run({ dir, root, versionId: values.version, questionId, hasPending: questions.length > 0 });
+      await run({ dir, root, versionId: values.version, questionId, hasPending: questions.length > 0, points: values.points });
     } else if (action === 'generate-estimate') {
       print(generationPlan({ dir, root, versionId: values.version }).estimate);
     } else if (action === 'generate') {

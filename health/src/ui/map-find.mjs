@@ -25,12 +25,16 @@ Your last message is one JSON object and nothing else:
 If the documents do not answer the question, give {"source":"","quote":""}.`;
 
 const plain = text => normalized(text.replace(/[*_`]/g, ''));
+const acceptedOf = question => (Array.isArray(question.accepted) ? question.accepted : [])
+  .filter(file => typeof file === 'string').map(file => file.replace(/^\.\//, ''));
 // A quote is real when each of its sentences is in the file. An agent often joins two lines of a list into one quote.
 const sentences = text => text.split(/(?<=[.!?:])\s+/u).map(part => part.trim()).filter(part => part.length >= 12);
 const quoteIn = (quote, text) => text.includes(quote) || (sentences(quote).length > 0 && sentences(quote).every(part => text.includes(part)));
 
 // Grade one finding against the reference. The files that hold the reference quote in this version are the
-// right places, wherever they moved.
+// right places, wherever they moved. The files of question.accepted are right places too: the owner accepted them
+// beside the file of the quote, so a real quote from one of them is found. When no file holds the reference quote
+// any more, the judge still decides (judgeFinding), also for an accepted file.
 export function gradeFinding(question, finding, snapshot) {
   const files = new Map(snapshot.files.map(f => [f.path, plain(f.text)]));
   const reference = plain(question.quote ?? '');
@@ -43,7 +47,7 @@ export function gradeFinding(question, finding, snapshot) {
   else if (!real) status = 'missed';
   // A refactor rewrote the reference text. The judge decides if the cited text answers the question (judgeFinding).
   else if (!right.length) status = 'no-reference';
-  else status = right.includes(source) ? 'found' : 'found-elsewhere';
+  else status = right.includes(source) || acceptedOf(question).includes(source) ? 'found' : 'found-elsewhere';
   return { status, source, real, right };
 }
 
@@ -114,6 +118,45 @@ export async function judgeFinding({ question, graded, snapshot, readPaths = [],
   }
 }
 
+// The point check: for each expected point, is it in the place the agent cited? One judge call after the find call
+// (JUDGE_INSTRUCTIONS, unchanged). The judge reads the quote and the passage around it in the cited file, not the
+// other files the agent read: the answer is the place the agent cited. The model only marks the points; the check
+// never changes the grade of the file. Returns graded with pointCheck:
+//   { points: [true, false] or null, contradicts, outdated, supported, reason, valid, model, at }
+// points is null when the verdict has not one mark for each point: the screen says "not checked".
+// - No real citation (nothing cited, or text that the file does not hold): no call, every point is not found.
+// - judgeFinding already judged this finding (no file holds the reference quote): its verdict is used, no second call.
+// - A test with no points gets no pointCheck.
+export async function checkPoints({ question, graded, snapshot, signal, onModel, judge = judgeAnswer }) {
+  const count = Array.isArray(question.points) ? question.points.length : 0;
+  if (!count) return graded;
+  const at = new Date().toISOString();
+  const none = { contradicts: false, outdated: false, supported: false, model: null, at };
+  if (!graded.real) {
+    const reason = graded.source ? 'The agent cited text that the file does not hold.' : 'The agent cited nothing.';
+    return { ...graded, pointCheck: { points: Array(count).fill(false), ...none, reason, valid: true } };
+  }
+  const markOf = (verdict, valid, model) => {
+    const ok = valid && Array.isArray(verdict?.points) && verdict.points.length === count;
+    return { points: ok ? verdict.points : null, contradicts: verdict?.contradicts === true, outdated: verdict?.outdated === true,
+      supported: verdict?.supported === true, reason: typeof verdict?.reason === 'string' ? verdict.reason : '', valid: ok, model: model ?? null, at };
+  };
+  if (graded.judge && Object.hasOwn(graded.judge, 'valid')) {
+    if (graded.judge.verdict) return { ...graded, pointCheck: markOf(graded.judge.verdict, graded.judge.valid, graded.judge.model) };
+    return { ...graded, pointCheck: { points: null, ...none, reason: graded.judge.error ?? '', valid: false } };
+  }
+  const quote = String(graded.finding?.quote ?? '');
+  const context = judgeContext(snapshot, graded.source, quote, []);
+  try {
+    const verdict = await judge({ question, signal: signal ?? AbortSignal.timeout(5 * 60 * 1000), onModel,
+      given: { answer: context, quote, source: graded.source, excerpt: context } });
+    return { ...graded, pointCheck: markOf(verdict.verdict, verdict.valid, verdict.resolvedModel) };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { ...graded, pointCheck: { points: null, ...none, reason: error.message, valid: false } };
+  }
+}
+
 // Grade a saved find result again with the code of today, with no new agent session: the finding and the path
 // stay. Used after a change to the grading. The judge runs again only for a question that needs it.
 export async function regradeFind({ question, result, snapshot, signal, onModel, judge }) {
@@ -177,7 +220,8 @@ export function previewBenchmarkFinds({ questions, snapshot }) {
   ];
 }
 
-export async function findAnswer({ question, snapshot, cwd, model = 'sonnet', budgetUsd = 0.5, signal, onModel }) {
+// points: true also runs the point check (checkPoints) after the grade.
+export async function findAnswer({ question, snapshot, cwd, model = 'sonnet', budgetUsd = 0.5, signal, onModel, points = false }) {
   const started = performance.now();
   // The find call in its recorded run, so the screen can show what the agent did.
   let trace = null;
@@ -187,9 +231,10 @@ export async function findAnswer({ question, snapshot, cwd, model = 'sonnet', bu
       instructions: FIND_INSTRUCTIONS, tools: findTools, cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(budgetUsd)],
       maxOutputBytes: MAX_STREAM_BYTES, parse: findReply, input: findInput(question, snapshot), label: findLabel });
     const steps = stepsOf(reply.calls, cwd);
-    const graded = await judgeFinding({ question, snapshot, signal, onModel,
+    const judged = await judgeFinding({ question, snapshot, signal, onModel,
       readPaths: steps.filter(s => s.tool === 'Read' && s.path).map(s => s.path),
       graded: { finding: reply.action, ...gradeFinding(question, reply.action, snapshot) } });
+    const graded = points ? await checkPoints({ question, graded: judged, snapshot, signal, onModel }) : judged;
     return { method: FIND_METHOD, ...graded, run: reply.run,
       steps, resolvedModel: reply.resolvedModel, elapsedMs: Math.round(performance.now() - started), ...(trace && { trace }) };
   } catch (error) {
