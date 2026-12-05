@@ -255,7 +255,8 @@ function Shell() {
 function View({ tab, place }: { tab: ScreenTab | null; place: Place }): ReactNode {
   if (!tab) return <IntentsView />;
   if (tab === "problems") return <ProblemsView />;
-  if (tab === "tests") return place.full && place.open ? <TestPage id={place.open} /> : <TestsView />;
+  // A key for each test: the page of another test starts fresh (no "test removed" of the test before).
+  if (tab === "tests") return place.full && place.open ? <TestPage key={place.open} id={place.open} /> : <TestsView />;
   if (tab === "versions") return <VersionsView />;
   if (tab === "lanes") return <LaneMapView />;
   if (tab === "sessions") return <SessionsView />;
@@ -336,7 +337,8 @@ function VersionChip() {
       onChange={(event) => {
         const next = event.target.value;
         const handbook = next === "" || (!changed && next === inHandbook);
-        go({ ...place, open: undefined, v: handbook ? undefined : next });
+        // The page of one test stays on that test; in a list the opened row closes.
+        go({ ...place, open: place.full ? place.open : undefined, v: handbook ? undefined : next });
       }}>
       {options.map((option) => <option key={option.value || "handbook"} value={option.value}>{option.label}</option>)}
     </select>
