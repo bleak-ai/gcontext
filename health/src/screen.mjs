@@ -8,12 +8,12 @@
 // (stale-pointers.mjs), and the state of the screen (screen-state.json: applied fixes and items marked "not a problem").
 // It makes no model call. Only `rules --yes` and `check --yes` call the model, and they record the tokens.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { dataRootOf, projectKey, readJson } from './data-folder.mjs';
-import { projectSessions, readSession, ruleCheck, ruleFiles, savedRuleChecks, usedTokens } from './rule-check.mjs';
+import { projectSessions, readSession, ruleCheck, ruleFiles, savedRuleChecks, sessionFolder, usedTokens } from './rule-check.mjs';
 import { stalePointers } from './stale-pointers.mjs';
 import { addScreenQuestion, questionsAndMap, removeScreenQuestion, runQuestions, testsOf, uniqueName } from './screen-questions.mjs';
 import { newScreen } from './screen-data.mjs';
@@ -76,13 +76,17 @@ function ruleItems(answers, root, files) {
       const rule = { ...found, line };
       const key = `${rule.file}:${rule.line}`;
       const item = byKey.get(key) ?? { key, file: rule.file, line: rule.line, rule: rule.rule, broken: [], obeyed: [], sharper: null };
-      const seen = { sessionId: answer.sessionId, startedAt: answer.startedAt, times: rule.times ?? 1, evidence: rule.evidence ?? [], why: rule.why ?? '' };
+      const seen = { sessionId: answer.sessionId, startedAt: answer.startedAt, times: rule.times ?? 1, evidence: rule.evidence ?? [], why: rule.why ?? '',
+        title: typeof rule.title === 'string' ? rule.title.trim() : '' };
       (rule.verdict === 'broken' ? item.broken : item.obeyed).push(seen);
       if (rule.verdict === 'broken' && rule.sharper && !item.sharper) item.sharper = rule.sharper;
       byKey.set(key, item);
     }
   }
-  for (const item of byKey.values()) for (const list of [item.broken, item.obeyed]) list.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+  for (const item of byKey.values()) {
+    for (const list of [item.broken, item.obeyed]) list.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+    item.writtenAt = writtenAt(item.file, item.line);
+  }
   // Two lines that say the same thing are broken by the same steps: they become one item, with both lines.
   const items = [], same = new Map();
   for (const item of byKey.values()) {
@@ -166,7 +170,7 @@ function sessionsNeeding(report, files) {
     }
   }
   const started = new Map((report.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt]));
-  return [...out.values()].map(seen => ({ sessionId: seen.sessionId, startedAt: started.get(seen.sessionId) ?? null,
+  return [...out.values()].map(seen => ({ sessionId: seen.sessionId, startedAt: started.get(seen.sessionId) ?? null, paths: [...seen.paths],
     quote: `needed ${[...seen.paths].slice(0, 3).join(', ')}${seen.how.size ? ` (${[...seen.how].join(', ')})` : ''}` }));
 }
 
@@ -190,11 +194,12 @@ export async function buildScreen({ root, home, outDir }) {
   const recent = projectSessions(root, home, 10).map(item => ({ id: item.id, ...readSession(item.file) }));
   const stale = await stalePointers({ root, outDir, sessions: recent });
 
-  const failing = [], working = [];
+  // rewritten: broken rules whose line changed after the newest break. They wait for the next session.
+  const failing = [], working = [], rewritten = [];
   for (const item of ruleItems(answers, root, files)) {
     item.text = ruleLine(files, item.file, item.line) ?? item.rule;
     const evidence = (list) => list.slice(0, 4).map(seen => ({ sessionId: seen.sessionId, startedAt: seen.startedAt, times: seen.times,
-      quotes: seen.evidence.map(e => e.quote).filter(Boolean).slice(0, 3), why: seen.why }));
+      quotes: seen.evidence.map(e => e.quote).filter(Boolean).slice(0, 3), why: seen.why, ...(seen.title && { title: seen.title }) }));
     // What counts is how the rule does now: when the two newest sessions that show it obeyed it, it works, also with
     // an older break.
     const judged = [...item.broken.map(seen => ({ ...seen, verdict: 'broken' })), ...item.obeyed.map(seen => ({ ...seen, verdict: 'obeyed' }))]
@@ -202,6 +207,11 @@ export async function buildScreen({ root, home, outDir }) {
     const worksNow = judged.length >= 2 && judged[0].verdict === 'obeyed' && judged[1].verdict === 'obeyed';
     if (item.broken.length && !worksNow) {
       const fix = ruleFix(root, item, files);
+      const same = fix.edits.length === 1 && fix.edits[0].kind === 'replace' && fix.edits[0].old === fix.edits[0].new;
+      if (same && item.writtenAt && item.writtenAt > item.broken[0].startedAt) {
+        rewritten.push({ id: `rule:${item.key}`, kind: 'rule', ruleText: item.text, files: [item.file], line: item.line, evidence: evidence(item.broken), changedAt: item.writtenAt });
+        continue;
+      }
       const times = item.broken.reduce((sum, seen) => sum + (seen.times || 1), 0);
       failing.push({ id: `rule:${item.key}`, kind: 'rule', line: item.line, ruleText: item.text, weight: 100 + item.broken.length * 10 + times, files: [item.file],
         title: `Agents broke the rule "${item.text}"`,
@@ -209,7 +219,8 @@ export async function buildScreen({ root, home, outDir }) {
         evidence: evidence(item.broken), fix: { how: 'diff', ...fix, prompt: rulePrompt(root, item, fix) } });
     } else if (worksNow) {
       const older = item.broken[0];
-      working.push({ id: `rule:${item.key}`, kind: 'rule', title: item.text,
+      working.push({ id: `rule:${item.key}`, kind: 'rule', title: item.text, ruleText: item.text,
+        obeyed: older ? item.obeyed.filter(seen => seen.startedAt > older.startedAt).length : item.obeyed.length,
         sentence: older ? `Obeyed in the ${plural(item.obeyed.filter(seen => seen.startedAt > older.startedAt).length, 'session')} since it was last broken (${day(older.startedAt)}, session ${older.sessionId.slice(0, 8)}). Keep as is.`
           : `Obeyed in ${plural(item.obeyed.length, 'session')}, never broken. Keep as is.`,
         where: `${item.file}, line ${item.line}`, evidence: evidence(item.obeyed) });
@@ -240,7 +251,8 @@ export async function buildScreen({ root, home, outDir }) {
   for (const fix of report?.fixes?.list ?? []) {
     failing.push({ id: `report:${fix.kind}:${(fix.files ?? []).join(',') || fix.target}`, kind: 'report', reportId: fix.id, fixKind: fix.kind, target: fix.target ?? null, line: fix.line ?? null, weight: Math.min(80, 20 + (fix.needs ?? 0) * 5), files: fix.files?.length ? fix.files : [fix.target].filter(Boolean),
       title: fixTitle(fix), sentence: fix.text.length > 260 ? `${fix.text.slice(0, 257)}…` : fix.text,
-      evidence: sessionsNeeding(report, fix.files ?? []).slice(0, 4).map(s => ({ sessionId: s.sessionId, startedAt: s.startedAt, quotes: [s.quote] })),
+      needed: sessionsNeeding(report, fix.files ?? []).length,
+      evidence: sessionsNeeding(report, fix.files ?? []).slice(0, 4).map(s => ({ sessionId: s.sessionId, startedAt: s.startedAt, quotes: [s.quote], paths: s.paths })),
       fix: { how: 'agent', files: fix.files ?? [], target: fix.target ?? null, text: 'An agent prepares the change in a copy of the project. You see the diff, then write the files.', prompt: fix.text } });
   }
 
@@ -267,14 +279,25 @@ export async function buildScreen({ root, home, outDir }) {
     dismissed: failing.filter(item => state.dismissed[item.id]).map(item => ({ id: item.id, title: item.title, at: state.dismissed[item.id] })),
   };
   // The data of the new screen (viewer/src/screen/types.ts), beside the old fields that the old views still read.
-  Object.assign(screen, newScreen({ root, outDir, report, summary, state, failing, shownFailing, working: workingNow, watching, measured, checkedAt,
+  Object.assign(screen, newScreen({ root, report, summary, state, failing, shownFailing, rewritten, working: workingNow, watching, measured, checkedAt,
     tests: testsOf({ outDir, root, started: new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null])) }),
-    versions: versionViews({ dir: outDir, root }), preparedPatches: reportId => preparedPatches(outDir, reportId) }));
+    versions: versionViews({ dir: outDir, root }), unread: unreadSessions(root, home, report) }));
   mkdirSync(outDir, { recursive: true });
   // The list of projects shows the same score as the screen (the score of report.score.project).
   writeFileSync(path.join(outDir, 'screen-summary.json'), JSON.stringify({ at: new Date().toISOString(), score: screen.score.value ?? screen.header.score,
     label: screen.header.label, toFix: shownFailing.length, sample: screen.header.sample.text, early: screen.header.sample.early }) + '\n');
   return screen;
+}
+
+// The session files of the project that the report does not hold yet (not read, not skipped): what Check again reads
+// with the model. null when the report is missing, so the page says no number.
+function unreadSessions(root, home, report) {
+  if (!report?.sessions) return null;
+  const folder = sessionFolder(home, root);
+  if (!existsSync(folder)) return 0;
+  const known = new Set([...(report.sessions.list ?? []).map(s => s.sessionId), ...(report.sessions.agents ?? []).map(s => s.sessionId),
+    ...(report.sessions.skipped ?? []).map(s => String(s.file ?? '').replace(/\.jsonl$/, ''))]);
+  return readdirSync(folder).filter(name => name.endsWith('.jsonl') && !known.has(name.slice(0, -6))).length;
 }
 
 // The sessions that a check has read: by the report (what each session needed) or by the rule check.
@@ -325,21 +348,22 @@ function watchStatus(item, { answers, failingIds, stale, outDir, summary, report
     const after = answers.filter(a => a.ok && a.startedAt && a.startedAt > item.at && tested(a))
       .sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
     const back = after.find(a => a.rules.some(rule => rule.verdict === 'broken' && item.watch.includes(`${rule.file}:${rule.line}`)));
-    if (back) return { ...base, status: 'came-back', text: `Came back in session ${back.sessionId.slice(0, 8)} (${day(back.startedAt)}).`, sessionId: back.sessionId };
-    return after.length ? { ...base, status: 'held', text: `Held in ${plural(after.length, 'session')} since ${day(item.at)}.` }
-      : { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. No session since then had this rule in its context yet.` };
+    if (back) return { ...base, status: 'came-back', text: `Came back in session ${back.sessionId.slice(0, 8)} (${day(back.startedAt)}).`, short: 'It came back in a later session.', sessionId: back.sessionId };
+    return after.length ? { ...base, status: 'held', text: `Held in ${plural(after.length, 'session')} since ${day(item.at)}.`, short: `Held in ${plural(after.length, 'session')} since then.` }
+      : { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. No session since then had this rule in its context yet.`, short: 'No session has used it yet.' };
   }
   if (item.kind === 'stale') {
-    if (stale.some(found => found.id === item.id && found.questions.length)) return { ...base, status: 'came-back', text: 'The question was answered again through the old link.' };
+    if (stale.some(found => found.id === item.id && found.questions.length)) return { ...base, status: 'came-back', text: 'The question was answered again through the old link.', short: 'The test was answered again through the old link.' };
     const ran = questionRun(outDir, item.versionId, item.questionId);
-    if (!ran) return { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. Run the question from Questions to check it.` };
-    return { ...base, status: 'held', text: `Held: the question ran on the current files${ran.status ? ` (${ran.status})` : ''}, with no old link.` };
+    if (!ran) return { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. Run the question from Questions to check it.`, short: 'Run the test again to check it.' };
+    return { ...base, status: 'held', text: `Held: the question ran on the current files${ran.status ? ` (${ran.status})` : ''}, with no old link.`, short: 'Held: the test ran on the files now, with no old link.' };
   }
   // A fix from the report: does a newer report find the same problem again?
-  if (!summary?.at || summary.at < item.at) return { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. The next check will say if it held.` };
-  if (failingIds.has(item.id)) return { ...base, status: 'came-back', text: `Came back in the check of ${day(summary.at)}.` };
+  if (!summary?.at || summary.at < item.at) return { ...base, status: 'waiting', text: `Applied on ${day(item.at)}. The next check will say if it held.`, short: 'The next check will say if it held.' };
+  if (failingIds.has(item.id)) return { ...base, status: 'came-back', text: `Came back in the check of ${day(summary.at)}.`, short: 'It came back in the next check.' };
   const later = (report?.sessions?.list ?? []).filter(s => s.startedAt && s.startedAt > item.at).length;
-  return { ...base, status: 'held', text: later ? `Held in ${plural(later, 'session')} since ${day(item.at)}.` : `Held in the check of ${day(summary.at)}.` };
+  return { ...base, status: 'held', text: later ? `Held in ${plural(later, 'session')} since ${day(item.at)}.` : `Held in the check of ${day(summary.at)}.`,
+    short: later ? `Held in ${plural(later, 'session')} since then.` : 'Held in the next check.' };
 }
 
 // ---------- the actions ----------
@@ -367,16 +391,22 @@ async function apply({ root, home, outDir, toolRoot, id, files, shown }) {
   if (item.kind === 'rule' && shown !== undefined && shown !== item.fix.diff) throw new Error('The fix changed since the page showed it. Reload the page and look at it again.');
   const record = { id, kind: item.kind, title: item.title, at: new Date().toISOString() };
   // The saved version that the files are before the fix: the parent of the version the fix makes.
-  const { mapWorkingState } = await import('./ui/map-versions.mjs');
+  if (item.kind === 'report' && !preparedPatches(outDir, item.reportId)) throw new Error('The prepared change is not for this problem. Ask an agent for a fix again.');
+  // When the files now differ from every saved version, they are saved first, so the version from before the fix exists
+  // and the version of the fix holds only the fix.
+  const { createVersion: saveVersion, mapState, mapWorkingState } = await import('./ui/map-versions.mjs');
   let parentId = null;
-  try { const { working } = mapWorkingState({ dir: outDir, root }); parentId = working && !working.filesChanged ? working.versionId : null; } catch { /* no store yet */ }
+  if (item.kind !== 'stale') {
+    mkdirSync(outDir, { recursive: true });
+    const { saved, working } = mapWorkingState({ dir: outDir, root });
+    parentId = working && !working.filesChanged ? working.versionId
+      : saveVersion({ dir: outDir, root, name: uniqueName(saved.versions), ...(working?.versionId && { parentId: working.versionId }) }).createdVersionId;
+  }
   if (item.kind === 'rule') {
     applyEdits(root, item.fix);
     Object.assign(record, { files: [item.fix.file], watch: item.fix.watch, diff: item.fix.diff });
   } else if (item.kind === 'stale') {
-    const { createVersion } = await import('./ui/map-versions.mjs');
-    const { mapState } = await import('./ui/map-versions.mjs');
-    const result = createVersion({ dir: outDir, root, name: uniqueName(mapState({ dir: outDir }).versions) });
+    const result = saveVersion({ dir: outDir, root, name: uniqueName(mapState({ dir: outDir }).versions) });
     Object.assign(record, { versionId: result.createdVersionId, questionId: item.fix.questionId });
   } else {
     const { applyFix, readyFix } = await import('./fix-worktree.mjs');
@@ -388,7 +418,7 @@ async function apply({ root, home, outDir, toolRoot, id, files, shown }) {
   // A written rule fix or report fix is saved as a new version, with the fix that made it. When the files are now the
   // same as a saved version (a draft with this fix, for example), that version is the one in the handbook.
   if (item.kind !== 'stale') {
-    const { createVersion, patchVersionMetadata } = await import('./ui/map-versions.mjs');
+    const { patchVersionMetadata } = await import('./ui/map-versions.mjs');
     const fix = { id, name: screen.problems.open.find(entry => entry.id === id)?.fixName ?? item.title };
     const { saved, working } = mapWorkingState({ dir: outDir, root });
     if (working && !working.filesChanged) {
@@ -397,7 +427,7 @@ async function apply({ root, home, outDir, toolRoot, id, files, shown }) {
       patchVersionMetadata({ dir: outDir, versionId: working.versionId, patch: { draft: false, fixes } });
       record.versionId = working.versionId;
     } else {
-      record.versionId = createVersion({ dir: outDir, root, name: uniqueName(saved.versions), parentId, metadata: { fixes: [fix] } }).createdVersionId;
+      record.versionId = saveVersion({ dir: outDir, root, name: uniqueName(saved.versions), parentId, metadata: { fixes: [fix] } }).createdVersionId;
     }
   }
   const state = readState(outDir);
@@ -443,7 +473,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
       yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: '10' }, id: { type: 'string' },
       file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' },
       question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' }, expect: { type: 'string' },
-      intent: { type: 'string' }, version: { type: 'string' }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, a: { type: 'string' }, b: { type: 'string' } } }));
+      intent: { type: 'string' }, version: { type: 'string' }, 'by-map': { type: 'boolean', default: false }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, a: { type: 'string' }, b: { type: 'string' } } }));
     const root = path.resolve(positionals[0] ?? '.');
     const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));
     const sessions = Math.max(1, Number(values.sessions) || 10);
@@ -463,7 +493,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
     } else if (command === 'questions-run') {
       if (!values.yes) throw new Error('Running the questions makes model calls (Sonnet). Add --yes.');
       const expect = values.expect === undefined ? undefined : Number(values.expect);
-      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, expect, versionId: values.version ?? null, log: line => console.error(line) }));
+      print(await runQuestions({ root, outDir, toolRoot, applied: readState(outDir).applied, expect, versionId: values.version ?? null, byMap: values['by-map'], log: line => console.error(line) }));
     } else if (command === 'apply') {
       if (!values.id) throw new Error('Give --id.');
       print(await apply({ root, home, outDir, toolRoot, id: values.id, files: values.file ?? [], shown: values.shown }));

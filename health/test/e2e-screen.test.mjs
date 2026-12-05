@@ -2,7 +2,7 @@
 // src/screen-versions.mjs): the real command on a small project with its own git repository in a temporary folder.
 // No model call: the rule check answer and the test result are rows that this file writes, as a run would.
 // It checks: `screen` prints every key of ScreenData; a draft changes no file of the project; a rule fix written by
-// apply leaves a new version with the fix; version-use writes exactly the files of version-diff and deletes none; the
+// apply after an unsaved edit saves the files from before the fix first, and leaves a new version with only the fix; version-use writes exactly the files of version-diff and deletes none; the
 // time, the files and the tokens of a result match the row. Artifact: out/e2e-screen/result.json.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -92,7 +92,7 @@ test('screen prints every key of ScreenData, and keeps the old fields', () => {
   const problem = s0.problems.open.find(item => item.id === RULE);
   assert.ok(problem, 'the broken rule is a problem');
   assert.equal(problem.type, 'not-followed');
-  assert.equal(problem.title, 'The agent ran pip instead of uv run.');
+  assert.equal(problem.title, 'The agent ran pip instead of uv run');
   assert.equal(problem.where, 'CLAUDE.md, line 3');
   assert.deepEqual(problem.files, ['CLAUDE.md']);
   assert.equal(problem.rule, 'Run Python with uv run.');
@@ -179,7 +179,9 @@ test('time, files and tokens of a result match the saved row', () => {
   result.test = testRow;
 });
 
-// Write the fix of the other rule: the file changes, a new version keeps the fix, the problem is fixed and waits.
+// Write the fix of the other rule, after an edit that no version holds: the edit is saved first as its own version,
+// the fix version holds only the fix, the problem is fixed and waits.
+write('docs/run.md', '# Run\n\nRun the pipeline with make run.\nAn edit of the owner.\n');
 const s2problem = s2.problems.open.find(item => item.id === RULE4);
 const applied = cmd('apply', project, '--id', RULE4, `--shown=${s2problem.fix.diff}`);
 const claudeAfterApply = readFileSync(path.join(project, 'CLAUDE.md'), 'utf8');
@@ -188,9 +190,12 @@ const s3 = screen();
 test('a rule fix written by apply leaves a new version with the fix', () => {
   assert.equal(applied.status, 0, applied.stderr);
   assert.match(claudeAfterApply, /^- Open docs\/index\.md before any other file\.$/m);
-  assert.equal(s3.versions.list.length, 3);
+  assert.equal(s3.versions.list.length, 4, 'the files from before the fix, then the fix');
   const made = s3.versions.list.find(item => item.id === applied.value.applied.versionId);
   assert.ok(made, 'the new version is in the list');
+  const parent = s3.versions.list.find(item => item.id === made.parentId);
+  assert.ok(parent && parent.id !== s2.versions.inHandbook, 'the parent is the new version of the files from before the fix');
+  assert.deepEqual(parent.changes.map(change => change.path), ['docs/run.md'], 'the edit of the owner is in the parent, not in the fix');
   assert.deepEqual(made.fixes, [{ id: RULE4, name: s2problem.fixName }]);
   assert.equal(made.draft, false);
   assert.deepEqual(made.changes, [{ path: 'CLAUDE.md', kind: 'edited', add: 1, rm: 1 }]);
@@ -213,7 +218,7 @@ const s4 = screen();
 
 test('version-use writes exactly the files of version-diff and deletes none', () => {
   assert.deepEqual(diff.changes, [{ path: 'CLAUDE.md', kind: 'edited', add: 2, rm: 2 }, { path: 'docs/extra.md', kind: 'removed', add: 0, rm: 3 },
-    { path: 'docs/index.md', kind: 'edited', add: 0, rm: 1 }]);
+    { path: 'docs/index.md', kind: 'edited', add: 0, rm: 1 }, { path: 'docs/run.md', kind: 'edited', add: 0, rm: 1 }]);
   assert.deepEqual(diff.stays, ['docs/extra.md']);
   assert.equal(wrong.status, 1);
   assert.match(wrong.value.error, /changed since the page showed them/);
@@ -225,7 +230,7 @@ test('version-use writes exactly the files of version-diff and deletes none', ()
   assert.deepEqual(changed, written);
   assert.ok(existsSync(path.join(project, 'docs/extra.md')));
   assert.equal(s4.versions.list.find(item => item.id === draftId).draft, false);
-  assert.equal(s4.versions.list.length, 4);
+  assert.equal(s4.versions.list.length, 5);
   result.use = { diff, used: used.value };
 });
 

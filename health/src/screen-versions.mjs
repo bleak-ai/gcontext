@@ -73,10 +73,13 @@ export function changesOf(before, after) {
 
 // ---------- the list ----------
 
-const isAutoName = name => /^Current files \d{4}-\d{2}-\d{2}/.test(name);
-const dayKey = at => String(at).slice(0, 10);
-const dayLabel = at => { const d = new Date(at); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
-const timeLabel = at => String(at).slice(11, 16);
+// A name the tool gave: "Current files 2026-12-04 12:37:38", or "Original map" of the first saved map. It shows as
+// "Version of 4 Dec". Day and time are local, as the viewer shows them beside it.
+const isAutoName = name => /^Current files \d{4}-\d{2}-\d{2}/.test(name) || name === 'Original map';
+const two = n => String(n).padStart(2, '0');
+const dayKey = at => { const d = new Date(at); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+const dayLabel = at => { const d = new Date(at); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+const timeLabel = at => { const d = new Date(at); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
 
 function labels(versions) {
   const perDay = new Map();

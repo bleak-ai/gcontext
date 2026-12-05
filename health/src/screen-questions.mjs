@@ -301,11 +301,22 @@ export function removeScreenQuestion({ outDir, id }) {
   return { ok: true };
 }
 
-// Run the questions that have no result: on the current files (saved as a new map when they changed) and on the map
-// from before the fixes. One bench run for each map. Paid: Sonnet.
-// versionId: run only on this saved version (a draft, for example), the tests that have no result there.
-export async function runQuestions({ root, outDir, toolRoot, applied, expect, log, versionId = null }) {
+// Run the tests that have no result on one version. Paid: Sonnet, one call per test.
+// versionId: that saved version (a draft, for example). With no versionId: the files now, saved first as a new version
+// when they differ from every saved version, so the count is the count the page showed (all the tests).
+// byMap: the old run of the Questions view, on the files now and on the map from before the fixes.
+export async function runQuestions({ root, outDir, toolRoot, applied, expect, log, versionId = null, byMap = false }) {
   if (versionId) return runOnVersion({ root, outDir, toolRoot, expect, log, versionId });
+  if (!byMap) {
+    let { saved, working } = mapWorkingState({ dir: outDir, root });
+    if (!saved.questions.length) throw new Error('Add a test first.');
+    if (!working || working.filesChanged) {
+      if (expect !== undefined && expect !== saved.questions.length) throw new Error('The tests changed since the page showed them. Reload the page and run again.');
+      createVersion({ dir: outDir, root, name: uniqueName(saved.versions), matchWorking: true });
+      ({ saved, working } = mapWorkingState({ dir: outDir, root }));
+    }
+    return runOnVersion({ root, outDir, toolRoot, expect, log, versionId: working.versionId });
+  }
   // The run answers what the screen showed and the person confirmed, never more.
   if (expect !== undefined) {
     const shown = questionsAndMap({ root, outDir, report: null, applied }).questions.toRun;
