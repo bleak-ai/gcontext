@@ -18,7 +18,12 @@ import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 //      the opened test draws no "See what the agent did" and "Open in a new tab", or draws them for a result with no
 //      recorded call; the route of the recorded runs does not answer the run, or the page of agent-trace for that run,
 //      or it answers a Host that is not this machine.
-//   6. A rendered text has an en dash or an em dash.
+//   6. Test on two versions, then compare: a run on version B writes over or drops the results of version A, or runs
+//      on the wrong version; Compare shows a test whose result is the same, leaves out one that differs, counts only
+//      some tests in its totals, breaks the "better" rule (a pass beats a miss, else 15 percent fewer tokens), or
+//      ignores the pair in its address. Use this version deletes a file, writes a file the confirm did not show, or
+//      the problem whose fix the version holds leaves every list instead of "Fixed, waiting to see".
+//   7. A rendered text has an en dash or an em dash.
 //
 //   npm run e2e:project-screen   writes tests/e2e/artifacts/project-screen.md. Exit 0 only when every check passes.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -290,8 +295,74 @@ try {
     && !testOf(s5.body, OTHER_TEST)?.results?.[on ?? ""] && s5.body?.tests?.list?.length === 2,
     `${again.body?.error ?? againJob?.error ?? againJob?.state}, ${oneLast?.verdict ?? "no result"}, ${oneAfter?.at} to ${oneLast?.at}`);
 
-  // ---------- 6. no dash ----------
-  section("6. The words");
+  // ---------- 6. test on version A, test on version B, compare ----------
+  section("6. Test on two versions and compare");
+  const A = on ?? "", B = draft.body?.versionId as string;
+  const resultsOf = (data: any, id: string) => Object.fromEntries((data?.tests?.list ?? []).map((test: any) => [test.question, test.results?.[id] ?? null]));
+  const runAll = async (versionId: string, expect: number) => {
+    const sent = await post("screen-questions-run", { project: key, versionId, expect, confirmed: true });
+    const job = await waitJob();
+    return `${sent.status}${sent.body?.error ? ` ${sent.body.error}` : ""}, ${job?.error ?? job?.state}`;
+  };
+  const onA = await runAll(A, 1);
+  const s6 = await post("screen", { project: key });
+  const aBefore = resultsOf(s6.body, A);
+  check("Run all on version A runs the test with no result there, so both tests have a result on A, and none on B", Object.values(aBefore).every(Boolean) && Object.values(resultsOf(s6.body, B)).every((result) => !result), onA);
+  const onB = await runAll(B, 2);
+  const s7 = await post("screen", { project: key });
+  const aAfter = resultsOf(s7.body, A), bAfter = resultsOf(s7.body, B);
+  check("Run all on version B gives a result for each test on B, and the results on A stay as they were", Object.values(bAfter).length === 2 && Object.values(bAfter).every(Boolean)
+    && JSON.stringify(aAfter) === JSON.stringify(aBefore), onB);
+  const compare = draw(s7.body, { tab: "versions", sub: "compare", a: A, b: B });
+  rendered.push({ name: "compare A and B", html: compare });
+  const nameOf = (id: string) => s7.body?.versions?.list?.find((version: { id: string }) => version.id === id)?.name ?? id;
+  const heads = (html: string) => [...html.matchAll(/<div class="ps-cmp-cell"><a [^>]*>([^<]+)<\/a>/g)].map((match) => match[1]);
+  const rows = (html: string) => [...html.matchAll(/<div class="ps-cmp-row"><div class="ps-cmp-q">([^<]+)<\/div>/g)].map((match) => match[1]);
+  const verdict = (html: string) => text(html.match(/<p class="ps-verdict"[^>]*>(.*?)<\/p>/)?.[1] ?? "");
+  // The fake model misses both tests on both versions, with the same cost: no row differs.
+  check("Compare of A and B: the two versions of the address, no row when no result differs, and totals over the 2 tests", JSON.stringify(heads(compare)) === JSON.stringify([nameOf(A), nameOf(B)])
+    && rows(compare).length === 0 && text(compare).includes("The 2 tests run on both") && text(compare).includes("2 tests gave the same result in both") && /No real difference/.test(verdict(compare)),
+    `${heads(compare).join(" with ")}: ${verdict(compare)}`);
+  // The better rule, on a copy of the data: ONE passes on B; OTHER reads 20 percent fewer tokens on A.
+  const shaped = structuredClone(s7.body);
+  const shape = (question: string, id: string, change: Record<string, unknown>) => { const test = shaped.tests.list.find((item: any) => item.question === question); test.results[id] = { ...test.results[id], ...change }; };
+  shape(ONE, A, { verdict: "missed" }); shape(ONE, B, { verdict: "found" });
+  shape(OTHER_TEST, A, { verdict: "found", tokens: 800, seconds: 10 }); shape(OTHER_TEST, B, { verdict: "found", tokens: 1000, seconds: 10 });
+  const better = draw(shaped, { tab: "versions", sub: "compare", a: A, b: B });
+  rendered.push({ name: "compare with a better version", html: better });
+  const winOf = (question: string) => better.split(`<div class="ps-cmp-q">${question}</div>`)[1]?.split('<div class="ps-cmp-row')[0] ?? "";
+  const side = (part: string) => { const cells = part.split('<div class="ps-cmp-cell'); return cells[1]?.includes("ps-better") ? "A" : cells[2]?.includes("ps-better") ? "B" : "none"; };
+  check("Both differing tests show, and Better follows the rule: a pass beats a miss (B), 20 percent fewer tokens wins (A)", rows(better).length === 2 && side(winOf(ONE)) === "B" && side(winOf(OTHER_TEST)) === "A",
+    `${rows(better).length} rows, ${side(winOf(ONE))} and ${side(winOf(OTHER_TEST))}`);
+  check("The totals count all the tests, and the verdict names the version with more passes", /1 of 2 pass/.test(text(better)) && /2 of 2 pass/.test(text(better))
+    && verdict(better).replace(" :", ":").startsWith(`${nameOf(B)} is better: 2 of 2 pass instead of 1`), verdict(better));
+  // As many passes: the cost of the tests that pass on both decides, and the cost of a missed answer does not count.
+  shape(ONE, B, { verdict: "missed", tokens: 5000 });
+  const cheaper = draw(shaped, { tab: "versions", sub: "compare", a: A, b: B });
+  check("With as many passes, the verdict follows the cost of the tests that pass on both, not of the missed ones", verdict(cheaper).replace(" :", ":").startsWith(`${nameOf(A)} is better: 200 fewer tokens`), verdict(cheaper));
+  shape(ONE, B, { verdict: "found" }); shape(OTHER_TEST, B, { tokens: 900 });
+  const close = draw(shaped, { tab: "versions", sub: "compare", a: A, b: B });
+  check("Under 15 percent fewer tokens is no difference: that test leaves the rows", rows(close).length === 1 && rows(close)[0] === ONE, rows(close).join(", "));
+  const third = s7.body?.versions?.list?.find((version: { id: string }) => version.id !== A && version.id !== B)?.id ?? "";
+  const swapped = draw(s7.body, { tab: "versions", sub: "compare", a: B, b: third });
+  check("Another pair in the address compares those two versions", JSON.stringify(heads(swapped)) === JSON.stringify([nameOf(B), nameOf(third)]), heads(swapped).join(" with "));
+  // Use this version B: it writes only the files the confirm showed, deletes none, and its fix is watched.
+  const beforeUse = JSON.parse(snapshot()) as { all: Record<string, string> };
+  const shown = (await post("screen-version-diff", { project: key, a: "handbook", b: B })).body?.changes?.filter((change: { kind: string }) => change.kind !== "removed").map((change: { path: string }) => change.path) ?? [];
+  const wrongList = await post("screen-version-use", { project: key, versionId: B, shown: [...shown, "docs/index.md"] });
+  const used = await post("screen-version-use", { project: key, versionId: B, shown });
+  const afterUse = JSON.parse(snapshot()) as { all: Record<string, string> };
+  const changed = Object.keys(afterUse.all).filter((path) => afterUse.all[path] !== beforeUse.all[path]);
+  check("Use this version refuses a list of files that the confirm did not show", wrongList.status !== 200, wrongList.body?.error ?? String(wrongList.status));
+  check("Use this version writes only the files it showed, and deletes no file", used.status === 200 && JSON.stringify(changed) === JSON.stringify(shown)
+    && Object.keys(beforeUse.all).every((path) => path in afterUse.all), `${used.body?.error ?? used.status}, wrote ${changed.join(", ") || "nothing"}`);
+  const s8 = await post("screen", { project: key });
+  check("Version B is in the handbook now, and the problem of its fix waits in \"Fixed, waiting to see\"", s8.body?.versions?.inHandbook === B && !s8.body?.versions?.changed
+    && !s8.body?.problems?.open?.some((item: { id: string }) => item.id === OTHER) && s8.body?.problems?.fixed?.some((item: { id: string }) => item.id === OTHER),
+    `in the handbook: ${nameOf(s8.body?.versions?.inHandbook)}`);
+
+  // ---------- 7. no dash ----------
+  section("7. The words");
   const dashed = rendered.filter((page) => /[\u2013\u2014]/.test(text(page.html)));
   check("No rendered text has an en dash or an em dash", dashed.length === 0, dashed.map((page) => page.name).join(", ") || `${rendered.length} pages`);
   check("The model calls of the analysis went to the fake claude, which wrote each one to its log", calls().length > 0, `${calls().length} fake calls`);

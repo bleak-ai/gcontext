@@ -39,18 +39,32 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: The opened test draws the button "Run this test" with its cost, 1 model call
 - ok: A test id that is not valid, or not saved, runs nothing (Choose a saved test.; This test is not saved any more. Reload the page.)
 - ok: Running one test with the fake model gives a result for that test only, and the other test stays without a result (done, missed and no result, 7 fake calls)
-- ok: The result keeps its recorded run and call, and the route of the recorded runs answers that run with that call (380c2d24-7c29-47c9-bb7f-33f224a82fbb 757c5dc6-0055-4f68-b564-33a5b63fd98c, 200, Answer the benchmark question from the entry documents)
-- ok: The opened test draws "See what the agent did" and "Open in a new tab" to the page of agent-trace for that run and call (<a class="ps-text-btn tight" href="/workspace/trace/tides-4b7839/view/380c2d24-7c29-47c9-bb7f-33f224a82fbb?call=757c5dc6-0055-4f68-b564-33a5b63fd98c" target="_blank" rel="noopener" data-trace-tab="">Open in a new tab</a>)
+- ok: The result keeps its recorded run and call, and the route of the recorded runs answers that run with that call (b211f6a3-e2b5-45dc-b37c-f519231cc02f a284de94-c711-4be3-8868-22ec7a98a858, 200, Answer the benchmark question from the entry documents)
+- ok: The opened test draws "See what the agent did" and "Open in a new tab" to the page of agent-trace for that run and call (<a class="ps-text-btn tight" href="/workspace/trace/tides-c1560c/view/b211f6a3-e2b5-45dc-b37c-f519231cc02f?call=a284de94-c711-4be3-8868-22ec7a98a858" target="_blank" rel="noopener" data-trace-tab="">Open in a new tab</a>)
 - ok: The page of that run answers through the viewer route: HTML with only the viewer of agent-trace (200 text/html; charset=utf-8)
 - ok: The route of the recorded runs refuses a Host that is not this machine (403)
 - ok: A test with no result, or a result saved with no recorded call, draws neither link
 - ok: With a result on the version, the button says "Run again"
-- ok: Run again replaces the result of that test, and the other test still has no result (done, missed, 2026-12-05T07:54:44.674Z to 2026-12-05T07:54:45.295Z)
+- ok: Run again replaces the result of that test, and the other test still has no result (done, missed, 2026-12-05T08:25:37.549Z to 2026-12-05T08:25:38.188Z)
 
-## 6. The words
+## 6. Test on two versions and compare
 
-- ok: No rendered text has an en dash or an em dash (5 pages)
-- ok: The model calls of the analysis went to the fake claude, which wrote each one to its log (40 fake calls)
+- ok: Run all on version A runs the test with no result there, so both tests have a result on A, and none on B (200, done)
+- ok: Run all on version B gives a result for each test on B, and the results on A stay as they were (200, done)
+- ok: Compare of A and B: the two versions of the address, no row when no result differs, and totals over the 2 tests (Version of 5 Dec, 09:25 with Draft with the uv rule: No real difference on the 2 tests run on both.)
+- ok: Both differing tests show, and Better follows the rule: a pass beats a miss (B), 20 percent fewer tokens wins (A) (2 rows, B and A)
+- ok: The totals count all the tests, and the verdict names the version with more passes (Draft with the uv rule is better : 2 of 2 pass instead of 1, 206 more tokens.)
+- ok: With as many passes, the verdict follows the cost of the tests that pass on both, not of the missed ones (Version of 5 Dec, 09:25 is better : 200 fewer tokens.)
+- ok: Under 15 percent fewer tokens is no difference: that test leaves the rows (Fixture judged: complete)
+- ok: Another pair in the address compares those two versions (Draft with the uv rule with Version of 5 Dec, 09:25)
+- ok: Use this version refuses a list of files that the confirm did not show (The files changed since the page showed them. Look at the change again.)
+- ok: Use this version writes only the files it showed, and deletes no file (200, wrote CLAUDE.md)
+- ok: Version B is in the handbook now, and the problem of its fix waits in "Fixed, waiting to see" (in the handbook: Draft with the uv rule)
+
+## 7. The words
+
+- ok: No rendered text has an en dash or an em dash (7 pages)
+- ok: The model calls of the analysis went to the fake claude, which wrote each one to its log (61 fake calls)
 
 All checks pass.
 
