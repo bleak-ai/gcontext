@@ -79,14 +79,29 @@ export default async function flow(ctx: Ctx): Promise<void> {
   const A = s2?.versions?.inHandbook as string;
   check("The list shows the new tests as Not run yet", text(keep("the list after Keep", ctx.draw(s2, { tab: "tests" }))).includes("Not run yet") && !!A);
 
+  const store = await health("ui/map-versions.mjs");
+  const dir = join(ctx.health,key);
+  const pointer = "- [How to run](run.md)";
+  const pointerQuestion = "Which command should a new teammate use to start the saved pipeline?";
+  store.addQuestion({dir,root:project,question:pointerQuestion,source:"docs/index.md",quote:pointer,points:how.points,answer:how.answer});
+  const pointerId = testOf(await screen(),pointerQuestion).id;
+  const beforeParent = JSON.stringify(store.readSnapshot({dir,versionId:A}).files);
+  const from = ctx.calls().length;
+  const fileTask = "context-health-map-find-v1";
+  ctx.fake(fileTask,{[pointerQuestion]:{result:{source:"docs/run.md",quote:how.quote},steps:[{tool:"Read",path:"docs/run.md"}]}});
+  const old = ctx.cmd("bench",project,"--run","--yes","--version",A,"--question-id",pointerId);
+  const oldCard = page(await screen(),pointerId,A);
+  check("The earlier file check shows its passage and offers an information check",old.status === 0 && oldCard.includes("Checked by file") && oldCard.includes("Run with the new check"));
+
   // ---------- run them with the point check ----------
   const usage = { input_tokens: 900, cache_creation_input_tokens: 400, cache_read_input_tokens: 15000, output_tokens: 200 };
   const found = (source: string, quote: string): FakeAnswer => ({ result: { answer:"The guide says: " + quote,citations:[{path:source,quote}] }, steps: [{ tool: "Read" as const, path: source }], usage, modelUsage: { "fixture-sonnet": {} } });
   const judgeReply = (quote:string, opposing=false) => ({result:{marks:[{point:0,stated:!opposing,answerSpan:"",support:opposing ? [] : [{block:"docs/run.md:1",quote}]}],
     answerContradicts:false,usesOldAnswer:false,unsupportedClaim:null,conflicts:opposing ? [{point:0,opposing:{block:"docs/run.md:1",quote}}] : []}});
-  ctx.fake("context-health-test-points-v2",{[how.question]:judgeReply(how.quote),[where.question]:judgeReply(where.quote),
+  ctx.fake("context-health-test-points-v2",{[pointerQuestion]:judgeReply(how.quote),[how.question]:judgeReply(how.quote),[where.question]:judgeReply(where.quote),
     [gap.question]:[judgeReply(WRONG,true),judgeReply(RIGHT),judgeReply(RIGHT)]});
   ctx.fake(FIND, {
+    [pointerQuestion]:found("docs/run.md",how.quote),
     [how.question]: found("docs/run.md", how.quote),
     [where.question]: found(where.source, where.quote),
     [gap.question]: [
@@ -97,6 +112,26 @@ export default async function flow(ctx: Ctx): Promise<void> {
   process.env.CONTEXT_HEALTH_FAKE_JUDGE_STRICT = "1";
   try {
     const judge = () => ctx.calls().filter(call => call.stdin.includes('"task":"context-health-test-points-v2"')).length;
+    await post("screen-questions-run",{project:key,versionId:A,questionId:pointerId,expect:1,confirmed:true});
+    const pointerJob = await ctx.waitJob();
+    const afterPointer = await screen();
+    const pointerTest = testOf(afterPointer,pointerQuestion), passed = pointerTest.results[A];
+    const event = store.readTestWork({dir,questionId:pointerId,kind:"source"})[0];
+    const pointerPage = keep("automatic source update",page(afterPointer,pointerId,A));
+    const mark = passed.marks[0], location = mark.support[0];
+    check("Passed from the information read; the pointer changes and both checks stay in History",pointerJob.state === "done" &&
+      passed.reasonCode === "source-updated" && mark.stated && location.seen && location.path === "docs/run.md" && location.from === 3 &&
+      event.origin === "automatic" && event.logId === passed.logId && event.before.quote === pointer && event.after.quote === how.quote &&
+      pointerPage.includes("Undo source update") && pointerPage.includes("Checked by file") && pointerPage.includes("Information check"),
+      `${passed.grade}, point 1 at ${location.path}:${location.from}, source event ${event.origin}, action Undo source update`);
+    const undo = await post("screen-test-source",{project:key,id:pointerId,versionId:A,logId:passed.logId,rev:pointerTest.reference.rev,undoOf:event.id});
+    const restored = await screen();
+    const same = testOf(restored,pointerQuestion).results[A];
+    const restoredPage = keep("after Undo",page(restored,pointerId,A));
+    check("Undo restores the pointer and the sole recommended action is Update the test",undo.status === 200 && same.logId === passed.logId &&
+      same.grade === "pass" && same.reasonCode === "update-source" && testOf(restored,pointerQuestion).reference.quote === pointer &&
+      /data-case="update-source"/.test(restoredPage) && restoredPage.includes("Update the test") &&
+      ctx.calls().slice(from).length === 3,"1 earlier file call, 2 information calls, 0 calls for Undo");
     const judgeBefore = judge();
     for (const q of [how, where, gap]) {
       await post("screen-questions-run", { project: key, versionId: A, questionId: testOf(s2, q.question)?.id, expect: 1, confirmed: true });
@@ -197,6 +232,12 @@ export default async function flow(ctx: Ctx): Promise<void> {
     check("Run again: found, every point marked, one find call and one judge call", again?.state === "done" && rEnd?.reasonCode === "complete" && rEnd?.verdict === "found"
       && JSON.stringify(rEnd?.points) === "[true]" && modelCalls() - callsBefore === 2, `${again?.error ?? again?.state} ${rEnd?.status} ${modelCalls() - callsBefore} calls`);
     check("The page says Found, with the answer in docs/run.md, and no question to decide", /data-status="pass"/.test(p9) && text(p9).includes("docs/run.md") && /data-case="complete"/.test(p9));
+    const sequence = ctx.calls().slice(from).map(c => JSON.parse(c.stdin).task);
+    const points = "context-health-test-points-v2";
+    const expectedCalls = [fileTask,FIND,points,FIND,points,FIND,points,FIND,points,FIX,FIND,points,FIND,points];
+    check("The owner flow runs only the named calls and keeps the saved parent files",JSON.stringify(sequence) === JSON.stringify(expectedCalls) &&
+      beforeParent === JSON.stringify(store.readSnapshot({dir,versionId:A}).files),
+      `${sequence.length} calls: ${sequence.join(", ")}. Parent snapshot unchanged.`);
   } finally { delete process.env.CONTEXT_HEALTH_FAKE_JUDGE_STRICT; }
 
   // ---------- the words of every drawn view ----------
