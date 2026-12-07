@@ -421,7 +421,11 @@ async function report(kind, applied) {
   const sample = model.sessions.list.filter(session => analysedIds.has(session.sessionId))
     .map(s => [s.sessionId, s.endedAt, s.totals]);
   const comparisonKey = createHash('sha256').update(JSON.stringify([root, settings.intentsModel, config, sample])).digest('hex');
-  const entry = { at: new Date().toISOString(), kind, method: v1.method, ...(settings.ignore.length ? { ignore: settings.ignore } : {}), shown: v1.shown, score: v1.score ?? null, label: v1.label ?? null,
+  // Include unscored sessions too. A later session can use the files without adding a scored goal.
+  const sessionIds = [...new Set([...model.sessions.list.map(s => s.sessionId),
+    ...model.sessions.skipped.map(s => s.file), ...model.sessions.agents.map(s => s.sessionId)])].sort();
+  const sessionSample = createHash('sha256').update(JSON.stringify(sessionIds)).digest('hex');
+  const entry = { sessionSample, at: new Date().toISOString(), kind, method: v1.method, ...(settings.ignore.length ? { ignore: settings.ignore } : {}), shown: v1.shown, score: v1.score ?? null, label: v1.label ?? null,
     ...goalFields(model.score.project), comparisonKey, headline: v1.headline, analysed: v1.base.analysed, needs: v1.base.needs, fixes: model.fixes.list.length,
     startLoadTokens: model.totals.startLoadTokens, contextTokens: model.totals.contextTokens };
   // A run with the same result as the last line adds no line, so two equal runs give the same page.

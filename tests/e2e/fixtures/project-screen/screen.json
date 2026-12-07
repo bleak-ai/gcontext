@@ -218,7 +218,8 @@
       { "id": "report:told:handbook/index.md", "points": null, "uses": [] },
       { "id": "rule:handbook/index.md:12", "points": null, "uses": [] }
     ],
-    "recheck": { "sessions": 1 }
+    "change": { "at": "2026-12-03T09:00:00.000Z", "points": 4, "sameSessions": false },
+    "recheck": { "sessions": 1, "model": "sonnet" }
   },
   "sessions": {
     "list": [

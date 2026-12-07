@@ -25,7 +25,8 @@ export function ScoreView() {
   }
   if (score.value == null) return <div className="ps-score-view" data-score="none">
     <div className="ps-score-big"><span className="ps-score-none">No score yet</span></div>
-    <p className="ps-now">No session has a score yet. A check reads your sessions and scores each thing you asked for.</p>
+    <p className="ps-now">{score.recheck.sessions === 0 ? "Work in this project with your agent. A session with at least two messages from you can be checked." : "Check your sessions to see which goals have a score."}</p>
+    <Goals part="goals" />
     <CheckAgain />
   </div>;
 
@@ -36,6 +37,9 @@ export function ScoreView() {
     <div className="ps-score-big"><span className="ps-score-n">{score.value}</span><span>of 100 · Checked by file</span></div>
     <p className="ps-now">{score.checkedAt && <>Checked {day(score.checkedAt)} at {hm(score.checkedAt)}. </>}
       <a href={href({tab:"score", part:place.part === "goals" ? undefined : "goals"})}>{plural(score.goals,"goal")} in {plural(scored.length,"session")}</a></p>
+    {score.change && <p className="ps-now">{score.change.points === 0 ? "Same score as" :
+      `${score.change.points > 0 ? "Up" : "Down"} ${plural(Math.abs(score.change.points),"point")} since`} {day(score.change.at)}.
+      {score.change.points !== 0 && score.change.sameSessions && " The files changed. No later session has used them yet."}</p>}
     {place.part === "goals" && <Goals part="goals" />}
     <NextActions />
     <h2 className="ps-h2">How the score is made</h2>

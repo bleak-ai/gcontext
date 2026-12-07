@@ -159,7 +159,8 @@ export type Score = {
   actions?: Array<{ id: string; points: number | null; uses: Array<{session:string; goal:string; name:string; files:string[]}> }>;
   parts: { found: ScorePart; cheap: ScorePart; missing: ScorePart };
   sessions: Array<{ sessionId: string; startedAt: string | null; score: number | null; goals: number[]; title?: string; details?: Goal[]; trace?: {runId:string; callId:string} | null }>;
-  recheck: { sessions: number | null }; // session files the last check did not read: a check reads them with the model. null: not known
+  change?: { at: string; points: number; sameSessions: boolean } | null;
+  recheck: { sessions: number | null; model?: string }; // session files the last check did not read: a check reads them with the model. null: not known
 };
 
 export type SessionRow = { id: string; at: string | null; by: "you" | "agent"; first: string; messages: number; intents: string[] };

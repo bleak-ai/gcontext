@@ -51,11 +51,18 @@ export const shortPath = (path: string) => path.split("/").pop() ?? path;
 export const placeName = (data: Pick<ScreenData, "handbook">) => data.handbook ? "handbook" : "project";
 // The title of a group of intents.
 export const groupTitle = (group: "knowledge" | "know-how", name: string) => group === "knowledge" ? `What ${name} is` : "How to work on it";
+// "claude-sonnet-5-5" gives "Sonnet".
+export const modelName = (model: string | null) => {
+  const family = model?.match(/opus|sonnet|haiku|fable/i)?.[0];
+  return family ? family[0]!.toUpperCase() + family.slice(1).toLowerCase() : model;
+};
+
 // The cost line of Check again: the session files that the last check did not read. They are read with the model.
 export const checkCost = (data: ScreenData) => {
   const n = data.score.recheck.sessions;
   if (n === 0) return "No new session since the last check.";
-  return n ? `Reads ${plural(n, "new session")} with the model.` : "Reads the new sessions with the model.";
+  const model = modelName(data.score.recheck.model ?? "sonnet");
+  return `Reads ${n ? plural(n, "new session") : "the new sessions"} with the model (${model}).`;
 };
 
 // ---------- icons ----------
@@ -201,7 +208,8 @@ export function CheckAgain({ extra, secondary }: { extra?: string; secondary?: b
   return <div data-check-again="">
     {job?.state === "running" ? <Working>Checking the new sessions. The page updates by itself.</Working>
       : asking ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-check-go": "" }}>{sending ? "Starting" : "Check now"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-          <p>This reads {what} with the model: the analysis of each session, one call for the intents, and the rule check. The {placeName(data)} does not change.</p>
+          <p>{n === 0 ? "No new session since the last check. The rule check can run again if a rules file changed." :
+            `This reads ${what} with the model (${modelName(data.score.recheck.model ?? "sonnet")}): the analysis of each session, one call for the intents, and the rule check.`} The {placeName(data)} does not change.</p>
         </Confirm>
       : <Act>
         <Btn ghost={secondary} onClick={() => setAsking(true)} disabled={data.job?.state === "running"} data={{ "data-check": "" }}>Check again</Btn>

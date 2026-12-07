@@ -3,9 +3,9 @@
 .ps .ps-score-view > .ps-score-big + p.ps-now { margin-top: 8px; }
 .ps .ps-score-view > .ps-act { margin-top: 20px; }
 .ps .ps-score-view .ps-part .ps-now { margin: 6px 0 0; }
-.ps [data-level="good"] .ps-score-n, .ps .ps-score-chip[data-level="good"] b { color: var(--ok); }
-.ps [data-level="mixed"] .ps-score-n, .ps .ps-score-chip[data-level="mixed"] b { color: var(--warn); }
-.ps [data-level="poor"] .ps-score-n, .ps .ps-score-chip[data-level="poor"] b { color: var(--bad); }
+.ps [data-level="good"] .ps-score-n, .ps :is(.ps-score-chip, .s-score)[data-level="good"] b { color: var(--ok); }
+.ps [data-level="mixed"] .ps-score-n, .ps :is(.ps-score-chip, .s-score)[data-level="mixed"] b { color: var(--warn); }
+.ps [data-level="poor"] .ps-score-n, .ps :is(.ps-score-chip, .s-score)[data-level="poor"] b { color: var(--bad); }
 .ps .ps-score-view .ps-part-head { justify-content: space-between; color: var(--fg); padding: 6px 0; }
 .ps .ps-goals { margin: 14px 0; overflow-wrap: anywhere; }
 .ps .ps-goals h3 { font: 600 14px var(--sans); }

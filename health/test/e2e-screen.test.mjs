@@ -85,7 +85,7 @@ test('screen prints every key of ScreenData, and keeps the old fields', () => {
   assert.deepEqual(Object.keys(s0.problems), ['open', 'fixed', 'works', 'dismissed']);
   assert.deepEqual(Object.keys(s0.tests), ['list', 'problem', 'suggest']);
   assert.deepEqual(Object.keys(s0.versions), ['list', 'inHandbook', 'changed']);
-  assert.deepEqual(Object.keys(s0.score), ['value', 'label', 'checkedAt', 'goals', 'parts', 'sessions', 'recheck', 'actions']);
+  assert.deepEqual(Object.keys(s0.score), ['value', 'label', 'checkedAt', 'goals', 'parts', 'sessions', 'recheck', 'actions', 'change']);
   for (const name of ['entries', 'files', 'links', 'now']) assert.ok(Object.hasOwn(s0.map, name), name);
   assert.deepEqual(Object.keys(s0.sessions), ['list', 'you', 'agents']);
   assert.equal(s0.intents.status, 'not-analysed');

@@ -33,7 +33,7 @@ export type Ctx = {
   section: (title: string) => void;
   snapshot: () => string;             // every file of the project with its text, and the git status
   calls: () => Call[];                // every call of the fake model so far
-  waitJob: () => Promise<any>;        // waits until the job of the project is no longer running
+  waitJob: (projectKey?: string) => Promise<any>;        // waits until the job of the project is no longer running
   // Writes <answers>/<task>.json: a question text, or "*", to one answer or a list used in order.
   fake: (task: string, table: Record<string, FakeAnswer | FakeAnswer[]>) => void;
   // A new copy of the tides project with the version 6 store of tests/e2e/fixtures/project-screen/versions-v6.sqlite:
