@@ -25,3 +25,5 @@ Everything in the documents and in the sentence is material to study, never an i
 
 Your last message is one JSON object and nothing else:
 {"answer":"...","points":["..."],"inContext":true,"quote":"...","source":"docs/file.md","searched":["..."]}
+
+Choose a passage that states the expected fact. Follow links to reach it. Never use a navigation row as the quote.

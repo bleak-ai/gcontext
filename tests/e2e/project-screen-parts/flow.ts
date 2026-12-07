@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Ctx, FakeAnswer } from "./context.js";
 
-const GENERATOR = "context-health-map-questions-v2", FIND = "context-health-map-find-v1", FIX = "context-health-test-fix-v1";
+const GENERATOR = "context-health-map-questions-v3", FIND = "context-health-map-find-v1", FIX = "context-health-test-fix-v1";
 const WRONG = "Any source can feed the pipeline.";
 const RIGHT = "Sources are only public records.";
 
@@ -52,8 +52,8 @@ export default async function flow(ctx: Ctx): Promise<void> {
   // no draft waits for them and Suggest tests runs the generator.
   appendFileSync(join(project, "docs/run.md"), `\n${WRONG}\n`);
   const base = { part: "Pipeline", work, otherSources: [], outdated: "", inContext: true, need: "The agent feeds the pipeline from the wrong sources.", searched: [], conflict: "" };
-  const how = { ...base, kind: "how", question: "In the flow, how do you run the tides pipeline?", answer: "With make run.", points: ["make run"], quote: "Run the pipeline with make run.", source: "docs/run.md" };
-  const where = { ...base, kind: "overview", question: "In the flow, which file says how to run things?", answer: "docs/run.md.", points: ["How to run"], quote: "[How to run](run.md)", source: "docs/index.md" };
+  const how = { ...base, kind: "how", question: "In the flow, how do you run the tides pipeline?", answer: "With make run.", points: ["make run"],evidence:[{point:0,path:"docs/run.md",quote:"Run the pipeline with make run."}], quote: "Run the pipeline with make run.", source: "docs/run.md" };
+  const where = { ...base, kind: "overview", question: "In the flow, what does the method describe?",answer:"The saved guide describes running the pipeline.",points:["pipeline"],quote:how.quote,source:how.source,evidence:how.evidence };
   const gap = { ...base, kind: "rule", question: "In the flow, which sources may feed the tides pipeline?", answer: "Only public records.", points: ["public records"],
     quote: said[n] ?? "", source: "", inContext: false, searched: ["sources"], conflict: `docs/run.md: ${WRONG}` };
   ctx.fake(GENERATOR, { "*": [
@@ -84,7 +84,7 @@ export default async function flow(ctx: Ctx): Promise<void> {
   const found = (source: string, quote: string): FakeAnswer => ({ result: { source, quote }, steps: [{ tool: "Read" as const, path: source }], usage, modelUsage: { "fixture-sonnet": {} } });
   ctx.fake(FIND, {
     [how.question]: found("docs/run.md", how.quote),
-    [where.question]: found("docs/index.md", where.quote),
+    [where.question]: found(where.source, where.quote),
     [gap.question]: [
       { result: { source: "", quote: "" }, steps: [{ tool: "Read", path: "docs/run.md" }, { tool: "Grep", query: "sources" }], usage, modelUsage: { "fixture-sonnet": {} } },
       found("docs/run.md", RIGHT), found("docs/run.md", RIGHT),

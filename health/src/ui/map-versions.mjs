@@ -1,3 +1,4 @@
+import { GENERATOR_METHOD, generationKey } from './map-generator.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   closeSync,
@@ -642,11 +643,11 @@ function storedBatches(db, projectRoot, id = null) {
 
 const generatedKey = question => keyOf(question.trim()).replace(/[?.!]+$/u, '');
 
-function batchView(db, row, working) {
+function batchView(db, row, working, key = row.reportKey) {
   const saved = JSON.parse(row.data);
   const accepted = new Set(JSON.parse(row.accepted));
   const version = db.prepare('SELECT revision FROM versions WHERE id = ?').get(row.versionId);
-  const stale = working?.versionId !== row.versionId || version?.revision !== row.revision;
+  const stale = saved.method !== GENERATOR_METHOD || !key || row.reportKey !== key || working?.versionId !== row.versionId || version?.revision !== row.revision;
   const keys = new Set(db.prepare('SELECT question FROM questions').all().map(q => generatedKey(q.question)));
   const candidates = saved.candidates.map(q => {
     let status = 'available';
@@ -668,7 +669,9 @@ export function generatedBatches({ dir, root, working, batchId }) {
     const rows = storedBatches(db, realpathSync(root), batchId);
     if (!rows.length) return [];
     const current = working === undefined ? workingFor(db, dir, root) : working;
-    return rows.map(row => batchView(db, row, current));
+    const { report } = readReportSource({dir,root});
+    const key = report ? generationKey(report) : null;
+    return rows.map(row => batchView(db,row,current,key));
   });
 }
 
@@ -677,7 +680,7 @@ function proposalOf(value, index, sources, corrections) {
   const list = field => Array.isArray(value[field]) ? value[field].filter(item => typeof item === 'string') : [];
   const candidate = {
     id: String(index + 1), question: text('question'), answer: text('answer'), quote: text('quote'),
-    source: text('source'), points: list('points'), otherSources: list('otherSources').filter(file => sources.has(file)),
+    source: text('source'), evidence:value.evidence ?? [], points: list('points'), otherSources: list('otherSources').filter(file => sources.has(file)),
     inContext: value.inContext !== false, outdated: text('outdated'), kind: text('kind'), part: text('part'),
     work: text('work'), need: text('need'), searched: list('searched'), conflict: text('conflict'),
     check: { ...value.check, problems: [...value.check.problems] }
@@ -723,7 +726,7 @@ export function recordGeneratedBatch({ dir, root, versionId, revision, reportKey
   });
   const prices = result.runs.map(run => run.costUsd);
   const data = {
-    createdAt: new Date().toISOString(), model, resolvedModel: result.resolvedModel,
+    method:GENERATOR_METHOD, createdAt: new Date().toISOString(), model, resolvedModel: result.resolvedModel,
     costUsd: prices.every(Number.isFinite) ? prices.reduce((sum, cost) => sum + cost, 0) : null,
     passes: result.runs.length, setProblems: result.setProblems, candidates,
     ...(links && { corrections: links.map(link => ({ ...correctionOf(link), question: Number.isInteger(link.question) ? link.question : null })) }),
@@ -751,6 +754,9 @@ export function saveGeneratedQuestions({ dir, root, batchId, versionId, revision
     const before = batchView(db, row, working);
     if (before.stale || versionId !== row.versionId || revision !== row.revision)
       throw new Error('This generated batch is for a different version or revision.');
+    const {report} = readReportSource({dir,root});
+    if (!report || generationKey(report) !== row.reportKey || before.method !== GENERATOR_METHOD)
+      throw new Error('The project report changed. Suggest tests again.');
     checkFolder(dir, root);
     const byId = new Map(before.candidates.map(q => [q.id, q]));
     const selected = candidates.map(id => byId.get(id));
@@ -763,7 +769,7 @@ export function saveGeneratedQuestions({ dir, root, batchId, versionId, revision
       if (accepted.has(q.id) || keys.has(key)) continue;
       const checked = checkQuestion(db, q);
       Object.assign(checked.reference, { inContext: q.inContext, searched: q.searched, conflict: q.conflict,
-        part: q.part, work: q.work, need: q.need,
+        part: q.part, work: q.work, need: q.need, evidence:q.evidence,
         origin: { batchId, candidateId: q.id, addedBy: q.addedBy ?? 'generator' },
         workTimes: before.groups?.find(g => g.work === q.work)?.times ?? null,
         ...(Array.isArray(q.corrections) && { corrections: q.corrections }) });

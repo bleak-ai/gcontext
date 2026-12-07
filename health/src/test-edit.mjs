@@ -1,3 +1,4 @@
+import { factualQuote } from './ui/test-evidence.mjs';
 // The expected answer of one test: the commands test-quote-check, test-expected-set, test-expected-undo,
 // test-accept-file, test-decide and test-rewrite (dispatched by screen-tests.mjs). Each handler gets
 // { root, outDir, toolRoot, home, values, log } and returns the JSON object that the command prints.
@@ -123,6 +124,8 @@ export async function testExpectedSet({ root, outDir, values }) {
     if (!quote || !source) throw new Error('Give the exact words and their file, or your own words with no file.');
     const snapshot = checkVersion(dir, root, values.version);
     quoteCheck = { versionId: snapshot.versionId, ...checkInFile(snapshot, source, quote) };
+    if (quoteCheck.found && !factualQuote(snapshot.files.find(f => f.path === source)?.text,quote))
+      throw new Error('Choose a passage that states the answer.');
     if (!quoteCheck.found) throw new Error(`${quoteCheck.reason} The expected answer did not change.`);
   }
   let note = null, work = null;
@@ -235,6 +238,8 @@ export function checkProposal(action, snapshot, sentence, test) {
   }
   if (!proposal.source) return fail('The agent gave no file for the quote.');
   const check = checkInFile(snapshot, proposal.source, proposal.quote);
+  if (check.found && !factualQuote(snapshot.files.find(f => f.path === proposal.source)?.text,proposal.quote))
+    return fail('Choose a passage that states the answer.');
   if (!check.found) return { proposal, quoteCheck: { found: false, line: null }, reason: `${check.reason} (${proposal.source})` };
   return { proposal, quoteCheck: { found: true, line: check.line }, reason: null };
 }

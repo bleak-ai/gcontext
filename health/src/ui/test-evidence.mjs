@@ -136,3 +136,14 @@ export function gradeInformation(input, verdict) {
   }
   return { grade,status,reasonCode,marks,flags };
 }
+
+// A quote inside a list of links can look like a sentence by itself. Check its full source lines.
+export function factualQuote(text, quote) {
+  if (typeof text !== 'string' || typeof quote !== 'string' || !plain(quote)) return false;
+  const paragraphs = text.split('\n').map(line => {
+    const link = /\[[^\]]+\](?:\([^)]*\)|\[[^\]]*\])|<[^>]+\.md(?:#[^>]*)?>/i;
+    const bare = /^\s*(?:[-*+]\s+|\|\s*)?(?:\x60?[^\s]+\/)?[^\s]+\.md\b/i;
+    return link.test(line) || bare.test(line) ? '\u0000' : line;
+  });
+  return plain(paragraphs.join('\n')).includes(plain(quote));
+}

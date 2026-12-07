@@ -21,3 +21,5 @@ In this folder:
 | [`map-judge-v1.md`](../../../../health/src/prompts/map-judge-v1.md) | g. Checks an open answer or a file finding | Every project at its next run of this method. Recorded calls keep their original text. |
 | [`test-answer-v2.md`](../../../../health/src/prompts/test-answer-v2.md) | g. Answers a saved project question | Every project at its next run of this method. Recorded calls keep their original text. |
 | [`test-points-v2.md`](../../../../health/src/prompts/test-points-v2.md) | g. Checks answer points against seen and available passages | Every project at its next run of this method. Recorded calls keep their original text. |
+| [Generator](../../../../health/src/prompts/test-generator-v3.md) | g. Drafts questions with a passage for each point | Every project at its next new batch. |
+| [Repair](../../../../health/src/prompts/test-generator-repair-v3.md) | g. Repairs coverage and bad sources | Every project when its new batch needs repair. |

@@ -9,7 +9,7 @@
 //   --run --version <id> --yes                paid: runs only the questions with no result on that version
 //   --run --version <id> --question-id <id> --yes  paid: runs that one question, also when it has a result (the new result replaces it)
 //   --run ... --points                        also checks the expected points of each find question (1 more call for a cited answer)
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +20,7 @@ import { runMeta } from '@bernatsampera/agent-trace';
 import { listTraceRuns, prepareRequestPreview, traceRun, traceStore } from './request-inspection.mjs';
 import { previewBenchmarkAnswers, runBenchmark } from './ui/map-benchmark.mjs';
 import { findAnswer, informationAnswer, previewInformation, previewBenchmarkFinds } from './ui/map-find.mjs';
-import { generateAgentQuestions, GENERATOR_METHOD, previewGeneration, sessionSummary, writeSnapshotFolder } from './ui/map-generator.mjs';
+import { generateAgentQuestions, generationKey, previewGeneration, writeSnapshotFolder } from './ui/map-generator.mjs';
 import { addQuestion, createVersion, generatedBatches, mapState, mapWorkingState, readSnapshot,
   recordGeneratedBatch, recordResult, saveGeneratedQuestions, updateQuestion } from './ui/map-versions.mjs';
 import { readReportSource } from './ui/version-review.mjs';
@@ -96,7 +96,7 @@ function generationReport({ dir, root }) {
   try {
     const { report } = readReportSource({ dir, root });
     if (report && Array.isArray(report.groups?.list) && Array.isArray(report.sessions?.list)) {
-      const reportKey = createHash('sha256').update(JSON.stringify([GENERATOR_METHOD, sessionSummary(report)])).digest('hex');
+      const reportKey = generationKey(report);
       return { report, reportKey, reason: null };
     }
     return { reason: 'Analyze the project to create a context report first.' };

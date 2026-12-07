@@ -35,7 +35,7 @@ test(
     const control = path.join(work, 'fake-control.json');
     const callsFile = path.join(work, 'calls.jsonl');
     const generationCalls = () => existsSync(callsFile) ? readFileSync(callsFile, 'utf8').trim().split('\n')
-      .map(line => JSON.parse(line)).filter(call => call.stdin.includes('"task":"context-health-map-questions-v2"')) : [];
+      .map(line => JSON.parse(line)).filter(call => call.stdin.includes('"task":"context-health-map-questions-v3"')) : [];
     mkdirSync(path.join(root, 'docs'), { recursive: true });
     mkdirSync(claudeHome);
     writeFileSync(path.join(root, 'CLAUDE.md'), 'See [release instructions](docs/publishing.md).');

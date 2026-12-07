@@ -139,12 +139,13 @@ if (stdin.startsWith('{')) {
   }
   // The AI question generator: a read-only agent run in a folder of saved files. The first run misses the
   // system question and invents one quote, so the set checks must start exactly one repair run.
-  if (task.task === 'context-health-map-questions-v2') {
+  if (task.task === 'context-health-map-questions-v3') {
     const base = { part: 'Releases', work: 'Ship a release', otherSources: [], outdated: '', inContext: true, need: 'A wrong branch ships broken code.', searched: [], conflict: '' };
     const corrections = task.sessions.corrections.map((c, n) => ({ n, outcome: 'question', question: 2 }));
     const reply = task.problems ? {
-      drop: [],
-      add: [{ ...base, kind: 'system', question: 'What does the release pipeline hold?', answer: 'A stable branch.', points: ['stable branch'],
+      drop: [0],
+      add: [{ ...base, kind:'overview', question:'What does the team publish from?',answer:'The stable branch.',points:['stable branch'],
+        quote:'Publish from the stable branch.',source:'docs/publishing.md' },{ ...base, kind: 'system', question: 'What does the release pipeline hold?', answer: 'A stable branch.', points: ['stable branch'],
         quote: 'Publish from the stable branch.', source: 'docs/publishing.md' },
         { ...base, kind: 'system', question: 'Which branches exist for releases?', answer: 'A stable branch.', points: ['stable branch'],
           quote: 'Publish from the stable branch.', source: 'docs/publishing.md' }],
@@ -163,6 +164,9 @@ if (stdin.startsWith('{')) {
       ],
       corrections: []
     };
+    for (const q of reply.questions ?? reply.add) {
+      if (q.inContext) q.evidence = [{point:0,path:q.source,quote:q.quote}];
+    }
     emit({ result: `Here is the set.\n${JSON.stringify(reply)}`, total_cost_usd: 0.5, num_turns: 3, modelUsage: { 'fixture-opus': {} } });
   }
   // The judged benchmark. The question text picks the behaviour of the agent.

@@ -19,7 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import type { Ctx } from "./context.js";
 
-const GENERATOR = "context-health-map-questions-v2", FIND = "context-health-map-find-v1";
+const GENERATOR = "context-health-map-questions-v3", FIND = "context-health-map-find-v1";
 
 export default async function testsData(ctx: Ctx) {
   const { check, post, project, key, text } = ctx;
@@ -35,12 +35,12 @@ export default async function testsData(ctx: Ctx) {
 
   // ---------- Suggest tests ----------
   const base = { part: "Pipeline", work, otherSources: [], outdated: "", inContext: true, need: "The agent runs the pipeline the wrong way.", searched: [], conflict: "" };
-  const how = { ...base, kind: "how", question: "Which command starts the tides pipeline?", answer: "make run.", points: ["make run"], quote: "Run the pipeline with make run.", source: "docs/run.md" };
-  const fine = { ...base, kind: "overview", question: "Where do the tides docs say how to run things?", answer: "A page on how to run.", points: ["How to run"], quote: "[How to run](run.md)", source: "docs/index.md" };
+  const how = { ...base, kind: "how", question: "Which command starts the tides pipeline?", answer: "make run.", points: ["make run"], evidence:[{point:0,path:"docs/run.md",quote:"Run the pipeline with make run."}],quote: "Run the pipeline with make run.", source: "docs/run.md" };
+  const fine = { ...base, kind: "overview", question: "Who supplies the tides tables?",answer:"The harbor office.",points:["harbor office"],quote:"The tables come from the harbor office.",source:"docs/run.md",evidence:[{point:0,path:"docs/run.md",quote:"The tables come from the harbor office."}] };
   const gap = { ...base, kind: "rule", question: "How must Python commands run in tides?", answer: "With uv run, never pip.", points: ["uv run"], quote: said[uv1], source: "", inContext: false, searched: ["uv"] };
   ctx.fake(GENERATOR, { "*": [
-    { result: { parts: ["Pipeline"], questions: [how, fine, gap], corrections: [{ n: uv1, outcome: "question", question: 2 }, { n: uv2, outcome: "covered", question: 2 }] }, modelUsage: { "fixture-opus": {} } },
-    { result: { drop: [], add: [], corrections: [] }, modelUsage: { "fixture-opus": {} } },
+    { result: { parts: ["Pipeline"], questions: [how, {...fine, source:"docs/index.md",quote:"How to run"}, gap,{...fine, question:"Which guide?",source:"docs/index.md",quote:"[How to run](run.md)"}], corrections: [{ n: uv1, outcome: "question", question: 2 }, { n: uv2, outcome: "covered", question: 2 }] }, modelUsage: { "fixture-opus": {} } },
+    { result: { drop: [1], add: [fine], corrections: [] }, modelUsage: { "fixture-opus": {} } },
   ] });
   // A new line, so the files now are not saved yet: Suggest tests saves them first, and no draft waits for them.
   appendFileSync(join(project, "docs/run.md"), "\nThe tables come from the harbor office.\n");
@@ -63,10 +63,15 @@ export default async function testsData(ctx: Ctx) {
   const review = (await post("screen-tests-draft", { project: key })).body;
   const candidate = (q: { question: string }) => review?.candidates?.find((c: { question: string }) => c.question === q.question);
   const gapLinks = candidate(gap)?.corrections ?? [];
-  check("tests-draft gives each candidate with its kind, work, state and corrections, each with its session and date", review?.batchId === draft?.batchId && review?.candidates?.length === 3
+  check("tests-draft gives each candidate with its kind, work, state and corrections, each with its session and date", review?.batchId === draft?.batchId && review?.candidates?.length === 4
     && candidate(how)?.kind === "how" && candidate(how)?.work === work && candidate(how)?.state === "available" && candidate(gap)?.inContext === false
     && gapLinks.length === 2 && gapLinks.every((c: { sessionId: string | null; at: string | null }) => !!c.sessionId && /^2026-11-2/.test(c.at ?? "")),
     `${review?.error ?? ""} ${(review?.candidates ?? []).map((c: { id: string; kind: string; state: string }) => `${c.id} ${c.kind} ${c.state}`).join(", ")}; gap ${JSON.stringify(gapLinks)}`);
+
+  const invalid = candidate({question:"Which guide?"});
+  const refused = await post("screen-tests-keep",{project:key,batchId:review?.batchId,candidates:[invalid?.id]});
+  check("Keep refuses a navigation row sent directly to the route",invalid?.state === "rejected" && refused.status !== 200);
+  check("Repair keeps the overview with its factual source",candidate(fine)?.addedBy === "repair" && candidate(fine)?.evidence[0]?.path === fine.source);
 
   // ---------- Keep ----------
   const kept = await post("screen-tests-keep", { project: key, batchId: review?.batchId, candidates: [how, fine, gap].map((q) => candidate(q)?.id) });
@@ -88,7 +93,7 @@ export default async function testsData(ctx: Ctx) {
   const usage = { input_tokens: 1000, cache_creation_input_tokens: 500, cache_read_input_tokens: 20000, output_tokens: 300 };
   ctx.fake(FIND, {
     [how.question]: { result: { source: "docs/run.md", quote: how.quote }, steps: [{ tool: "Read", path: "docs/index.md" }, { tool: "Grep", query: "make" }, { tool: "Read", path: "docs/run.md" }], usage, modelUsage: { "fixture-sonnet": {} } },
-    [fine.question]: { result: { source: "docs/run.md", quote: how.quote }, steps: [{ tool: "Read", path: "docs/index.md" }, { tool: "Read", path: "docs/run.md" }], usage, modelUsage: { "fixture-sonnet": {} } },
+    [fine.question]: { result: { source: "docs/run.md", quote: fine.quote }, steps: [{ tool: "Read", path: "docs/index.md" }, { tool: "Read", path: "docs/run.md" }], usage, modelUsage: { "fixture-sonnet": {} } },
     [gap.question]: [{ result: { source: "", quote: "" }, steps: [{ tool: "Grep", query: "uv" }], usage, modelUsage: { "fixture-sonnet": {} } },
       { result: { source: "docs/run.md", quote: "Python runs with uv run, never pip." }, steps: [{ tool: "Read", path: "docs/run.md" }], usage, modelUsage: { "fixture-sonnet": {} } }],
   });
@@ -107,8 +112,7 @@ export default async function testsData(ctx: Ctx) {
       && rHow?.readTokens > 0 && rHow?.readTokens < 21800 && JSON.stringify(rHow?.points) === "[true]" && rHow?.model === "fixture-sonnet" && rHow?.citedLine === 3
       && rHow?.reason === "The agent found it in docs/run.md.",
       JSON.stringify({ ...rHow, files: undefined }));
-    check("Found in another file where the expected line is only a link to it: the fine status", rFine?.status === "found-elsewhere" && rFine?.verdict === "found" && rFine?.fine === true
-      && rFine?.reason === "The agent found it in docs/run.md. The expected line is only a link to that file.", `${rFine?.status} ${rFine?.fine} ${rFine?.reason}`);
+    check("The repaired overview finds the factual line in the file", rFine?.status === "found" && rFine?.verdict === "found" && !rFine?.fine, rFine?.reason);
     check("A gap test that the agent cannot find has the verdict missed, with its reason in the words of a project with no handbook",
       rGap?.status === "not-in-context" && rGap?.verdict === "missed" && JSON.stringify(rGap?.points) === "[false]" && rGap?.reason === "The project does not say what you said.",
       `${rGap?.status} ${rGap?.verdict} ${rGap?.reason}`);

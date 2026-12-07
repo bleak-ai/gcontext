@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import type { Ctx } from "./context.js";
 
-const GENERATOR = "context-health-map-questions-v2", FIND = "context-health-map-find-v1", JUDGE = "context-health-map-judge-v1";
+const GENERATOR = "context-health-map-questions-v3", FIND = "context-health-map-find-v1", JUDGE = "context-health-map-judge-v1";
 
 export default async function engine(ctx: Ctx) {
   const { check, cmd, project, key } = ctx;
@@ -33,11 +33,12 @@ export default async function engine(ctx: Ctx) {
   // one question, and moves the correction about sources to the added question. Final list: 1, 2, 3, added.
   const runLine = readFileSync(join(project, "docs/run.md"), "utf8").split("\n").find((line) => line.startsWith("Run the pipeline")) ?? "";
   const base = { part: "Pipeline", work: "", otherSources: [], outdated: "", inContext: true, need: "The agent runs the pipeline the wrong way.", searched: [], conflict: "" };
-  const how = { ...base, kind: "how", question: "How do we start the tides pipeline?", answer: "With make run.", points: ["make run"], quote: runLine.split(".")[0] + ".", source: "docs/run.md" };
+  const how = { ...base, kind: "how", question: "How do we start the tides pipeline?", answer: "With make run.", evidence:[{point:0,path:"docs/run.md",quote:"Run the pipeline with make run."}], points: ["make run"], quote: runLine.split(".")[0] + ".", source: "docs/run.md" };
   const gapUv = { ...base, kind: "rule", question: "Which command runs Python in tides?", answer: "uv run, never pip.", points: ["uv run"], quote: said[uv1], source: "", inContext: false, searched: ["uv"] };
   const gapSrc = { ...base, kind: "rule", question: "Which sources may the tides pipeline read?", answer: "Only public records.", points: ["public records"], quote: said[src], source: "", inContext: false, searched: ["sources"] };
-  const method = { ...base, kind: "system", question: "What do the docs of tides hold?", answer: "A page on how to run the pipeline.", points: ["How to run", "the weather"], quote: "[How to run](run.md)", source: "docs/index.md" };
-  const dropped = { ...how, kind: "rule", question: "Can I start the tides pipeline by hand?" };
+  const method = { ...base, kind: "system", question: "What do the docs of tides hold?", answer: "This project is Tides. Run its pipeline with make run.",points:["make run","Tides"],
+    quote:how.quote,source:how.source,evidence:[{point:0,path:how.source,quote:how.quote},{point:1,path:"CLAUDE.md",quote:"# Tides"}] };
+  const dropped = { ...how, source:"docs/index.md",quote:"How to run",kind: "rule", question: "Can I start the tides pipeline by hand?" };
   ctx.fake(GENERATOR, { "*": [
     { result: { parts: ["Pipeline"], questions: [dropped, how, gapUv, gapSrc], corrections: [
       { n: uv1, outcome: "question", question: 2 }, { n: uv2, outcome: "covered", question: 2 }, { n: src, outcome: "question", question: 3 }] }, modelUsage: { "fixture-opus": {} } },
@@ -96,7 +97,7 @@ export default async function engine(ctx: Ctx) {
   ctx.fake(FIND, {
     [how.question]: { result: { source: "docs/run.md", quote: how.quote }, steps: [{ tool: "Read", path: "docs/index.md" }, { tool: "Read", path: "docs/run.md" }], modelUsage: { "fixture-sonnet": {} } },
     [gapUv.question]: { result: { source: "", quote: "" }, steps: [{ tool: "Grep", query: "uv" }], modelUsage: { "fixture-sonnet": {} } },
-    [method.question]: { result: { source: "docs/index.md", quote: method.quote }, steps: [{ tool: "Read", path: "CLAUDE.md" }, { tool: "Read", path: "docs/index.md" }], modelUsage: { "fixture-sonnet": {} } },
+    [method.question]: { result: { source: method.source, quote: method.quote }, steps: [{ tool: "Read", path: "CLAUDE.md" }, { tool: "Read", path: method.source }], modelUsage: { "fixture-sonnet": {} } },
   });
   process.env.CONTEXT_HEALTH_FAKE_JUDGE_STRICT = "1";
   const judgeCalls = (q?: { question: string }) => ctx.calls().filter((call) => call.stdin.includes(`"task":"${JUDGE}"`) && (!q || call.stdin.includes(JSON.stringify(q.question))));
@@ -126,7 +127,7 @@ export default async function engine(ctx: Ctx) {
     check("The three tests made three find calls and two judge calls, one for each cited answer", after.find - before.find === 3 && after.judge - before.judge === 2,
       `${after.find - before.find} find, ${after.judge - before.judge} judge`);
     const judgeInput = judgeCalls(method).at(-1)?.stdin ?? "";
-    check("The judge reads the cited file only, not the other files the agent read", judgeInput.includes("docs/index.md (cited)") && !judgeInput.includes("(also read)"));
+    check("The judge reads the cited file only, not the other files the agent read", judgeInput.includes("docs/run.md (cited)") && !judgeInput.includes("(also read)"));
 
     const plain = { judge: judgeCalls().length, find: findCalls().length };
     const again = runOne(how);
