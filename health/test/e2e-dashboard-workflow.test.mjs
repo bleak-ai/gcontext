@@ -98,6 +98,8 @@ test(
       virtualConsole: new VirtualConsole().on('jsdomError', error => errors.push(error.message))
     });
     const w = dom.window;
+    // The trace viewer observes its size, and jsdom has no layout or ResizeObserver.
+    w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
     const d = w.document;
     const select = expression => d.querySelector(expression);
     const visibleButton = (label, parent = d) =>
