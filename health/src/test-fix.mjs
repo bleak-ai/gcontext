@@ -21,7 +21,7 @@ import { conflictParts, savedOrder, testsOf } from './screen-questions.mjs';
 import { lineCounts } from './screen-versions.mjs';
 import { normalized, requestMapModel } from './ui/map-benchmark.mjs';
 import { AGENT_ARGS, resolvedModelOf, runEffort, writeSnapshotFolder } from './ui/map-generator.mjs';
-import { effectiveSource, evidenceSources, resultHistory, changedFiles, closeTestWork, createChildFromFiles, mapState, readSnapshot, readTestWork, saveTestWork } from './ui/map-versions.mjs';
+import { chosenExpectation, effectiveSource, evidenceSources, resultHistory, changedFiles, closeTestWork, createChildFromFiles, mapState, readSnapshot, readTestWork, saveTestWork } from './ui/map-versions.mjs';
 
 export const TEST_FIX_TASK = 'context-health-test-fix-v1';
 const SYSTEM = readFileSync(new URL('./prompts/test-fix-v1.md', import.meta.url), 'utf8').trimEnd();
@@ -90,7 +90,7 @@ function loadTest({ dir, id, versionId, logId, root }) {
     const decision = readTestWork({dir,questionId:id,kind:'decision'}).find(e => e.logId === latest.logId);
     const source = effectiveSource(readTestWork({dir,questionId:id,kind:'source'}).filter(e => e.rev === latest.rev),snapshot);
     let cause = latest.reasonCode;
-    if (cause === 'conflict' && !['owner','first-file','second-file'].includes(decision?.pick))
+    if (cause === 'conflict' && (!decision || chosenExpectation(latest,decision.pick)))
       throw new Error('Choose what is true before proposing changes.');
     if (cause === 'duplicate' && decision?.pick === 'both') throw new Error('The owner accepted both files.');
     if (!['conflict','duplicate','hard-to-find','missing-content'].includes(cause)) {

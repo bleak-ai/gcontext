@@ -145,13 +145,14 @@ export default async function fix(ctx: Ctx): Promise<void> {
   check("The run file of the live link is gone after the run", !existsSync(join(s.dir, "map-versions", "test-fix-run.json")));
 
   // ---------- run the test on the draft ----------
-  ctx.fake(FIND, { [QUESTION]: { result: { source: "docs/run.md", quote: SAID }, modelUsage: { "fixture-sonnet": {} }, steps: [{ tool: "Read", path: "docs/run.md" }] } });
+  ctx.fake("context-health-test-answer-v2",{[QUESTION]:{result:{answer:"Use uv run tides.",citations:[{path:"docs/run.md",quote:SAID}]},steps:[{tool:"Read",path:"docs/run.md"}]}});
+  ctx.fake("context-health-test-points-v2",{[QUESTION]:{result:{marks:[{point:0,stated:true,answerSpan:"uv run tides",support:[{block:"docs/run.md:1",quote:SAID}]}],answerContradicts:false,usesOldAnswer:false,unsupportedClaim:null,conflicts:[]}}});
   await post("screen-questions-run", { project, confirmed: true, expect: 1, versionId: work?.draftId, questionId: gapId }); // the body of RunOne (test-run.tsx)
   const ran = await waitJob();
   const results = store.mapState({ dir: s.dir }).results as any[];
-  const onDraft = results.find((r) => r.versionId === work?.draftId && r.questionId === gapId);
+  const onDraft = store.mapState({dir:s.dir,information:true}).results.find((r:any) => r.versionId === work?.draftId && r.questionId === gapId);
   const onParent = results.find((r) => r.versionId === versionB.id && r.questionId === gapId);
-  check("A run of the test on the draft gives a result there", ran?.state === "done" && onDraft?.status === "claims-found" && onDraft?.finding?.source === "docs/run.md",
+  check("A run of the test on the draft gives a result there", ran?.state === "done" && onDraft?.grade === "pass" && onDraft?.citations[0]?.path === "docs/run.md",
     `${ran?.state} ${ran?.error ?? ""} ${onDraft?.status}`);
   check("The result on the parent stays", onParent?.status === "not-in-context");
 

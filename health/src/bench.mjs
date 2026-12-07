@@ -180,11 +180,14 @@ function pending(saved, versionId, questionId, information = false) {
     return { version, questions: [question] };
   }
   const result = resultsOf(saved);
-  return { version, questions: saved.questions.filter(q => {
-    const row = result(versionId, q.id);
-    if (information && q.grading === 'find') return Boolean(q.answer?.trim() && q.points?.length && (!row || row.reasonCode === 'check-failed'));
-    return verdictOf(row) === 'not-run';
-  }) };
+  return { version, questions: saved.questions.filter(q => isDue(q, result(versionId, q.id), information)) };
+}
+
+export function isDue(question, row, information = true) {
+  if (information && question.grading === 'find') {
+    return callRange(question).max > 0 && (!row?.grade || row.reasonCode === 'check-failed');
+  }
+  return verdictOf(row) === 'not-run';
 }
 
 async function inspectRequests({ dir, root, toolRoot, home, operation, versionId, runId, information }) {

@@ -143,7 +143,8 @@ export function factualQuote(text, quote) {
   const paragraphs = text.split('\n').map(line => {
     const link = /\[[^\]]+\](?:\([^)]*\)|\[[^\]]*\])|<[^>]+\.md(?:#[^>]*)?>/i;
     const bare = /^\s*(?:[-*+]\s+|\|\s*)?(?:\x60?[^\s]+\/)?[^\s]+\.md\b/i;
-    return link.test(line) || bare.test(line) ? '\u0000' : line;
+    const navigation = /^\s*(?:[-*+]\s+|\|\s*)?(?:\[[^\]]+\]|<[^>]+\.md)/i.test(line);
+    return navigation && link.test(line) || bare.test(line) ? '\u0000' : line;
   });
   return plain(paragraphs.join('\n')).includes(plain(quote));
 }

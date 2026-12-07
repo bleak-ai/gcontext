@@ -67,3 +67,5 @@ On 2026-12-07 we added an information check for saved tests. It checks which poi
 The v3 generator follows overview links to facts. A point can cite a second file. Keep checks the generator and report again, so a saved older draft remains available for reading.
 
 Source changes belong to the test and expected revision. A matching saved version uses the new passage. Undo restores the previous source across versions. The original result keeps its reference. Conflict choices belong to one result. A file proposal checks the choice again before it saves its draft.
+
+The project screen now uses the information check in place of decisions 12 and 13. It shows one action for the first problem with the answer, its source or the route to that source. A decision waits for the owner. A failed check can run again. Compare counts only answers checked by the same method.

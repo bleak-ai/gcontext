@@ -131,10 +131,8 @@ export function screenCheck(body: unknown) {
 }
 
 // Run the questions with no result, on the current files and on the map from before the fixes (model calls, Sonnet).
-// Each run also checks the expected points of each test (the point check, 1 more call for a cited answer): the health
-// tool sends --points to every bench run, also on the old run by the map.
-// versionId: only on that saved version, the tests with no result there (one call per test).
-// questionId: only that test, also when it has a result there (one call, the new result replaces the old one).
+// The engine checks the confirmed count against the due tests on the saved version.
+// An explicit question id asks for one attempt, including a retry.
 export function screenQuestionsRun(body: unknown) {
   if ((body as { confirmed?: unknown } | null)?.confirmed !== true) throw new Error("Confirm the run before it makes model calls.");
   const { root, key } = target(body);

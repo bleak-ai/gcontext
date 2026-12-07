@@ -19,7 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import type { Ctx } from "./context.js";
 
-const GENERATOR = "context-health-map-questions-v3", FIND = "context-health-map-find-v1";
+const GENERATOR = "context-health-map-questions-v3", FIND = "context-health-test-answer-v2";
 
 export default async function testsData(ctx: Ctx) {
   const { check, post, project, key, text } = ctx;
@@ -91,11 +91,17 @@ export default async function testsData(ctx: Ctx) {
 
   // ---------- a run ----------
   const usage = { input_tokens: 1000, cache_creation_input_tokens: 500, cache_read_input_tokens: 20000, output_tokens: 300 };
+  const judge = (quote:string, stated=true, conflict="") => ({result:{
+    marks:[{point:0,stated,answerSpan:"",support:quote ? [{block:"docs/run.md:1",quote}] : []}],
+    answerContradicts:false,usesOldAnswer:false,unsupportedClaim:null,
+    conflicts:conflict ? [{point:0,opposing:{block:"docs/run.md:1",quote:conflict}}] : []}});
+  ctx.fake("context-health-test-points-v2",{[how.question]:judge(how.quote),[fine.question]:judge(fine.quote),
+    [gap.question]:[judge("",false),judge("Python runs with uv run, never pip.")]});
   ctx.fake(FIND, {
-    [how.question]: { result: { source: "docs/run.md", quote: how.quote }, steps: [{ tool: "Read", path: "docs/index.md" }, { tool: "Grep", query: "make" }, { tool: "Read", path: "docs/run.md" }], usage, modelUsage: { "fixture-sonnet": {} } },
-    [fine.question]: { result: { source: "docs/run.md", quote: fine.quote }, steps: [{ tool: "Read", path: "docs/index.md" }, { tool: "Read", path: "docs/run.md" }], usage, modelUsage: { "fixture-sonnet": {} } },
-    [gap.question]: [{ result: { source: "", quote: "" }, steps: [{ tool: "Grep", query: "uv" }], usage, modelUsage: { "fixture-sonnet": {} } },
-      { result: { source: "docs/run.md", quote: "Python runs with uv run, never pip." }, steps: [{ tool: "Read", path: "docs/run.md" }], usage, modelUsage: { "fixture-sonnet": {} } }],
+    [how.question]: { result: { answer:how.answer,citations:[{path:"docs/run.md",quote:how.quote}] }, steps: [{ tool: "Read", path: "docs/index.md" }, { tool: "Grep", query: "make" }, { tool: "Read", path: "docs/run.md" }], usage, modelUsage: { "fixture-sonnet": {} } },
+    [fine.question]: { result: { answer:fine.answer,citations:[{path:"docs/run.md",quote:fine.quote}] }, steps: [{ tool: "Read", path: "docs/index.md" }, { tool: "Read", path: "docs/run.md" }], usage, modelUsage: { "fixture-sonnet": {} } },
+    [gap.question]: [{ result: { answer:"",citations:[] }, steps: [{ tool: "Grep", query: "uv" }], usage, modelUsage: { "fixture-sonnet": {} } },
+      { result: { answer:gap.answer,citations:[{path:"docs/run.md",quote:"Python runs with uv run, never pip."}] }, steps: [{ tool: "Read", path: "docs/run.md" }], usage, modelUsage: { "fixture-sonnet": {} } }],
   });
   process.env.CONTEXT_HEALTH_FAKE_JUDGE_STRICT = "1";
   try {
@@ -108,13 +114,13 @@ export default async function testsData(ctx: Ctx) {
     const s3 = (await post("screen", { project: key })).body;
     const rHow = testOf(s3, how)?.results?.[A], rFine = testOf(s3, fine)?.results?.[A], rGap = testOf(s3, gap)?.results?.[A];
     check("A found result: status found, its steps, reads and searches, the tokens of the whole session, the point marks and the cited line",
-      rHow?.status === "found" && rHow?.verdict === "found" && rHow?.steps === 3 && rHow?.reads === 2 && rHow?.searches === 1 && rHow?.tokens === 21800
+      rHow?.grade === "pass" && rHow?.verdict === "found" && rHow?.steps === 3 && rHow?.reads === 2 && rHow?.searches === 1 && rHow?.tokens === 21800
       && rHow?.readTokens > 0 && rHow?.readTokens < 21800 && JSON.stringify(rHow?.points) === "[true]" && rHow?.model === "fixture-sonnet" && rHow?.citedLine === 3
-      && rHow?.reason === "The agent found it in docs/run.md.",
+      && rHow?.reason === "The agent answered every point. Nothing to do.",
       JSON.stringify({ ...rHow, files: undefined }));
-    check("The repaired overview finds the factual line in the file", rFine?.status === "found" && rFine?.verdict === "found" && !rFine?.fine, rFine?.reason);
+    check("The repaired overview finds the factual line in the file", rFine?.grade === "pass" && rFine?.verdict === "found" && !rFine?.fine, rFine?.reason);
     check("A gap test that the agent cannot find has the verdict missed, with its reason in the words of a project with no handbook",
-      rGap?.status === "not-in-context" && rGap?.verdict === "missed" && JSON.stringify(rGap?.points) === "[false]" && rGap?.reason === "The project does not say what you said.",
+      rGap?.reasonCode === "missing-content" && rGap?.verdict === "missed" && JSON.stringify(rGap?.points) === "[false]" && rGap?.reason === "The check found no file that says this point.",
       `${rGap?.status} ${rGap?.verdict} ${rGap?.reason}`);
 
     // The owner writes the rule in the docs. A run on the files now saves them as version B, where the agent finds it.
@@ -124,13 +130,30 @@ export default async function testsData(ctx: Ctx) {
     const s4 = (await post("screen", { project: key })).body;
     const B = s4?.versions?.inHandbook as string;
     const rNow = testOf(s4, gap)?.results?.[B];
-    check("On the new version the agent cites the rule with every point: found now, verdict found", fixedRun?.state === "done" && B !== A && rNow?.status === "found-now" && rNow?.verdict === "found"
+    check("On the new version the agent cites the rule with every point: found now, verdict found", fixedRun?.state === "done" && B !== A && rNow?.reasonCode === "update-source" && rNow?.verdict === "found"
       && JSON.stringify(rNow?.points) === "[true]", `${fixedRun?.error ?? fixedRun?.state}, ${rNow?.status} ${rNow?.verdict} ${JSON.stringify(rNow?.points)}`);
     const compare = ctx.draw(s4, { tab: "versions", sub: "compare", a: A, b: B });
     ctx.rendered.push({ name: "compare, the gap test found on the new version", html: compare });
     const row = compare.split(`<div class="ps-cmp-q">${gap.question}</div>`)[1]?.split('<div class="ps-cmp-row')[0] ?? "";
     const cells = row.split('<div class="ps-cmp-cell');
     check("In Compare the version where the agent finds the gap test wins", !!row && !cells[1]?.includes("ps-better") && !!cells[2]?.includes("ps-better"), row ? "row drawn" : "no row");
+
+    // Rerun one saved question against the same snapshot with different observed evidence.
+    for (const [cause,read,valid] of [["answer-missed",true,true],["hard-to-find",false,true],["check-failed",true,false]] as const) {
+      ctx.fake(FIND,{[how.question]:{result:{answer:"I cannot tell.",citations:[]},steps:read ? [{tool:"Read",path:"docs/run.md"}] : []}});
+      ctx.fake("context-health-test-points-v2",{[how.question]:valid ? judge(how.quote,false) : {result:{marks:[]}}});
+      await post("screen-questions-run",{project:key,versionId:A,questionId:tHow.id,expect:1,confirmed:true});
+      await ctx.waitJob();
+      const shown = (await post("screen",{project:key})).body;
+      const test = testOf(shown,how), result = test.results[A];
+      const bench = ctx.cmd("bench",project,"--information","--state").value.versions.find((v:any) => v.id === A).results;
+      const rows = shown.tests.list.map((t:any) => t.results[A]).filter((r:any) => r && !r.fileCheck);
+      const html = ctx.draw(shown,{tab:"tests",open:test.id,full:"true",v:A});
+      check("The real screen and bench agree on " + cause,result.reasonCode === cause && test.older.some((r:any) => r.rev === result.rev && r.grade === "pass") &&
+        ["found","missed","waiting"].every(v => bench[v] === rows.filter((r:any) => r.verdict === v).length) &&
+        html.includes(cause === "answer-missed" ? "Edit the expected answer" : cause === "hard-to-find" ? "Propose changes" : "Run again"),
+        `${result.grade}, ${bench.found} passed, ${bench.missed} missed, ${bench.waiting} waiting`);
+    }
   } finally { delete process.env.CONTEXT_HEALTH_FAKE_JUDGE_STRICT; }
 
   // ---------- remove and put back ----------

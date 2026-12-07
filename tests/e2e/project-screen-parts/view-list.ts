@@ -15,6 +15,12 @@ export default async function (ctx: Ctx): Promise<void> {
   const open = draw(fixture, { tab: "tests", open: T26 });
   const withBook = draw({ ...fixture, handbook: "handbook" }, { tab: "tests" });
   rendered.push({ name: "view-list, the list", html: list }, { name: "view-list, test 26 open", html: open }, { name: "view-list, with a handbook", html: withBook });
+  const failed = structuredClone(fixture);
+  const retry = failed.tests.list.find((t:any) => t.id === T26);
+  retry.results.v2 = {...retry.results.v2,grade:"unchecked",verdict:"waiting",reasonCode:"check-failed",reason:"The judge returned no marks."};
+  retry.callRange={min:2,max:2};
+  check("The failed check has a verdict and joins the bulk retry",text(draw(failed,{tab:"tests"})).includes("including failed checks") &&
+    text(draw(failed,{tab:"tests",open:T26})).includes("Could not check"));
   const words = text(list);
 
   check("The line says how many tests and how many have a result", words.includes("5 tests. 4 have a result."), words.slice(0, 200));

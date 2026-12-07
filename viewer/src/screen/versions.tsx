@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { workspace } from "../workspace.tsx";
 import { useScreen } from "./index.tsx";
 import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Icon, Panel, PlusMinus, ResultWord, Row, Sub, TextBtn, day, fmtTime, fmtTok, hm, placeName, plural, shortPath, useOpenRow } from "./kit.tsx";
+import { StatusWord } from "./kit.tsx";
 import { CostLine, RunTests, better, betterCost, errorText, notRunOn, passLine, resultOn, sumLine, totals } from "./test-run.tsx";
 import type { Change, Problem, ScreenData, Test, Version } from "./types.ts";
 import "./tests.css";
@@ -312,7 +313,12 @@ function Compare() {
   </>;
   const tests = data.tests.list;
   const ran = (test: Test, id: string) => { const result = resultOn(test, id); return !!result && result.verdict !== "waiting"; };
-  const both = tests.filter((test) => ran(test, va.id) && ran(test, vb.id));
+  const sameFilesChangedGrade = (test: Test) => {
+    const a = resultOn(test,va.id), b = resultOn(test,vb.id);
+    return a?.grade && a.revision && a.revision === b?.revision && a.grade !== b.grade;
+  };
+  const both = tests.filter(test => ran(test,va.id) && ran(test,vb.id) &&
+    resultOn(test,va.id)?.method === resultOn(test,vb.id)?.method && resultOn(test,va.id)?.rev === resultOn(test,vb.id)?.rev && !sameFilesChangedGrade(test));
   const ta = totals(both, va.id), tb = totals(both, vb.id);
   // With as many passes on both sides, the cost decides, as for one test: only over the tests that pass on both, because
   // a missed answer has no cost to compare. Why: the cost of misses made a version "better" while no row differed.
@@ -333,20 +339,20 @@ function Compare() {
     : !both.length ? "No test ran on both versions yet."
     : winner ? <><strong>{winner.name} is better</strong>{bits.length ? `: ${bits.join(", ")}.` : "."}</>
     : `No real difference on the ${plural(both.length, "test")} run on both.`;
-  const differs = (test: Test) => !ran(test, va.id) || !ran(test, vb.id) || better(resultOn(test, va.id), resultOn(test, vb.id)) !== 0;
-  const rows = tests.filter((test) => differs(test) && (ran(test, va.id) || ran(test, vb.id)));
+  const differs = (test: Test) => !both.includes(test) || better(resultOn(test, va.id), resultOn(test, vb.id)) !== 0;
+  const rows = tests.filter((test) => differs(test) && (resultOn(test, va.id) || resultOn(test, vb.id)));
   const sameRows = both.filter((test) => !differs(test));
   const pick = (side: "a" | "b", id: string) => replace({ tab: "versions", sub: "compare", a: side === "a" ? id : va.id, b: side === "b" ? id : vb.id });
   const option = (version: Version) => <option key={version.id} value={version.id}>{version.draft ? `Draft: ${version.name}` : version.name}</option>;
   const cell = (test: Test, id: string, win: boolean) => {
     const result = resultOn(test, id);
     return <div className={`ps-cmp-cell${win ? " win" : ""}`}>
-      {result && result.verdict !== "waiting"
-        ? <><ResultWord verdict={result.verdict} /><span className="ps-cmp-cost"><CostLine result={result} /></span>{win && <span className="ps-better">Better</span>}</>
+      {result && (result.grade || result.verdict !== "waiting")
+        ? <>{result.grade || result.fileCheck ? <StatusWord result={result} /> : <ResultWord verdict={result.verdict} />}<span className="ps-cmp-cost"><CostLine result={result} /></span>{win && <span className="ps-better">Better</span>}</>
         : <span className="ps-faint">Not run</span>}
     </div>;
   };
-  const row = (test: Test) => { const w = better(resultOn(test, va.id), resultOn(test, vb.id)); return <div key={test.id} className="ps-cmp-row"><div className="ps-cmp-q">{test.question}</div>{cell(test, va.id, w < 0)}{cell(test, vb.id, w > 0)}</div>; };
+  const row = (test: Test) => { const w = better(resultOn(test, va.id), resultOn(test, vb.id)); return <div key={test.id} className="ps-cmp-row"><div className="ps-cmp-q">{test.question}{sameFilesChangedGrade(test) && <small>one run each</small>}{ran(test,va.id) && ran(test,vb.id) && resultOn(test,va.id)?.method !== resultOn(test,vb.id)?.method && <small>Run both versions with the same check.</small>}</div>{cell(test, va.id, w < 0)}{cell(test, vb.id, w > 0)}</div>; };
   const total = (t: typeof ta, w: boolean) => <div className={`ps-cmp-cell${w ? " win" : ""}`}>
     <strong>{t.found} of {both.length} pass</strong>{sumLine(t) && <span className="ps-cmp-cost">{sumLine(t)}</span>}{w && <span className="ps-better">Better</span>}
   </div>;

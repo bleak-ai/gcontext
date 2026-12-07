@@ -32,6 +32,29 @@ export default async function (ctx: Ctx): Promise<void> {
   const picked = (html: string) => [...html.matchAll(/aria-checked="true"[^>]*data-pick="(\w+)"/g)].map((match) => match[1]);
   const choices = (html: string) => [...html.matchAll(/role="radio" aria-checked="(?:true|false)" class="ps-cell ps-fx-choice"/g)].length;
 
+  const cases = [
+    ["complete","pass",""],["source-updated","pass",""],["update-source","pass","Update the test"],
+    ["duplicate","pass","Clean the duplicate"],["missing-content","miss","Propose changes"],["hard-to-find","miss","Propose changes"],
+    ["answer-missed","miss","Edit the expected answer"],["answer-missed","miss","Run again"],
+    ["conflict","decision","Choose what is true"],["check-failed","unchecked","Run again"],["incomplete-test","unchecked","Edit the expected answer"]
+  ] as const;
+  for (const [code,grade,action] of cases) {
+    for (const handbook of [null,"handbook"]) {
+      const fixtureCase = withTest(T2,t => {
+        t.callRange = {min:2,max:2};
+        t.results.v2 = {...t.results.v2,grade,reasonCode:code,reason:"Check the tide readings.",logId:3,reference:t.reference,
+          verdict:grade === "pass" ? "found" : grade === "miss" ? "missed" : "waiting",heavy:null,checkedWrong:action === "Run again",
+          marks:[],citations:[],flags:{conflicts:[{point:0,opposing:{path:"guide.md",from:3,quote:"Use the old station."}}]}};
+      },data => {data.handbook = handbook;});
+      const html = page(fixtureCase,T2), body = card(html);
+      const primary = [...body.matchAll(/<button[^>]*class="ps-btn"[^>]*>([^<]*)<\/button>/g)].map(m=>m[1]);
+      const verdict = {pass:"Passed",miss:"Missed",decision:"Needs your decision",unchecked:"Could not check"}[grade];
+      ctx.check(`${verdict}, ${code}: ${action || "no primary action"}`,ctx.text(html).includes(verdict) &&
+        primary.join("|") === action && body.includes("Review the evidence") && (code !== "duplicate" || body.includes("Both files are fine")) &&
+        (code !== "conflict" || !body.includes("data-propose=")),primary.join(", ") || "no primary action");
+    }
+  }
+
   // ---------- 26: a conflict, the owner picked What you said, and the fix row is ready ----------
   const p26 = page(fixture, T26), c26 = card(p26), t26 = ctx.text(c26);
   ctx.rendered.push({ name: "test page 26 with the action card", html: p26 });

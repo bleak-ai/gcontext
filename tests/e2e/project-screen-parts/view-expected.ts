@@ -23,6 +23,11 @@ export default async function (ctx: Ctx): Promise<void> {
     ctx.rendered.push({ name: `expected ${id.slice(0, 4)} ${start ?? "page"}`, html });
     return html;
   };
+  const citedTest = testOf(fixture,T2);
+  const citedResult = {...citedTest.results.v2,grade:"pass",answer:"The agent explains the steps in its own words.",citations:[{path:citedTest.results.v2.citedFile,quote:"The exact file passage."}]};
+  const proposed = editor.agentFlow(citedTest,citedResult);
+  ctx.check("An information answer keeps its paraphrase separate from the verified quote",proposed.after.answer === citedResult.answer && proposed.after.quote === "The exact file passage." &&
+    !editor.agentFlow(citedTest,{...citedResult,citations:[]}));
   const between = (html: string, from: string, to: RegExp) => { const part = html.split(from)[1] ?? ""; return part.split(to)[0] ?? ""; };
   const count = (html: string, pattern: RegExp) => (html.match(pattern) ?? []).length;
 

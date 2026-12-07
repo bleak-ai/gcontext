@@ -148,7 +148,7 @@ function normalTest(raw: Partial<Test>, index: number): Test {
   const reference: Expected = { rev: 1, answer: null, points: [], quote: null, source: null, line: null, mine: false, accepted: [], ...raw.reference };
   const results = Object.fromEntries(Object.entries(raw.results ?? {}).map(([id, result]) => [id, normalResult(result)]));
   return {
-    id: raw.id ?? "", question: raw.question ?? "", expectedFile: raw.expectedFile ?? null, expected: raw.expected ?? null,
+    ...raw, id: raw.id ?? "", question: raw.question ?? "", expectedFile: raw.expectedFile ?? null, expected: raw.expected ?? null,
     intentId: raw.intentId ?? null, from: raw.from ?? null, results, n: raw.n ?? index + 1,
     kind: raw.kind ?? null, part: raw.part ?? null, work: raw.work ?? null, workTimes: raw.workTimes ?? null, need: raw.need ?? null,
     reference, corrections: raw.corrections ?? [], conflict: raw.conflict ?? null, decision: raw.decision ?? null,
@@ -158,7 +158,7 @@ function normalTest(raw: Partial<Test>, index: number): Test {
 }
 function normalResult(raw: Partial<TestResult>): TestResult {
   return {
-    verdict: raw.verdict ?? "waiting", seconds: raw.seconds ?? null, files: raw.files ?? [], tokens: raw.tokens ?? null,
+    ...raw, verdict: raw.verdict ?? "waiting", seconds: raw.seconds ?? null, files: raw.files ?? [], tokens: raw.tokens ?? null,
     citedFile: raw.citedFile ?? null, answer: raw.answer ?? null, at: raw.at ?? "", trace: raw.trace ?? null,
     status: raw.status ?? null, reason: raw.reason ?? "", fine: raw.fine ?? false,
     steps: raw.steps ?? null, reads: raw.reads ?? null, searches: raw.searches ?? null, readTokens: raw.readTokens ?? null,

@@ -86,12 +86,14 @@ const filesOf = (data: ScreenData, test: Test) => {
 // proof of the flow (tests/e2e/project-screen-parts/flow.ts) saves with this and referenceBody, as the page does.
 export function agentFlow(test: Test, result: TestResult | null): Flow | null {
   if (!result?.citedFile || !result.answer) return null;
+  const quote = result.grade ? result.citations?.find(c => c.path === result.citedFile)?.quote : result.answer;
+  if (!quote) return null;
   const points = test.reference.points.filter((_, index) => result.points?.[index] === true);
   if (!points.length) return { kind: "none-marked" };
   return {
     kind: "propose", way: "agent-answer", label: "take the agent's answer as the expected answer",
     note: points.length < test.reference.points.length ? `The points the check found in the agent's answer: ${points.length} of ${test.reference.points.length}.` : null,
-    after: { answer: result.answer, points, quote: result.answer, source: result.citedFile, line: result.citedLine, mine: false },
+    after: { answer: result.answer, points, quote, source: result.citedFile, line: result.citedLine, mine: false },
   };
 }
 // The line of the file that says the opposite, in the editor by hand. The line is also its first point, so Save can
@@ -204,7 +206,7 @@ export function EditMenu({ test, result }: { test: Test; result: TestResult | nu
 export function UseAgentAnswer({ result }: { result: TestResult }) {
   const editor = useExpectedEditor();
   if (!editor || editor.flow || !result.citedFile || !result.answer) return null;
-  if (result.status !== "found-elsewhere" && result.status !== "found-now") return null;
+  if (result.reasonCode !== "update-source" && result.status !== "found-elsewhere" && result.status !== "found-now") return null;
   return <div className="ps-act ps-xe-cell-act"><Btn ghost onClick={() => editor.start("agent")} data={{ "data-use-agent": "" }}>Use this as the expected answer</Btn></div>;
 }
 

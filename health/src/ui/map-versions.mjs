@@ -1282,6 +1282,17 @@ function latestInformation(db, questionId, versionId, logId) {
   return { test, result: JSON.parse(latest.data), logId: latest.id };
 }
 
+// A chosen file that does not support the expected point belongs in the expectation editor.
+export function chosenExpectation(result, pick) {
+  const conflict = result.flags?.conflicts?.[0];
+  if (!conflict || !pick || pick === 'owner') return null;
+  if (pick === 'context') return conflict.opposing;
+  const chosen = pick === 'first-file' ? conflict.other : conflict.opposing;
+  const agrees = result.marks?.[conflict.point]?.support.some(p =>
+    p.path === chosen?.path && p.from <= chosen.to && p.to >= chosen.from);
+  return agrees ? null : chosen;
+}
+
 export function evidenceSources(result) {
   const marks = result.marks ?? [];
   const support = marks.flatMap(m => m.support);

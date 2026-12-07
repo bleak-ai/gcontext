@@ -267,7 +267,7 @@ try {
     added.map((item) => item.body?.error ?? item.status).join(", "));
   const openPage = draw(s3.body, { tab: "tests", open: one?.id ?? "" });
   rendered.push({ name: "tests, one test open", html: openPage });
-  check("The opened test draws the button \"Run this test\" with its calls, 1 or 2 model calls", /data-run-one="[^"]+"/.test(openPage) && text(openPage).includes("Run this test 1 or 2 model calls (Sonnet)."));
+  check("The opened test draws the button \"Run this test\" with its calls, 1 to 7 model calls", /data-run-one="[^"]+"/.test(openPage) && text(openPage).includes("Run this test 1 to 7 model calls (Sonnet)."));
   const wrong = await post("screen-questions-run", { project: key, versionId: on, questionId: "not-a-test", expect: 1, confirmed: true });
   const gone = await post("screen-questions-run", { project: key, versionId: on, questionId: "00000000-0000-0000-0000-00000000dead", expect: 1, confirmed: true });
   const goneJob = await waitJob();
@@ -305,7 +305,7 @@ try {
   const oldPage = draw(untraced, { tab: "tests", open: one?.id ?? "" });
   check("A test with no result, or a result saved with no recorded call, draws neither link", !text(otherOpen).includes("See what the agent did") && !otherOpen.includes("data-trace-tab")
     && !text(oldPage).includes("See what the agent did") && !oldPage.includes("data-trace-tab") && text(oldPage).includes("Run again"));
-  check("With a result on the version, the button says \"Run again\"", text(againPage).includes("Run again 1 or 2 model calls (Sonnet)."));
+  check("With a result on the version, the button says \"Run again\"", text(againPage).includes("Run again 1 to 7 model calls (Sonnet)."));
   await new Promise((done) => setTimeout(done, 20));
   // This run is slow on purpose (the fake model waits 2.5 seconds), to look at it while it goes on.
   const control = join(run, "fake-control.json");

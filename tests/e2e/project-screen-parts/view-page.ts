@@ -19,6 +19,13 @@ export default async function (ctx: Ctx): Promise<void> {
   const row = (html: string, name: string) => html.split(`data-row="${name}"`).slice(1).map((part) => part.split(/data-row="|data-band="|<\/section>/)[0] ?? "");
   const cellsOf = (part: string) => [...part.matchAll(/data-cell="([lr])">(.*?)<\/div>(?=<div class="ps-cell|<\/div>)/g)].map((match) => ({ side: match[1], empty: match[2] === "" }));
 
+  const mixed = structuredClone(fixture);
+  const question = mixed.tests.list.find((t:any) => t.id === OLD);
+  question.results.v1.method = "context-health-map-find-v1";
+  Object.assign(question.results.v2,{grade:"pass",method:"context-health-test-answer-v2",reasonCode:"complete"});
+  const comparison = ctx.draw(mixed,{tab:"versions",sub:"compare",a:"v1",b:"v2"});
+  const mixedRow = comparison.split(`class="ps-cmp-q">${question.question}`)[1]?.split('class="ps-cmp-row')[0];
+  ctx.check("Different check methods show both cells with no winner",!!mixedRow && !mixedRow.includes("ps-better"));
   const pages: Record<string, string> = {};
   for (const [name, id] of [["26", T26], ["6", T6], ["2", T2], ["20", T20], ["old", OLD]] as const) {
     pages[name] = page(fixture, id);

@@ -267,12 +267,17 @@ const STATUS_LOOK: Record<TestStatus, StatusLook> = {
 };
 export function statusLook(result: TestResult | null): StatusLook {
   if (!result) return { tone: "none", icon: null, word: "Not run" };
+  if (result.grade === "pass") return { tone:"ok", icon:"check", word:"Passed" };
+  if (result.grade === "miss") return STATUS_LOOK.missed;
+  if (result.grade === "decision") return { tone:"warn", icon:"problems", word:"Needs your decision" };
+  if (result.grade === "unchecked") return { tone:"warn", icon:"clock", word:"Could not check" };
+  if (result.fileCheck) return { tone:"plain", icon:null, word:"Checked by file" };
   if (result.status) return STATUS_LOOK[result.status];
   return result.verdict === "found" ? STATUS_LOOK.found : result.verdict === "missed" ? STATUS_LOOK.missed : { tone: "none", icon: null, word: "Waiting" };
 }
 export function StatusWord({ result, className }: { result: TestResult | null; className?: string }) {
   const look = statusLook(result);
-  return <span className={`ps-status-word ${look.tone}${className ? ` ${className}` : ""}`} data-status={result?.status ?? result?.verdict ?? "none"}>
+  return <span className={`ps-status-word ${look.tone}${className ? ` ${className}` : ""}`} data-status={result?.grade ?? result?.status ?? result?.verdict ?? "none"}>
     {look.icon && <Icon name={look.icon} />}{look.word}
   </span>;
 }

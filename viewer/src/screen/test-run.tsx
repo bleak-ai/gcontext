@@ -15,7 +15,7 @@ export const resultOn = (test: Test, versionId: string | null): TestResult | nul
   const result = versionId ? test.results[versionId] : undefined;
   return result ?? null;
 };
-export const done = (result: TestResult | null): result is TestResult => !!result && result.verdict !== "waiting";
+export const done = (result: TestResult | null): result is TestResult => !!result && (!!result.grade || result.verdict !== "waiting");
 
 export type Totals = { run: number; found: number; seconds: number | null; tokens: number | null };
 // The sums over the tests that ran. Time and tokens only when every result that ran has them.
@@ -52,7 +52,8 @@ export function CostLine({ result }: { result: TestResult }) {
 // Which of two results is better: -1 the first, 1 the second, 0 no real difference.
 // A pass beats a miss. Else 15 percent fewer tokens. Else 15 percent and 5 seconds less time.
 export function better(a: TestResult | null, b: TestResult | null): number {
-  if (!done(a) || !done(b)) return 0;
+  if (!done(a) || !done(b) || a.verdict === "waiting" || b.verdict === "waiting" || a.method !== b.method || a.rev !== b.rev) return 0;
+  if (a.grade && a.revision && a.revision === b.revision && a.grade !== b.grade) return 0;
   if (a.verdict !== b.verdict) return a.verdict === "found" ? -1 : 1;
   if (a.verdict === "missed") return 0;
   return betterCost(a, b);
@@ -66,11 +67,20 @@ export function betterCost(a: Pick<TestResult, "tokens" | "seconds">, b: Pick<Te
 
 // The tests with no result on a version: one model call each when they run, and one more for the point check of each
 // answer that cites real text.
-export const notRunOn = (data: ScreenData, versionId: string | null) =>
-  data.tests.list.filter((test) => !resultOn(test, versionId)).length;
+function dueTests(data: ScreenData, versionId: string | null) {
+  return data.tests.list.filter(test => {
+    const row = resultOn(test,versionId);
+    return test.callRange?.max !== 0 && (!row || row.fileCheck || row.reasonCode === "check-failed");
+  });
+}
+export const notRunOn = (data: ScreenData, versionId: string | null) => dueTests(data,versionId).length;
 
-// The model calls of a run of n tests: one find call each, and the point check (one judge call) for each cited answer.
-export const callsOf = (n: number) => `${n === 1 ? "1 or 2" : `${n} to ${2 * n}`} model calls (Sonnet).`;
+function callsOf(tests: Test[]) {
+  const min = tests.reduce((n,t) => n + (t.callRange?.min ?? 1),0);
+  const max = tests.reduce((n,t) => n + (t.callRange?.max ?? 2),0);
+  const range = min === max ? min : min === 1 && max === 2 ? "1 or 2" : `${min} to ${max}`;
+  return `${range} model calls (Sonnet).`;
+}
 
 export const errorText = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
 
@@ -89,7 +99,9 @@ export function RunTests({ versionId, label, primary = true, note }: { versionId
       {job.traceRunId && <LiveTrace project={data.key} runId={job.traceRunId} />}</> : null;
   }
   if (!n) return null;
-  const calls = callsOf(n);
+  const due = dueTests(data,versionId);
+  const retrying = due.some(t => resultOn(t,versionId)?.reasonCode === "check-failed");
+  const calls = callsOf(due);
   const send = async () => {
     setSending(true);
     setError(null);
@@ -104,7 +116,7 @@ export function RunTests({ versionId, label, primary = true, note }: { versionId
       ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-go": "" }}>{sending ? "Starting" : `Run ${plural(n, "test")}`}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
           <p>A fresh agent answers {n === 1 ? "the question" : `each of the ${n} questions`} from {versionId ? "the saved files" : "the files now, saved first as a new version"}: {calls} The {placeName(data)} does not change.</p>
         </Confirm>
-      : <Act><Btn ghost={!primary} onClick={() => setAsking(true)}>{label}</Btn><Cost>{calls}{note ? ` ${note}` : ""}</Cost></Act>}
+      : <Act><Btn ghost={!primary} onClick={() => setAsking(true)}>{retrying ? `Run ${plural(n,"test")}, including failed checks` : label}</Btn><Cost>{calls}{note ? ` ${note}` : ""}</Cost></Act>}
     {job?.state === "failed" && job.error && (job.id === versionId || !job.id) && <p className="ps-error" role="alert">The last run failed: {job.error}</p>}
     {error && <p className="ps-error" role="alert">{error}</p>}
   </div>;
@@ -113,7 +125,7 @@ export function RunTests({ versionId, label, primary = true, note }: { versionId
 // The button of one opened test: it runs only that test on the version you look at, one model call. With a result
 // there, it says Run again and the new result replaces the old one. It asks once before it sends, as RunTests does.
 // label: the words of the button when the test has no result there, for example "Run this test on the draft".
-export function RunOne({ test, versionId, saves, label = "Run this test" }: { test: Test; versionId: string | null; saves: boolean; label?: string }) {
+export function RunOne({ test, versionId, saves, primary = false, label = "Run this test" }: { test: Test; versionId: string | null; saves: boolean; primary?:boolean; label?: string }) {
   const { data, act } = useScreen();
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
@@ -122,7 +134,7 @@ export function RunOne({ test, versionId, saves, label = "Run this test" }: { te
   if (job?.state === "running") return job.id === versionId || !job.id ? <><Working>A run of the tests goes on. The result comes in when it is ready.</Working>
     {job.traceRunId && <LiveTrace project={data.key} runId={job.traceRunId} />}</> : null;
   const again = !!resultOn(test, versionId);
-  const calls = callsOf(1);
+  const calls = callsOf([test]);
   const send = async () => {
     setSending(true);
     setError(null);
@@ -135,9 +147,9 @@ export function RunOne({ test, versionId, saves, label = "Run this test" }: { te
   return <div data-run-one={test.id}>
     {asking
       ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-one-go": "" }}>{sending ? "Starting" : again ? "Run it again" : "Run it"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-          <p>A fresh agent answers this question from {saves ? "the files now, saved first as a new version" : "the saved files"}: {calls}{again ? " The new result replaces the old one." : ""} The {placeName(data)} does not change.</p>
+          <p>A fresh agent answers this question from {saves ? "the files now, saved first as a new version" : "the saved files"}: {calls}{again ? " Both runs stay in History." : ""} The {placeName(data)} does not change.</p>
         </Confirm>
-      : <Act><Btn ghost onClick={() => setAsking(true)} data={{ "data-run-one-open": "" }}>{again ? "Run again" : label}</Btn><Cost>{calls}{saves ? " Saves the files now as a new version." : ""}</Cost></Act>}
+      : <Act><Btn ghost={!primary} onClick={() => setAsking(true)} data={{ "data-run-one-open": "" }}>{again && label === "Run this test" ? "Run again" : label}</Btn><Cost>{calls}{saves ? " Saves the files now as a new version." : ""}</Cost></Act>}
     {job?.state === "failed" && job.error && (job.id === versionId || !job.id) && <p className="ps-error" role="alert" data-run-failed="">The last run failed: {job.error}</p>}
     {error && <p className="ps-error" role="alert">{error}</p>}
   </div>;

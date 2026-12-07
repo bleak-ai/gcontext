@@ -8,13 +8,13 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { resultsOf, verdictOf } from './bench.mjs';
+import { callRange, isDue, resultsOf, verdictOf } from './bench.mjs';
 import { addTokens } from './rule-check.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { draftLinks, suggestState } from './test-suggest.mjs';
 import { CHUNK_SIZE, entryExcerpts, excerpt, normalized } from './ui/map-benchmark.mjs';
 import { KINDS } from './ui/map-generator.mjs';
-import { addQuestion, createVersion, generatedBatches, mapWorkingState, projectContents, questionChangesOf, readSnapshot, readTestWork,
+import { addQuestion, chosenExpectation, createVersion, effectiveSource, evidenceSources, mapState, generatedBatches, mapWorkingState, projectContents, questionChangesOf, readSnapshot, readTestWork,
   resultHistory, retireQuestion } from './ui/map-versions.mjs';
 
 const SESSION = 'session:';
@@ -149,7 +149,7 @@ export function questionsAndMap({ root, outDir, report, applied }) {
   let working = null, saved = { versions: [], questions: [], results: [] }, contents = null, problem = null;
   try {
     mkdirSync(outDir, { recursive: true });
-    ({ saved, working } = mapWorkingState({ dir: outDir, root }));
+    ({ saved, working } = mapWorkingState({ dir: outDir, root, information: true }));
     contents = projectContents({ dir: outDir, root });
   } catch (error) { problem = error.message; }
   const versions = [...saved.versions].sort(byTime);
@@ -182,8 +182,8 @@ export function questionsAndMap({ root, outDir, report, applied }) {
       list,
       suggestions: contents ? suggestionsOf({ root, report, questions, files: contents.files.map(file => file.path) }) : [],
       // The questions that a run would answer: on the current files (all of them when the files changed) and before.
-      toRun: { now: filesChanged ? questions.length : list.filter(q => q.now === 'not-run').length,
-        before: before ? list.filter(q => q.before === 'not-run').length : 0 },
+      toRun: { now: questions.filter(q => isDue(q, filesChanged ? null : result(nowId,q.id))).length,
+        before: before ? questions.filter(q => isDue(q,result(before.id,q.id))).length : 0 },
     },
     map: nowMap && { now: nowMap, before: beforeMap, beforeName: baseline?.name ?? null, beforeAt: baseline?.createdAt ?? null, changes: compare(beforeMap, nowMap) },
     // The result of the questions on the map just before a fix and on the newest map after it.
@@ -211,7 +211,7 @@ const tokensOf = chars => Math.round(chars / 4);
 export function openedFiles(result, snapshot) {
   const rows = new Map();
   const add = (file, chars) => rows.set(file, (rows.get(file) ?? 0) + tokensOf(chars));
-  if (String(result.method ?? '').includes('find')) {
+  if (result.grade || String(result.method ?? '').includes('find')) {
     for (const step of result.steps ?? []) if (step.tool === 'Read' && step.path) add(step.path, Number(step.chars) || 0);
   } else {
     if (!snapshot) return null;
@@ -348,7 +348,7 @@ export function savedOrder(outDir) {
 // started: the start of each session, for the test that came from a session. place: "handbook" or "project".
 export function testsOf({ outDir, root, started = new Map(), place = 'handbook' }) {
   let saved = { versions: [], questions: [], retired: [], results: [] }, working = null, problem = null;
-  try { ({ saved, working } = mapWorkingState({ dir: outDir, root })); } catch (error) { problem = error.message; }
+  try { ({ saved, working } = mapWorkingState({ dir: outDir, root, information: true })); } catch (error) { problem = error.message; }
   const result = resultsOf(saved);
   const snapshots = new Map();
   const snapshotOf = id => {
@@ -362,6 +362,8 @@ export function testsOf({ outDir, root, started = new Map(), place = 'handbook' 
   const safe = (read, empty) => { try { return read(); } catch { return empty; } };
   const order = safe(() => savedOrder(outDir), []);
   const history = safe(() => resultHistory({ dir: outDir }), []);
+  const legacy = resultsOf(safe(() => mapState({dir:outDir}), {versions:[],results:[]}));
+  const journal = safe(() => readTestWork({dir:outDir}), []);
   const work = safe(() => readTestWork({ dir: outDir, open: true }), []);
   const batches = safe(() => generatedBatches({ dir: outDir, root, working }), []);
   const byKey = new Map();
@@ -370,18 +372,19 @@ export function testsOf({ outDir, root, started = new Map(), place = 'handbook' 
     if (!byKey.has(key) || candidate.status === 'saved') byKey.set(key, { batch, candidate, index });
   });
 
-  const view = (test, row, versionId) => {
+  const view = (test, row, versionId, historical = false) => {
     const status = statusOf(row);
     const verdict = status ? SCREEN_VERDICT[status] ?? 'waiting' : verdictOf(row);
-    const files = openedFiles(row, snapshotOf(versionId));
+    const snapshot = row.sameFiles === false ? null : snapshotOf(versionId);
+    const files = openedFiles(row, snapshot);
     const readTokens = files ? files.reduce((sum, file) => sum + file.tokens, 0) : null;
-    const find = String(row.method ?? '').includes('find');
+    const find = !!row.grade || String(row.method ?? '').includes('find');
     const steps = Array.isArray(row.steps) ? row.steps : null;
     const cited = row.source || null;
     const fine = status === 'found-elsewhere' && linksTo(test.quote, test.source, cited);
     const quote = (row.finding?.quote ?? row.answer ?? null) || null;
     const points = Array.isArray(row.pointCheck?.points) ? row.pointCheck.points.map(mark => (typeof mark === 'boolean' ? mark : null)) : null;
-    return { verdict, seconds: Number.isFinite(row.elapsedMs) ? Math.round(row.elapsedMs / 100) / 10 : null,
+    const base = { verdict, method:row.method, revision:row.revision, logId:row.logId, seconds: Number.isFinite(row.elapsedMs) ? Math.round(row.elapsedMs / 100) / 10 : null,
       files: files ?? [], tokens: (find ? sessionTokens(row.run?.usage) : null) ?? readTokens,
       citedFile: cited, answer: quote, at: row.measuredAt ?? null, trace: traceOf(row),
       status, reason: reasonOf({ status, verdict, test, row, cited, fine, place }), fine,
@@ -390,6 +393,45 @@ export function testsOf({ outDir, root, started = new Map(), place = 'handbook' 
       searches: steps ? steps.filter(step => ['Grep', 'Glob'].includes(step.tool) || step.action === 'search').length : null,
       readTokens, heavy: null, model: row.resolvedModel ?? null,
       citedLine: cited && find && quote ? lineOf(fileText(versionId, cited), quote) : null, points, rev: test.expectedRev ?? 1 };
+    if (!row.grade) return { ...base, fileCheck: test.grading === 'find', legacyGrading:test.grading ?? 'words' };
+    const {support,complete} = evidenceSources(row);
+    const ref = row.reference;
+    const events = journal.filter(e => e.questionId === test.id && e.rev === ref.rev);
+    const sources = events.filter(e => e.kind === 'source');
+    const active = !historical && snapshot && effectiveSource(sources,snapshot);
+    const target = support.find(s => complete.includes(s.path) && s.seen) ?? support.find(s => s.seen);
+    let code = row.reasonCode;
+    if (code === 'update-source' && active && active.path === target?.path) {
+      code = active.logId === row.logId ? 'source-updated' : 'complete';
+    }
+    if (!historical && code === 'duplicate' && complete.every(p => p === ref.source || test.accepted?.includes(p))) code = 'complete';
+    const wrong = !!(row.flags?.answerContradicts || row.flags?.usesOldAnswer || Number.isInteger(row.flags?.unsupportedClaim?.point));
+    const mark = row.marks?.find(m => code === 'missing-content' ? !m.support.length : code === 'hard-to-find' ? m.support.length && !m.support.some(s => s.seen) : !m.stated && m.support.some(s => s.seen));
+    const passage = mark?.support.find(s => s.seen) ?? mark?.support[0];
+    const where = passage ? passage.path + ':' + passage.from : 'the passage';
+    const reason = {
+      complete:'The agent answered every point. Nothing to do.',
+      duplicate:'The answer is right. Two files give the same guidance.',
+      'update-source':ref.mine && target ? `The answer is right. The test can now cite ${target.path}:${target.from}.` : 'The answer is right. The test points to an old source.',
+      'source-updated':'The test now points to the file that explains the answer.',
+      'missing-content':'The check found no file that says this point.',
+      'hard-to-find':`The answer is in ${where}, but the agent did not reach it.`,
+      'answer-missed':wrong ? 'The answer includes a wrong or unsupported claim.' : `The agent read ${where} but left out this point: "${ref.points[mark?.point]}". The question may not ask for it.`,
+      conflict:'Two answers disagree.', 'incomplete-test':'This test needs an expected answer and points.',
+      'check-failed':row.error || 'The point check did not finish.'
+    }[code];
+    const citations = (row.citations ?? []).flatMap(c => {
+      const line = snapshot && lineOf(fileText(versionId,c.path),c.quote);
+      return line && snapshot.files.find(f => f.path === c.path)?.text && plainText(fileText(versionId,c.path)).includes(plainText(c.quote)) ? [{...c,line}] : [];
+    });
+    const pick = events.find(e => e.kind === 'decision' && e.logId === row.logId && e.revision === row.revision)?.pick;
+    return { ...base, grade:row.grade, reasonCode:code, reason, citations, marks:row.marks, flags:row.flags,
+      checkedWrong:wrong, missedPoint:mark?.point, reference:ref, coverage:row.coverage, judgeTrace:row.judgeTrace, judgeModel:row.judgeModel,
+      sessionMs:row.sessionMs, points:row.marks.map(m => m.stated && m.support.some(s => s.seen)),
+      citedFile:citations[0]?.path ?? null, citedLine:citations[0]?.line ?? null, sourceTarget:target?.path, duplicateFiles:complete,
+      sourceId:active?.id, previousSource:sources[0]?.id ?? null,
+      effectiveReference:historical ? ref : active ? {...ref,quote:active.quote,source:active.path,line:active.line,mine:false} : expectedView(test,test.expectedRev ?? 1,lineOf(fileText(versionId,test.source),test.quote)),
+      pick, chosenExpectation:chosenExpectation(row,pick) };
   };
 
   const list = saved.questions.map(q => {
@@ -397,7 +439,12 @@ export function testsOf({ outDir, root, started = new Map(), place = 'handbook' 
     const sessionId = origin === 'session' ? q.intentId.slice(SESSION.length).split(':')[0] : null;
     const results = {};
     for (const version of saved.versions) {
-      const row = result(version.id, q.id);
+      const latest = result(version.id, q.id) ?? legacy(version.id,q.id);
+      const attempt = history.findLast(r => r.current && r.sameFiles && r.versionId === version.id && r.questionId === q.id && r.method === latest?.method);
+      let row = latest && {...latest,logId:attempt?.logId};
+      if (!row?.grade && q.grading === 'find' && !callRange(q).max) row = {method:'context-health-test-answer-v2',grade:'unchecked',
+        reasonCode:'incomplete-test',status:'unchecked',marks:[],reference:expectedView(q,q.expectedRev ?? 1)};
+
       if (verdictOf(row) === 'not-run') continue;
       results[version.id] = view(q, row, version.id);
     }
@@ -417,10 +464,16 @@ export function testsOf({ outDir, root, started = new Map(), place = 'handbook' 
     const rev = q.expectedRev ?? 1;
     const reference = expectedView(q, rev);
     if (reference.quote && reference.source) reference.line = lineOf(fileText(shownId, reference.source), reference.quote);
-    const changes = safe(() => questionChangesOf({ dir: outDir, questionId: q.id }), []).map(change => ({ id: change.id, at: change.at, way: change.way,
+    const rawChanges = safe(() => questionChangesOf({ dir: outDir, questionId: q.id }), []);
+    const changes = rawChanges.map(change => ({ id: change.id, at: change.at, way: change.way,
       before: expectedView(change.before, change.fromRev), after: expectedView(change.after, change.toRev), canUndo: change.canUndo }));
-    const older = history.filter(row => row.questionId === q.id && !row.current && row.status !== 'error' && saved.versions.some(v => v.id === row.versionId))
-      .map(row => ({ ...view(q, row, row.versionId), rev: row.rev ?? 1, versionId: row.versionId }));
+    const older = history.filter(row => row.questionId === q.id && row.logId !== results[row.versionId]?.logId && saved.versions.some(v => v.id === row.versionId))
+      .map(row => {
+        const previous = rawChanges.find(c => c.fromRev === row.rev)?.before;
+        const expectation = row.current ? q : previous;
+        return { ...view(expectation ?? {},row,row.versionId,true), reference:row.reference ?? (expectation && expectedView(expectation,row.rev)),
+          rev:row.rev ?? 1,versionId:row.versionId };
+      });
     const open = kind => work.find(row => row.questionId === q.id && row.kind === kind);
     // Only the fields of RewriteWork and FixWork (viewer/src/screen/types.ts): a work row also keeps the spending of its
     // run, which never goes to the page.
@@ -430,12 +483,16 @@ export function testsOf({ outDir, root, started = new Map(), place = 'handbook' 
     const fixOf = row => row && { id: row.id, at: row.at, status: row.status, parentId: row.parentId ?? null, draftId: row.draftId ?? null,
       draftName: row.draftName ?? null, files: (row.files ?? []).map(file => ({ path: file.path, status: file.status, patch: file.patch ?? '' })),
       quotesGone: row.quotesGone ?? [], decision: row.decision ?? null, reason: row.reason ?? null, trace: traceView(row.trace) };
-    return { id: q.id, question: q.question, expectedFile: q.grading === 'source' ? q.expectedFile : q.source ?? null,
+    const currentSource = snapshotOf(shownId) && effectiveSource(journal.filter(e => e.questionId === q.id && e.kind === 'source' && e.rev === rev),snapshotOf(shownId));
+    return { callRange:callRange(q), id: q.id, question: q.question, expectedFile: q.grading === 'source' ? q.expectedFile : q.source ?? null,
       expected: q.grading === 'source' ? null : q.expected ?? null, intentId: q.recurringId ?? null,
       from: sessionId ? { sessionId, startedAt: started.get(sessionId) ?? null } : null, results,
       n: order.indexOf(q.id) + 1 || saved.questions.indexOf(q) + 1,
       kind: TEST_KINDS.has(q.kind) ? q.kind : null, part: textOf(q.part), work: textOf(q.work), workTimes, need: textOf(q.need),
-      reference,
+      reference:currentSource ? {...reference,source:currentSource.path,quote:currentSource.quote,line:currentSource.line,mine:false} : reference,
+      sourceEvent:currentSource && {id:currentSource.id,rev:currentSource.rev,path:currentSource.path,quote:currentSource.quote},
+      sourceHistory:journal.filter(e => e.questionId === q.id && e.kind === 'source').map(({id,at,before,after,undoOf,rev}) => ({id,at,before,after,undoOf,rev})),
+      decisions:journal.filter(e => e.questionId === q.id && e.kind === 'decision').map(({pick,at,logId,revision,rev,passages}) => ({pick,at,logId,revision,rev,passages})),
       corrections: corrections.map(c => ({ said: String(c.said ?? ''), at: c.at ?? null, sessionId: c.sessionId ?? null, message: Number.isInteger(c.message) ? c.message : null })),
       conflict: conflict ? { file: conflict.file, line: lineOf(fileText(shownId, conflict.file), conflict.text), text: conflict.text,
         readAtStep: readAt >= 0 ? readAt + 1 : null, otherTest } : null,
@@ -518,13 +575,13 @@ export async function runQuestions({ root, outDir, toolRoot, applied, expect, lo
   if (questionId && byMap) throw new Error('Run one test on a version, not by the map.');
   if (versionId) return runOnVersion({ root, outDir, toolRoot, expect, log, versionId, questionId });
   if (!byMap) {
-    let { saved, working } = mapWorkingState({ dir: outDir, root });
+    let { saved, working } = mapWorkingState({ dir: outDir, root, information: true });
     if (!saved.questions.length) throw new Error('Add a test first.');
     if (questionId && !saved.questions.some(q => q.id === questionId)) throw new Error('This test is not saved any more. Reload the page.');
     if (!working || working.filesChanged) {
-      if (!questionId && expect !== undefined && expect !== saved.questions.length) throw new Error('The tests changed since the page showed them. Reload the page and run again.');
+      if (!questionId && expect !== undefined && expect !== saved.questions.filter(q => isDue(q,null)).length) throw new Error('The tests changed since the page showed them. Reload the page and run again.');
       createVersion({ dir: outDir, root, name: uniqueName(saved.versions), matchWorking: true });
-      ({ saved, working } = mapWorkingState({ dir: outDir, root }));
+      ({ saved, working } = mapWorkingState({ dir: outDir, root, information: true }));
     }
     return runOnVersion({ root, outDir, toolRoot, expect, log, versionId: working.versionId, questionId });
   }
@@ -533,11 +590,11 @@ export async function runQuestions({ root, outDir, toolRoot, applied, expect, lo
     const shown = questionsAndMap({ root, outDir, report: null, applied }).questions.toRun;
     if (shown.now + shown.before !== expect) throw new Error('The questions changed since the page showed them. Reload the page and run again.');
   }
-  let { saved, working } = mapWorkingState({ dir: outDir, root });
+  let { saved, working } = mapWorkingState({ dir: outDir, root, information: true });
   if (!saved.questions.length) throw new Error('Add a question first.');
   if (!working || working.filesChanged) {
     createVersion({ dir: outDir, root, name: uniqueName(saved.versions), matchWorking: true });
-    ({ saved, working } = mapWorkingState({ dir: outDir, root }));
+    ({ saved, working } = mapWorkingState({ dir: outDir, root, information: true }));
   }
   const baseline = baselineOf(saved.versions, applied);
   const targets = [...new Set([working.versionId, baseline?.id].filter(Boolean))];
@@ -546,7 +603,7 @@ export async function runQuestions({ root, outDir, toolRoot, applied, expect, lo
   for (const versionId of targets) {
     log(`Running the questions on ${saved.versions.find(v => v.id === versionId)?.name ?? versionId}`);
     const code = await new Promise(resolve => {
-      const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, '--yes', '--points'],
+      const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, '--yes', '--information'],
         { stdio: ['ignore', 'ignore', 'inherit'] });
       child.on('exit', resolve);
       child.on('error', () => resolve(1));
@@ -560,7 +617,7 @@ export async function runQuestions({ root, outDir, toolRoot, applied, expect, lo
 }
 
 async function runOnVersion({ root, outDir, toolRoot, expect, log, versionId, questionId = null }) {
-  const { saved } = mapWorkingState({ dir: outDir, root });
+  const { saved } = mapWorkingState({ dir: outDir, root, information: true });
   const version = saved.versions.find(item => item.id === versionId);
   if (!version) throw new Error('This version is not saved any more. Reload the page.');
   if (!saved.questions.length) throw new Error('Add a test first.');
@@ -569,7 +626,7 @@ async function runOnVersion({ root, outDir, toolRoot, expect, log, versionId, qu
   if (questionId && !question) throw new Error('This test is not saved any more. Reload the page.');
   if (!questionId) {
     const result = resultsOf(saved);
-    const missing = saved.questions.filter(q => verdictOf(result(versionId, q.id)) === 'not-run').length;
+    const missing = saved.questions.filter(q => isDue(q, result(versionId, q.id))).length;
     if (expect !== undefined && missing !== expect) throw new Error('The tests changed since the page showed them. Reload the page and run again.');
   }
   const started = new Date().toISOString();
@@ -577,7 +634,7 @@ async function runOnVersion({ root, outDir, toolRoot, expect, log, versionId, qu
   // The bench prints one JSON line for each test, with `error` when the test could not run, and `done` at the end.
   let out = '';
   const code = await new Promise(resolve => {
-    const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, ...(questionId ? [`--question-id=${questionId}`] : []), '--yes', '--points'],
+    const child = spawn(process.execPath, [path.join(toolRoot, 'bin', 'context-health.mjs'), 'bench', root, '--run', `--version=${versionId}`, ...(questionId ? [`--question-id=${questionId}`] : []), '--yes', '--information'],
       { stdio: ['ignore', 'pipe', 'inherit'] });
     child.stdout.on('data', part => { out += part; });
     child.on('exit', resolve);

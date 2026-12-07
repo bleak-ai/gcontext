@@ -34,10 +34,11 @@ const KINDS: Array<[TestKind, string, string]> = [
 const kindName = (kind: TestKind) => KINDS.find(([key]) => key === kind)?.[1] ?? kind;
 type Filter = TestKind | "all" | "yours";
 
-type GroupKey = "decide" | "missed" | "two" | "found" | "none";
+type GroupKey = "unchecked" | "pass" | "decide" | "missed" | "two" | "found" | "none";
 // The group of a result. An old result with no status goes by its verdict.
 function groupOf(result: TestResult | null): GroupKey {
   if (!done(result)) return "none";
+  if (result.grade) return {pass:"pass",miss:"missed",decision:"decide",unchecked:"unchecked"}[result.grade] as GroupKey;
   switch (result.status) {
     case "not-in-context": case "opposite": case "needs-decision": case "found-now": return "decide";
     case "found-elsewhere": return "two";
@@ -49,11 +50,14 @@ function groupOf(result: TestResult | null): GroupKey {
 const GROUPS: Array<{ key: GroupKey; icon: IconName; tone: string; name: string }> = [
   { key: "decide", icon: "problems", tone: "bad", name: "Needs your decision" },
   { key: "missed", icon: "x", tone: "bad", name: "Missed" },
+  { key: "unchecked", icon:"clock", tone:"muted", name:"Could not check" },
+  { key: "pass", icon:"check", tone:"ok", name:"Passed" },
   { key: "two", icon: "copy", tone: "muted", name: "Found in another file" },
   { key: "found", icon: "check", tone: "ok", name: "Found" },
   { key: "none", icon: "clock", tone: "faint", name: "Not run yet" },
 ];
 function groupHelp(key: GroupKey, tests: Test[], shownOn: string | null, shownName: string | undefined): string {
+  if (tests.some(t => resultOn(t,shownOn)?.grade)) return "";
   if (key === "decide") {
     const said = tests.every((test) => ["not-in-context", "opposite"].includes(resultOn(test, shownOn)?.status ?? ""));
     return said ? "The context does not say what you said." : "Look at the answer of the agent, and decide if it is right.";
@@ -136,7 +140,7 @@ export function TestsView() {
     {data.tests.problem && <p className="ps-now">{data.tests.problem}</p>}
     <div className="ps-tests-tools">
       {all > 0 && notRun > 0 && <RunTests versionId={viewed}
-        label={!viewed && data.versions.changed ? (all === 1 ? "Run the test on the files now" : `Run all ${all} tests on the files now`)
+        label={!viewed && data.versions.changed ? (notRun === 1 ? "Run the test on the files now" : `Run ${notRun === all ? "all " : ""}${notRun} tests on the files now`)
           : notRun === 1 ? "Run the test with no result" : `Run the ${notRun} tests with no result`}
         note={!viewed && data.versions.changed ? "Saves the files now as a new version." : undefined} />}
       <SuggestTests onKept={(n) => setNotice(`Kept ${plural(n, "test")}. ${n === 1 ? "It is" : "They are"} not run yet.`)} />
@@ -199,12 +203,18 @@ function RowMeta({ test }: { test: Test }) {
 function ShortForm({ test, result, onRemove }: { test: Test; result: TestResult | null; onRemove: (why: string) => Promise<void> }) {
   const { data, viewed, href } = useScreen();
   const [bad, setBad] = useState(false);
-  const ref = test.reference;
+  const ref = result?.effectiveReference ?? test.reference;
   const firstSaid = test.corrections[0];
   const conflictAt = test.conflict ? `${test.conflict.file}${test.conflict.line != null ? `:${test.conflict.line}` : ""}` : null;
-  const nothing = !!result && !result.citedFile;
+  const nothing = !!result && !result.grade && !result.citedFile;
   const actualTone = !result ? "" : nothing ? "miss" : result.status === "found-elsewhere" ? "other" : result.verdict === "missed" ? "miss" : "";
   const reason = !result ? null : test.conflict && nothing ? "You decide which one is true." : result.reason || null;
+  const next = result?.reasonCode && {
+    "complete":"", "source-updated":"", "update-source":"Update the test", duplicate:"Clean the duplicate",
+    "missing-content":"Propose changes", "hard-to-find":"Propose changes", "answer-missed":result.checkedWrong ? "Run again" : "Edit the expected answer",
+    conflict:result.pick ? result.chosenExpectation ? "Edit the expected answer" : "Propose changes" : "Choose what is true",
+    "incomplete-test":"Edit the expected answer", "check-failed":"Run again"
+  }[result.reasonCode];
   return <div className="ps-short" data-short={test.id}>
     <div className="ps-mini">
       <div className="ps-mini-col" data-side="expected">
@@ -225,10 +235,10 @@ function ShortForm({ test, result, onRemove }: { test: Test; result: TestResult 
         {result && result.citedFile && <p className="ps-mini-src"><span className="ps-file">{result.citedFile}{result.citedLine != null ? `:${result.citedLine}` : ""}</span></p>}
       </div>
     </div>
-    {reason && <p className="ps-mini-why">{reason}</p>}
+    {reason && <p className="ps-mini-why">{reason}{next && <> Next step: {next}.</>}</p>}
     <div className="ps-short-act">
       <Btn href={href({ tab: "tests", open: test.id, full: true })} data={{ "data-open-full": test.id }}>Open the full test</Btn>
-      <RunOne test={test} versionId={viewed} saves={!viewed && !!data.versions.changed} />
+      {!result?.grade && <RunOne test={test} versionId={viewed} saves={!viewed && !!data.versions.changed} />}
       <span className="ps-act-end"><TextBtn tight onClick={() => setBad((now) => !now)} data={{ "data-bad": test.id }}>Not a good test?</TextBtn></span>
     </div>
     {result?.trace && <AgentTrace project={data.key} trace={result.trace} />}

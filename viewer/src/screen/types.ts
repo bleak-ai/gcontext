@@ -58,6 +58,9 @@ export type PointPassage = { path: string; from: number; to: number; quote: stri
 export type InformationGrade = "pass" | "miss" | "decision" | "unchecked";
 export type InformationReason = "complete" | "duplicate" | "update-source" | "source-updated" | "missing-content" | "hard-to-find" | "answer-missed" | "conflict" | "incomplete-test" | "check-failed";
 export type TestResult = {
+  legacyGrading?:string; revision?: string; fileCheck?: boolean; pick?: TestPick; sourceTarget?: string; sourceId?: string;
+  previousSource?: string | null; duplicateFiles?: string[]; effectiveReference?: Expected;
+  chosenExpectation?:PointPassage | null; checkedWrong?: boolean; missedPoint?: number;
   method?: string; grade?: InformationGrade; reasonCode?: InformationReason; logId?: number;
   citations?: Array<{ path: string; quote: string }>;
   marks?: Array<{ point: number; stated: boolean; answerSpan: string; support: PointPassage[] }>;
@@ -104,8 +107,9 @@ export type FixWork = {
 };
 export type TestChange = { id: string; at: string; way: string; before: Expected; after: Expected; canUndo: boolean };
 export type Test = {
+  sourceHistory?: Array<{id:string; at:string; before:{path:string|null}; after:{path:string|null}; undoOf?:string;rev:number}>;
   sourceEvent?: { id: string; rev: number; path: string; quote: string } | null;
-  decisions?: Array<{ pick: TestPick; at: string; logId: number; revision: string; rev: number; passages: PointPassage[] }>;
+  decisions?: Array<{ pick: TestPick; at: string; logId: number; revision: string; rev: number; passages: Array<{point:number;opposing:PointPassage;other:PointPassage|null}> }>;
   callRange?: { min: number; max: number };
   id: string; question: string; expectedFile: string | null; expected: string | null;
   intentId: string | null;

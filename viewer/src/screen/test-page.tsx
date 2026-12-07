@@ -64,7 +64,8 @@ export function TestPage({ id }: { id: string }): ReactNode {
     {found && <span className="ps-tp-id" data-test-id-line="">{idLine(found, data)}</span>}</div>;
   if (removed) return <>{back}<Removed test={removed.test} onBack={() => setRemoved(null)} /></>;
   if (!found) return <>{back}<ReportCard data={{ "data-test-missing": id }}><Band label="test" /><Cells wide left="This test is not in the list. It may have been removed." /></ReportCard></>;
-  const test = found;
+  const selected = resultOn(found,testedOf(data, viewed).id);
+  const test = selected?.effectiveReference ? {...found, reference:selected.effectiveReference} : found;
   // The result shown is of the tested version (the closest one when the files are not saved). A run goes to the
   // version you look at: with files that no version holds, it saves them first, as the list does.
   const versionId = testedOf(data, viewed).id;
@@ -79,7 +80,7 @@ export function TestPage({ id }: { id: string }): ReactNode {
     <h2 className="ps-tp-q">{test.question}</h2>
     {result && <RunLine result={result} version={version} />}
     <HeadActions test={test} result={result} onRemoved={(test) => setRemoved({ test, error: null })} />
-    <MainCard test={test} result={result} version={version} />
+    <div id="test-answer"><MainCard test={test} result={result} version={version} /></div>
     {result && <ActionCard test={test} />}
     <History test={test} />
   </div></ExpectedEditProvider>;
@@ -91,7 +92,7 @@ function MainCard({ test, result, version }: { test: Test; result: TestResult | 
   const editing = !!useExpectedEditor()?.editing;
   return <ReportCard className="ps-tp-main" data={{ "data-test-main": "" }}>
     <Cells kind="head" left={<>Expected<small>{editing ? "you are editing it" : "what a good answer says"}</small>{!editing && <EditMenu test={test} result={result} />}</>}
-      right={<>Actual<small>{result ? "what the agent answered" : "no run yet"}</small></>} />
+      right={<>{result?.fileCheck ? "Quoted passage" : "Actual"}<small>{result ? "what the agent answered" : "no run yet"}</small></>} />
     <ExpectedColumn test={test} />
     <MainBands test={test} result={result} version={version} editing={editing} />
   </ReportCard>;
@@ -110,6 +111,7 @@ const statusOf = (result: TestResult): TestStatus | null =>
   result.status ?? (result.verdict === "found" ? "found" : result.verdict === "missed" ? "missed" : null);
 
 function headReason(test: Test, raw: TestResult | null, version: Version | null): string {
+  if (raw?.grade || raw?.fileCheck) return "";
   if (raw && raw.verdict === "waiting") return "The run goes on. The result comes in when it is ready.";
   if (!raw) {
     const change = test.changes[test.changes.length - 1];
@@ -131,6 +133,7 @@ const modelName = (model: string | null) => {
 function RunLine({ result, version }: { result: TestResult; version: Version | null }) {
   const effort = [
     result.steps != null ? plural(result.steps, "step") : null,
+    result.grade && result.reads != null ? plural(result.reads,"read") : null,
     result.tokens != null ? `${fmtTokFine(result.tokens)} tokens` : null,
     result.seconds != null ? fmtTime(result.seconds) : null,
   ].filter(Boolean).join(" · ");
@@ -150,13 +153,14 @@ function RunHere({ test }: { test: Test }) {
 }
 
 function HeadActions({ test, result, onRemoved }: { test: Test; result: TestResult | null; onRemoved: (test: Test) => void }) {
-  const { data } = useScreen();
+  const { data, viewed } = useScreen();
   const [bad, setBad] = useState(false);
   return <>
     <div className={`ps-tp-acts${result ? "" : " none"}`}>
       {result?.trace && <AgentTrace project={data.key} trace={result.trace} />}
       <span className="ps-tp-end">
-        {result && <RunHere test={test} />}
+        {result?.grade && !["check-failed","incomplete-test","answer-missed"].includes(result.reasonCode ?? "") && <RunOne test={test} versionId={testedOf(data,viewed).id} saves={false} />}
+        {result && !result.grade && !result.fileCheck && <RunHere test={test} />}
         <button type="button" className="ps-text-btn tight" onClick={() => setBad((now) => !now)} aria-expanded={bad} data-not-good={test.id}>Not a good test?</button>
       </span>
     </div>
@@ -233,12 +237,33 @@ export function Md({ text }: { text: string }) {
 export const fileAt = (file: string, line: number | null) => <code>{file}{line ? `:${line}` : ""}</code>;
 
 function MainBands({ test, result, version, editing }: { test: Test; result: TestResult | null; version: Version | null; editing: boolean }) {
-  const { sessionHref } = useScreen();
+  const { sessionHref,data } = useScreen();
   const ref = test.reference;
   const cited = result?.citedFile ?? null;
   const status = result ? statusOf(result) : null;
   const expectedAnswer = ref.answer ?? (!ref.source && !ref.mine ? test.expected : null);
 
+  if (result?.grade) {
+    const actual = result.answer || "The agent gave no answer.";
+    const source = result.citations?.map((c,i) => <p key={i}>{c.path} <q>{c.quote}</q></p>);
+    return <>
+      {editing ? <ExpectedEditor test={test} actual={{answer:actual,source}} /> : <>
+        <Band label="Answer" /><Cells left={ref.answer} right={actual} />
+        <Band label="Source" /><Cells left={<>{ref.source || "Your words"} {ref.quote && <q>{ref.quote}</q>}</>} right={<>{source}<UseAgentAnswer result={result} /></>} />
+      </>}
+      <details id="test-evidence"><summary>Review the evidence</summary>
+        {(result.marks ?? []).map(m => <Cells key={m.point} left={ref.points[m.point]} right={<>
+          <b>{m.stated ? m.support.some(p => p.seen) ? "In the answer" : "No support in the text the agent saw" : "Missing from the answer"}</b> {m.answerSpan && <q>{m.answerSpan}</q>}
+          {m.support.map((p,i) => <p key={i}>{p.path}:{p.from} ({p.seen ? "read by the agent" : "in the saved files"}) <q>{p.quote}</q></p>)}
+        </>} />)}
+        {result.flags?.unsupportedClaim && <p>Claim without support: <q>{result.flags.unsupportedClaim.answerSpan}</q></p>}
+        {test.corrections.map((c,i) => <p key={i}>Your words {c.at && day(c.at)}: <q>{c.said}</q> {c.sessionId && <a href={sessionHref(c.sessionId,c.message ?? undefined)}>Open the session</a>}</p>)}
+        {result.files.map(f => <p key={f.path}>{f.path} · {f.tokens} file-text tokens</p>)}
+        {result.coverage && !result.coverage.complete && <p>The point check saw selected passages. Files with text left out: {result.coverage.omitted.join(", ")}.</p>}
+        {result.judgeTrace?.callId && <AgentTrace project={data.key} trace={{runId:result.judgeTrace.runId,callId:result.judgeTrace.callId}} />}
+      </details>
+    </>;
+  }
   // answer
   let actualAnswer: ReactNode = null;
   let answerTone: CellTone | undefined;
@@ -347,6 +372,8 @@ function History({ test }: { test: Test }) {
   const { data } = useScreen();
   type Entry = { at: string; key: string; node: ReactNode };
   const entries: Entry[] = [];
+  for (const event of test.sourceHistory ?? []) entries.push({at:event.at,key:event.id,node:<Cells wide left={<>{day(event.at)} · {event.undoOf ? "Source update undone" : "Source updated"}: {event.before.path ?? "Your words"} to {event.after.path ?? "Your words"}</>} />});
+  for (const decision of test.decisions ?? []) entries.push({at:decision.at,key:"pick"+decision.logId+decision.at,node:<Cells wide left={<>{day(decision.at)} · Saved choice: {decision.pick}</>} />});
   const now = Object.entries(test.results).filter(([, result]) => done(result));
   test.changes.forEach((change, index) => {
     // The results in `results` are graded on the expected answer now, so the last change has a run when there is one.
@@ -357,11 +384,11 @@ function History({ test }: { test: Test }) {
   const row = (versionId: string, result: TestResult, old: boolean, key: string) => {
     const version = data.versions.list.find((item) => item.id === versionId);
     const where = !version ? null : version.draft ? "draft" : version.id === data.versions.inHandbook && !data.versions.changed ? `in the ${placeName(data)}` : null;
-    const sub = [where, `run on ${day(result.at)}${result.model ? ` with ${modelName(result.model)}` : ""}`].filter(Boolean).join(" · ");
+    const sub = [where,result.fileCheck ? "Checked by file" : result.grade ? "Information check" : result.legacyGrading === "source" ? "Checked by file" : result.legacyGrading ? "Checked by words" : null, `run on ${day(result.at)}${result.model ? ` with ${modelName(result.model)}` : ""}`].filter(Boolean).join(" · ");
     const cost = [result.steps != null ? plural(result.steps, "step") : null, result.tokens != null ? `${fmtTokFine(result.tokens)} tokens` : null, result.seconds != null ? fmtTime(result.seconds) : null].filter(Boolean).join(" · ");
     entries.push({ at: result.at, key, node: <div className="ps-h-row" data-history-row={versionId} {...(old ? { "data-history-old": "" } : {})}>
-      <div className="ps-cell">{version?.name ?? versionId}<small>{sub}</small></div>
-      <div className="ps-cell"><StatusWord result={result} className="ps-tp-word" />{old && <small className="ps-tp-old">against the old expected answer</small>}<small className="ps-only-m">{cost}</small></div>
+      <div className="ps-cell">{version?.name ?? versionId}<small>{sub}</small>{old && <details><summary>Earlier answer</summary>{result.reference ? <p>{result.reference.answer} {result.reference.source} {result.reference.quote}</p> : <p>The earlier expectation is unknown.</p>}<p>{result.answer}</p>{result.trace && <AgentTrace project={data.key} trace={result.trace} />}</details>}</div>
+      <div className="ps-cell"><StatusWord result={result} className="ps-tp-word" />{old && <small className="ps-tp-old">{result.rev === test.reference.rev ? "earlier run" : "against the old expected answer"}</small>}<small className="ps-only-m">{cost}</small></div>
       <div className="ps-cell r">{result.steps ?? ""}</div>
       <div className="ps-cell r">{result.tokens != null ? fmtTokFine(result.tokens) : ""}</div>
       <div className="ps-cell r">{result.seconds != null ? fmtTime(result.seconds) : ""}</div>

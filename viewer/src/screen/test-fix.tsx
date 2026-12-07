@@ -41,6 +41,9 @@ export function ActionCard({ test }: { test: Test }): ReactNode {
   const raw = resultOn(test, versionId);
   const [pick, setPick] = useState<TestPick | null>(test.decision?.pick ?? null);
   const [error, setError] = useState<string | null>(null);
+  if (raw?.grade && versionId) return <InformationCard key={raw.logId} test={test} result={raw} versionId={versionId} older={tested.other} />;
+  if (raw?.fileCheck && versionId) return <ReportCard><Cells wide left={<><p>The earlier run checked the file and quote.</p><RunOne test={test} versionId={versionId} saves={false} label="Run with the new check" /></>} /></ReportCard>;
+  if (raw?.legacyGrading && versionId && !raw.grade) return <ReportCard><Cells wide left={<>{raw.reason} {raw.verdict === "missed" && <a className="ps-text-btn" href="#test-answer">Review the answer</a>}</>} /></ReportCard>;
   if (!done(raw) || !versionId) return null;
   const result = raw;
   const kind = caseOf(test, result);
@@ -93,6 +96,66 @@ export function ActionCard({ test }: { test: Test }): ReactNode {
     {kind === "fine" && pick === "other" && <Line data={{ "data-expect-other": "" }}>Then use the agent's answer as the expected answer, with Edit in the head of Expected. This test then expects {at(result.citedFile ?? "", result.citedLine)}.</Line>}
 
     {wantFix && <FixPaths test={test} versionId={versionId} older={tested.other} asked={kind !== "fix"} />}
+  </ReportCard>;
+}
+
+function InformationCard({test,result,versionId,older}: {test:Test;result:TestResult;versionId:string;older:boolean}) {
+  const {act} = useScreen();
+  const editor = useExpectedEditor();
+  const [choosing,setChoosing] = useState(false);
+  const [reduceReads,setReduceReads] = useState(false);
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const code = result.reasonCode;
+  const conflict = result.flags?.conflicts[0];
+  const send = async (action:string, values:Record<string,unknown>) => {
+    setBusy(true);
+    setError("");
+    try { await act(action,{id:test.id,versionId,logId:result.logId,...values}); }
+    catch (failure) { setError(errorText(failure)); }
+    finally { setBusy(false); }
+  };
+  const pick = (choice:TestPick) => void send("screen-test-decide",{pick:choice});
+  const opposing = conflict?.opposing;
+  const first = conflict?.other;
+  const selected = result.chosenExpectation;
+  const edit = () => {
+    if (selected) editor?.open({kind:"hand",way:"context-line",draft:{answer:selected.quote,points:[selected.quote],mode:"file",file:selected.path,quote:selected.quote}});
+    else {
+      editor?.start("hand");
+      if (result.missedPoint != null) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-edit-point="${result.missedPoint}"]`)?.focus());
+    }
+  };
+  const needsEdit = selected || code === "incomplete-test" || (code === "answer-missed" && !result.checkedWrong);
+  const retry = code === "check-failed" || code === "answer-missed";
+  const needsFix = ["duplicate","missing-content","hard-to-find"].includes(code ?? "") || code === "conflict" && result.pick && !selected;
+  const source = (undo:boolean) => void send("screen-test-source",{rev:result.rev,...(undo ? {undoOf:result.sourceId} : {file:result.sourceTarget,previous:result.previousSource ?? null})});
+  return <ReportCard className="ps-fx" data={{"data-action-card":test.id,"data-case":code ?? ""}}>
+    <Cells wide left={<>
+      <p>{result.reason}</p>
+      {(code === "missing-content" || code === "hard-to-find") && result.missedPoint != null && <p>{result.reference?.points[result.missedPoint]}</p>}
+      {code === "update-source" && <><p>{result.reference?.source ?? "Your words"} to {result.sourceTarget}</p><Btn disabled={busy} onClick={() => source(false)}>Update the test</Btn></>}
+      {code === "source-updated" && <TextBtn onClick={() => source(true)}>Undo source update</TextBtn>}
+      {(code === "update-source" || code === "duplicate") && (result.duplicateFiles?.length ?? 0) > 1 && <p>These files explain the answer: {result.duplicateFiles?.join(", ")}.</p>}
+      {code === "duplicate" && <TextBtn onClick={() => pick("both")}>Both files are fine</TextBtn>}
+      {code === "conflict" && opposing && <>
+        <p>Which one is true now?</p>
+        <p>{first ? first.path + ":" + first.from : "What you said"}: <q>{first?.quote ?? result.reference?.quote}</q></p>
+        <p>{opposing.path}:{opposing.from}: <q>{opposing.quote}</q></p>
+        {!result.pick && !choosing && <Btn onClick={() => setChoosing(true)}>Choose what is true</Btn>}
+        {(choosing || result.pick) && <div role="radiogroup">{([first ? "first-file" : "owner",first ? "second-file" : "context"] as TestPick[]).map((value,i) =>
+          <button type="button" key={value} role="radio" aria-checked={result.pick === value} data-pick={value} disabled={busy} onClick={() => pick(value)}>
+            {first ? i ? opposing.path : first.path : i ? "The file is right" : "The expected answer is right"}</button>)}</div>}
+      </>}
+      {needsEdit && <Btn onClick={edit}>Edit the expected answer</Btn>}
+      {retry && <RunOne test={test} versionId={versionId} saves={false} primary={!needsEdit} />}
+      {(code === "missing-content" || code === "answer-missed" && result.checkedWrong) && <TextBtn onClick={edit}>Edit the expected answer</TextBtn>}
+      <a className="ps-text-btn tight" href="#test-evidence" onClick={e => {e.preventDefault(); const el=document.querySelector<HTMLDetailsElement>("#test-evidence"); if(el){el.open=true;el.scrollIntoView();el.querySelector("summary")?.focus();}}}>Review the evidence</a>
+      {result.heavy && result.grade === "pass" && !needsFix && !reduceReads && <p>This answer took {result.heavy} times the usual tokens. <TextBtn onClick={() => setReduceReads(true)}>Propose changes</TextBtn></p>}
+      {error && <p role="alert">{error}</p>}
+    </>} />
+    {needsFix || reduceReads ? <FixPaths test={test} versionId={versionId} older={older} asked={!!result.pick} logId={result.logId} label={code === "duplicate" ? "Clean the duplicate" : "Propose changes"} /> :
+      test.fix && <Proposal test={test} fix={test.fix} />}
   </ReportCard>;
 }
 
@@ -164,7 +227,7 @@ function ContextLine({ test, other }: { test: Test; other: Test | null }) {
 
 // ---------- fix the context ----------
 
-function FixPaths({ test, versionId, older, asked }: { test: Test; versionId: string; older: boolean; asked: boolean }) {
+function FixPaths({ test, versionId, older, asked, logId, label="Propose changes" }: { test: Test; versionId: string; older: boolean; asked: boolean; logId?:number; label?:string }) {
   const { data, act, read } = useScreen();
   const place = placeName(data);
   const [prompt, setPrompt] = useState<string | null>(null);
@@ -182,14 +245,14 @@ function FixPaths({ test, versionId, older, asked }: { test: Test; versionId: st
     setShowing(true);
     setError(null);
     try {
-      const answer = await read<{ prompt: string }>("screen-test-prompt", { id: test.id, versionId });
+      const answer = await read<{ prompt: string }>("screen-test-prompt", { id: test.id, versionId, logId });
       setPrompt(answer.prompt);
     } catch (failure) { setError({ where: "prompt", text: errorText(failure) }); setShowing(false); }
   };
   const propose = async () => {
     setSending(true);
     setError(null);
-    try { await act("screen-test-fix", { id: test.id, versionId, confirmed: true }); setAsking(false); } catch (failure) { setError({ where: "propose", text: errorText(failure) }); }
+    try { await act("screen-test-fix", { id: test.id, versionId, logId, confirmed: true }); setAsking(false); } catch (failure) { setError({ where: "propose", text: errorText(failure) }); }
     setSending(false);
   };
   const copy = async () => {
@@ -204,14 +267,14 @@ function FixPaths({ test, versionId, older, asked }: { test: Test; versionId: st
       <div className={`ps-cell ps-fx-path${showing ? " on" : ""}`} data-path="prompt">
         <span className="ps-fx-path-name">Copy a prompt</span>
         <p>You paste it in a Claude Code session in {data.name}, and you fix it there with your agent.</p>
-        <Btn ghost={showing || taken} onClick={() => void showPrompt()} data={{ "data-show-prompt": "" }}>Show the prompt</Btn>
+        <Btn ghost={!!logId || showing || taken} onClick={() => void showPrompt()} data={{ "data-show-prompt": "" }}>Show the prompt</Btn>
         <Cost>No model call here.</Cost>
         {error?.where === "prompt" && <p className="ps-error" role="alert" data-fx-error="prompt">{error.text}</p>}
       </div>
       <div className={`ps-cell ps-fx-path${asking || job || fix ? " on" : ""}`} data-path="propose">
         <span className="ps-fx-path-name">Propose changes</span>
         <p>An agent writes the changes and saves them as a draft version. Your {place} does not change.</p>
-        <Btn ghost={showing || taken || asking} onClick={() => setAsking(true)} disabled={taken || busy || asking} data={{ "data-propose": "" }}>Propose changes</Btn>
+        <Btn ghost={showing || taken || asking} onClick={() => setAsking(true)} disabled={taken || busy || asking} data={{ "data-propose": "" }}>{label}</Btn>
         <Cost>1 agent run (Opus).</Cost>
       </div>
     </div>
@@ -322,7 +385,7 @@ function OnDraft({ test, fix, draft, parent, onUsed }: { test: Test; fix: FixWor
 
 // The note of the band before and after: what changed for this test, in the tone of the change.
 function drafted(before: TestResult | null, after: TestResult | null): [string, "ok" | "bad" | "warn"] | null {
-  if (!before || !after) return null;
+  if (!before || !after || before.method !== after.method || before.verdict === "waiting" || after.verdict === "waiting") return null;
   if (before.verdict !== after.verdict) return after.verdict === "found" ? ["found on the draft", "ok"] : ["missed on the draft", "bad"];
   const turn = better(before, after);
   if (before.steps != null && after.steps != null && before.steps !== after.steps) return [`${plural(after.steps, "step")} instead of ${before.steps}`, after.steps < before.steps ? "ok" : "warn"];

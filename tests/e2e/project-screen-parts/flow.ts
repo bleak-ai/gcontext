@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Ctx, FakeAnswer } from "./context.js";
 
-const GENERATOR = "context-health-map-questions-v3", FIND = "context-health-map-find-v1", FIX = "context-health-test-fix-v1";
+const GENERATOR = "context-health-map-questions-v3", FIND = "context-health-test-answer-v2", FIX = "context-health-test-fix-v2";
 const WRONG = "Any source can feed the pipeline.";
 const RIGHT = "Sources are only public records.";
 
@@ -81,18 +81,22 @@ export default async function flow(ctx: Ctx): Promise<void> {
 
   // ---------- run them with the point check ----------
   const usage = { input_tokens: 900, cache_creation_input_tokens: 400, cache_read_input_tokens: 15000, output_tokens: 200 };
-  const found = (source: string, quote: string): FakeAnswer => ({ result: { source, quote }, steps: [{ tool: "Read" as const, path: source }], usage, modelUsage: { "fixture-sonnet": {} } });
+  const found = (source: string, quote: string): FakeAnswer => ({ result: { answer:"The guide says: " + quote,citations:[{path:source,quote}] }, steps: [{ tool: "Read" as const, path: source }], usage, modelUsage: { "fixture-sonnet": {} } });
+  const judgeReply = (quote:string, opposing=false) => ({result:{marks:[{point:0,stated:!opposing,answerSpan:"",support:opposing ? [] : [{block:"docs/run.md:1",quote}]}],
+    answerContradicts:false,usesOldAnswer:false,unsupportedClaim:null,conflicts:opposing ? [{point:0,opposing:{block:"docs/run.md:1",quote}}] : []}});
+  ctx.fake("context-health-test-points-v2",{[how.question]:judgeReply(how.quote),[where.question]:judgeReply(where.quote),
+    [gap.question]:[judgeReply(WRONG,true),judgeReply(RIGHT),judgeReply(RIGHT)]});
   ctx.fake(FIND, {
     [how.question]: found("docs/run.md", how.quote),
     [where.question]: found(where.source, where.quote),
     [gap.question]: [
-      { result: { source: "", quote: "" }, steps: [{ tool: "Read", path: "docs/run.md" }, { tool: "Grep", query: "sources" }], usage, modelUsage: { "fixture-sonnet": {} } },
+      { result: { answer:"",citations:[] }, steps: [{ tool: "Read", path: "docs/run.md" }, { tool: "Grep", query: "sources" }], usage, modelUsage: { "fixture-sonnet": {} } },
       found("docs/run.md", RIGHT), found("docs/run.md", RIGHT),
     ],
   });
   process.env.CONTEXT_HEALTH_FAKE_JUDGE_STRICT = "1";
   try {
-    const judge = () => ctx.calls().filter((call) => !call.stdin.startsWith("{") || !/"task":"context-health-(map-find|map-questions|test-fix)/.test(call.stdin)).length;
+    const judge = () => ctx.calls().filter(call => call.stdin.includes('"task":"context-health-test-points-v2"')).length;
     const judgeBefore = judge();
     for (const q of [how, where, gap]) {
       await post("screen-questions-run", { project: key, versionId: A, questionId: testOf(s2, q.question)?.id, expect: 1, confirmed: true });
@@ -101,11 +105,11 @@ export default async function flow(ctx: Ctx): Promise<void> {
     }
     const s3 = await screen();
     const r = (q: { question: string }) => testOf(s3, q.question)?.results?.[A];
-    check("The 3 runs: found and found with their points marked, the gap test missed with its point not found",
-      r(how)?.status === "found" && JSON.stringify(r(how)?.points) === "[true]" && r(where)?.verdict === "found" && JSON.stringify(r(where)?.points) === "[true]"
-      && r(gap)?.status === "not-in-context" && r(gap)?.verdict === "missed" && JSON.stringify(r(gap)?.points) === "[false]",
+    check("The 3 runs: found and found with their points marked, the gap test needs a decision with its point missing",
+      r(how)?.grade === "pass" && JSON.stringify(r(how)?.points) === "[true]" && r(where)?.verdict === "found" && JSON.stringify(r(where)?.points) === "[true]"
+      && r(gap)?.grade === "decision" && r(gap)?.verdict === "waiting" && JSON.stringify(r(gap)?.points) === "[false]",
       `${r(how)?.status} ${JSON.stringify(r(how)?.points)}, ${r(where)?.status} ${JSON.stringify(r(where)?.points)}, ${r(gap)?.status} ${JSON.stringify(r(gap)?.points)}`);
-    check("The point check made one judge call for each cited answer, and none for the gap test that cites nothing", judge() - judgeBefore === 2, `${judge() - judgeBefore} judge calls`);
+    check("The point check made one judge call for each answer, including the gap test", judge() - judgeBefore === 3, `${judge() - judgeBefore} judge calls`);
 
     // ---------- the page of the gap test, and the decision ----------
     const id = tGap?.id as string;
@@ -114,18 +118,18 @@ export default async function flow(ctx: Ctx): Promise<void> {
     check("The page asks Which one is true now?, with your words and the line of the project, and no fix band before a pick",
       /data-case="conflict"/.test(c1) && text(c1).includes("Which one is true now?") && text(c1).includes("What you said") && text(c1).includes("docs/run.md")
       && text(c1).includes(WRONG) && !/data-band="fix"/.test(c1), text(c1).slice(0, 300));
-    const decided = await post("screen-test-decide", { project: key, id, pick: "owner" });
+    const decided = await post("screen-test-decide", { project: key, id,versionId:A,logId:r(gap).logId, pick: "owner" });
     const s4 = await screen();
     const c2 = card(keep("the page after What you said", page(s4, id, A)));
     check("What you said is saved, and the band Fix the context offers Copy a prompt and Propose changes (1 agent run, Opus)",
-      decided.status === 200 && testOf(s4, gap.question)?.decision?.pick === "owner" && /aria-checked="true"[^>]*data-pick="owner"/.test(c2)
+      decided.status === 200 && testOf(s4, gap.question)?.results[A]?.pick === "owner" && /aria-checked="true"[^>]*data-pick="owner"/.test(c2)
       && /data-band="fix"/.test(c2) && text(c2).includes("Copy a prompt") && text(c2).includes("1 agent run (Opus)."), decided.body?.error);
 
     // ---------- Propose changes ----------
     ctx.fake(FIX, { [gap.question]: { result: { summary: "docs/run.md now says that sources are only public records." }, modelUsage: { "fixture-opus": {} },
       steps: [{ tool: "Read", path: "docs/run.md" }], edits: [{ path: "docs/run.md", old: WRONG, new: RIGHT }] } });
     const before = ctx.snapshot();
-    await post("screen-test-fix", { project: key, id, versionId: A, confirmed: true });
+    await post("screen-test-fix", { project: key, id, versionId: A, logId:r(gap).logId, confirmed: true });
     const proposed = await ctx.waitJob();
     const s5 = await screen();
     const fix = testOf(s5, gap.question)?.fix;
@@ -145,16 +149,16 @@ export default async function flow(ctx: Ctx): Promise<void> {
     const rDraft = testOf(s6, gap.question)?.results?.[draft?.id];
     const c4 = card(keep("the page with before and after", page(s6, id, A)));
     check("On the draft the agent finds the rule with its point: found now, and the result on the parent stays",
-      onDraft?.state === "done" && rDraft?.status === "found-now" && rDraft?.verdict === "found" && JSON.stringify(rDraft?.points) === "[true]"
-      && testOf(s6, gap.question)?.results?.[A]?.status === "not-in-context", `${onDraft?.error ?? onDraft?.state} ${rDraft?.status}`);
-    check("Before and after says found on the draft, with Compare and Use this version", /data-band="before-after"/.test(c4) && text(c4).includes("found on the draft")
+      onDraft?.state === "done" && rDraft?.reasonCode === "update-source" && rDraft?.verdict === "found" && JSON.stringify(rDraft?.points) === "[true]"
+      && testOf(s6, gap.question)?.results?.[A]?.grade === "decision", `${onDraft?.error ?? onDraft?.state} ${rDraft?.status}`);
+    check("Before and after says found on the draft, with Compare and Use this version", /data-band="before-after"/.test(c4) && text(c4).includes("Passed")
       && c4.includes(`/versions/compare/${A}/${draft?.id}`) && new RegExp(`data-use="${draft?.id}"`).test(c4));
 
     // ---------- Compare ----------
     const compare = keep("compare the version and the draft", ctx.draw(s6, { tab: "versions", sub: "compare", a: A, b: draft?.id }));
     const row = compare.split(`<div class="ps-cmp-q">${gap.question}</div>`)[1]?.split('<div class="ps-cmp-row')[0] ?? "";
     const cells = row.split('<div class="ps-cmp-cell');
-    check("Compare shows the gap test, and the draft is the better side", !!row && !cells[1]?.includes("ps-better") && !!cells[2]?.includes("ps-better"), row ? "row drawn" : "no row");
+    check("Compare shows the decision and the pass without picking a winner", !!row && !cells[1]?.includes("ps-better") && !cells[2]?.includes("ps-better") && row.includes("Needs your decision") && row.includes("Passed"), row ? "row drawn" : "no row");
 
     // ---------- Use this version ----------
     const shown = ((await post("screen-version-diff", { project: key, a: "handbook", b: draft?.id })).body?.changes ?? [])
@@ -190,9 +194,9 @@ export default async function flow(ctx: Ctx): Promise<void> {
     const s9 = await screen();
     const rEnd = testOf(s9, gap.question)?.results?.[B];
     const p9 = keep("the page of the found test", page(s9, id, B));
-    check("Run again: found, every point marked, one find call and one judge call", again?.state === "done" && rEnd?.status === "found" && rEnd?.verdict === "found"
+    check("Run again: found, every point marked, one find call and one judge call", again?.state === "done" && rEnd?.reasonCode === "complete" && rEnd?.verdict === "found"
       && JSON.stringify(rEnd?.points) === "[true]" && modelCalls() - callsBefore === 2, `${again?.error ?? again?.state} ${rEnd?.status} ${modelCalls() - callsBefore} calls`);
-    check("The page says Found, with the answer in docs/run.md, and no question to decide", /data-status="found"|>Found</.test(p9) && text(p9).includes("docs/run.md") && !/data-case=/.test(p9));
+    check("The page says Found, with the answer in docs/run.md, and no question to decide", /data-status="pass"/.test(p9) && text(p9).includes("docs/run.md") && /data-case="complete"/.test(p9));
   } finally { delete process.env.CONTEXT_HEALTH_FAKE_JUDGE_STRICT; }
 
   // ---------- the words of every drawn view ----------
