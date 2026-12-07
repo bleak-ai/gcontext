@@ -1,3 +1,4 @@
+import { factualQuote } from './test-evidence.mjs';
 import { GENERATOR_METHOD, generationKey } from './map-generator.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -1263,7 +1264,120 @@ export function createChildVersion({ dir, root, versionId, revision, name, propo
   });
 }
 
-export function recordResult({ dir, result, revision, questionRevision: testedQuestionRevision }) {
+function appendEvent(db, questionId, kind, data) {
+  const id = randomUUID();
+  const at = new Date().toISOString();
+  db.prepare("INSERT INTO testWork (id,questionId,kind,at,status,data) VALUES (?,?,?,?,'saved',?)")
+    .run(id, questionId, kind, at, JSON.stringify(data));
+  return { ...data, id, at };
+}
+
+function latestInformation(db, questionId, versionId, logId) {
+  const { row, metadata } = questionRow(db, questionId);
+  const test = publicQuestion({ ...row, metadata: JSON.stringify(metadata) });
+  const latest = db.prepare(`SELECT l.id,l.data FROM resultLog l JOIN versions v ON v.id=l.versionId
+    WHERE l.questionId=? AND l.versionId=? AND l.questionRevision=? AND json_extract(l.data,'$.revision')=v.revision
+    AND json_extract(l.data,'$.method')=? ORDER BY l.id DESC LIMIT 1`).get(questionId,versionId,test.revision,INFORMATION_METHOD);
+  if (metadata.retired || !latest || latest.id !== Number(logId)) throw new Error('This result changed. Reload the test.');
+  return { test, result: JSON.parse(latest.data), logId: latest.id };
+}
+
+export function evidenceSources(result) {
+  const marks = result.marks ?? [];
+  const support = marks.flatMap(m => m.support);
+  const paths = [...new Set(support.map(s => s.path))];
+  const complete = paths.filter(path => marks.every(m => m.support.some(s => s.path === path)));
+  return { support, complete };
+}
+
+function sourceEvents(db, questionId, rev) {
+  return db.prepare("SELECT * FROM testWork WHERE questionId=? AND kind='source' AND json_extract(data,'$.rev')=? ORDER BY rowid DESC")
+    .all(questionId,rev).map(workView);
+}
+
+export function effectiveSource(events, snapshot) {
+  const undone = new Set(events.map(e => e.undoOf).filter(Boolean));
+  const event = events.find(e => !e.undoOf && !undone.has(e.id));
+  if (!event) return null;
+  const text = snapshot.files.find(f => f.path === event.after.path)?.text;
+  if (!text) return null;
+  const line = text.split(/\r?\n/).findIndex((_,i,lines) => normalized(lines.slice(i,i+event.after.quote.split(/\r?\n/).length).join('\n')).includes(normalized(event.after.quote)));
+  return line < 0 ? null : { ...event, path:event.after.path, quote:event.after.quote, line:line+1 };
+}
+
+export function informationQuestion({ dir, question, snapshot }) {
+  const events = readTestWork({dir,questionId:question.id,kind:'source'}).filter(e => e.rev === (question.expectedRev ?? 1));
+  const source = effectiveSource(events,snapshot);
+  return source ? {...question,source:source.path,quote:source.quote,line:source.line,inContext:true} : question;
+}
+
+function sourceTarget(result, snapshot, file) {
+  const { complete, support } = evidenceSources(result);
+  const chosen = file || complete[0] || support.find(s => s.seen)?.path;
+  const passage = support.find(s => s.path === chosen && s.seen) ?? support.find(s => s.path === chosen);
+  const text = snapshot.files.find(f => f.path === chosen)?.text;
+  if (!text || !passage || !factualQuote(text,passage.quote)) return null;
+  return {path:chosen,quote:passage.quote,line:passage.from};
+}
+
+function storeSource(db, {questionId,versionId,logId,rev,file,undoOf,previous,automatic=false}) {
+  const {test,result} = latestInformation(db,questionId,versionId,logId);
+  if (Number(rev) !== (test.expectedRev ?? 1) || result.grade !== 'pass') throw new Error('Reload the passing result first.');
+  const events = sourceEvents(db,questionId,Number(rev));
+  const last = events[0];
+  const snapshot = snapshotFrom(db,versionId);
+  const active = effectiveSource(events,snapshot);
+  const base = {versionId,revision:snapshot.revision,questionRevision:test.revision,rev:Number(rev),logId:Number(logId)};
+  if (undoOf) {
+    if (last?.undoOf === undoOf && last.logId === Number(logId)) return last;
+    if (active?.id !== undoOf) throw new Error('The source changed. Reload the test.');
+    return appendEvent(db,questionId,'source',{...base,undoOf,before:active.after,after:active.before,origin:'owner'});
+  }
+  const after = sourceTarget(result,snapshot,file);
+  if (!after || result.reasonCode !== 'update-source') throw new Error('This result has no source to update.');
+  if (active?.after.path === after.path && active.after.quote === after.quote) return active;
+  if (previous !== (last?.id ?? null)) throw new Error('The source changed. Reload the test.');
+  return appendEvent(db,questionId,'source',{...base,origin:automatic ? 'automatic':'owner',
+    before:active?.after ?? {path:test.source,quote:test.quote,line:result.reference.line},after});
+}
+
+export const setTestSource = ({dir,...values}) => store(dir,true,db => storeSource(db,values));
+
+function automaticSource(db,dir,root,result,logId,rev) {
+  if (!root || result.reasonCode !== 'update-source' || sourceEvents(db,result.questionId,rev).length) return;
+  const snapshot = snapshotFrom(db,result.versionId);
+  const row = db.prepare('SELECT metadata FROM versions WHERE id=?').get(result.versionId);
+  if (JSON.parse(row.metadata || '{}').draft) return;
+  const {complete,support} = evidenceSources(result);
+  if (complete.length !== 1 || support.some(s => s.path !== complete[0]) || result.flags.conflicts.length) return;
+  const ref = result.reference;
+  const lines = snapshot.files.find(f => f.path === ref.source)?.text.split(/\r?\n/) ?? [];
+  const line = lines.find(l => ref.quote && normalized(l).includes(normalized(ref.quote)));
+  const match = /^\s*[-*+]\s+\[[^\]]+\]\(([^)#\s]+)(?:#[^)]*)?\)(?:\s*[:.-]\s*[^\[\]]*)?\s*$/.exec(line ?? '');
+  if (!match || path.posix.join(path.posix.dirname(ref.source),match[1]) !== complete[0]) return;
+  const working = workingFor(db,dir,root);
+  if (working?.versionId !== result.versionId || working.filesChanged) return;
+  storeSource(db,{...result,rev,logId,previous:null,automatic:true});
+}
+
+export function informationChoice({dir,questionId,versionId,logId,pick}) {
+  return store(dir,true,db => {
+    const {test,result} = latestInformation(db,questionId,versionId,logId);
+    if (pick === 'both' && result.reasonCode === 'duplicate') {
+      const {metadata} = questionRow(db,questionId);
+      metadata.accepted = [...new Set([...(metadata.accepted ?? []), ...evidenceSources(result).complete.filter(p => p !== result.reference.source)])];
+      saveMetadata(db,questionId,metadata);
+    } else {
+      const conflict = result.flags?.conflicts?.[0];
+      const choices = conflict?.other ? ['first-file','second-file'] : ['owner','context'];
+      if (result.grade !== 'decision' || !choices.includes(pick)) throw new Error('Choose a side of the current conflict.');
+    }
+    return appendEvent(db,questionId,'decision',{versionId,revision:result.revision,rev:test.expectedRev ?? 1,
+      questionRevision:test.revision,logId:Number(logId),pick,passages:result.flags?.conflicts ?? []});
+  });
+}
+
+export function recordResult({ dir, root, result, revision, questionRevision: testedQuestionRevision }) {
   return store(dir, true, (db) => {
     const { versionId, questionId } = result;
     const saved = db.prepare('SELECT revision FROM versions WHERE id = ?').get(versionId);
@@ -1286,8 +1400,9 @@ export function recordResult({ dir, result, revision, questionRevision: testedQu
       `INSERT INTO results (versionId, questionId, data) VALUES (?, ?, ?)
       ON CONFLICT(versionId, questionId) DO UPDATE SET data = excluded.data`
     ).run(versionId, questionId, data);
-    db.prepare('INSERT INTO resultLog (versionId, questionId, questionRevision, measuredAt, data) VALUES (?, ?, ?, ?, ?)')
+    const inserted = db.prepare('INSERT INTO resultLog (versionId, questionId, questionRevision, measuredAt, data) VALUES (?, ?, ?, ?, ?)')
       .run(versionId, questionId, testedQuestionRevision ?? null, result.measuredAt ?? null, data);
+    if (result.method === INFORMATION_METHOD) automaticSource(db,dir,root,result,Number(inserted.lastInsertRowid),active.expectedRev ?? 1);
     return state(db);
   });
 }
@@ -1474,7 +1589,7 @@ export function setDecision({ dir, questionId, pick }) {
 
 // ---------- work started from a test (testWork) ----------
 
-const WORK_STATUS = { rewrite: new Set(['ready', 'failed', 'saved', 'discarded']), fix: new Set(['ready', 'empty', 'failed', 'used', 'discarded']) };
+const WORK_STATUS = { source:new Set(['saved']), decision:new Set(['saved']), rewrite: new Set(['ready', 'failed', 'saved', 'discarded']), fix: new Set(['ready', 'empty', 'failed', 'used', 'discarded']) };
 const CLOSED = new Set(['saved', 'used', 'discarded']);
 const workView = row => ({ ...JSON.parse(row.data), id: row.id, questionId: row.questionId, kind: row.kind, at: row.at, status: row.status });
 
@@ -1531,7 +1646,7 @@ export function closeTestWork({ dir, id }) {
 // A child version made from whole texts: it starts from the saved files of the parent, and files is [{ path, text }]
 // (text null removes the file). The links are counted again, and it keeps the evidence of the parent. It is saved only
 // in the store: no file of the project changes. metadata: more fields to keep with the version (a draft of a fix).
-export function createChildFromFiles({ dir, root, versionId, revision, name, files, metadata = {} }) {
+export function createChildFromFiles({ dir, root, versionId, revision, name, files, metadata = {}, fixWork }) {
   name = input(name, 'a version name', 80);
   if (!Array.isArray(files) || !files.length) throw new Error('Give at least one changed file.');
   const changes = files.map(file => {
@@ -1543,6 +1658,18 @@ export function createChildFromFiles({ dir, root, versionId, revision, name, fil
   return store(dir, true, db => {
     const snapshot = snapshotFrom(db, versionId);
     if (snapshot.revision !== revision) throw new Error('The parent version changed. Start again from the version of now.');
+    if (fixWork) {
+      const {questionId,logId} = fixWork;
+      const test = publicQuestion(questionRow(db,questionId).row);
+      if (test.retired || test.revision !== fixWork.questionRevision) throw new Error('This test changed. Reload the page.');
+      if (db.prepare("SELECT 1 FROM testWork WHERE questionId=? AND kind='fix' AND status='ready'").get(questionId))
+        throw new Error('A proposal for this test is open.');
+      if (logId) {
+        latestInformation(db,questionId,versionId,logId);
+        const decision = db.prepare("SELECT id FROM testWork WHERE questionId=? AND kind='decision' AND json_extract(data,'$.logId')=? ORDER BY rowid DESC LIMIT 1").get(questionId,Number(logId));
+        if (decision?.id !== fixWork.decisionId) throw new Error('The decision changed. Reload the page.');
+      }
+    }
     const basis = evidenceFor(db, { dir, root, versionId }, snapshot);
     const byPath = new Map(snapshot.files.map(f => [f.path, { ...f }]));
     let entries = [...snapshot.entries];
@@ -1561,6 +1688,13 @@ export function createChildFromFiles({ dir, root, versionId, revision, name, fil
       attachment: ensureReport(db, { dir, root, versionId }, snapshot),
       metadata: { ...untestedVersionScore(), scoreScope: basis.scope, parentId: versionId, parentRevision: revision, ...metadata }
     });
-    return { ...state(db), createdVersionId: id };
+    let work;
+    if (fixWork) {
+      const workId = randomUUID();
+      db.prepare("INSERT INTO testWork (id,questionId,kind,at,status,data) VALUES (?,?,'fix',?,'ready',?)")
+        .run(workId,fixWork.questionId,new Date().toISOString(),JSON.stringify({...fixWork.data,draftId:id}));
+      work = workView(db.prepare('SELECT * FROM testWork WHERE id=?').get(workId));
+    }
+    return { ...state(db), createdVersionId: id,work };
   });
 }

@@ -65,3 +65,5 @@ Each decision has its date, the reason and the evidence. Read the decision befor
 On 2026-12-07 we added an information check for saved tests. It checks which points the agent knows. File checks still measure how the agent reaches a source in the structure benchmark.
 
 The v3 generator follows overview links to facts. A point can cite a second file. Keep checks the generator and report again, so a saved older draft remains available for reading.
+
+Source changes belong to the test and expected revision. A matching saved version uses the new passage. Undo restores the previous source across versions. The original result keeps its reference. Conflict choices belong to one result. A file proposal checks the choice again before it saves its draft.

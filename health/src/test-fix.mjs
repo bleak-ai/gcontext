@@ -17,14 +17,16 @@ import { writeRunFile } from './data-folder.mjs';
 import { hasHandbook } from './gcontext.mjs';
 import { jsonOf } from './intents.mjs';
 import { traceRun } from './request-inspection.mjs';
-import { conflictParts, savedOrder } from './screen-questions.mjs';
+import { conflictParts, savedOrder, testsOf } from './screen-questions.mjs';
 import { lineCounts } from './screen-versions.mjs';
 import { normalized, requestMapModel } from './ui/map-benchmark.mjs';
 import { AGENT_ARGS, resolvedModelOf, runEffort, writeSnapshotFolder } from './ui/map-generator.mjs';
-import { changedFiles, closeTestWork, createChildFromFiles, mapState, readSnapshot, readTestWork, saveTestWork } from './ui/map-versions.mjs';
+import { effectiveSource, evidenceSources, resultHistory, changedFiles, closeTestWork, createChildFromFiles, mapState, readSnapshot, readTestWork, saveTestWork } from './ui/map-versions.mjs';
 
 export const TEST_FIX_TASK = 'context-health-test-fix-v1';
 const SYSTEM = readFileSync(new URL('./prompts/test-fix-v1.md', import.meta.url), 'utf8').trimEnd();
+const INFORMATION_SYSTEM = readFileSync(new URL('./prompts/test-fix-v2.md', import.meta.url), 'utf8').trimEnd();
+const INFORMATION_COPY = readFileSync(new URL('./prompts/test-fix-copy-v2.md', import.meta.url), 'utf8').trimEnd();
 const COPY = readFileSync(new URL('./prompts/test-fix-copy-v1.md', import.meta.url), 'utf8').trimEnd();
 // Propose changes runs with Opus (the owner's answer 4 of the tests plan). The tools let it read and edit its folder
 // only: --restricted keeps the file tools inside the folder and removes the tools that run code.
@@ -75,13 +77,29 @@ function checkIds(values, { version = true } = {}) {
 }
 
 // The saved test, the version and its files, and the result of the test on that version (null: not run on it).
-function loadTest({ dir, id, versionId }) {
+function loadTest({ dir, id, versionId, logId, root }) {
   const saved = mapState({ dir });
   const test = saved.questions.find(q => q.id === id);
   if (!test) throw new Error('This test is not saved any more. Reload the page.');
   const version = saved.versions.find(v => v.id === versionId);
   if (!version) throw new Error('This version is not saved any more. Reload the page.');
   const snapshot = readSnapshot({ dir, versionId });
+  const latest = resultHistory({dir,questionId:id}).findLast(r => r.current && r.sameFiles && r.versionId === versionId && r.method === 'context-health-test-answer-v2');
+  if (latest || logId) {
+    if (!latest || latest.logId !== Number(logId)) throw new Error('This result changed. Reload the test.');
+    const decision = readTestWork({dir,questionId:id,kind:'decision'}).find(e => e.logId === latest.logId);
+    const source = effectiveSource(readTestWork({dir,questionId:id,kind:'source'}).filter(e => e.rev === latest.rev),snapshot);
+    let cause = latest.reasonCode;
+    if (cause === 'conflict' && !['owner','first-file','second-file'].includes(decision?.pick))
+      throw new Error('Choose what is true before proposing changes.');
+    if (cause === 'duplicate' && decision?.pick === 'both') throw new Error('The owner accepted both files.');
+    if (!['conflict','duplicate','hard-to-find','missing-content'].includes(cause)) {
+      if (latest.grade !== 'pass' || !testsOf({outDir:dir,root}).list.find(t => t.id === id)?.results[versionId]?.heavy)
+        throw new Error('This result has no file change to propose.');
+      cause = 'Reduce the reading needed for this answer.';
+    }
+    return {saved,test,version,snapshot,result:latest,numbers:testNumbers(dir),information:{decision,source,cause}};
+  }
   const result = saved.results.find(r => r.versionId === versionId && r.questionId === id) ?? null;
   return { saved, test, version, snapshot, result, numbers: testNumbers(dir) };
 }
@@ -115,7 +133,16 @@ const STATUS_WORDS = {
 };
 
 // The facts of one test for the fix agent and for the prompt to copy. place: 'handbook' or 'project'.
-export function testFixBrief({ test, result, snapshot, saved, numbers, place = 'project' }) {
+export function testFixBrief({ test, result, snapshot, saved, numbers, information, place = 'project' }) {
+  if (information) {
+    const {decision,source,cause} = information;
+    return { task:'context-health-test-fix-v2', question:test.question,expected:result.reference,
+      actual:{answer:result.answer,citations:result.citations,marks:result.marks,flags:result.flags,coverage:result.coverage},
+      source:source?.after ?? result.reference.source, duplicate:evidenceSources(result).complete,
+      decision:decision ? {pick:decision.pick,passages:decision.passages} : null,pick:decision?.pick ?? null,cause,
+      otherTests:saved.questions.filter(q => q.id !== test.id).map(q => ({question:q.question,answer:q.answer ?? q.expected,
+        points:q.points ?? [],exact:q.grading !== 'find',quote:q.quote ?? null,source:q.source ?? q.expectedFile})),entryFiles:snapshot.entries };
+  }
   const texts = new Map(snapshot.files.map(file => [file.path, file.text]));
   // An old test with an expected file (grading source) has its file in expectedFile.
   const source = test.source || test.expectedFile || null;
@@ -178,6 +205,7 @@ export function testFixBrief({ test, result, snapshot, saved, numbers, place = '
 
 // The brief as plain text, in the frame of prompts/test-fix-copy-v1.md, for a Claude Code session of the owner.
 export function copyPrompt({ brief, root, place, version }) {
+  if (brief.task === 'context-health-test-fix-v2') return fill(INFORMATION_COPY,{root,place,brief:JSON.stringify(brief,null,2)});
   const { expected, actual } = brief;
   const about = [brief.kind || brief.work ? `Kind: ${brief.kind ?? 'not set'}.${brief.work ? ` It serves this work: ${brief.work}.` : ''}` : null,
     brief.need ? `If the agent does not know it: ${brief.need}` : null].filter(Boolean).join('\n');
@@ -211,7 +239,7 @@ const placeOf = (root, home) => (hasHandbook(root, home) ? 'handbook' : 'project
 
 export async function testPrompt({ root, outDir, home, values }) {
   checkIds(values);
-  const loaded = loadTest({ dir: outDir, id: values.id, versionId: values.version });
+  const loaded = loadTest({ dir: outDir, id: values.id, versionId: values.version,logId:values.result,root });
   const place = placeOf(root, home);
   const brief = testFixBrief({ ...loaded, place });
   return { prompt: copyPrompt({ brief, root, place, version: loaded.version.name }) };
@@ -277,7 +305,7 @@ function fixReply(result) {
 export async function testFix({ root, outDir, home, values, log }) {
   checkIds(values);
   const dir = outDir, id = values.id, versionId = values.version;
-  const loaded = loadTest({ dir, id, versionId });
+  const loaded = loadTest({ dir, id, versionId, logId:values.result,root });
   // One open proposal for each test. An empty or failed one is closed by the new run, once the test and the version
   // are known to be saved.
   const open = readTestWork({ dir, questionId: id, kind: 'fix', open: true });
@@ -306,7 +334,7 @@ export async function testFix({ root, outDir, home, values, log }) {
       log(`Proposing changes for test ${n ?? id} on ${loaded.version.name}`);
       reply = await traceRun({ dir, root, operation: 'test-fix', versionId, revision: snapshot.revision, id: info.traceRunId }, () =>
         requestMapModel({ model: MODEL, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(TIME_LIMIT_MS)]),
-          instructions: SYSTEM, tools: TOOLS, cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(BUDGET_USD)],
+          instructions: loaded.information ? INFORMATION_SYSTEM : SYSTEM, tools: TOOLS, cwd, extraArgs: [...AGENT_ARGS, '--max-budget-usd', String(BUDGET_USD)],
           permissionMode: 'acceptEdits', maxOutputBytes: MAX_STREAM_BYTES, parse: fixReply, input: brief,
           label: `Propose changes for test ${n ?? ''}`.trim(), onCall: call => { trace ??= call; } }));
     } catch (error) {
@@ -330,14 +358,15 @@ export async function testFix({ root, outDir, home, values, log }) {
       const files = changes.map(change => ({ path: change.path, status: change.kind, patch: patchOf(change), ...lineCounts(change.before, change.after) }));
       const draftName = uniqueDraftName(saved.versions, n);
       const made = createChildFromFiles({ dir, root, versionId, revision: snapshot.revision, name: draftName,
-        files: changes.map(change => ({ path: change.path, text: change.after })),
+        fixWork:{ questionId:id,logId:values.result,decisionId:loaded.information?.decision?.id,questionRevision:loaded.test.revision,
+          data:{...done,draftName,files,quotesGone} }, files: changes.map(change => ({ path: change.path, text: change.after })),
         metadata: { draft: true, source: 'test-fix', testId: id, fixes: [{ id: `test:${id}`, name: `Fix for test ${n ?? ''}`.trim() }] } });
-      ready = { ...done, draftId: made.createdVersionId, draftName, files, quotesGone };
+      ready = made.work;
     } catch (error) {
       return { work: saveTestWork({ dir, questionId: id, kind: 'fix', status: 'failed',
         data: { ...done, reason: `The changes of the agent could not be saved: ${error.message}` } }) };
     }
-    return { work: saveTestWork({ dir, questionId: id, kind: 'fix', status: 'ready', data: ready }) };
+    return { work: ready };
   } finally {
     try { if (work) rmSync(work, { recursive: true, force: true }); rmSync(runFile, { force: true }); } finally {
       process.off('SIGTERM', stop);

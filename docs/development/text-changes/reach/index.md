@@ -23,3 +23,5 @@ In this folder:
 | [`test-points-v2.md`](../../../../health/src/prompts/test-points-v2.md) | g. Checks answer points against seen and available passages | Every project at its next run of this method. Recorded calls keep their original text. |
 | [Generator](../../../../health/src/prompts/test-generator-v3.md) | g. Drafts questions with a passage for each point | Every project at its next new batch. |
 | [Repair](../../../../health/src/prompts/test-generator-repair-v3.md) | g. Repairs coverage and bad sources | Every project when its new batch needs repair. |
+| [Information fix](../../../../health/src/prompts/test-fix-v2.md) | g. Fixes a verified content, navigation or duplicate problem in a saved copy | Every project at its next information-test fix. |
+| [Copy an information fix](../../../../health/src/prompts/test-fix-copy-v2.md) | g. Gives the owner the same evidence and decision | Every project when its owner copies the prompt. |

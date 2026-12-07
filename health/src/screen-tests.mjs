@@ -9,11 +9,14 @@ import { parseArgs } from 'node:util';
 import { dataRootOf, projectKey } from './data-folder.mjs';
 import { testRestore, testRetire, testsDraft, testsKeep, testsSuggest } from './test-suggest.mjs';
 import { testAcceptFile, testDecide, testExpectedSet, testExpectedUndo, testQuoteCheck, testRewrite } from './test-edit.mjs';
+import { setTestSource } from './ui/map-versions.mjs';
 import { testFix, testPrompt, testWorkClose } from './test-fix.mjs';
 
 const HANDLERS = {
   'tests-suggest': testsSuggest, 'tests-draft': testsDraft, 'tests-keep': testsKeep, 'test-retire': testRetire, 'test-restore': testRestore,
   'test-quote-check': testQuoteCheck, 'test-expected-set': testExpectedSet, 'test-expected-undo': testExpectedUndo,
+  'test-source': ({outDir,values}) => setTestSource({dir:outDir,questionId:values.id,versionId:values.version,rev:values.rev,
+    logId:values.result,file:values.file,previous:values.previous ?? null,undoOf:values.undo}),
   'test-accept-file': testAcceptFile, 'test-decide': testDecide, 'test-rewrite': testRewrite,
   'test-prompt': testPrompt, 'test-fix': testFix, 'test-work-close': testWorkClose,
 };
@@ -32,7 +35,7 @@ export async function testsCommand(command, argv, { toolRoot, home }) {
       yes: { type: 'boolean', default: false }, id: { type: 'string' }, batch: { type: 'string' }, candidate: { type: 'string', multiple: true },
       why: { type: 'string' }, version: { type: 'string' }, file: { type: 'string' }, words: { type: 'string' },
       way: { type: 'string' }, rev: { type: 'string' }, json: { type: 'string' }, change: { type: 'string' },
-      pick: { type: 'string' }, sentence: { type: 'string' }, work: { type: 'string' } } });
+      result: {type:'string'}, previous:{type:'string'}, undo:{type:'string'}, pick: { type: 'string' }, sentence: { type: 'string' }, work: { type: 'string' } } });
     if (PAID[command] && !values.yes) throw new Error(PAID[command]);
     const root = path.resolve(positionals[0] ?? '.');
     const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));

@@ -15,7 +15,7 @@ const CandidateId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, "Choose a suggeste
 const FilePath = z.string().trim().min(1, "Choose a file.").max(1024)
   .refine((file) => !file.startsWith("/") && !file.split(/[\\/]/).includes(".."), "Choose a file of the project.");
 const Way = z.enum(["by-hand", "agent-answer", "ai", "context-line", "accept-file"]);
-const Pick = z.enum(["owner", "context", "both", "clean", "other"]);
+const Pick = z.enum(["owner", "context", "both", "clean", "other","first-file","second-file"]);
 // A new expected answer. mine: the quote is the owner's words, and the test has no source (a gap test). Else the quote
 // must be the exact words of the source file. The health tool checks the words in the file.
 const Reference = z.object({
@@ -110,10 +110,20 @@ export function screenTestAcceptFile(body: unknown) {
   return run(["test-accept-file", root, `--id=${request.id}`, `--file=${request.file}`]);
 }
 
+const ResultId = z.number().int().positive();
+export function screenTestSource(body: unknown) {
+  const input = HealthRequest.extend({id:TestId,versionId:VersionId,rev:ResultId,logId:ResultId,file:FilePath.optional(),
+    previous:RowId.nullish(),undoOf:RowId.optional()}).parse(body);
+  const {root} = target(input);
+  return run(["test-source",root,`--id=${input.id}`,`--version=${input.versionId}`,`--rev=${input.rev}`,`--result=${input.logId}`,
+    ...(input.file ? [`--file=${input.file}`] : []), ...(input.previous ? [`--previous=${input.previous}`] : []),
+    ...(input.undoOf ? [`--undo=${input.undoOf}`] : [])]);
+}
+
 export function screenTestDecide(body: unknown) {
-  const request = HealthRequest.extend({ id: TestId, pick: Pick }).parse(body);
+  const request = HealthRequest.extend({ id: TestId, pick: Pick,versionId:VersionId.optional(),logId:ResultId.optional() }).parse(body);
   const { root } = target(request);
-  return run(["test-decide", root, `--id=${request.id}`, `--pick=${request.pick}`]);
+  return run(["test-decide", root, `--id=${request.id}`, `--pick=${request.pick}`,...(request.logId ? [`--result=${request.logId}`,`--version=${request.versionId}`] : [])]);
 }
 
 // Rewrite with AI: one agent run (1 model call, Sonnet) proposes a new expected answer from one sentence of the owner.
@@ -129,18 +139,18 @@ export function screenTestRewrite(body: unknown) {
 
 // The prompt to copy for the owner's own agent.
 export function screenTestPrompt(body: unknown) {
-  const request = HealthRequest.extend({ id: TestId, versionId: VersionId }).parse(body);
+  const request = HealthRequest.extend({ id: TestId, versionId: VersionId,logId:ResultId.optional() }).parse(body);
   const { root } = target(request);
-  return run(["test-prompt", root, `--id=${request.id}`, `--version=${request.versionId}`]);
+  return run(["test-prompt", root, `--id=${request.id}`, `--version=${request.versionId}`,...(request.logId ? [`--result=${request.logId}`] : [])]);
 }
 
 // Propose changes: one agent run (Opus) in a copy of the saved files. The result is a draft version. No file of the
 // project changes.
 export function screenTestFix(body: unknown) {
   confirmed(body, "Confirm before the agent runs.");
-  const request = HealthRequest.extend({ id: TestId, versionId: VersionId }).parse(body);
+  const request = HealthRequest.extend({ id: TestId, versionId: VersionId,logId:ResultId.optional() }).parse(body);
   const { root, key } = target(request);
-  return jobView(key, startJob(key, root, "test-fix", ["test-fix", root, `--id=${request.id}`, `--version=${request.versionId}`, "--yes"], request.id));
+  return jobView(key, startJob(key, root, "test-fix", ["test-fix", root, `--id=${request.id}`, `--version=${request.versionId}`,...(request.logId ? [`--result=${request.logId}`] : []), "--yes"], request.id));
 }
 
 // Discard a proposal of Rewrite with AI, or a draft of Propose changes.

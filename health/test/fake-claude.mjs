@@ -80,7 +80,7 @@ function emitWithSteps(answer, task) {
     }
     return { name: step.tool, input: { pattern: step.query ?? '', path: step.path ? inFolder(step.path) : process.cwd() }, text: step.text ?? 'No files found' };
   });
-  if (task.task === 'context-health-test-fix-v1') {
+  if (['context-health-test-fix-v1','context-health-test-fix-v2'].includes(task.task)) {
     for (const edit of answer.edits ?? []) {
       const full = inFolder(edit.path);
       if (typeof edit.text === 'string') {

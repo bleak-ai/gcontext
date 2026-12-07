@@ -38,7 +38,7 @@ import { explain, proposeRule, reviewPrompt } from "../../src/gateway/review/req
 import { saveRule, retryRule, compare as reviewCompare } from "../../src/gateway/review/lifecycle.js";
 import { gcontextTexts, handbookTexts } from "./texts.js";
 import { screenApply, screenAuto, screenCheck, screenDismiss, screenDraft, screenFile, screenJob, screenPrepare, screenProjects, screenQuestionAdd, screenQuestionRemove, screenQuestionsRun, screenVersionDiff, screenVersionMap, screenVersionNew, screenVersionUse, screenView } from "./screen.js";
-import { screenTestAcceptFile, screenTestDecide, screenTestExpectedSet, screenTestExpectedUndo, screenTestFix, screenTestPrompt, screenTestQuoteCheck, screenTestRestore, screenTestRetire, screenTestRewrite, screenTestWorkClose, screenTestsDraft, screenTestsKeep, screenTestsSuggest } from "./screen-tests.js";
+import { screenTestSource, screenTestAcceptFile, screenTestDecide, screenTestExpectedSet, screenTestExpectedUndo, screenTestFix, screenTestPrompt, screenTestQuoteCheck, screenTestRestore, screenTestRetire, screenTestRewrite, screenTestWorkClose, screenTestsDraft, screenTestsKeep, screenTestsSuggest } from "./screen-tests.js";
 import { rulesExamples, rulesView, saveRules } from "./rules.js";
 import { agentSwitches, clientsView, connectionCheck, connectionView } from "./connection.js";
 import { createHandbook } from "./create.js";
@@ -390,6 +390,7 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
   if (action === "screen-test-expected-set") return screenTestExpectedSet(body);
   if (action === "screen-test-expected-undo") return screenTestExpectedUndo(body);
   if (action === "screen-test-accept-file") return screenTestAcceptFile(body);
+  if (action === "screen-test-source") return screenTestSource(body);
   if (action === "screen-test-decide") return screenTestDecide(body);
   if (action === "screen-test-rewrite") return screenTestRewrite(body);
   if (action === "screen-test-prompt") return screenTestPrompt(body);

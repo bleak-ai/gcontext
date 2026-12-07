@@ -122,7 +122,7 @@ actions.add("health-check"); IN_PROCESS.add("health-check");
 const SCREEN = ["screen", "screen-projects", "screen-check", "screen-job", "screen-prepare", "screen-draft", "screen-apply", "screen-dismiss", "screen-auto", "screen-file", "screen-questions-run", "screen-question-add", "screen-question-remove", "screen-version-new", "screen-version-diff", "screen-version-map", "screen-version-use",
   // The Tests view (screen-tests.ts). screen-tests-suggest, screen-test-rewrite and screen-test-fix are long jobs as above.
   "screen-tests-suggest", "screen-tests-draft", "screen-tests-keep", "screen-test-retire", "screen-test-restore", "screen-test-quote-check",
-  "screen-test-expected-set", "screen-test-expected-undo", "screen-test-accept-file", "screen-test-decide", "screen-test-rewrite",
+  "screen-test-expected-set", "screen-test-expected-undo", "screen-test-accept-file", "screen-test-source", "screen-test-decide", "screen-test-rewrite",
   "screen-test-prompt", "screen-test-fix", "screen-test-work-close"];
 for (const action of SCREEN) { actions.add(action); IN_PROCESS.add(action); }
 const HEALTH_RUN = new Set(["health-run", "health-job", "health-stop"]);

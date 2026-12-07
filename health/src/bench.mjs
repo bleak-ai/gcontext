@@ -22,7 +22,7 @@ import { previewBenchmarkAnswers, runBenchmark } from './ui/map-benchmark.mjs';
 import { findAnswer, informationAnswer, previewInformation, previewBenchmarkFinds } from './ui/map-find.mjs';
 import { generateAgentQuestions, generationKey, previewGeneration, writeSnapshotFolder } from './ui/map-generator.mjs';
 import { addQuestion, createVersion, generatedBatches, mapState, mapWorkingState, readSnapshot,
-  recordGeneratedBatch, recordResult, saveGeneratedQuestions, updateQuestion } from './ui/map-versions.mjs';
+  informationQuestion, recordGeneratedBatch, recordResult, saveGeneratedQuestions, updateQuestion } from './ui/map-versions.mjs';
 import { readReportSource } from './ui/version-review.mjs';
 
 const MODEL = 'sonnet';
@@ -288,10 +288,11 @@ async function run({ dir, root, versionId, questionId, hasPending, points = fals
       for (const question of questions) {
         if (controller.signal.aborted) break;
         const runner = question.grading === 'find' ? runFind : runBenchmark;
-        const measured = await runner({ snapshot, question, model: MODEL, signal: controller.signal, points, information });
+        const effective = information && question.grading === 'find' ? informationQuestion({dir,question,snapshot}) : question;
+        const measured = await runner({ snapshot, question:effective, model: MODEL, signal: controller.signal, points, information });
         if (controller.signal.aborted) break;
         const result = { ...measured, versionId, questionId: question.id, measuredAt: new Date().toISOString() };
-        recordResult({ dir, result, revision: snapshot.revision, questionRevision: question.revision });
+        recordResult({ dir, root, result, revision: snapshot.revision, questionRevision: question.revision });
         const view = resultView(result);
         done.ran += 1;
         if (view.verdict === 'not-run') done.failed += 1;

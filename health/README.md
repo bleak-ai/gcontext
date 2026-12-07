@@ -283,3 +283,5 @@ On a project with 62 sessions (bjjgym), `--estimate` took 7 to 9 seconds. Now it
 ## License
 
 MIT. See `LICENSE`.
+
+The project screen uses `test-source` to update or undo the source of a passing information check. Its source history keeps the original result and expected revision.

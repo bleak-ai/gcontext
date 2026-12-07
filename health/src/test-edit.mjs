@@ -14,7 +14,7 @@ import { traceRun } from './request-inspection.mjs';
 import { normalized, requestMapModel } from './ui/map-benchmark.mjs';
 import { FIND_METHOD, gradeFinding } from './ui/map-find.mjs';
 import { AGENT_ARGS, resolvedModelOf, runEffort, writeSnapshotFolder } from './ui/map-generator.mjs';
-import { mapState, mapWorkingState, readSnapshot, readTestWork, recordResult, saveTestWork, setDecision, setExpected,
+import { informationChoice, mapState, mapWorkingState, readSnapshot, readTestWork, recordResult, saveTestWork, setDecision, setExpected,
   undoExpected } from './ui/map-versions.mjs';
 
 export const REWRITE_METHOD = 'context-health-expected-rewrite-v1';
@@ -200,6 +200,7 @@ export async function testAcceptFile({ outDir, values }) {
 export async function testDecide({ outDir, values }) {
   const dir = outDir;
   const { test } = testOf(dir, values.id);
+  if (values.result) return informationChoice({dir,questionId:test.id,versionId:values.version,logId:values.result,pick:values.pick});
   const saved = setDecision({ dir, questionId: test.id, pick: values.pick });
   return { id: test.id, decision: saved.questions.find(q => q.id === test.id)?.decision ?? null };
 }

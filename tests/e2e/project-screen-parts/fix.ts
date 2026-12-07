@@ -216,4 +216,41 @@ export default async function fix(ctx: Ctx): Promise<void> {
     oddJob?.state === "done" && odd?.status === "failed" && /could not be saved/.test(odd?.reason ?? "") && /^[0-9a-f-]{36}$/.test(odd?.trace?.runId ?? "")
     && odd?.draftId === null && (store.mapState({ dir: s.dir }).versions as any[]).length === versionsAt,
     `${oddJob?.state} ${oddJob?.error ?? ""}; ${odd?.status}: ${odd?.reason}`);
+
+  const infoTask = "context-health-test-fix-v2";
+  const point = "Start with uv run tides.";
+  const versionId = versionB.id;
+  const baseline = JSON.stringify(files());
+  for (const reason of ["missing-content","hard-to-find","duplicate","conflict"]) {
+    const source = {path:"docs/run.md",from:3,to:3,seen:reason !== "hard-to-find",quote:OLD_LINE};
+    const opposing = {point:0,opposing:source,other:null};
+    const reference = { answer:SAID,points:[point],quote:SAID,source:null,mine:true,accepted:[],rev:1,line:null };
+    store.recordResult({dir:s.dir,revision:versionB.revision,questionRevision:gap.revision,result:{
+      method:store.INFORMATION_METHOD,versionId,questionId:gapId,answer:"I found make run.",reference,
+      marks:[{point:0,stated:false,support:reason === "missing-content" ? [] : [source],answerSpan:""}],
+      citations:[],flags:{conflicts:reason === "conflict" ? [opposing] : []},grade:reason === "conflict" ? "decision" : reason === "duplicate" ? "pass" : "miss",
+      status:reason === "conflict" ? "decision" : reason === "duplicate" ? "found" : "missed",reasonCode:reason}});
+    const logId = store.resultHistory({dir:s.dir,questionId:gapId}).at(-1).logId;
+    const body = {project,id:gapId,versionId,logId};
+    if (reason === "conflict") {
+      const count = ctx.calls().length;
+      const refused = await post("screen-test-prompt",body);
+      ctx.check("A conflict needs its own decision before a fix",refused.status !== 200 && ctx.calls().length === count);
+      const pick = await post("screen-test-decide",{...body,pick:"owner"});
+      ctx.check("The owner chooses on this result",pick.status === 200 && pick.body?.logId === logId);
+    }
+    const copied = await post("screen-test-prompt",body);
+    ctx.check("The copied fix brief contains the answer, reason and point evidence",copied.status === 200 && copied.body.prompt.includes(reason) &&
+      copied.body.prompt.includes("I found make run.") && copied.body.prompt.includes(point),reason);
+    const edit = reason === "hard-to-find" ? {path:"docs/index.md",text:"Read [the pipeline](run.md) for the start command."}
+      : {path:"docs/run.md",text:reason === "duplicate" ? "See [the command](../CLAUDE.md)." : SAID};
+    ctx.fake(infoTask,{[QUESTION]:{result:{summary:"Updated the saved guide."},edits:[edit]}});
+    await post("screen-test-fix",{...body,confirmed:true});
+    const job = await waitJob();
+    const proposal = store.readTestWork({dir:s.dir,questionId:gapId,kind:"fix"})[0];
+    const sent = JSON.parse(ctx.calls().at(-1)!.stdin);
+    ctx.check("The fix uses the same evidence and saves only the draft",job.state === "done" && proposal.status === "ready" &&
+      sent.task === infoTask && sent.cause === reason && sent.actual.answer === "I found make run." && JSON.stringify(files()) === baseline,reason);
+    if (proposal.status === "ready") await post("screen-test-work-close",{project,workId:proposal.id});
+  }
 }

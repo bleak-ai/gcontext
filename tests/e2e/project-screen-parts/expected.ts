@@ -17,6 +17,7 @@ export default async function expected(ctx: Ctx) {
   const inspection = await import(pathToFileURL(join(ctx.repo, "health/src/request-inspection.mjs")).href);
   const dir = join(ctx.health, key);
 
+  await sourceProof(ctx);
   // ---------- the test of this part ----------
   let versionId = cmd("bench", project, "--state").value?.working?.versionId as string | undefined;
   if (!versionId) {
@@ -212,4 +213,36 @@ export default async function expected(ctx: Ctx) {
     save.status === 200 && testNow()?.answer === proposal.answer && savedChange?.way === "ai" && savedChange?.note?.sentence === "It starts with make run."
     && savedChange?.note?.trace?.runId === work?.trace?.runId && closed?.status === "saved",
     `${save.status} ${save.body?.error ?? ""}; ${savedChange?.way}; ${closed?.status}`);
+}
+
+export async function sourceProof(ctx: Ctx) {
+  const s = ctx.v6Store();
+  const fs = await import("node:fs");
+  fs.writeFileSync(join(s.dir,"settings.json"),JSON.stringify({root:s.root}));
+  const store = await import(join(ctx.repo,"health/src/ui/map-versions.mjs"));
+  const text = "Run the pipeline with make run.";
+  const pointer = "- [How to run](run.md)";
+  const question = "Which command starts this saved pipeline?";
+  store.addQuestion({dir:s.dir,root:s.root,question,quote:pointer,source:"docs/index.md",answer:"Use make run.",points:["make run"]});
+  const state = store.mapWorkingState({dir:s.dir,root:s.root});
+  const id = state.saved.questions.find((q: any) => q.question === question).id;
+  const versionId = state.working.versionId;
+  ctx.fake("context-health-test-answer-v2",{[question]:{result:{answer:"Use make run.",citations:[{path:"docs/run.md",quote:text}]},steps:[{tool:"Read",path:"docs/run.md"}]}});
+  ctx.fake("context-health-test-points-v2",{[question]:{result:{marks:[{point:0,stated:true,answerSpan:"make run",support:[{block:"docs/run.md:1",quote:text}]}],
+    answerContradicts:false,usesOldAnswer:false,unsupportedClaim:null,conflicts:[]}}});
+  ctx.cmd("bench",s.root,"--run","--information","--version",versionId,"--question-id",id,"--yes");
+  const history = () => store.resultHistory({dir:s.dir,questionId:id});
+  const before = history().at(-1);
+  const event = store.readTestWork({dir:s.dir,questionId:id,kind:"source"})[0];
+  ctx.check("A pass on the current pointer updates its source and keeps the original result",before.grade === "pass" &&
+    event?.origin === "automatic" && event?.after.path === "docs/run.md" && before.reference.quote === pointer,JSON.stringify(event));
+  const args = {project:s.key,id,versionId,rev:1,logId:before.logId};
+  const calls = ctx.calls().length;
+  const undo = await ctx.post("screen-test-source",{...args,undoOf:event?.id});
+  const repeat = await ctx.post("screen-test-source",{...args,undoOf:event?.id});
+  const stale = await ctx.post("screen-test-source",{...args,logId:before.logId+1,file:"docs/run.md"});
+  const update = await ctx.post("screen-test-source",{...args,previous:undo.body?.id,file:"docs/run.md"});
+  ctx.check("Undo, repeat and explicit source update keep the same answer, revision and log id",undo.status === 200 && repeat.body?.id === undo.body?.id &&
+    stale.status !== 200 && update.body?.after?.quote === text && JSON.stringify(history().at(-1)) === JSON.stringify(before) &&
+    ctx.calls().length === calls,JSON.stringify([undo.status,repeat.status,stale.status,update.status]));
 }
