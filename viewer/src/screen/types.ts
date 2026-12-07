@@ -54,7 +54,17 @@ export type Expected = {
   rev: number; answer: string | null; points: string[]; quote: string | null;
   source: string | null; line: number | null; mine: boolean; accepted: string[];
 };
+export type PointPassage = { path: string; from: number; to: number; quote: string; seen: boolean };
+export type InformationGrade = "pass" | "miss" | "decision" | "unchecked";
+export type InformationReason = "complete" | "duplicate" | "update-source" | "source-updated" | "missing-content" | "hard-to-find" | "answer-missed" | "conflict" | "incomplete-test" | "check-failed";
 export type TestResult = {
+  method?: string; grade?: InformationGrade; reasonCode?: InformationReason; logId?: number;
+  citations?: Array<{ path: string; quote: string }>;
+  marks?: Array<{ point: number; stated: boolean; answerSpan: string; support: PointPassage[] }>;
+  flags?: { answerContradicts: boolean; usesOldAnswer: boolean; unsupportedClaim: { point: number | null; answerSpan: string } | null;
+    conflicts: Array<{ point: number; opposing: PointPassage; other: PointPassage | null }> };
+  coverage?: { complete: boolean; omitted: string[] }; judgeModel?: string | null;
+  judgeTrace?: TestCall; sessionMs?: number | null; reference?: Expected;
   verdict: "found" | "missed" | "waiting";
   seconds: number | null; files: Opened[]; tokens: number | null;
   citedFile: string | null; answer: string | null; at: string;
@@ -70,7 +80,7 @@ export type TestResult = {
   points: Array<boolean | null> | null; // the point check: one mark for each expected point, in order
   rev: number;                         // the number of the expected answer it was graded on
 };
-export type TestPick = "owner" | "context" | "both" | "clean" | "other";
+export type TestPick = "owner" | "context" | "both" | "clean" | "other" | "first-file" | "second-file";
 export type TestCall = { runId: string; callId: string | null } | null; // the recorded model call of a work row
 // A row of testWork (kind rewrite): the result of "Rewrite with AI". Nothing changes on the test before the owner saves it.
 export type RewriteWork = {
@@ -94,6 +104,9 @@ export type FixWork = {
 };
 export type TestChange = { id: string; at: string; way: string; before: Expected; after: Expected; canUndo: boolean };
 export type Test = {
+  sourceEvent?: { id: string; rev: number; path: string; quote: string } | null;
+  decisions?: Array<{ pick: TestPick; at: string; logId: number; revision: string; rev: number; passages: PointPassage[] }>;
+  callRange?: { min: number; max: number };
   id: string; question: string; expectedFile: string | null; expected: string | null;
   intentId: string | null;
   from: { sessionId: string; startedAt: string | null } | null;

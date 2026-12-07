@@ -171,7 +171,9 @@ function publicVersion({ metadata, sessionTotal, ...row }) {
 // questions: the tests in the list. retired: the tests taken out of the list (metadata.retired), with their rows kept.
 // results: only the results graded on the expected answer of the test now. When a newer run replaced that result in
 // results, the newest one of resultLog on the same files counts (after an undo of the expected answer).
-function state(db) {
+export const INFORMATION_METHOD = 'context-health-test-answer-v2';
+
+function state(db, information = false) {
   if (!db) return { versions: [], questions: [], retired: [], results: [], refactor: null };
   const schemaVersion = db.prepare('PRAGMA user_version').get().user_version;
   const extra = schemaVersion >= 2 ? ', metadata' : '';
@@ -186,6 +188,9 @@ function state(db) {
     .prepare('SELECT ' + versionColumns + extra + (schemaVersion >= 2 ? ", json_extract(basis,'$.total') AS sessionTotal" : '') + reportKey + ' FROM versions ORDER BY rowid')
     .all()
     .map(publicVersion);
+  const files = new Map(versions.map(v => [v.id, v.revision]));
+  const matches = (q, r) => files.get(r.versionId) === r.revision &&
+    (r.method === INFORMATION_METHOD) === (information && q?.grading === 'find');
   const kept = new Set();
   const results = db
     .prepare('SELECT data FROM results ORDER BY rowid')
@@ -195,6 +200,7 @@ function state(db) {
       if (out.has(result.questionId)) return [];
       const q = byQuestion.get(result.questionId);
       const key = result.versionId + ' ' + result.questionId;
+      if (!matches(q, result)) return [];
       if (!q || q.grading !== 'source' && gradedOn(q, result)) return kept.add(key), [result];
       if (q.grading !== 'source') return [];
       if (result.questionRevision === q.revision) return kept.add(key), [result];
@@ -202,12 +208,11 @@ function state(db) {
       return [];
     });
   if (schemaVersion >= 7) {
-    const files = new Map(versions.map(v => [v.id, v.revision]));
     for (const row of db.prepare('SELECT data FROM resultLog ORDER BY id DESC').all()) {
       const { sourceBaseline, originalResult, ...result } = JSON.parse(row.data);
       const key = result.versionId + ' ' + result.questionId;
       const q = byQuestion.get(result.questionId);
-      if (kept.has(key) || !q || q.grading === 'source' || !gradedOn(q, result) || files.get(result.versionId) !== result.revision) continue;
+      if (kept.has(key) || !q || q.grading === 'source' || !gradedOn(q, result) || !matches(q, result)) continue;
       kept.add(key);
       results.push(result);
     }
@@ -225,8 +230,8 @@ function publicQuestion({ metadata, ...row }) {
 }
 
 const checkedLegacy = new Map();
-export function mapState({ dir, root }) {
-  const current = store(dir, false, state);
+export function mapState({ dir, root, information = false }) {
+  const current = store(dir, false, db => state(db, information));
   if (!root) return current;
   const pending = current.versions.filter((version) => !version.scoreScope);
   if (!pending.length) return current;
@@ -258,7 +263,7 @@ export function mapState({ dir, root }) {
       attachment ??= storeReportEvidence(db, source, 'recovered');
       attachReport(db, version.id, version.revision, basis, attachment);
     }
-    return state(db);
+    return state(db, information);
   });
   checkedLegacy.set(dir, stamp);
   return next;
@@ -497,9 +502,9 @@ export function patchVersionMetadata({ dir, versionId, patch }) {
 // The context files, start files and links of the project as they are now, in the form of a saved map. Free.
 export const projectContents = ({ dir, root }) => readProjectMap({ dir, root }).contents;
 
-export function mapWorkingState({ dir, root }) {
+export function mapWorkingState({ dir, root, information = false }) {
   return store(dir, false, (db) => {
-    const saved = state(db);
+    const saved = state(db, information);
     const comparison = saved.versions.length
       ? compareWorking(db, readProjectMap({ dir, root }).contents)
       : { current: null, working: null };

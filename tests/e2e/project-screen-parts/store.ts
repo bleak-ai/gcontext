@@ -136,4 +136,22 @@ export default async function (ctx: Ctx): Promise<void> {
   const draft = (store.mapState({ dir: s.dir }).versions as any[]).find((v) => v.id === made.createdVersionId);
   ctx.check("Close: the work is discarded, its draft version is marked discarded, and both rows stay", store.readTestWork({ dir: s.dir, questionId: FIND, open: true }).length === 0
     && store.readTestWork({ dir: s.dir, id: work.id })[0]?.status === "discarded" && draft?.discarded === true);
+
+  const currentQuestion = store.mapState({ dir: s.dir }).questions.find((q: any) => q.id === FIND);
+  const writeAttempt = (method: string, status: string, callId: string) => store.recordResult({
+    dir: s.dir, revision: versionB.revision, questionRevision: currentQuestion.revision,
+    result: { questionId: FIND, versionId: versionB.id, method, status, trace: { runId: "mixed", callId } },
+  });
+  const latest = (information: boolean) => store.mapState({ dir: s.dir, information }).results
+    .find((r: any) => r.versionId === versionB.id && r.questionId === FIND);
+  writeAttempt("context-health-map-find-v1", "missed", "file-1");
+  writeAttempt(store.INFORMATION_METHOD, "found", "answer-1");
+  ctx.check("The structure reader finds its earlier file result", latest(false)?.trace?.callId === "file-1");
+  writeAttempt("context-health-map-find-v1", "found", "file-2");
+  ctx.check("Both methods keep their latest grade and call", latest(true)?.trace?.callId === "answer-1" && latest(true)?.status === "found" && latest(false)?.trace?.callId === "file-2");
+  writeAttempt(store.INFORMATION_METHOD, "unchecked", "answer-2");
+  const mixed = store.resultHistory({ dir: s.dir, questionId: FIND }).slice(-4);
+  ctx.check("A failed check follows the pass in history and stays visible", latest(true)?.status === "unchecked" &&
+    mixed.every((r: any, i: number) => i === 0 || r.logId > mixed[i - 1].logId),
+    mixed.map((r: any) => [r.logId, r.status, r.trace.callId].join(" ")).join(", "));
 }

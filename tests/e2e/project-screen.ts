@@ -181,7 +181,7 @@ function snapshot() {
 const rendered: Array<{ name: string; html: string }> = [];
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&quot;/g, "\"").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 
-const vite = await createServer({ root: join(repo, "viewer"), configFile: join(repo, "viewer/vite.config.ts"), server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+const vite = await createServer({ ...(await import("../../viewer/vite.config.js")).default, root: join(repo, "viewer"), configFile: false, cacheDir: join(run, "vite-cache"), server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
 try {
   const screenModule = await vite.ssrLoadModule("/src/screen/index.tsx");
   const draw = (data: unknown, place: Record<string, string> = {}) => renderToStaticMarkup(h(screenModule.ProjectScreenView, { project: key, route: { screen: "project", key, ...place }, initial: data }));

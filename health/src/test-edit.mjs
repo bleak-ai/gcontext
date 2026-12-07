@@ -11,7 +11,7 @@ import { writeRunFile } from './data-folder.mjs';
 import { jsonOf } from './intents.mjs';
 import { traceRun } from './request-inspection.mjs';
 import { normalized, requestMapModel } from './ui/map-benchmark.mjs';
-import { gradeFinding } from './ui/map-find.mjs';
+import { FIND_METHOD, gradeFinding } from './ui/map-find.mjs';
 import { AGENT_ARGS, resolvedModelOf, runEffort, writeSnapshotFolder } from './ui/map-generator.mjs';
 import { mapState, mapWorkingState, readSnapshot, readTestWork, recordResult, saveTestWork, setDecision, setExpected,
   undoExpected } from './ui/map-versions.mjs';
@@ -164,7 +164,7 @@ export async function testAcceptFile({ outDir, values }) {
     throw new Error('Only a test that expects exact words in a file can accept another file.');
   const accepted = Array.isArray(test.accepted) ? test.accepted : [];
   if (file === test.source || accepted.includes(file)) throw new Error('This file is already a right place for this test.');
-  const kept = saved.results.filter(r => r.questionId === test.id && r.finding && r.status !== 'error');
+  const kept = saved.results.filter(r => r.questionId === test.id && (!r.method || r.method === FIND_METHOD) && r.finding && r.status !== 'error');
   const snapshots = new Map();
   for (const result of kept) {
     const version = saved.versions.find(v => v.id === result.versionId);

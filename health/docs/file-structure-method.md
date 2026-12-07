@@ -110,6 +110,7 @@ One run of the questions is enough when the token cut is clear. Run a second tim
 ## What we accept
 
 - When no file of a version holds the reference quote (a refactor rewrote it, or the version is older than the question), code cannot grade the find. If the agent cited real text, the judge checks the reference points against the files the agent read, the cited file first. It never sees a file the agent did not read. A pass is "found (judged)". A cited old value is "missed". A contradiction that is not the old value is "needs review": after a refactor that corrects a stale rule, the reference itself can be wrong, so a person decides. The verdict leaves these questions out and lists them. "Found (judged)" is looser than a code check: it means the agent cited a file and read the files that hold the answer.
+- The structure benchmark uses its latest file check for the same question and file revisions. A later information check stays in the log and leaves this comparison available.
 - `POST map-regrade` grades a saved find result again with the code of today, with no new agent session. Use it after a change to the grading.
 - Find mode does not see the outdated version. An agent that cites the old value shows as "found in another file", and the evidence shows the file that it cited.
 - A structure can become better only for the questions that we have. The held-out questions are a light check only.
