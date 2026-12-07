@@ -48,7 +48,7 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 | --- | --- | --- |
 | Score with Good/Mixed/Poor | loop | The project list, score chip, Score page and status line use the average of the scored goals. With no measured goal they say "No score yet". |
 | Score hidden as "Early findings", "Awaiting evidence", "Not scored yet", "Estimate" | broken | Fixed: the score is always shown, with "early, N sessions" and one sentence of why. |
-| "How this is scored" with the arithmetic | extra | By address only (map explorer, full report). The tab Score gives the score, how many sessions it comes from, and its three parts. |
+| "How this is scored" with the arithmetic | extra | Score shows where points were lost. Open a part to see its goals and the file uses, token counts or corrections behind them. |
 | "What is wrong" groups: needed but not found, far, broken links, rules missing from files, start files never used | loop | On the project screen: each one is a problem in the tab Problems. |
 | Rules that agents broke | missing | Added: the rule check (health/src/rule-check.mjs). It judges only the rules that were in the context of the session. |
 | Rules that work | missing | Added: the fold "Works" at the end of Problems. A rule works when the two newest sessions that show it obeyed it. |

@@ -144,12 +144,18 @@ export type Version = {
 export type MapFile = { path: string; steps: number | null; tokens: number };
 export type ScreenMap = { entries: string[]; files: MapFile[]; links: Array<{ from: string; to: string; via: string }> };
 
-export type ScorePart = { value: number | null; facts: Record<string, number> };
+export type ScoreNeed = { kind: string; path?: string; state?: string; knownFrom?: {kind: string; path?: string} | null;
+  text?: string; quote?: string; savedPath?: string; savedQuote?: string };
+export type Goal = { id: string; name: string; from: number; to: number; score: number | null; reason: string | null;
+  found: {score: number | null; found: number; counted: number; gone: number};
+  cheap: {score: number | null; readTokens: number; neededTokens: number};
+  missing: {score: number | null; count: number}; needs: ScoreNeed[] };
+export type ScorePart = { got?: number; possible?: number; value: number | null; facts: Record<string, number> };
 // found: { found, counted, searched, noLink }  cheap: { readTokens, neededTokens }  missing: { count }
 export type Score = {
   value: number | null; label?: string | null; checkedAt: string | null; goals: number;
   parts: { found: ScorePart; cheap: ScorePart; missing: ScorePart };
-  sessions: Array<{ sessionId: string; startedAt: string | null; score: number; goals: number[] }>;
+  sessions: Array<{ sessionId: string; startedAt: string | null; score: number | null; goals: number[]; title?: string; details?: Goal[]; trace?: {runId:string; callId:string} | null }>;
   recheck: { sessions: number | null }; // session files the last check did not read: a check reads them with the model. null: not known
 };
 

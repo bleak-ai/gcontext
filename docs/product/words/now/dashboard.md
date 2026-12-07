@@ -73,7 +73,11 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | N versions have no score yet | The History says it one time over the list of tested versions. A row with no score has an empty place |
 | All projects, Try again | The two ways out of a page that did not open. Every page of a project has them in the same form |
 | intent | One piece of understanding of the project that comes back in many sessions, and that the agent has to learn again and again: "How a tide table is read". The first view of the project screen lists them in two groups. Approved in the prototype on 2026-12-05 |
-| goal | One thing that the person asked for in one session. It was called "intent" before 2026-12-05. The score is the average of the goals. Approved in the prototype on 2026-12-05 |
+| goal | One thing that the person asked for in one session. It was called "intent" before 2026-12-05. Each goal has 100 points, split equally between the parts we could measure for it. The score is the average of the goals. Approved in the prototype on 2026-12-05 |
+| Finds the file | The share of needed file uses already in context or reachable from a start file. |
+| Reads little | The share of tokens read that the goal needed. |
+| Has the answer | One divided by one plus the number of missing facts the person supplied. |
+| Checked by file | The saved method that measures these three parts for each goal. |
 | asked in N sessions | The count beside an intent: the sessions where it came back. Approved in the prototype on 2026-12-05 |
 | N things the agent had to learn again and again | The line under the title of the project screen, with the count of intents. Approved in the prototype on 2026-12-05 |
 | problem | A place where the handbook did not help the agent, with its fix. Five types: Not followed (the rule was in the context, and the agent broke it), Out of date (the handbook says something you changed later), Contradicts (two places say different things), Missing (the handbook does not have it, so you explained it), Hard to find (no link leads to the file, or the link does not say what it holds, so agents searched). Approved in the prototype on 2026-12-05 |

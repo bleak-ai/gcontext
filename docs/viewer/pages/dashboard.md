@@ -30,7 +30,7 @@ On Intents the title is one line about the project, from the step that finds the
 | Versions | `/versions/<id>`, `/versions/new?fix=<id>`, `/versions/compare/<a>/<b>` | The saved copies of the handbook, newest first, with what changed and the test result. Make a draft from fixes, test a version, compare two, Use this version |
 | Map | `/lanes?intent=<id>` or `/lanes?file=<path>` | The files in five lanes by how many links the agent follows from the start, with the intents on their home file and a mark on a file that a problem names |
 | Sessions | `/sessions` | The sessions by day, yours and the agents', with the same agent instruction folded into one row. A row opens the session page |
-| Score | `/score` | The average score of the measured goals, when it was checked, from how many sessions, its three parts, and the sessions with a score |
+| Score | `/score` | The saved file check shows earned and possible points for each part. Open a part or the sample to see named goals by session. A goal links to its first message and to its recorded analysis call when available. Its address keeps the part, session and goal |
 
 Compare counts pairs checked by the same method with a pass or miss on both sides. A pass beats a miss, then lower tokens or time can distinguish two passes. A change of grade on identical files says "one run each". Earlier file checks, unresolved choices and failed checks have no winner.
 

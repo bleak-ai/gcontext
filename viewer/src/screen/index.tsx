@@ -192,8 +192,8 @@ export function ProjectScreenView({ project, route, initial }: { project: string
   }, [running, load]);
 
   const place: Place = useMemo(() => {
-    const { tab, open, sub, a, b, fix, intent, mark, v, full } = route;
-    return Object.fromEntries(Object.entries({ tab, open, sub, a, b, fix, intent, mark, v, full }).filter(([, value]) => value !== undefined)) as Place;
+    const { tab, open, sub, a, b, fix, intent, mark, v, full, part, session, goal } = route;
+    return Object.fromEntries(Object.entries({ tab, open, sub, a, b, fix, intent, mark, v, full, part, session, goal }).filter(([, value]) => value !== undefined)) as Place;
   }, [route]);
 
   const api = useMemo<ScreenApi | null>(() => {

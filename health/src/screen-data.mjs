@@ -1,3 +1,4 @@
+import { scoreOf } from './screen-score.mjs';
 // The data of the new project screen (viewer/src/screen/types.ts, ScreenData), from what buildScreen in screen.mjs
 // already read: the saved report, the problems, the tests and the versions. It makes no model call and writes nothing.
 // Code writes every sentence here: the titles of the problems, the verdict of an intent, the names of the fixes.
@@ -207,32 +208,6 @@ function verdictOf(intent, open, place) {
   return { text: home.steps == null ? `${name} has it, but no link leads to it from the start.` : `${name} has it, ${plural(home.steps, 'link')} from the start.`, file: home.path };
 }
 
-// ---------- score ----------
-
-function scoreOf({ report, checkedAt, unread }) {
-  const project = report?.score?.project ?? null;
-  const sessions = report?.score?.sessions ?? [];
-  const intents = sessions.flatMap(session => session.intentScores ?? []);
-  const sum = pick => intents.reduce((total, item) => total + (Number(pick(item)) || 0), 0);
-  const needs = (report?.needs?.sessions ?? []).flatMap(session => (session.intents ?? []).flatMap(intent => intent.needs ?? []));
-  const started = new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null]));
-  const value = item => (Number.isFinite(item) ? item : null);
-  return {
-    value: value(project?.score), label: project?.label ?? null, checkedAt, goals: project?.scoredIntents ?? 0,
-    parts: {
-      found: { value: value(project?.found), facts: { found: sum(item => item.found?.found), counted: sum(item => item.found?.counted),
-        searched: needs.filter(need => need.state === 'search').length, noLink: needs.filter(need => need.state === 'no_path').length } },
-      cheap: { value: value(project?.cheap), facts: { readTokens: sum(item => item.cheap?.readTokens), neededTokens: sum(item => item.cheap?.neededTokens) } },
-      missing: { value: value(project?.missing), facts: { count: sum(item => item.missing?.count) } }
-    },
-    sessions: sessions.filter(session => Number.isFinite(session.score)).map(session => ({ sessionId: session.sessionId,
-      startedAt: started.get(session.sessionId) ?? null, score: session.score,
-      goals: (session.intentScores ?? []).map(item => item.score).filter(Number.isFinite) })),
-    // The session files that the report does not hold yet: a check reads them with the model. null: not known.
-    recheck: { sessions: Number.isInteger(unread) ? unread : null }
-  };
-}
-
 // ---------- sessions ----------
 
 function sessionsOf(report, intents) {
@@ -249,7 +224,7 @@ function sessionsOf(report, intents) {
 
 // ---------- all ----------
 
-export function newScreen({ root, place = 'handbook', report, state, failing, shownFailing, rewritten = [], working, watching, measured, checkedAt, tests, versions, unread }) {
+export function newScreen({ root, place = 'handbook', report, state, failing, shownFailing, rewritten = [], working, watching, measured, checkedAt, tests, versions, unread, traces, scoreAt }) {
   const recurring = report?.recurring ?? null;
   const intents = intentsOf(recurring, measured.map?.now ?? null, root);
   const open = shownFailing.map(item => problemOf(item, intents));
@@ -305,7 +280,7 @@ export function newScreen({ root, place = 'handbook', report, state, failing, sh
     versions,
     // The map of the files now, and the old fields (now, before, changes) that the old views read.
     map: measured.map ? { ...measured.map, entries: map.entries, files: map.files, links: map.links } : null,
-    score: scoreOf({ report, checkedAt, unread }),
+    score: scoreOf({ report, checkedAt: scoreAt, unread, traces }),
     sessions: sessionsOf(report, intents)
   };
 }

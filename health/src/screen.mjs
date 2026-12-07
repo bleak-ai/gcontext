@@ -16,6 +16,7 @@ import { dataRootOf, projectKey, readJson } from './data-folder.mjs';
 import { projectSessions, readSession, ruleCheck, ruleFiles, savedRuleChecks, sessionFolder, usedTokens } from './rule-check.mjs';
 import { stalePointers } from './stale-pointers.mjs';
 import { addScreenQuestion, questionsAndMap, removeScreenQuestion, runQuestions, testsOf, uniqueName } from './screen-questions.mjs';
+import { analysisTraces } from './screen-score.mjs';
 import { newScreen } from './screen-data.mjs';
 import { hasHandbook } from './gcontext.mjs';
 import { createDraftVersion, preparedPatches, useVersion, versionDiff, versionMap, versionViews } from './screen-versions.mjs';
@@ -283,6 +284,7 @@ export async function buildScreen({ root, home, outDir }) {
   // The data of the new screen (viewer/src/screen/types.ts), beside the old fields that the old views still read.
   const place = hasHandbook(root, home) ? 'handbook' : 'project';
   Object.assign(screen, newScreen({ root, place, report, summary, state, failing, shownFailing, rewritten, working: workingNow, watching, measured, checkedAt,
+    traces: await analysisTraces(outDir, root, report?.score?.sessions ?? []), scoreAt: summary?.at ?? null,
     tests: testsOf({ outDir, root, place, started: new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null])) }),
     versions: versionViews({ dir: outDir, root }), unread: unreadSessions(root, home, report) }));
   mkdirSync(outDir, { recursive: true });
