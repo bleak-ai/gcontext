@@ -11,7 +11,7 @@ A project has a handbook only when gcontext is set up for it (a registration, an
 Under the top bar of the app, one row: the name of the project at the left, and two chips at the right.
 
 - **The version chip** says which version of the handbook you look at, and lets you pick another one: "In the handbook: Version of 4 Dec", "Draft: <name>", or the name. When the files differ from every saved version, the first choice is "In the handbook: not saved yet" (the Versions tab says since which version). On a phone the start "In the handbook: " is left out. A version that the tool named ("Current files ...", "Original map") shows as "Version of 4 Dec", in local time, with the time when one day has two. Another version than the one in the handbook gets an amber border, and every tab shows that version.
-- **The score chip** says "Score 64", or "No score yet". A version that is not in the handbook has no score, because the score comes from sessions on the files in the handbook. It opens Score.
+- **The score chip** says "Score 64", or "No score yet". A version that is not in the handbook has no score, because the score comes from sessions on the files in the handbook. It opens Score. The chip, project list and status line use the same saved goal score and label.
 
 Then six small cards, each with an icon, its name, and one fact: Intents (the count), Problems (the open ones), Tests ("2 of 4 pass" on the version you look at, or "Not tested"; when the files are not saved yet, the result of the closest tested version, and the Tests tab names it), Versions (the count), Map ("9 files"), Sessions (yours and the agents'). The card of the tab you are on has the amber border.
 
@@ -30,7 +30,7 @@ On Intents the title is one line about the project, from the step that finds the
 | Versions | `/versions/<id>`, `/versions/new?fix=<id>`, `/versions/compare/<a>/<b>` | The saved copies of the handbook, newest first, with what changed and the test result. Make a draft from fixes, test a version, compare two, Use this version |
 | Map | `/lanes?intent=<id>` or `/lanes?file=<path>` | The files in five lanes by how many links the agent follows from the start, with the intents on their home file and a mark on a file that a problem names |
 | Sessions | `/sessions` | The sessions by day, yours and the agents', with the same agent instruction folded into one row. A row opens the session page |
-| Score | `/score` | The score, when it was checked, from how many sessions, its three parts, and the sessions with a score |
+| Score | `/score` | The average score of the measured goals, when it was checked, from how many sessions, its three parts, and the sessions with a score |
 
 Compare counts pairs checked by the same method with a pass or miss on both sides. A pass beats a miss, then lower tokens or time can distinguish two passes. A change of grade on identical files says "one run each". Earlier file checks, unresolved choices and failed checks have no winner.
 

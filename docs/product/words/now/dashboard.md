@@ -6,8 +6,8 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | --- | --- |
 | Dashboard | The first page of a project: how well the agent finds what it needs, and what to change |
 | project | A folder of code where an agent works. It has a Dashboard with or without a handbook |
-| context health | The score of a project, from 0 to 100. Good is from 80, Mixed from 50, Poor under 50. The page names all three |
-| Estimate | A score the report calculated when the git history check had too little evidence to confirm it |
+| context health | The score of a project, from 0 to 100. Good starts at 75, Mixed at 50, and Poor is below 50 |
+| Estimate | A map score in the older report, calculated when the git history check had too little evidence to confirm it |
 | analysis | Reads session records for what the agent needed and what it found, then updates the context health score and the list of errors. "Analyze" is the button |
 | need | One file or one fact that the agent needed for a piece of work in a session. "Recorded needs" are the needs of the analyzed sessions |
 | Routes to information | The recorded needs by the way the agent got them |
@@ -28,7 +28,7 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | One message only, not analyzed; Older than the newest N, not analyzed; Too long, not analyzed; Not started by you, not analyzed; No message from you, not analyzed; A session of a fix, not analyzed | The reason on a row of a session that the analysis leaves out |
 | In the score, Analyzed, no score yet, In the report, not analyzed, Newer than the report, Not in the report, Not analyzed yet | The one state in the head of the page of a session. When the estimate names the session, the head says the word of its row on the Dashboard instead: "Waits for an analysis", or the reason why an analysis leaves it out ("One message only, not analyzed", and the others) |
 | Heavy | A session that read far more files than most sessions of the project: one of the tenth with the most tokens, and at least 3 times the middle one |
-| in the score | A session that the score reads: one of the newest (10 or 20, a setting) with two or more messages from the person, analyzed. A small dot marks it |
+| in the score | An analyzed session with at least one measured goal. A small dot marks it |
 | tokens of files read | The tokens of the files that the agent and its subagents read in a session. "Most tokens read" orders the sessions by it |
 | Check the files again | The free count of the files, with no model call. On the Dashboard it shows "Your files now" with the time of the count, each count with "was" and the count of the report, and what became of the changes, for example "The report had 16 changes: 3 are done or moved, 11 still fit, 2 could not be checked. Counting your files today found 2 more." The numbers add up: had = done + fit + could not be checked The score stays. The Context map has it too, as a quiet button beside "Your files changed after this report.", and then shows "now N, was M" beside its heads |
 | Copy the other N for your agent | The second button when some changes are stale: it copies the changes that are not stale |

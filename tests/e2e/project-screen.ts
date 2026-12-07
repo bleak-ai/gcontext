@@ -44,7 +44,7 @@ import { createServer } from "vite";
 import type { Ctx, Part } from "./project-screen-parts/context.js";
 
 // The parts, in the order they run. Each one is tests/e2e/project-screen-parts/<name>.ts.
-const PARTS = ["store", "engine", "view-list", "view-page", "tests-data", "expected", "fix", "view-expected", "view-fix", "flow"];
+const PARTS = ["store", "engine", "view-list", "view-page", "tests-data", "expected", "fix", "view-expected", "view-fix", "flow", "score-sources"];
 const onlyArg = process.argv.slice(2).find((arg) => arg.startsWith("--only="));
 const only = onlyArg ? onlyArg.slice("--only=".length) : null;
 if (only !== null && !PARTS.includes(only)) {

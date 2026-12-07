@@ -270,7 +270,7 @@ export async function buildScreen({ root, home, outDir }) {
   const screen = {
     name: path.basename(root), root, key: path.basename(outDir),
     header: {
-      score: Number.isFinite(summary?.score) ? summary.score : null, label: summary?.label ?? null,
+      score: report?.score?.project?.score ?? null, label: report?.score?.project?.label ?? null,
       sample: sampleOf(summary), tokens: usedTokens(outDir), checkedAt,
       sessions: { checked: answers.filter(a => a.ok).length, waiting: answers.filter(a => a.waiting).length, total: sessionsChecked(report, answers) },
       trend: trendOf(outDir, summary),
@@ -287,7 +287,7 @@ export async function buildScreen({ root, home, outDir }) {
     versions: versionViews({ dir: outDir, root }), unread: unreadSessions(root, home, report) }));
   mkdirSync(outDir, { recursive: true });
   // The list of projects shows the same score as the screen (the score of report.score.project).
-  writeFileSync(path.join(outDir, 'screen-summary.json'), JSON.stringify({ at: new Date().toISOString(), score: screen.score.value ?? screen.header.score,
+  writeFileSync(path.join(outDir, 'screen-summary.json'), JSON.stringify({ at: new Date().toISOString(), score: screen.score.value,
     label: screen.header.label, toFix: shownFailing.length, sample: screen.header.sample.text, early: screen.header.sample.early }) + '\n');
   return screen;
 }

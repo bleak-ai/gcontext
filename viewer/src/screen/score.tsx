@@ -34,7 +34,7 @@ export function ScoreView() {
   const firstOf = (type: ProblemType) => data.problems.open.find((problem) => problem.type === type);
   const parts = [found.value, cheap.value, missing.value].filter((value): value is number => value != null);
   const average = parts.length ? Math.round(parts.reduce((sum, value) => sum + value, 0) / parts.length) : null;
-  return <div className="ps-score-view" data-score={score.value}>
+  return <div className="ps-score-view" data-score={score.value} data-level={score.label}>
     <div className="ps-score-big">
       <span className="ps-score-n">{score.value}</span>
       <span className="ps-now">of 100. Checked{score.checkedAt ? ` ${day(score.checkedAt)} at ${hm(score.checkedAt)}` : ""}, from {score.sessions.length} of the {plural(total, "session")} read.</span>

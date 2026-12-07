@@ -24,6 +24,7 @@ import { parseArgs } from 'node:util';
 import { analysisModelSteps, analysisSettings, applyMap, quietAnalysis as quiet, readAnalysisProject } from '../src/analysis-inspection.mjs';
 import { readConfig } from '../src/context-files.mjs';
 import { buildMap } from '../src/map.mjs';
+import { goalFields } from "../src/project-score.mjs";
 import { dataRootOf, moveOldFolder, projectKey, readJson } from '../src/data-folder.mjs';
 import { estimateMemo } from '../src/estimate-memo.mjs';
 import { applyFix, prepareFixPrompt, readyFix, startFix } from '../src/fix-worktree.mjs';
@@ -421,7 +422,7 @@ async function report(kind, applied) {
     .map(s => [s.sessionId, s.endedAt, s.totals]);
   const comparisonKey = createHash('sha256').update(JSON.stringify([root, settings.intentsModel, config, sample])).digest('hex');
   const entry = { at: new Date().toISOString(), kind, method: v1.method, ...(settings.ignore.length ? { ignore: settings.ignore } : {}), shown: v1.shown, score: v1.score ?? null, label: v1.label ?? null,
-    comparisonKey, headline: v1.headline, analysed: v1.base.analysed, needs: v1.base.needs, fixes: model.fixes.list.length,
+    ...goalFields(model.score.project), comparisonKey, headline: v1.headline, analysed: v1.base.analysed, needs: v1.base.needs, fixes: model.fixes.list.length,
     startLoadTokens: model.totals.startLoadTokens, contextTokens: model.totals.contextTokens };
   // A run with the same result as the last line adds no line, so two equal runs give the same page.
   // The page compares with the last line that has another result. After a fix, it compares with the last line (the state before the fix).

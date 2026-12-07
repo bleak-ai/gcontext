@@ -1,5 +1,6 @@
 # Context Health workspace
 
+- [Project score](../src/project-score.mjs) reads the saved goal score from a summary or an older report.
 - [Dashboard guide](../README.md#improve-a-context-map-step-by-step) explains how to refactor with a project agent, review the changes and compare versions using shared questions.
 - [Saved versions](../src/ui/map-versions.mjs) stores each map, tracks an open refactor and saves reviewed files as a child of the starting version. Since store version 7 it also keeps every result (`resultLog`), each change of the expected answer of a test (`questionChanges`), and the work started from a test (`testWork`).
 - [Version review](../src/ui/version-review.mjs) uses saved documents and recorded needs to score a version and propose edits.

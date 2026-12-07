@@ -218,7 +218,7 @@ function scoreOf({ report, checkedAt, unread }) {
   const started = new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null]));
   const value = item => (Number.isFinite(item) ? item : null);
   return {
-    value: value(project?.score), checkedAt, goals: project?.scoredIntents ?? 0,
+    value: value(project?.score), label: project?.label ?? null, checkedAt, goals: project?.scoredIntents ?? 0,
     parts: {
       found: { value: value(project?.found), facts: { found: sum(item => item.found?.found), counted: sum(item => item.found?.counted),
         searched: needs.filter(need => need.state === 'search').length, noLink: needs.filter(need => need.state === 'no_path').length } },

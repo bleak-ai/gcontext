@@ -147,7 +147,7 @@ export type ScreenMap = { entries: string[]; files: MapFile[]; links: Array<{ fr
 export type ScorePart = { value: number | null; facts: Record<string, number> };
 // found: { found, counted, searched, noLink }  cheap: { readTokens, neededTokens }  missing: { count }
 export type Score = {
-  value: number | null; checkedAt: string | null; goals: number;
+  value: number | null; label?: string | null; checkedAt: string | null; goals: number;
   parts: { found: ScorePart; cheap: ScorePart; missing: ScorePart };
   sessions: Array<{ sessionId: string; startedAt: string | null; score: number; goals: number[] }>;
   recheck: { sessions: number | null }; // session files the last check did not read: a check reads them with the model. null: not known
