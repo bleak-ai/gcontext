@@ -19,7 +19,7 @@ import { dataRootOf, projectKey, writeRunFile } from './data-folder.mjs';
 import { runMeta } from '@bernatsampera/agent-trace';
 import { listTraceRuns, prepareRequestPreview, traceRun, traceStore } from './request-inspection.mjs';
 import { previewBenchmarkAnswers, runBenchmark } from './ui/map-benchmark.mjs';
-import { findAnswer, previewBenchmarkFinds } from './ui/map-find.mjs';
+import { findAnswer, informationAnswer, previewInformation, previewBenchmarkFinds } from './ui/map-find.mjs';
 import { generateAgentQuestions, GENERATOR_METHOD, previewGeneration, sessionSummary, writeSnapshotFolder } from './ui/map-generator.mjs';
 import { addQuestion, createVersion, generatedBatches, mapState, mapWorkingState, readSnapshot,
   recordGeneratedBatch, recordResult, saveGeneratedQuestions, updateQuestion } from './ui/map-versions.mjs';
@@ -79,8 +79,8 @@ function versionViews(saved, result) {
   });
 }
 
-function stateOf({ dir, root }) {
-  const { saved, current, working } = mapWorkingState({ dir, root });
+function stateOf({ dir, root, information }) {
+  const { saved, current, working } = mapWorkingState({ dir, root, information });
   const result = resultsOf(saved);
   const questions = saved.questions.map(q => publicQuestion(q,
     Object.fromEntries(saved.versions.map(v => [v.id, resultView(result(v.id, q.id))]))));
@@ -163,7 +163,15 @@ async function generate({ dir, root, versionId, revision, reportKey, yes }) {
 }
 
 // questionId: only that question, with or without a result on the version.
-function pending(saved, versionId, questionId) {
+export function callRange(question) {
+  if (question.grading === 'find') {
+    const calls = question.answer?.trim() && question.points?.length ? 2 : 0;
+    return { min:calls, max:calls };
+  }
+  return { min:1, max:question.grading === 'judge' ? 8 : 7 };
+}
+
+function pending(saved, versionId, questionId, information = false) {
   const version = saved.versions.find(v => v.id === versionId);
   if (!version) throw new BenchError('Choose a saved version with --version <id>.');
   if (questionId) {
@@ -172,10 +180,14 @@ function pending(saved, versionId, questionId) {
     return { version, questions: [question] };
   }
   const result = resultsOf(saved);
-  return { version, questions: saved.questions.filter(q => verdictOf(result(versionId, q.id)) === 'not-run') };
+  return { version, questions: saved.questions.filter(q => {
+    const row = result(versionId, q.id);
+    if (information && q.grading === 'find') return Boolean(q.answer?.trim() && q.points?.length && (!row || row.reasonCode === 'check-failed'));
+    return verdictOf(row) === 'not-run';
+  }) };
 }
 
-async function inspectRequests({ dir, root, toolRoot, home, operation, versionId, runId }) {
+async function inspectRequests({ dir, root, toolRoot, home, operation, versionId, runId, information }) {
   if (!['generate', 'benchmark', 'analysis', 'rewrite', 'test-fix'].includes(operation))
     throw new BenchError('Choose --operation generate, benchmark, analysis, rewrite or test-fix.');
   if (operation === 'analysis' && versionId)
@@ -194,12 +206,12 @@ async function inspectRequests({ dir, root, toolRoot, home, operation, versionId
   // Rewrite with AI and Propose changes start from the page of one test: only their recorded runs show here.
   if (operation === 'rewrite' || operation === 'test-fix')
     return { ...result, preview: { steps: [], note: 'This run starts from the page of one test. Its recorded runs are listed here.' } };
-  const preview = await prepareRequestPreview(runs, () => inspectMapPreview({ dir, root, operation, versionId }));
+  const preview = await prepareRequestPreview(runs, () => inspectMapPreview({ dir, root, operation, versionId, information }));
   return { ...result, preview };
 }
 
-function inspectMapPreview({ dir, root, operation, versionId }) {
-  const saved = mapState({ dir });
+function inspectMapPreview({ dir, root, operation, versionId, information }) {
+  const saved = mapState({ dir, information });
   const version = saved.versions.find(v => v.id === versionId);
   if (versionId && !version) throw new BenchError('Choose a saved version to inspect.');
   const snapshot = version ? readSnapshot({ dir, versionId }) : null;
@@ -209,11 +221,11 @@ function inspectMapPreview({ dir, root, operation, versionId }) {
       note: !snapshot ? 'Save a version to see the file list and prepare the first request.' :
         reason ?? 'The first request is prepared from the saved version and current report. A completed draft for the same inputs is reused.' };
   }
-  const questions = version ? pending(saved, versionId).questions : [];
+  const questions = version ? pending(saved, versionId, null, information).questions : [];
   return questions.length ? {
     steps: [
       ...previewBenchmarkAnswers({ questions: questions.filter(q => q.grading !== 'find'), snapshot }),
-      ...previewBenchmarkFinds({ questions: questions.filter(q => q.grading === 'find'), snapshot })
+      ...(information ? previewInformation : previewBenchmarkFinds)({ questions: questions.filter(q => q.grading === 'find'), snapshot })
     ],
     note: 'This preview shows the first request for each pending question. Later requests depend on what the agent finds and how its answer is checked.'
   } : { steps: [], note: !version ? 'Save a version to preview a benchmark request.' :
@@ -222,11 +234,11 @@ function inspectMapPreview({ dir, root, operation, versionId }) {
 
 // The same run as the dashboard (src/ui/server.mjs, runFind): find mode needs the saved files of the version in a
 // folder of their own, removed after the session.
-async function runFind({ snapshot, question, signal, points = false }) {
+async function runFind({ snapshot, question, signal, points = false, information }) {
   const work = mkdtempSync(path.join(os.tmpdir(), 'context-health-find-'));
   try {
     const cwd = writeSnapshotFolder(snapshot, path.join(work, 'files'));
-    const found = await findAnswer({ question, snapshot, cwd, model: MODEL, signal, points });
+    const found = await (information ? informationAnswer : findAnswer)({ question, snapshot, cwd, model: MODEL, signal, points });
     return { answer: found.finding?.quote ?? '', model: MODEL, resolvedModel: found.resolvedModel ?? null, lookups: found.steps?.length ?? 0, ...found };
   } finally {
     rmSync(work, { recursive: true, force: true });
@@ -251,7 +263,7 @@ function claimRun(dir) {
   return db;
 }
 
-async function run({ dir, root, versionId, questionId, hasPending, points = false }) {
+async function run({ dir, root, versionId, questionId, hasPending, points = false, information }) {
   const done = { versionId, ran: 0, found: 0, missed: 0, waiting: 0, failed: 0, stopped: false };
   if (!hasPending) return print({ done });
   const controller = new AbortController();
@@ -262,7 +274,7 @@ async function run({ dir, root, versionId, questionId, hasPending, points = fals
   process.on('SIGINT', stop);
   try {
     // Another run may have finished between the first read and the claim.
-    const { version, questions } = pending(mapState({ dir }), versionId, questionId);
+    const { version, questions } = pending(mapState({ dir, information }), versionId, questionId, information);
     if (!questions.length) return print({ done });
     const snapshot = readSnapshot({ dir, versionId });
     if (snapshot.revision !== version.revision)
@@ -276,7 +288,7 @@ async function run({ dir, root, versionId, questionId, hasPending, points = fals
       for (const question of questions) {
         if (controller.signal.aborted) break;
         const runner = question.grading === 'find' ? runFind : runBenchmark;
-        const measured = await runner({ snapshot, question, model: MODEL, signal: controller.signal, points });
+        const measured = await runner({ snapshot, question, model: MODEL, signal: controller.signal, points, information });
         if (controller.signal.aborted) break;
         const result = { ...measured, versionId, questionId: question.id, measuredAt: new Date().toISOString() };
         recordResult({ dir, result, revision: snapshot.revision, questionRevision: question.revision });
@@ -297,6 +309,7 @@ async function run({ dir, root, versionId, questionId, hasPending, points = fals
 }
 
 const USAGE = `Usage: context-health bench <folder> <action>
+  --information                                use the answer and point check for find tests
   --state                                      the versions, the questions and their results (free)
   --save-version "<name>"                      save the context files of now as a new version (free)
   --add-question --question "<q>" --expected "<e>"   add a benchmark question (free)
@@ -316,7 +329,7 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
   let values, positionals;
   try {
     ({ values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
-      state: { type: 'boolean', default: false }, 'save-version': { type: 'string' }, 'add-question': { type: 'boolean', default: false },
+      information: { type: 'boolean', default: false }, state: { type: 'boolean', default: false }, 'save-version': { type: 'string' }, 'add-question': { type: 'boolean', default: false },
       'update-question': { type: 'string' }, 'expected-file': { type: 'string' },
       question: { type: 'string' }, expected: { type: 'string' }, estimate: { type: 'boolean', default: false },
       run: { type: 'boolean', default: false }, version: { type: 'string' }, yes: { type: 'boolean', short: 'y', default: false },
@@ -343,9 +356,10 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
     if (!statSync(root, { throwIfNoEntry: false })?.isDirectory()) throw new BenchError(`There is no folder ${root}.`);
     const dir = path.join(dataRootOf(toolRoot, home), projectKey(root));
     const [action] = actions;
+    const information = values.information;
 
     if (action === 'state') {
-      print(stateOf({ dir, root }));
+      print(stateOf({ dir, root, information }));
     } else if (action === 'save-version') {
       mkdirSync(dir, { recursive: true });
       const after = createVersion({ dir, root, name: values['save-version'], matchWorking: true });
@@ -359,15 +373,18 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
       const result = resultsOf(after);
       print({ question: publicQuestion(question, Object.fromEntries(after.versions.map(v => [v.id, resultView(result(v.id, question.id))]))) });
     } else if (action === 'estimate') {
-      const { questions } = pending(mapState({ dir }), values.version);
+      const { questions } = pending(mapState({ dir, information }), values.version, values['question-id'], information);
       // The least number of calls: one agent session for each question. A judge or more lookups can add calls.
-      print({ questions: questions.length, calls: questions.length, model: MODEL });
+      const ranges = questions.map(callRange);
+      const min = ranges.reduce((sum,r) => sum + r.min,0);
+      const max = ranges.reduce((sum,r) => sum + r.max,0);
+      print({ questions: questions.length, calls: information ? min : questions.length, ...(information && {minCalls:min,maxCalls:max}), model: MODEL });
     } else if (action === 'run') {
-      const saved = mapState({ dir });
+      const saved = mapState({ dir, information });
       const questionId = values['question-id'];
-      const { questions } = pending(saved, values.version, questionId);
+      const { questions } = pending(saved, values.version, questionId, information);
       if (!values.yes) throw new BenchError(`An agent checks ${questions.length} pending question${questions.length === 1 ? '' : 's'} against the saved files. The benchmark saves the results and supporting evidence. Add --yes to start it.`);
-      await run({ dir, root, versionId: values.version, questionId, hasPending: questions.length > 0, points: values.points });
+      await run({ dir, root, versionId: values.version, questionId, hasPending: questions.length > 0, points: values.points, information });
     } else if (action === 'generate-estimate') {
       print(generationPlan({ dir, root, versionId: values.version }).estimate);
     } else if (action === 'generate') {
@@ -389,7 +406,7 @@ export async function bench(argv, { toolRoot, home = os.homedir() }) {
         revision: values.revision, candidates: values.candidate }));
     } else if (action === 'inspect-requests') {
       print(await inspectRequests({ dir, root, toolRoot, home, operation: values.operation, versionId: values.version,
-        runId: values['run-id'] }));
+        runId: values['run-id'], information }));
     }
     return 0;
   } catch (error) {

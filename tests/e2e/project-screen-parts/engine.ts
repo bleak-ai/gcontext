@@ -134,7 +134,78 @@ export default async function engine(ctx: Ctx) {
     check("A run with no --points makes the same calls as before: one find call, no judge call, and no point marks",
       again.status === 0 && findCalls().length - plain.find === 1 && judgeCalls().length === plain.judge && plainResult?.status === "found" && !("pointCheck" in (plainResult ?? {})),
       `${findCalls().length - plain.find} find, ${judgeCalls().length - plain.judge} judge, ${plainResult?.status}`);
+    await informationProof(ctx);
   } finally {
     delete process.env.CONTEXT_HEALTH_FAKE_JUDGE_STRICT;
   }
+}
+
+async function informationProof(ctx: Ctx) {
+  const store = await import(join(ctx.repo,"health/src/ui/map-versions.mjs"));
+  const fixture = ctx.v6Store();
+  const saved = store.mapState({dir:fixture.dir});
+  const question = saved.questions.find((q: any) => q.grading === "find");
+  const parent = saved.versions[0];
+  const lines = Array.from({length:33},() => "");
+  lines[2] = "Collect the tide readings. Check the station name.";
+  lines[18] = "Sort readings by time.";
+  lines[32] = "Save the ordered rows.";
+  const guide = lines.join("\n");
+  const index = "- [Run](guide.md): the tide steps";
+  const points = ["Collect readings","Verify station","Order readings","Save rows"];
+  store.setExpected({dir:fixture.dir,questionId:question.id,way:"by-hand",rev:1,
+    reference:{answer:points.join(". "),points,quote:index,source:"index.md"}});
+  const child = (long: boolean) => store.createChildFromFiles({dir:fixture.dir,root:fixture.root,versionId:parent.id,
+    revision:parent.revision,name:long ? "Long guide" : "Tide guide",files:[
+      {path:"guide.md",text:guide},{path:"index.md",text:index},
+      {path:"store.md",text:"Save the ordered rows. Keep the original reading order."+(long ? "\n"+"Archive record.\n".repeat(4000) : "")}
+    ],metadata:{draft:true}}).createdVersionId;
+  const version = child(false);
+  const answerTask = "context-health-test-answer-v2", judgeTask = "context-health-test-points-v2";
+  const prose = "Gather the measurements, verify the station, put readings in time order, then store them.";
+  const quotes = ["Collect the tide readings.","Check the station name.",lines[18],lines[32]];
+  const spans = ["Gather the measurements","verify the station","in time order","store them"];
+  const marks = quotes.map((quote,point) => ({point,stated:true,answerSpan:spans[point],support:[{block:"guide.md:1",quote}]}));
+  const baseline = {marks,answerContradicts:false,usesOldAnswer:false,unsupportedClaim:null,conflicts:[]};
+  const reads = store.readSnapshot({dir:fixture.dir,versionId:version}).files.map((f: {path:string}) => ({tool:"Read",path:f.path}));
+  const answer = {result:{answer:prose,citations:[{path:"guide.md",quote:lines[2]}]},steps:reads};
+  const attempt = (v: string, agent: import("./context.js").FakeAnswer, judgment: unknown) => {
+    ctx.fake(answerTask,{"*":agent});
+    ctx.fake(judgeTask,{"*":{result:judgment}});
+    const before = ctx.calls().length;
+    const run = ctx.cmd("bench",fixture.root,"--run","--information","--version",v,"--question-id",question.id,"--yes");
+    const calls = ctx.calls().slice(before).map(c => JSON.parse(c.stdin));
+    const result = store.resultHistory({dir:fixture.dir,questionId:question.id}).at(-1);
+    ctx.check("One blind answer and one point check", run.status === 0 && calls.length === 2 &&
+      calls[0].task === answerTask && calls[1].task === judgeTask && Object.keys(calls[0]).sort().join() === "entryFiles,question,task",JSON.stringify(run.value));
+    return {result,input:calls[1]};
+  };
+  const full = attempt(version,answer,baseline);
+  ctx.check("The answer earns four points from the text read at lines 3, 19 and 33",full.result.grade === "pass" &&
+    full.result.answer === prose && full.result.trace.callId !== full.result.judgeTrace.callId &&
+    full.result.marks.map((m: any) => m.support[0]?.from).join() === "3,3,19,33" &&
+    full.input.passages.filter((p: any) => p.text === guide).length === 1, JSON.stringify(full.result.marks));
+  const omitted = attempt(version,{...answer,result:{...answer.result,answer:prose.split(", then")[0]}},
+    {...baseline,marks:marks.map(m => m.point === 3 ? {...m,stated:false,answerSpan:""} : m)});
+  ctx.check("Leaving out a point the agent read gives answer-missed",omitted.result.reasonCode === "answer-missed");
+  const partial = { ...answer,steps:[{tool:"Read",input:{file_path:"guide.md",offset:3,limit:1},text:lines[2]},
+    {tool:"Read",input:{file_path:"guide.md",offset:19},text:lines[18],error:true},
+    {tool:"Grep",input:{output_mode:"files_with_matches"},text:"guide.md"}] };
+  const unreached = attempt(version,partial,baseline);
+  ctx.check("An offset read, a failed read and a file name cannot support unseen lines",unreached.result.reasonCode === "hard-to-find" &&
+    unreached.result.marks[0].support[0].seen && !unreached.result.marks[2].support[0].seen);
+  const split = attempt(version,answer,{...baseline,marks:marks.map(m => m.point === 3 ?
+    {...m,support:[{block:full.input.passages.find((p: any) => p.path === "store.md").id,quote:lines[32]}]} : m)});
+  ctx.check("The point check accepts support across two read files",split.result.grade === "pass" && split.result.marks[3].support[0].path === "store.md");
+  for (const v of [version,child(true)]) {
+    const bad = attempt(v,answer,{...baseline,marks:marks.map(m => m.point === 0 ? {...m,support:[{block:"guide.md:1",quote:"Invented text."}]} : m)});
+    ctx.check("Missing support gives missing-content even with partial coverage",bad.result.reasonCode === "missing-content" &&
+      bad.result.coverage.complete === (v === version));
+  }
+  const empty = {result:{answer:"",citations:[]},steps:reads};
+  const conflict = attempt(version,empty,{...baseline,marks:marks.map(m => ({...m,stated:false,answerSpan:""})),
+    conflicts:[{point:2,opposing:{block:"store.md:1",quote:"Keep the original reading order."},other:{block:"guide.md:1",quote:lines[18]}}]});
+  ctx.check("An empty answer still reaches the judge and can need a decision",conflict.result.grade === "decision");
+  const failed = attempt(version,answer,{...baseline,marks:[]});
+  ctx.check("The latest invalid point check stays visible and retryable",failed.result.grade === "unchecked" && failed.result.reasonCode === "check-failed");
 }

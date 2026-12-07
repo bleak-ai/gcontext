@@ -61,3 +61,5 @@ Each decision has its date, the reason and the evidence. Read the decision befor
 ## 15. The store only adds
 
 2026-12-05. The history of a test needs every result and every expected answer. Store version 7 keeps a result log, a change row for each new expected answer, and `retired` instead of a deleted test. An undo makes the older results count again. The first write to an older store copies it to `versions.v<old>.sqlite`.
+
+On 2026-12-07 we added an information check for saved tests. It checks which points the agent knows. File checks still measure how the agent reaches a source in the structure benchmark.

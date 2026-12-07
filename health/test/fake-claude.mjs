@@ -73,7 +73,7 @@ function emitWithSteps(answer, task) {
     process.exit(answer.exit);
   }
   const calls = (answer.steps ?? []).map(step => {
-    if (step.input) return { name: step.tool, input: step.input, text: step.text ?? '' };
+    if (step.input) return { error:step.error, name: step.tool, input: step.input, text: step.text ?? '' };
     if (step.tool === 'Read') {
       const full = inFolder(step.path);
       return { name: 'Read', input: { file_path: full }, text: step.text ?? (existsSync(full) ? readFileSync(full, 'utf8') : 'File does not exist.') };
@@ -99,7 +99,7 @@ function emitWithSteps(answer, task) {
   calls.forEach((call, n) => {
     const id = 'toolu_fake_' + String(n).padStart(4, '0');
     events.push({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id, name: call.name, input: call.input }] } });
-    events.push({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: call.text }] } });
+    events.push({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, is_error:call.error === true, content: call.text }] } });
   });
   const { steps, edits, ...envelope } = answer;
   let result = envelope.result;
@@ -120,7 +120,7 @@ if (stdin.startsWith('{')) {
   const fromFile = fileAnswer(task);
   if (fromFile) emitWithSteps(fromFile, task);
   // The two tasks of a test page answer only from a file: with no file there is no answer.
-  if (['context-health-expected-rewrite-v1', 'context-health-test-fix-v1'].includes(task.task)) {
+  if (['context-health-test-answer-v2', 'context-health-test-points-v2', 'context-health-expected-rewrite-v1', 'context-health-test-fix-v1'].includes(task.task)) {
     process.stderr.write(`fake claude: no answer file for ${task.task}\n`);
     process.exit(2);
   }

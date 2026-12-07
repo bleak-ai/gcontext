@@ -9,7 +9,7 @@ export type Command = { status: number | null; value: any; stderr: string };
 export type Call = { argv: string[]; cwd: string; stdin: string };
 // One answer of the fake model (health/test/fake-claude.mjs, fileAnswer). steps become tool calls in the stream.
 export type FakeStep = { tool: "Read"; path: string; text?: string } | { tool: "Grep"; query: string; path?: string; text?: string }
-  | { tool: string; input: Record<string, unknown>; text?: string };
+  | { tool: string; input: Record<string, unknown>; text?: string; error?: boolean };
 export type FakeEdit = { path: string; text: string } | { path: string; old: string; new: string };
 export type FakeAnswer = { result?: unknown; total_cost_usd?: number; num_turns?: number; duration_ms?: number;
   usage?: Record<string, number>; modelUsage?: Record<string, object>; steps?: FakeStep[]; edits?: FakeEdit[] } | { exit: number; stderr?: string };
