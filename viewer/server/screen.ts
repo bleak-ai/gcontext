@@ -5,6 +5,8 @@ import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { readProjectScore } from "../../health/src/project-score.mjs";
+import { ITEM_ID_LIMIT } from "../src/screen/types.js";
 import { z } from "zod";
 import { mkdirSync, unlinkSync } from "node:fs";
 import { autoOf, healthCommand, healthMark, liveRun, markHealthRun, setAuto } from "../../src/local/health-tool.js";
@@ -87,7 +89,7 @@ export const jobView = (key: string, job?: Job) => job ? { kind: job.kind, id: j
 // ---------- the actions ----------
 
 const Target = HealthRequest;
-const ItemRequest = HealthRequest.extend({ id: z.string().min(1).max(600) });
+const ItemRequest = HealthRequest.extend({ id: z.string().min(1).max(ITEM_ID_LIMIT) });
 
 export function target(body: unknown) {
   const request = Target.parse(body);
@@ -115,7 +117,7 @@ export function screenProjects() {
     const screen = json<{ at?: string; score?: number | null; label?: string | null; toFix?: number; sample?: string }>(join(data, entry.name, "screen-summary.json"));
     const analysed = summary?.analysed ?? 0;
     return [{ key: entry.name, name: basename(root), path: tilde(root), handbook: handbooks.get(root) ?? null,
-      score: screen?.score ?? summary?.score ?? null, label: screen?.label ?? summary?.label ?? null,
+      ...readProjectScore(join(data, entry.name), summary),
       toFix: screen?.toFix ?? summary?.fixes ?? 0,
       sample: screen?.sample ?? (summary?.shown === "score" ? `${analysed} sessions` : `early, ${analysed} session${analysed === 1 ? "" : "s"}`),
       at: summary?.at ?? null }];

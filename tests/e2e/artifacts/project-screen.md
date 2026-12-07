@@ -39,28 +39,28 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: The opened test draws the button "Run this test" with its calls, 1 to 7 model calls
 - ok: A test id that is not valid, or not saved, runs nothing (Choose a saved test.; This test is not saved any more. Reload the page.)
 - ok: Running one test with the fake model gives a result for that test only, and the other test stays without a result (done, missed and no result, 7 fake calls)
-- ok: The result keeps its recorded run and call, and the route of the recorded runs answers that run with that call (b74f82cf-b6a0-4b12-9eca-be93a9b248ce adf9fe39-aa40-449f-aa40-6c3fa4a3348e, 200, Answer the benchmark question from the entry documents)
-- ok: The opened test draws one link "See the trace" to the page of agent-trace for that run and call, and no viewer inside the page (<a class="ps-text-btn tight" href="/workspace/trace/tides-c811df/view/b74f82cf-b6a0-4b12-9eca-be93a9b248ce?call=adf9fe39-aa40-449f-aa40-6c3fa4a3348e" target="_blank" rel="noopener" data-trace-tab="">See the trace ↗</a>)
+- ok: The result keeps its recorded run and call, and the route of the recorded runs answers that run with that call (338397db-dc1d-43d2-ae78-ddf9fb965f15 e389bf81-68eb-4a86-93ca-5d037ef16748, 200, Answer the benchmark question from the entry documents)
+- ok: The opened test draws one link "See the trace" to the page of agent-trace for that run and call, and no viewer inside the page (<a class="ps-text-btn tight" href="/workspace/trace/tides-e1791d/view/338397db-dc1d-43d2-ae78-ddf9fb965f15?call=e389bf81-68eb-4a86-93ca-5d037ef16748" target="_blank" rel="noopener" data-trace-tab="">See the trace ↗</a>)
 - ok: The page of that run answers through the viewer route: HTML with only the viewer of agent-trace (200 text/html; charset=utf-8)
 - ok: The route of the recorded runs refuses a Host that is not this machine (403)
 - ok: A test with no result, or a result saved with no recorded call, draws no link
 - ok: With a result on the version, the button says "Run again"
-- ok: While the test runs, the job carries the id of its recorded run, and the screen data too (running, 048c10f5-e42c-4f92-b6b5-815f4da87579)
-- ok: While the test runs, the Tests view draws "Watch it live" and "Open in a new tab" to the page of that run (<a class="ps-text-btn tight" href="/workspace/trace/tides-c811df/view/048c10f5-e42c-4f92-b6b5-815f4da87579" target="_blank" rel="noopener" data-live-tab="">Open in a new tab</a>)
+- ok: While the test runs, the job carries the id of its recorded run, and the screen data too (running, 45e1529e-12c0-4e1f-ac46-8e9de04f08bc)
+- ok: While the test runs, the Tests view draws "Watch it live" and "Open in a new tab" to the page of that run (<a class="ps-text-btn tight" href="/workspace/trace/tides-e1791d/view/45e1529e-12c0-4e1f-ac46-8e9de04f08bc" target="_blank" rel="noopener" data-live-tab="">Open in a new tab</a>)
 - ok: While the test runs, the page of that run answers 200, and the run is recorded and not ended yet (200, 200, ended no)
-- ok: When the run ends, the job has no run id, the live links leave the page, and the new result keeps that same run (null, 048c10f5-e42c-4f92-b6b5-815f4da87579)
-- ok: Run again replaces the result of that test, and the other test still has no result (done, missed, 2026-12-07T16:09:46.797Z to 2026-12-07T16:10:05.114Z)
+- ok: When the run ends, the job has no run id, the live links leave the page, and the new result keeps that same run (null, 45e1529e-12c0-4e1f-ac46-8e9de04f08bc)
+- ok: Run again replaces the result of that test, and the other test still has no result (done, missed, 2026-12-07T19:00:18.060Z to 2026-12-07T19:00:36.410Z)
 
 ## 6. Test on two versions and compare
 
 - ok: Run all on version A runs the test with no result there, so both tests have a result on A, and none on B (200, done)
 - ok: Run all on version B gives a result for each test on B, and the results on A stay as they were (200, done)
-- ok: Compare of A and B: the two versions of the address, no row when no result differs, and totals over the 2 tests (Version of 7 Dec, 17:09 with Draft with the uv rule: No real difference on the 2 tests run on both.)
+- ok: Compare of A and B: the two versions of the address, no row when no result differs, and totals over the 2 tests (Version of 7 Dec, 20:00 with Draft with the uv rule: No real difference on the 2 tests run on both.)
 - ok: Both differing tests show, and Better follows the rule: a pass beats a miss (B), 20 percent fewer tokens wins (A) (2 rows, B and A)
 - ok: The totals count all the tests, and the verdict names the version with more passes (Draft with the uv rule is better : 2 of 2 pass instead of 1, 18 s faster, 206 more tokens.)
-- ok: With as many passes, the verdict follows the cost of the tests that pass on both, not of the missed ones (Version of 7 Dec, 17:09 is better : 200 fewer tokens.)
+- ok: With as many passes, the verdict follows the cost of the tests that pass on both, not of the missed ones (Version of 7 Dec, 20:00 is better : 200 fewer tokens.)
 - ok: Under 15 percent fewer tokens is no difference: that test leaves the rows (Fixture judged: complete)
-- ok: Another pair in the address compares those two versions (Draft with the uv rule with Version of 7 Dec, 17:09)
+- ok: Another pair in the address compares those two versions (Draft with the uv rule with Version of 7 Dec, 20:00)
 - ok: Use this version refuses a list of files that the confirm did not show (The files changed since the page showed them. Look at the change again.)
 - ok: Use this version writes only the files it showed, and deletes no file (200, wrote CLAUDE.md)
 - ok: Version B is in the handbook now, and the problem of its fix waits in "Fixed, waiting to see" (in the handbook: Draft with the uv rule)
@@ -112,7 +112,7 @@ No model call. A small project with its own git repository, three sessions, and 
 
 - ok: The session summary keeps its four fields for each correction, and the sources come in the same order (3 corrections, 000000a1 message 2 at 2026-11-20T10:00:01.000Z; 000000a3 message 2 at 2026-11-24T10:00:01.000Z; 000000a2 message 2 at 2026-11-22T10:00:01.000Z)
 - ok: The tides project has a working version and a report, so the generator can run
-- ok: While the generator runs, map-versions/suggest-run.json holds the id of its recorded run, and the file is gone at the end (0, 19 reads, 51619245-4ad2-4210-8423-179f367a4675, 1 recorded runs)
+- ok: While the generator runs, map-versions/suggest-run.json holds the id of its recorded run, and the file is gone at the end (0, 15 reads, 1dd57fa6-e04f-4df6-9ea1-972f234a4d75, 1 recorded runs)
 - ok: The draft has the final list: the dropped question is gone, the added one is last and marked as added by the repair run (1 available, 2 available, 3 available, 4 available)
 - ok: Each candidate carries its corrections with the session and its date: both uv corrections on the uv question, the sources correction on the added question (uv 0 question 000000a1 2026-11-20T10:00:01.000Z / 2 covered 000000a2 2026-11-22T10:00:01.000Z; sources 0; added 1 000000a3 2026-11-24T10:00:01.000Z)
 - ok: The draft keeps the work groups with how often they came up ([{"work":"Know how to run the pipeline","times":1},{"work":"Know which sources the pipeline uses","times":1},{"work":"Run the pipeline for Madrid","times":1}])
@@ -123,21 +123,21 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: The three tests made three find calls and two judge calls, one for each cited answer (3 find, 2 judge)
 - ok: The judge reads the cited file only, not the other files the agent read
 - ok: A run with no --points makes the same calls as before: one find call, no judge call, and no point marks (1 find, 0 judge, found)
-- ok: One blind answer and one point check ({"done":{"versionId":"4a93360c-90ab-4827-aa81-222d5bd9e01c","ran":1,"found":1,"missed":0,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"2039458f-3248-43a8-be1a-b35f49677494","ran":1,"found":1,"missed":0,"waiting":0,"failed":0,"stopped":false}})
 - ok: The answer earns four points from the text read at lines 3, 19 and 33 ([{"point":0,"stated":true,"answerSpan":"Gather the measurements","support":[{"path":"guide.md","from":3,"to":3,"quote":"Collect the tide readings.","seen":true}]},{"point":1,"stated":true,"answerSpan":"verify the station","support":[{"path":"guide.md","from":3,"to":3,"quote":"Check the station name.","seen":true}]},{"point":2,"stated":true,"answerSpan":"in time order","support":[{"path":"guide.md","from":19,"to":19,"quote":"Sort readings by time.","seen":true}]},{"point":3,"stated":true,"answerSpan":"store them","support":[{"path":"guide.md","from":33,"to":33,"quote":"Save the ordered rows.","seen":true}]}])
-- ok: One blind answer and one point check ({"done":{"versionId":"4a93360c-90ab-4827-aa81-222d5bd9e01c","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"2039458f-3248-43a8-be1a-b35f49677494","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
 - ok: Leaving out a point the agent read gives answer-missed
-- ok: One blind answer and one point check ({"done":{"versionId":"4a93360c-90ab-4827-aa81-222d5bd9e01c","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"2039458f-3248-43a8-be1a-b35f49677494","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
 - ok: An offset read, a failed read and a file name cannot support unseen lines
-- ok: One blind answer and one point check ({"done":{"versionId":"4a93360c-90ab-4827-aa81-222d5bd9e01c","ran":1,"found":1,"missed":0,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"2039458f-3248-43a8-be1a-b35f49677494","ran":1,"found":1,"missed":0,"waiting":0,"failed":0,"stopped":false}})
 - ok: The point check accepts support across two read files
-- ok: One blind answer and one point check ({"done":{"versionId":"4a93360c-90ab-4827-aa81-222d5bd9e01c","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"2039458f-3248-43a8-be1a-b35f49677494","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
 - ok: Missing support gives missing-content even with partial coverage
-- ok: One blind answer and one point check ({"done":{"versionId":"daccd826-3a55-4800-b9c7-e939c59362c5","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"41b879e1-0099-4737-b8c0-c3d7f143e828","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
 - ok: Missing support gives missing-content even with partial coverage
-- ok: One blind answer and one point check ({"done":{"versionId":"4a93360c-90ab-4827-aa81-222d5bd9e01c","ran":1,"found":0,"missed":0,"waiting":1,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"2039458f-3248-43a8-be1a-b35f49677494","ran":1,"found":0,"missed":0,"waiting":1,"failed":0,"stopped":false}})
 - ok: An empty answer still reaches the judge and can need a decision
-- ok: One blind answer and one point check ({"done":{"versionId":"4a93360c-90ab-4827-aa81-222d5bd9e01c","ran":1,"found":0,"missed":0,"waiting":1,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"2039458f-3248-43a8-be1a-b35f49677494","ran":1,"found":0,"missed":0,"waiting":1,"failed":0,"stopped":false}})
 - ok: The latest invalid point check stays visible and retryable
 
 ## view-list. The list of tests
@@ -214,7 +214,7 @@ if the agent does not )
 
 ## Tests data: the list, Suggest tests, the run
 
-- ok: Suggest tests through the real route runs the generator (1 or 2 model calls) and saves a draft with 3 open tests (done, 2 calls, {"ready":true,"reason":null,"draft":{"batchId":"d081323e-db97-4018-92fc-5324fc54fccb","at":"2026-12-07T16:10:11.040Z","open":3,"kept":0,"stale":false}})
+- ok: Suggest tests through the real route runs the generator (1 or 2 model calls) and saves a draft with 3 open tests (done, 2 calls, {"ready":true,"reason":null,"draft":{"batchId":"8beed5e6-a08d-4d2b-9740-51b654b09427","at":"2026-12-07T19:00:41.595Z","open":3,"kept":0,"stale":false}})
 - ok: The Tests view offers the review of the 3 suggested tests
 - ok: A second click makes no model call: the draft for these files and this report waits (done, 0 calls)
 - ok: tests-draft gives each candidate with its kind, work, state and corrections, each with its session and date ( 1 how available, 2 rule available, 3 overview rejected, 4 overview available; gap [{"said":"always use uv run for Python, never pip","at":"2026-11-20T10:00:01.000Z","sessionId":"000000a1-0000-0000-0000-000000000000","message":2,"outcome":"question"},{"said":"Use uv run, not python directly","at":"2026-11-22T10:00:01.000Z","sessionId":"000000a2-0000-0000-0000-000000000000","message":2,"outcome":"covered"}])
@@ -224,7 +224,7 @@ if the agent does not )
 - ok: The gap test keeps your correction with its session and date, and the expected answer is your words with no file ([{"said":"always use uv run for Python, never pip","at":"2026-11-20T10:00:01.000Z","sessionId":"000000a1-0000-0000-0000-000000000000","message":2},{"said":"Use uv run, not python directly","at":"2026-11-22T10:00:01.000Z","sessionId":"000000a2-0000-0000-0000-000000000000","message":2}])
 - ok: Each test has its own number, in the order they were saved, after the tests saved before (6, 7, 8)
 - ok: The reference of the find test has its line in the file of the version (3)
-- ok: A found result: status found, its steps, reads and searches, the tokens of the whole session, the point marks and the cited line ({"verdict":"found","method":"context-health-test-answer-v2","revision":"571d7d5632db3ea9b3cd2a6b3cff8585ac5ee68a9e0479d4d321996832431d23","logId":10,"seconds":0.1,"tokens":21800,"citedFile":"docs/run.md","answer":"make run.","at":"2026-12-07T16:10:12.146Z","trace":{"runId":"e1503344-f927-45c4-9068-cc9a8f4f3c95","callId":"b44ccef5-09b2-4d90-acc6-da443402c666"},"status":null,"reason":"The agent answered every point. Nothing to do.","fine":false,"steps":3,"reads":2,"searches":1,"readTokens":28,"heavy":null,"model":"fixture-sonnet","citedLine":3,"points":[true],"rev":1,"grade":"pass","reasonCode":"complete","citations":[{"path":"docs/run.md","quote":"Run the pipeline with make run.","line":3}],"marks":[{"point":0,"stated":true,"answerSpan":"","support":[{"path":"docs/run.md","from":3,"to":3,"quote":"Run the pipeline with make run.","seen":true}]}],"flags":{"answerContradicts":false,"usesOldAnswer":false,"unsupportedClaim":null,"conflicts":[]},"checkedWrong":false,"reference":{"rev":1,"answer":"make run.","points":["make run"],"source":"docs/run.md","quote":"Run the pipeline with make run.","mine":false,"line":null,"accepted":[],"outdated":""},"coverage":{"complete":true,"omitted":[]},"judgeTrace":{"runId":"e1503344-f927-45c4-9068-cc9a8f4f3c95","callId":"f3f8d04f-3b4e-495f-929b-e1017eb9105f"},"judgeModel":null,"sessionMs":36,"sourceTarget":"docs/run.md","duplicateFiles":["docs/run.md"],"previousSource":null,"effectiveReference":{"rev":1,"answer":"make run.","points":["make run"],"quote":"Run the pipeline with make run.","source":"docs/run.md","line":3,"mine":false,"accepted":[]},"chosenExpectation":null})
+- ok: A found result: status found, its steps, reads and searches, the tokens of the whole session, the point marks and the cited line ({"verdict":"found","method":"context-health-test-answer-v2","revision":"571d7d5632db3ea9b3cd2a6b3cff8585ac5ee68a9e0479d4d321996832431d23","logId":10,"seconds":0.1,"tokens":21800,"citedFile":"docs/run.md","answer":"make run.","at":"2026-12-07T19:00:42.647Z","trace":{"runId":"9d92e33e-3baf-4c48-afac-4b950d516062","callId":"3b5e3d4f-5231-494a-898e-9dc4ddbdeca6"},"status":null,"reason":"The agent answered every point. Nothing to do.","fine":false,"steps":3,"reads":2,"searches":1,"readTokens":28,"heavy":null,"model":"fixture-sonnet","citedLine":3,"points":[true],"rev":1,"grade":"pass","reasonCode":"complete","citations":[{"path":"docs/run.md","quote":"Run the pipeline with make run.","line":3}],"marks":[{"point":0,"stated":true,"answerSpan":"","support":[{"path":"docs/run.md","from":3,"to":3,"quote":"Run the pipeline with make run.","seen":true}]}],"flags":{"answerContradicts":false,"usesOldAnswer":false,"unsupportedClaim":null,"conflicts":[]},"checkedWrong":false,"reference":{"rev":1,"answer":"make run.","points":["make run"],"source":"docs/run.md","quote":"Run the pipeline with make run.","mine":false,"line":null,"accepted":[],"outdated":""},"coverage":{"complete":true,"omitted":[]},"judgeTrace":{"runId":"9d92e33e-3baf-4c48-afac-4b950d516062","callId":"69943418-ace9-44f9-904b-36f9412d2182"},"judgeModel":null,"sessionMs":28,"sourceTarget":"docs/run.md","duplicateFiles":["docs/run.md"],"previousSource":null,"effectiveReference":{"rev":1,"answer":"make run.","points":["make run"],"quote":"Run the pipeline with make run.","source":"docs/run.md","line":3,"mine":false,"accepted":[]},"chosenExpectation":null})
 - ok: The repaired overview finds the factual line in the file (The agent answered every point. Nothing to do.)
 - ok: A gap test that the agent cannot find has the verdict missed, with its reason in the words of a project with no handbook (null missed The check found no file that says this point.)
 - ok: On the new version the agent cites the rule with every point: found now, verdict found (done, null found [true])
@@ -238,12 +238,12 @@ if the agent does not )
 
 ## The expected answer: by hand, your words, Rewrite with AI, Undo, accept both files
 
-- ok: A pass on the current pointer updates its source and keeps the original result ({"versionId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","revision":"91518d0ec9872a35512bfa8876daf8962098452906d2d0c3b3feb7ec8d053dc0","questionRevision":"e425499373c9c949e0fda5e201ca3aef066ef3a57910a3944809b07ab4cd0813","rev":1,"logId":4,"origin":"automatic","before":{"path":"docs/index.md","quote":"- [How to run](run.md)","line":null},"after":{"path":"docs/run.md","quote":"Run the pipeline with make run.","line":3},"id":"66b4b74e-bcd2-4bb4-bc68-89cd253c61d7","questionId":"ffe920d2-a11e-4451-af23-847d8c807eb7","kind":"source","at":"2026-12-07T16:10:15.609Z","status":"saved"})
+- ok: A pass on the current pointer updates its source and keeps the original result ({"versionId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","revision":"91518d0ec9872a35512bfa8876daf8962098452906d2d0c3b3feb7ec8d053dc0","questionRevision":"e425499373c9c949e0fda5e201ca3aef066ef3a57910a3944809b07ab4cd0813","rev":1,"logId":4,"origin":"automatic","before":{"path":"docs/index.md","quote":"- [How to run](run.md)","line":null},"after":{"path":"docs/run.md","quote":"Run the pipeline with make run.","line":3},"id":"5d8f4d66-26cc-4d06-bf5b-a0f6a29bad84","questionId":"f455e027-655f-439a-b08d-c1e56c265783","kind":"source","at":"2026-12-07T19:00:45.859Z","status":"saved"})
 - ok: Undo, repeat and explicit source update keep the same answer, revision and log id ([200,200,400,200])
-- ok: The part has its test: a find test that expects a line of docs/run.md, and another file with a real sentence (023a52b1, 49d52310, "Run the pipeline with make run.", CLAUDE.md: "Run every Python command with uv run, never pip.")
+- ok: The part has its test: a find test that expects a line of docs/run.md, and another file with a real sentence (c65de457, 96e40640, "Run the pipeline with make run.", CLAUDE.md: "Run every Python command with uv run, never pip.")
 - ok: A first run finds the expected line (found)
 - ok: `screen-test-quote-check` finds the exact words and their line, and says no for words or a file that is not there (line 3 of 3; false; This file is not in the saved version.)
-- ok: Words that start with "- " (a list line) are checked as words, not read as an option (CLAUDE.md: 200 {"versionId":"023a52b1-a89b-4aa6-a41b-55c4eb702486","file":"CLAUDE.md","found":true,"line":3,"match":"exact"})
+- ok: Words that start with "- " (a list line) are checked as words, not read as an option (CLAUDE.md: 200 {"versionId":"c65de457-0391-465d-8674-43cdf1b9d252","file":"CLAUDE.md","found":true,"line":3,"match":"exact"})
 - ok: Save with the version of the page checks the quote in that version: an unknown version is refused, and the test does not change (400 Choose a saved version.)
 - ok: A body that fails its check gives one plain sentence, not the list of issues ("Choose a saved test.")
 - ok: Nine points are refused by the route with the limit of the store, 8, and the test does not change (400 Keep 8 points or fewer.)
@@ -255,14 +255,14 @@ if the agent does not )
 - ok: After Undo, History counts the old result again ({"passed":2,"run":2,"waiting":0,"lookups":1,"seconds":0})
 - ok: "My words" makes a gap test: the quote is the owner's words, with no file, and the change is in the history with Undo (200 ; inContext false, source null; by-hand, undo, by-hand)
 - ok: Undo of the gap test brings the file test and its result back (found)
-- ok: Accept both files turns "found in another file" into found, with no model call (found-elsewhere then found; [{"versionId":"023a52b1-a89b-4aa6-a41b-55c4eb702486","before":"found-elsewhere","after":"found"}]; 0 calls)
+- ok: Accept both files turns "found in another file" into found, with no model call (found-elsewhere then found; [{"versionId":"c65de457-0391-465d-8674-43cdf1b9d252","before":"found-elsewhere","after":"found"}]; 0 calls)
 - ok: The result of before stays in the history, and the regraded one keeps the finding and the steps of the run (found old, found-elsewhere old, found current)
 - ok: The same file cannot be accepted twice (This file is already a right place for this test.)
-- ok: The decision is saved with the number of the expected answer, and a pick that is not known is refused ({"pick":"both","at":"2026-12-07T16:10:16.807Z","rev":4})
+- ok: The decision is saved with the number of the expected answer, and a pick that is not known is refused ({"pick":"both","at":"2026-12-07T19:00:46.993Z","rev":4})
 - ok: Rewrite with AI asks for a confirm first, and makes no call without it (Confirm before it makes a model call.)
 - ok: A proposal with a quote that no file holds is saved as failed, with the reason, and the test does not change (done ; failed: These exact words are not in the file. (docs/run.md))
 - ok: Rewrite with the fake makes one call, with the question, the kind, the expected answer of now and the sentence (done ; 1 calls)
-- ok: The proposal is saved as ready, with the quote checked by code and its line, its recorded call, and the older proposal closed (ready line 3; trace 91e31e0f; older discarded)
+- ok: The proposal is saved as ready, with the quote checked by code and its line, its recorded call, and the older proposal closed (ready line 3; trace 532947f2; older discarded)
 - ok: The page gets the proposal with only its typed fields: no spending of the run (id,at,status,versionId,sentence,proposal,quoteCheck,reason,trace; row versionId,sentence,proposal,quoteCheck,reason,trace,model,run,id,questionId,kind,at,status)
 - ok: The recorded run of Rewrite with AI has its label for the request inspection (Rewrite the expected answer)
 - ok: Nothing changes on the test before Save (rev 4, answer With make run.)
@@ -271,7 +271,7 @@ if the agent does not )
 
 ## The fix from a test: Copy a prompt and Propose changes
 
-- ok: Copy a prompt answers with the text ({"prompt":"A test of the context of the project in /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-project-screen-mxmqZb/v6-5/tides shows a problem. Fix the context files of the project: the files that an agent reads at the start (CLAUDE.md), and the files they link to. Do not chan)
+- ok: Copy a prompt answers with the text ({"prompt":"A test of the context of the project in /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-project-screen-b9At9W/v6-5/tides shows a problem. Fix the context files of the project: the files that an agent reads at the start (CLAUDE.md), and the files they link to. Do not chan)
 - ok: The prompt names the question and the expected answer (the owner's words with their day)
 - ok: The prompt says what the agent cited, in order, and its result
 - ok: The prompt names the decision and the likely cause
@@ -281,12 +281,12 @@ if the agent does not )
 - ok: Copy a prompt makes no model call
 - ok: The prompt keeps the exact words of a quote, with their long dash ("Start it with uv run tides – never with make run.")
 - ok: Propose changes without confirmed is refused ({"error":"Confirm before the agent runs."})
-- ok: Propose changes runs as a job and ends ({"kind":"test-fix","id":"358f3744-dc46-4612-be4c-151de3e37f37","state":"done","at":"2026-12-07T16:10:17.529Z","error":null,"traceRunId":null})
+- ok: Propose changes runs as a job and ends ({"kind":"test-fix","id":"eac0c8d2-17e8-4f41-aefb-53657ce8eb34","state":"done","at":"2026-12-07T19:00:47.690Z","error":null,"traceRunId":null})
 - ok: One agent run, with Opus, the edit tools, acceptEdits, and --restricted (opus Read,Grep,Glob,Edit,Write acceptEdits)
-- ok: The agent ran in a temporary copy, not in the project, and the copy is gone (/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/context-health-test-fix-OFSz1t/files)
+- ok: The agent ran in a temporary copy, not in the project, and the copy is gone (/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/context-health-test-fix-KjxYpX/files)
 - ok: The agent got the brief: question, expected, actual, decision, cause, other tests, entry files ({"task":"context-health-test-fix-v1","question":"How do I start the tides pipeline?","kind":"rule","work":"Run the pipeline","need":"The agent starts the pipeline with make and skips uv.","expected":{"answer":"With uv run tides, never with make run.","points":["uv run tides"],"source":null,"ownerWords":"Start the pipeline with uv run tides, never with make run.","said":"20 Nov","accepted":[]},"act)
 - ok: No file of the project changed (the snapshot before and after is the same)
-- ok: A ready proposal is saved on the test ({"parentId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","draftId":"d755a84d-c78c-4b70-8d8e-07f0071f33e4","draftName":"Fix for test 3","files":[{"path":"docs/run.md","status":"edited","patch":"diff --git a/docs/run.md b/docs/run.md\nindex 33b06de..ec202d5 100644\n--- a/docs/run.md\n+++ b/docs/run.md\n@@ -1,3 +1,3 @@\n # Run\n \n-Run the pipeline with make run. Python runs with uv run.\n+Start the pipeli)
+- ok: A ready proposal is saved on the test ({"parentId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","draftId":"8cf273ff-a57a-49f7-b499-8327ec43fdaa","draftName":"Fix for test 3","files":[{"path":"docs/run.md","status":"edited","patch":"diff --git a/docs/run.md b/docs/run.md\nindex 33b06de..ec202d5 100644\n--- a/docs/run.md\n+++ b/docs/run.md\n@@ -1,3 +1,3 @@\n # Run\n \n-Run the pipeline with make run. Python runs with uv run.\n+Start the pipeli)
 - ok: The recorded run of Propose changes has its label for the request inspection (Propose changes for a test)
 - ok: It holds only the edit of the fake, with its patch and its line counts (diff --git a/docs/run.md b/docs/run.md
 index 33b06de..ec202d5 100644
@@ -299,7 +299,7 @@ index 33b06de..ec202d5 100644
 +Start the pipeline with uv run tides, never with make run. Python runs with uv run.
 )
 - ok: The other test whose words left every file is named (test 1) ([{"testId":"01d61fa8-d64a-4506-9491-aa1185f88284","n":1,"file":"docs/run.md"}])
-- ok: The draft is a child of the version of the result, named after the test, with fixes test:<id> ({"id":"d755a84d-c78c-4b70-8d8e-07f0071f33e4","name":"Fix for test 3","createdAt":"2026-12-07T16:10:17.623Z","updatedAt":"2026-12-07T16:10:17.623Z","fileCount":3,"revision":"902ca61b0665c377e316c937e2f097e01728a47152f48ec64fa8500db307eb60","reportKey":"6176d441c7d609a1ad335172b6facfc97770184b27258557)
+- ok: The draft is a child of the version of the result, named after the test, with fixes test:<id> ({"id":"8cf273ff-a57a-49f7-b499-8327ec43fdaa","name":"Fix for test 3","createdAt":"2026-12-07T19:00:47.779Z","updatedAt":"2026-12-07T19:00:47.779Z","fileCount":3,"revision":"902ca61b0665c377e316c937e2f097e01728a47152f48ec64fa8500db307eb60","reportKey":"97d21ccadd290b805876e890b1df0eadb5c7919ee6063ca2)
 - ok: The draft differs from its parent only by that file
 - ok: The versions list gives the test of the draft
 - ok: The run file of the live link is gone after the run
@@ -310,7 +310,7 @@ index 33b06de..ec202d5 100644
 - ok: Discard: the draft leaves the versions list
 - ok: Discard: the draft leaves the History too (2 versions)
 - ok: Use this version refuses a discarded draft, and writes nothing ({"error":"This draft was discarded. Choose a version of the list."})
-- ok: An agent that changes nothing gives empty, and no draft ({"parentId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","draftId":null,"draftName":null,"files":[],"quotesGone":[],"decision":"owner","reason":"The agent proposed no change.","summary":"No change is needed.","trace":{"runId":"3435cab1-3fe7-4189-bb4e-a84be64dc653","callId":"c937e45e-6dbf-4630-a34e-656e350)
+- ok: An agent that changes nothing gives empty, and no draft ({"parentId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","draftId":null,"draftName":null,"files":[],"quotesGone":[],"decision":"owner","reason":"The agent proposed no change.","summary":"No change is needed.","trace":{"runId":"ffe55d3d-c26f-4470-9bbb-0d5858858d6c","callId":"c87b287f-0e72-4115-acd2-1528dab)
 - ok: The project still has not changed
 - ok: Propose changes on a version that is not saved fails, and the empty proposal stays open (failed This version is not saved any more. Reload the page.; empty)
 - ok: A new run closes the empty proposal and saves a new draft with a free name
@@ -421,7 +421,7 @@ index 33b06de..ec202d5 100644
 
 ## The whole flow: Suggest tests to found, on the real data
 
-- ok: Suggest tests runs the generator and leaves a draft of 3 tests to review (1 done {"batchId":"40332811-365f-4e71-9d6c-c3068f3af662","at":"2026-12-07T16:10:20.787Z","open":3,"kept":0,"stale":false})
+- ok: Suggest tests runs the generator and leaves a draft of 3 tests to review (1 done {"batchId":"a0d4cf14-2a08-49a0-b808-39887eb36373","at":"2026-12-07T19:00:50.579Z","open":3,"kept":0,"stale":false})
 - ok: The Tests view offers the review
 - ok: Keep saves the 3 tests; the gap test has the owner's words, the line that says the opposite, and the session of the correction (3 {"file":"docs/run.md","line":8,"text":"Any source can feed the pipeline.","readAtStep":null,"otherTest":null})
 - ok: The list shows the new tests as Not run yet
@@ -430,7 +430,7 @@ index 33b06de..ec202d5 100644
 - ok: Undo restores the pointer and the sole recommended action is Update the test (1 earlier file call, 2 information calls, 0 calls for Undo)
 - ok: The 3 runs: found and found with their points marked, the gap test needs a decision with its point missing (null [true], null [true], null [false])
 - ok: The point check made one judge call for each answer, including the gap test (3 judge calls)
-- ok: The page asks Which one is true now?, with your words and the line of the project, and no fix band before a pick (data-action-card="1230e16c-79ac-4a93-b4a2-eb907ffc6b1b" data-case="conflict"> Two answers disagree. Which one is true now? What you said: sources are only public records docs/run.md:8: Any source can feed the pipeline. Choose what is true Review the evidence <section class="ps-rc ps-tp-history")
+- ok: The page asks Which one is true now?, with your words and the line of the project, and no fix band before a pick (data-action-card="64db89bb-143e-4c3f-87f6-c383d30c30d2" data-case="conflict"> Two answers disagree. Which one is true now? What you said: sources are only public records docs/run.md:8: Any source can feed the pipeline. Choose what is true Review the evidence <section class="ps-rc ps-tp-history")
 - ok: What you said is saved, and the band Fix the context offers Copy a prompt and Propose changes (1 agent run, Opus)
 - ok: Propose changes saves a draft, child of the version of the result, and the project does not change (done ready  Fix for test 12)
 - ok: The page shows the diff of the draft, Saved as the draft, and Run this test on the draft
@@ -438,7 +438,7 @@ index 33b06de..ec202d5 100644
 - ok: Before and after says found on the draft, with Compare and Use this version
 - ok: Compare shows the decision and the pass without picking a winner (row drawn)
 - ok: Use this version writes only docs/run.md, with the line of the draft (200, wrote docs/run.md)
-- ok: The draft is in the project now, and the page offers Use this as the expected answer (174b8386-b67f-4b6d-bd0d-60b2d7d6a7c4 174b8386-b67f-4b6d-bd0d-60b2d7d6a7c4)
+- ok: The draft is in the project now, and the page offers Use this as the expected answer (736d1e4a-8c28-486a-8b9b-4725640f6354 736d1e4a-8c28-486a-8b9b-4725640f6354)
 - ok: The page offers the agent's answer with its file and its marked point ({"kind":"propose","way":"agent-answer","label":"take the agent's answer as the expected answer","note":null,"after":{"answer":"The guide says: Sources are only public records.","points":["public recor)
 - ok: The agent's answer is the expected answer now: a file and a line, and the page says it is not run on it yet (200 {"rev":2,"answer":"The guide says: Sources are only public records.","points":["public records"],"quote":"Sources are only public records.","source":"docs/run.md","line":8,"mine":false,"accepted":[]})
 - ok: Run again: found, every point marked, one find call and one judge call (done null 2 calls)
@@ -447,6 +447,47 @@ index 33b06de..ec202d5 100644
 - ok: No drawn view of the flow says handbook: the project has none
 - ok: No price word in a drawn view of the flow
 - ok: No dash in a drawn view of the flow (12 views)
+
+## One saved project score
+
+- ok: Summary and history keep the goal score, label, method and sample
+- ok: Chip, Score, project list and status line agree (65, mixed, current summary)
+- ok: Chip, Score, project list and status line agree (83, good, older summary)
+- ok: Chip, Score, project list and status line agree (0, poor, older summary)
+- ok: Chip, Score, project list and status line agree (No score yet, no label, current summary)
+
+## How the saved score is made
+
+- ok: The three rows account for the whole score and 100 possible points (22 + 22 + 28 = 72)
+- ok: Every contributing session has its own goal address
+- ok: The saved goal opens at its first message with its analysis trace (Know which sources the pipeline uses)
+- ok: An older goal keeps its session link alone
+- ok: The saved goal opens at its first message with its analysis trace (Run the pipeline for Madrid)
+- ok: An older goal keeps its session link alone
+- ok: The saved goal opens at its first message with its analysis trace (Know how to run the pipeline)
+- ok: An older goal keeps its session link alone
+
+## What to do next
+
+- ok: Only unlinked needs earn points, with the overlap counted once (Goals before: (0/5 + 1)/2, (1/2 + 1)/2. After the first link: 2/5 and 2/2 found. After the next: 3/5 and 2/2. Score 63 to 85 to 90.)
+- ok: Three actions in order, one filled button, with settled problems left out
+- ok: Reload opens the full long problem id (579 characters)
+- ok: The historical start and search stay visible beside the current file evidence
+- ok: A correction links only to its quoted rule. The other rule stays under Related problems
+
+## A link, then Check again
+
+- ok: Check again finished on the temporary project (done)
+- ok: Open the recommended problem for the missing link (score 50, up to 22)
+- ok: Writing the link keeps the last checked score
+- ok: Check again finished on the temporary project (done)
+- ok: The measured gain equals the estimate, with the next open action (50 to 72, next: report:searched:docs/run.md)
+- ok: Check again finished on the temporary project (done)
+- ok: Checking the same files again gives the same score
+- ok: Check again finished on the temporary project (done)
+- ok: Removing the link from the index shows the measured drop
+- ok: A completed check with no measured goal keeps the names and reasons folded
+- ok: The cost names the configured analysis model and the waiting sessions
 
 All checks pass.
 

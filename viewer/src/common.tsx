@@ -1,3 +1,4 @@
+import { ITEM_ID_LIMIT } from "./screen/types.ts";
 import { createContext, useContext, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ScrollArea } from "./components/ui/scroll-area.tsx";
 import { cn } from "./lib/utils.ts";
@@ -38,7 +39,7 @@ export type NeedsHandbook = "handbook" | "rules" | "review" | "agents";
 // open: the row to open (an intent on /i/, else the item of the tab), encoded as one part of the address.
 // full: the item has its own page instead of a row opened in place (only a test, at /test/<id>).
 export type ScreenTab = "problems" | "tests" | "versions" | "lanes" | "sessions" | "score";
-export type ScreenPlace = { tab?: ScreenTab; open?: string; sub?: "new" | "compare"; a?: string; b?: string; fix?: string; intent?: string; mark?: string; v?: string; full?: boolean };
+export type ScreenPlace = { tab?: ScreenTab; part?: string; session?: string; goal?: string; open?: string; sub?: "new" | "compare"; a?: string; b?: string; fix?: string; intent?: string; mark?: string; v?: string; full?: boolean };
 
 export function parseRoute(hash: string): Route {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
@@ -92,9 +93,15 @@ export function parseRoute(hash: string): Route {
     if (part === "i") { if (one) place.open = one; }
     else {
       place.tab = part as ScreenTab;
-      if (part === "versions" && one === "new") { place.sub = "new"; const fix = params.get("fix"); if (fix && fix.length <= 512) place.fix = fix; }
+      if (part === "versions" && one === "new") { place.sub = "new"; const fix = params.get("fix"); if (fix && fix.length <= ITEM_ID_LIMIT) place.fix = fix; }
       else if (part === "versions" && one === "compare") { place.sub = "compare"; if (two && safeId(two)) place.a = two; if (three && safeId(three)) place.b = three; }
-      else if (one && (part === "problems" || part === "tests" || part === "versions") && one.length <= 512) place.open = one;
+      else if (one && (part === "problems" || part === "tests" || part === "versions")) place.open = one;
+      if (part === "score") {
+        for (const key of ["part", "session", "goal"] as const) {
+          const value = params.get(key);
+          if (value && safeId(value)) place[key] = value;
+        }
+      }
       if (part === "lanes") {
         const intent = params.get("intent"), file = params.get("file");
         if (intent && safeId(intent)) place.intent = intent;
@@ -144,6 +151,9 @@ function screenPath(route: ScreenPlace, scope: URLSearchParams): string {
   else {
     const opens = route.tab === "problems" || route.tab === "tests" || route.tab === "versions";
     path = `/${route.tab}${opens && route.open ? part(route.open) : ""}`;
+    if (route.tab === "score") {
+      for (const key of ["part", "session", "goal"] as const) if (route[key]) scope.set(key, route[key]);
+    }
     if (route.tab === "lanes" && route.intent) scope.set("intent", route.intent);
     if (route.tab === "lanes" && route.mark) scope.set("file", route.mark);
   }
@@ -151,9 +161,9 @@ function screenPath(route: ScreenPlace, scope: URLSearchParams): string {
   return path;
 }
 
-// An id of an item of the project screen, decoded: any sign but a control sign, up to 512.
+// An id of an item of the project screen, decoded: any sign but a control sign, up to ITEM_ID_LIMIT.
 function decodedId(part: string): string | null {
-  try { const value = decodeURIComponent(part); return value && value.length <= 512 && !/[\0-\x1f]/.test(value) ? value : null; } catch { return null; }
+  try { const value = decodeURIComponent(part); return value && value.length <= ITEM_ID_LIMIT && !/[\0-\x1f]/.test(value) ? value : null; } catch { return null; }
 }
 
 // A part of the address, decoded. null: a broken escape, or a part that would be a slash or "." or "..".

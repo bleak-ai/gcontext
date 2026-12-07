@@ -6,8 +6,8 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | --- | --- |
 | Dashboard | The first page of a project: how well the agent finds what it needs, and what to change |
 | project | A folder of code where an agent works. It has a Dashboard with or without a handbook |
-| context health | The score of a project, from 0 to 100. Good is from 80, Mixed from 50, Poor under 50. The page names all three |
-| Estimate | A score the report calculated when the git history check had too little evidence to confirm it |
+| context health | The score of a project, from 0 to 100. Good starts at 75, Mixed at 50, and Poor is below 50 |
+| Estimate | A map score in the older report, calculated when the git history check had too little evidence to confirm it |
 | analysis | Reads session records for what the agent needed and what it found, then updates the context health score and the list of errors. "Analyze" is the button |
 | need | One file or one fact that the agent needed for a piece of work in a session. "Recorded needs" are the needs of the analyzed sessions |
 | Routes to information | The recorded needs by the way the agent got them |
@@ -28,7 +28,7 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | One message only, not analyzed; Older than the newest N, not analyzed; Too long, not analyzed; Not started by you, not analyzed; No message from you, not analyzed; A session of a fix, not analyzed | The reason on a row of a session that the analysis leaves out |
 | In the score, Analyzed, no score yet, In the report, not analyzed, Newer than the report, Not in the report, Not analyzed yet | The one state in the head of the page of a session. When the estimate names the session, the head says the word of its row on the Dashboard instead: "Waits for an analysis", or the reason why an analysis leaves it out ("One message only, not analyzed", and the others) |
 | Heavy | A session that read far more files than most sessions of the project: one of the tenth with the most tokens, and at least 3 times the middle one |
-| in the score | A session that the score reads: one of the newest (10 or 20, a setting) with two or more messages from the person, analyzed. A small dot marks it |
+| in the score | An analyzed session with at least one measured goal. A small dot marks it |
 | tokens of files read | The tokens of the files that the agent and its subagents read in a session. "Most tokens read" orders the sessions by it |
 | Check the files again | The free count of the files, with no model call. On the Dashboard it shows "Your files now" with the time of the count, each count with "was" and the count of the report, and what became of the changes, for example "The report had 16 changes: 3 are done or moved, 11 still fit, 2 could not be checked. Counting your files today found 2 more." The numbers add up: had = done + fit + could not be checked The score stays. The Context map has it too, as a quiet button beside "Your files changed after this report.", and then shows "now N, was M" beside its heads |
 | Copy the other N for your agent | The second button when some changes are stale: it copies the changes that are not stale |
@@ -73,7 +73,11 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | N versions have no score yet | The History says it one time over the list of tested versions. A row with no score has an empty place |
 | All projects, Try again | The two ways out of a page that did not open. Every page of a project has them in the same form |
 | intent | One piece of understanding of the project that comes back in many sessions, and that the agent has to learn again and again: "How a tide table is read". The first view of the project screen lists them in two groups. Approved in the prototype on 2026-12-05 |
-| goal | One thing that the person asked for in one session. It was called "intent" before 2026-12-05. The score is the average of the goals. Approved in the prototype on 2026-12-05 |
+| goal | One thing that the person asked for in one session. It was called "intent" before 2026-12-05. Each goal has 100 points, split equally between the parts we could measure for it. The score is the average of the goals. Approved in the prototype on 2026-12-05 |
+| Finds the file | The share of needed file uses already in context or reachable from a start file. |
+| Reads little | The share of tokens read that the goal needed. |
+| Has the answer | One divided by one plus the number of missing facts the person supplied. |
+| Checked by file | The saved method that measures these three parts for each goal. |
 | asked in N sessions | The count beside an intent: the sessions where it came back. Approved in the prototype on 2026-12-05 |
 | N things the agent had to learn again and again | The line under the title of the project screen, with the count of intents. Approved in the prototype on 2026-12-05 |
 | problem | A place where the handbook did not help the agent, with its fix. Five types: Not followed (the rule was in the context, and the agent broke it), Out of date (the handbook says something you changed later), Contradicts (two places say different things), Missing (the handbook does not have it, so you explained it), Hard to find (no link leads to the file, or the link does not say what it holds, so agents searched). Approved in the prototype on 2026-12-05 |

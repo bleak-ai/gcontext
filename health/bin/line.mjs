@@ -14,6 +14,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readProjectScore } from '../src/project-score.mjs';
 import { dataRootOf, projectKey, readJson } from '../src/data-folder.mjs';
 
 const toolRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,19 +86,19 @@ async function main() {
   if (!found) return;
   const { root, key, summary } = found;
 
-  const score = Number.isFinite(summary.score) ? summary.score : null;
+  const { score, label } = readProjectScore(path.join(dataRoot, key), summary);
   const analysed = summary.analysed ?? 0;
   const toFix = summary.fixes ?? 0;
   // A small sample never hides the score: it says how small the sample is.
   const sample = summary.shown === 'score' ? `${count(analysed, 'session')}` : `early, ${count(analysed, 'session')}`;
-  const parts = [score == null ? 'context: no score yet' : `context ${score}`, count(toFix, 'problem'), sample];
+  const parts = [score == null ? 'No score yet' : `context ${score}${label ? ` (${label})` : ''}`, count(toFix, 'problem'), sample];
 
   // A summary of the project screen counts the same problems as the screen (rules, stale pointers, the report).
   const screenCount = readJson(path.join(dataRoot, key, 'screen-summary.json'), null)?.toFix;
   if (Number.isFinite(screenCount)) parts[1] = count(screenCount, 'problem');
   if (plain) { process.stdout.write(parts.join(' · ').slice(0, 50) + '\n'); return; }
 
-  const color = { good: '32', mixed: '33', poor: '31' }[summary.label] ?? '0';
+  const color = { good: '32', mixed: '33', poor: '31' }[label] ?? '0';
   const dim = text => `\x1b[2m${text}\x1b[0m`;
   let text = `\x1b[${color}m${parts[0]}\x1b[0m ${dim('·')} ${toFix ? `\x1b[33m${parts[1]}\x1b[0m` : dim(parts[1])} ${dim('· ' + parts[2])}`;
 

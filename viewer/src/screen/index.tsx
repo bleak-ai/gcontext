@@ -120,7 +120,7 @@ function normalized(raw: Loose): ScreenData {
   const header = raw.header as { score?: number | null; checkedAt?: string | null } | undefined;
   const part = { value: null, facts: {} };
   const score = raw.score && typeof raw.score === "object" && "parts" in raw.score ? raw.score
-    : { value: header?.score ?? null, checkedAt: header?.checkedAt ?? null, goals: 0, parts: { found: part, cheap: part, missing: part }, sessions: [], recheck: { sessions: null } };
+    : { value: null, checkedAt: header?.checkedAt ?? null, goals: 0, parts: { found: part, cheap: part, missing: part }, sessions: [], recheck: { sessions: null } };
   return {
     name: raw.name ?? "", root: raw.root ?? "", key: raw.key ?? "", path: raw.path ?? raw.root ?? "", handbook: raw.handbook ?? null,
     auto: raw.auto ?? false, job: raw.job ?? null, project: raw.project ?? null,
@@ -192,8 +192,8 @@ export function ProjectScreenView({ project, route, initial }: { project: string
   }, [running, load]);
 
   const place: Place = useMemo(() => {
-    const { tab, open, sub, a, b, fix, intent, mark, v, full } = route;
-    return Object.fromEntries(Object.entries({ tab, open, sub, a, b, fix, intent, mark, v, full }).filter(([, value]) => value !== undefined)) as Place;
+    const { tab, open, sub, a, b, fix, intent, mark, v, full, part, session, goal } = route;
+    return Object.fromEntries(Object.entries({ tab, open, sub, a, b, fix, intent, mark, v, full, part, session, goal }).filter(([, value]) => value !== undefined)) as Place;
   }, [route]);
 
   const api = useMemo<ScreenApi | null>(() => {
@@ -355,7 +355,7 @@ function VersionChip() {
 function ScoreChip() {
   const { data, atHandbook, href } = useScreen();
   const value = atHandbook ? data.score.value : null;
-  return <a className="ps-score-chip" href={href({ tab: "score" })} title={`How well the agent finds what it needs in the ${placeName(data)}.`}>
+  return <a className="ps-score-chip" data-level={value == null ? "none" : data.score.label} href={href({ tab: "score" })} title={`How well the agent finds what it needs in the ${placeName(data)}.`}>
     {value == null ? "No score yet" : <>Score <b>{value}</b></>}
   </a>;
 }

@@ -44,7 +44,7 @@ import { createServer } from "vite";
 import type { Ctx, Part } from "./project-screen-parts/context.js";
 
 // The parts, in the order they run. Each one is tests/e2e/project-screen-parts/<name>.ts.
-const PARTS = ["store", "engine", "view-list", "view-page", "tests-data", "expected", "fix", "view-expected", "view-fix", "flow"];
+const PARTS = ["store", "engine", "view-list", "view-page", "tests-data", "expected", "fix", "view-expected", "view-fix", "flow", "score-sources", "score-view", "score-actions", "score-flow"];
 const onlyArg = process.argv.slice(2).find((arg) => arg.startsWith("--only="));
 const only = onlyArg ? onlyArg.slice("--only=".length) : null;
 if (only !== null && !PARTS.includes(only)) {
@@ -170,7 +170,7 @@ const cmd = (...args: string[]) => {
   return { status: out.status, value, stderr: out.stderr };
 };
 // Waits until the job of the project is no longer running, and gives the job.
-const waitJob = async () => { for (let n = 0; n < 600; n += 1) { const job = (await post("screen-job", { project: key })).body; if (job?.state !== "running") return job; await new Promise((done) => setTimeout(done, 100)); } return null; };
+const waitJob = async (projectKey = key) => { for (let n = 0; n < 600; n += 1) { const job = (await post("screen-job", { project: projectKey })).body; if (job?.state !== "running") return job; await new Promise((done) => setTimeout(done, 100)); } return null; };
 // Every file of the project with its text, and the git status, to prove what changed.
 function snapshot() {
   const all: Record<string, string> = {};

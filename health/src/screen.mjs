@@ -16,6 +16,8 @@ import { dataRootOf, projectKey, readJson } from './data-folder.mjs';
 import { projectSessions, readSession, ruleCheck, ruleFiles, savedRuleChecks, sessionFolder, usedTokens } from './rule-check.mjs';
 import { stalePointers } from './stale-pointers.mjs';
 import { addScreenQuestion, questionsAndMap, removeScreenQuestion, runQuestions, testsOf, uniqueName } from './screen-questions.mjs';
+import { goalMethod } from './project-score.mjs';
+import { analysisTraces } from './screen-score.mjs';
 import { newScreen } from './screen-data.mjs';
 import { hasHandbook } from './gcontext.mjs';
 import { createDraftVersion, preparedPatches, useVersion, versionDiff, versionMap, versionViews } from './screen-versions.mjs';
@@ -270,7 +272,7 @@ export async function buildScreen({ root, home, outDir }) {
   const screen = {
     name: path.basename(root), root, key: path.basename(outDir),
     header: {
-      score: Number.isFinite(summary?.score) ? summary.score : null, label: summary?.label ?? null,
+      score: report?.score?.project?.score ?? null, label: report?.score?.project?.label ?? null,
       sample: sampleOf(summary), tokens: usedTokens(outDir), checkedAt,
       sessions: { checked: answers.filter(a => a.ok).length, waiting: answers.filter(a => a.waiting).length, total: sessionsChecked(report, answers) },
       trend: trendOf(outDir, summary),
@@ -283,11 +285,21 @@ export async function buildScreen({ root, home, outDir }) {
   // The data of the new screen (viewer/src/screen/types.ts), beside the old fields that the old views still read.
   const place = hasHandbook(root, home) ? 'handbook' : 'project';
   Object.assign(screen, newScreen({ root, place, report, summary, state, failing, shownFailing, rewritten, working: workingNow, watching, measured, checkedAt,
+    traces: await analysisTraces(outDir, root, report?.score?.sessions ?? []), scoreAt: summary?.at ?? null,
     tests: testsOf({ outDir, root, place, started: new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null])) }),
     versions: versionViews({ dir: outDir, root }), unread: unreadSessions(root, home, report) }));
+  const settings = readJson(path.join(outDir, 'settings.json'), {});
+  screen.score.recheck.model = settings.intentsModel || 'sonnet';
+  const previous = summary?.goalMethod === goalMethod && summary.goalScore === screen.score.value && screen.score.value != null
+    ? readJson(path.join(outDir, 'history.json'), []).findLast(row => row.goalMethod === goalMethod && row.at < summary.at)
+    : null;
+  screen.score.change = Number.isFinite(previous?.goalScore) ? {
+    at: previous.at, points: summary.goalScore - previous.goalScore,
+    sameSessions: !!summary.comparisonKey && previous.comparisonKey === summary.comparisonKey && previous.sessionSample === summary.sessionSample
+  } : null;
   mkdirSync(outDir, { recursive: true });
   // The list of projects shows the same score as the screen (the score of report.score.project).
-  writeFileSync(path.join(outDir, 'screen-summary.json'), JSON.stringify({ at: new Date().toISOString(), score: screen.score.value ?? screen.header.score,
+  writeFileSync(path.join(outDir, 'screen-summary.json'), JSON.stringify({ at: new Date().toISOString(), score: screen.score.value,
     label: screen.header.label, toFix: shownFailing.length, sample: screen.header.sample.text, early: screen.header.sample.early }) + '\n');
   return screen;
 }

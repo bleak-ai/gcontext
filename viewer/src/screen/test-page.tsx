@@ -10,7 +10,7 @@
 //   CellKey      the small label at the top of a cell ("from your words").
 import { Fragment, useState, type ReactNode } from "react";
 import { testedOf, useScreen } from "./index.tsx";
-import { Btn, Cost, Icon, StatusWord, TextBtn, day, fmtTime, fmtTokFine, placeName, plural } from "./kit.tsx";
+import { Btn, Cost, Icon, StatusWord, TextBtn, day, fmtTime, fmtTokFine, modelName, placeName, plural } from "./kit.tsx";
 import { AgentTrace, RunOne, done, errorText, resultOn } from "./test-run.tsx";
 import { EditMenu, WAYS, ExpectedColumn, ExpectedEditProvider, ExpectedEditor, UseAgentAnswer, useExpectedEditor } from "./test-expected.tsx";
 import { ActionCard } from "./test-fix.tsx";
@@ -123,12 +123,6 @@ function headReason(test: Test, raw: TestResult | null, version: Version | null)
 }
 
 // ---------- the line of numbers ----------
-
-// "claude-sonnet-5-5" gives "Sonnet".
-const modelName = (model: string | null) => {
-  const family = model?.match(/opus|sonnet|haiku|fable/i)?.[0];
-  return family ? family[0]!.toUpperCase() + family.slice(1).toLowerCase() : model;
-};
 
 function RunLine({ result, version }: { result: TestResult; version: Version | null }) {
   const effort = [
