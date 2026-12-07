@@ -155,20 +155,15 @@ export function RunOne({ test, versionId, saves, primary = false, label = "Run t
   </div>;
 }
 
-// What the agent did: the recorded model call of the result, with the viewer of agent-trace. The viewer server serves
-// the recorded runs of the project at /workspace/trace/<project key> (viewer/server/trace.ts). Inline under the result,
-// opened on that call, or in a new tab on the page of agent-trace for that one run. A result saved before the bench kept
-// its call has no trace, and then nothing shows.
+// What the agent did: one link to the page of agent-trace for the recorded run of the result, opened on its call, in a
+// new tab. The viewer server serves the recorded runs of the project at /workspace/trace/<project key>
+// (viewer/server/trace.ts). A result saved before the bench kept its call has no trace, and then nothing shows.
 export function AgentTrace({ project, trace }: { project: string; trace: { runId: string; callId: string } }) {
-  const [shown, setShown] = useState(false);
   const base = traceBase(project);
-  useTraceViewer(shown, base);
   return <div className="ps-trace" data-trace={trace.callId}>
     <div className="ps-act">
-      <TextBtn tight onClick={() => setShown((now) => !now)} data={{ "data-trace-show": trace.callId }}>{shown ? "Hide what the agent did" : "See what the agent did"}</TextBtn>
-      <a className="ps-text-btn tight" href={`${base}/view/${encodeURIComponent(trace.runId)}?call=${encodeURIComponent(trace.callId)}`} target="_blank" rel="noopener" data-trace-tab="">Open in a new tab</a>
+      <a className="ps-text-btn tight" href={`${base}/view/${encodeURIComponent(trace.runId)}?call=${encodeURIComponent(trace.callId)}`} target="_blank" rel="noopener" data-trace-tab="">See the trace ↗</a>
     </div>
-    {shown && createElement("agent-trace", { src: base, run: trace.runId, call: trace.callId, theme: "dark" })}
   </div>;
 }
 

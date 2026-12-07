@@ -63,8 +63,8 @@ export default async function (ctx: Ctx): Promise<void> {
 
   // No steps list: the steps live in agent-trace.
   ctx.check("No steps list on the page", [p26, p6, p2, p20, pOld].every((html) => !/ps-opened|data-step|<ol/.test(html) && !/turn \d/.test(ctx.text(html))));
-  ctx.check("The trace links show only with a recorded call", /data-trace-show="e0e2c1a7/.test(p26) && /data-trace-tab/.test(p26) && /data-trace-show="0bc66a80/.test(p6)
-    && !/data-trace-show|data-trace-tab/.test(pOld) && !/data-trace-show|data-trace-tab/.test(p20));
+  ctx.check("The trace link shows only with a recorded call, and it is the one link: no viewer inside the page", /data-trace="e0e2c1a7/.test(p26) && /data-trace-tab/.test(p26) && /data-trace="0bc66a80/.test(p6)
+    && !/data-trace-show/.test(p26) && !/data-trace=|data-trace-tab/.test(pOld) && !/data-trace=|data-trace-tab/.test(p20));
   // Files that no version holds: the page shows the result of the closest tested version, and a run saves the files
   // first, as the list does. It does not run again on the old version.
   const unsaved = page({ ...fixture, versions: { ...fixture.versions, changed: true } }, T26);

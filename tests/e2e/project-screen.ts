@@ -15,7 +15,7 @@ import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 //   5. Run one test: `screen-questions-run` with a questionId runs every test, or none, or takes a test id that is not
 //      saved; a second run of the same test adds a result instead of replacing it; the opened test draws no button
 //      "Run this test" or "Run again" with its cost. The result does not keep its recorded call (run id and call id);
-//      the opened test draws no "See what the agent did" and "Open in a new tab", or draws them for a result with no
+//      the opened test draws no link "See the trace", or draws it for a result with no
 //      recorded call; the route of the recorded runs does not answer the run, or the page of agent-trace for that run,
 //      or it answers a Host that is not this machine. While a test runs, the job does not carry the id of its recorded
 //      run, the Tests view draws no "Watch it live" or a link to another run, or the page of that run does not answer.
@@ -291,8 +291,8 @@ try {
   check("The result keeps its recorded run and call, and the route of the recorded runs answers that run with that call", !!trace?.runId && !!trace?.callId && recorded?.status === 200 && !!recordedCall,
     `${trace ? `${trace.runId} ${trace.callId}` : "no trace"}, ${recorded?.status ?? "no request"}, ${recordedCall?.label ?? "no call"}`);
   const tab = `${base}/view/${encodeURIComponent(trace?.runId ?? "")}?call=${encodeURIComponent(trace?.callId ?? "")}`;
-  const tabLink = againPage.match(/<a [^>]*data-trace-tab=""[^>]*>Open in a new tab<\/a>/)?.[0] ?? "";
-  check("The opened test draws \"See what the agent did\" and \"Open in a new tab\" to the page of agent-trace for that run and call", text(againPage).includes("See what the agent did")
+  const tabLink = againPage.match(/<a [^>]*data-trace-tab=""[^>]*>See the trace ↗<\/a>/)?.[0] ?? "";
+  check("The opened test draws one link \"See the trace\" to the page of agent-trace for that run and call, and no viewer inside the page", !text(againPage).includes("See what the agent did") && !againPage.includes("data-trace-show")
     && tabLink.includes(`href="${tab.replace(/&/g, "&amp;")}"`) && tabLink.includes('target="_blank"') && tabLink.includes('rel="noopener"'), tabLink || "no link");
   const page = await get(tab);
   check("The page of that run answers through the viewer route: HTML with only the viewer of agent-trace", page.status === 200 && page.type.startsWith("text/html") && page.text.includes("createElement('agent-trace')") && page.text.includes(`${base}/viewer.js`),
@@ -303,8 +303,8 @@ try {
   const untraced = structuredClone(s4.body);
   for (const test of untraced?.tests?.list ?? []) for (const result of Object.values(test.results ?? {}) as Array<{ trace: unknown }>) result.trace = null;
   const oldPage = draw(untraced, { tab: "tests", open: one?.id ?? "" });
-  check("A test with no result, or a result saved with no recorded call, draws neither link", !text(otherOpen).includes("See what the agent did") && !otherOpen.includes("data-trace-tab")
-    && !text(oldPage).includes("See what the agent did") && !oldPage.includes("data-trace-tab") && text(oldPage).includes("Run again"));
+  check("A test with no result, or a result saved with no recorded call, draws no link", !text(otherOpen).includes("See the trace") && !otherOpen.includes("data-trace-tab")
+    && !text(oldPage).includes("See the trace") && !oldPage.includes("data-trace-tab") && text(oldPage).includes("Run again"));
   check("With a result on the version, the button says \"Run again\"", text(againPage).includes("Run again 1 to 7 model calls (Sonnet)."));
   await new Promise((done) => setTimeout(done, 20));
   // This run is slow on purpose (the fake model waits 2.5 seconds), to look at it while it goes on.
