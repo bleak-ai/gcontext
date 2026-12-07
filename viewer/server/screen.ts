@@ -6,6 +6,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { readProjectScore } from "../../health/src/project-score.mjs";
+import { ITEM_ID_LIMIT } from "../src/screen/types.js";
 import { z } from "zod";
 import { mkdirSync, unlinkSync } from "node:fs";
 import { autoOf, healthCommand, healthMark, liveRun, markHealthRun, setAuto } from "../../src/local/health-tool.js";
@@ -88,7 +89,7 @@ export const jobView = (key: string, job?: Job) => job ? { kind: job.kind, id: j
 // ---------- the actions ----------
 
 const Target = HealthRequest;
-const ItemRequest = HealthRequest.extend({ id: z.string().min(1).max(600) });
+const ItemRequest = HealthRequest.extend({ id: z.string().min(1).max(ITEM_ID_LIMIT) });
 
 export function target(body: unknown) {
   const request = Target.parse(body);

@@ -11,3 +11,5 @@
 .ps .ps-goals h3 { font: 600 14px var(--sans); }
 .ps .ps-goals > div { margin: 8px 0; }
 .ps .ps-goal-detail { margin: 8px 0; padding: 4px 16px 12px; border-left: 2px solid var(--line); }
+.ps .ps-score-actions .ps-part { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 8px 0; overflow-wrap: anywhere; }
+.ps .ps-score-actions details { margin-top: 8px; }

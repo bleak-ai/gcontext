@@ -17,6 +17,6 @@
 | On an opened test: **Propose changes** (`test-fix --yes`, action `screen-test-fix`) | 1 agent run (Opus) in a copy of the saved files. It saves a draft version and changes no file of the project. **Copy a prompt** (`test-prompt`) makes none |
 | On the project screen: **Ask an agent for a fix** | One agent run (Sonnet) in a copy of the project |
 | On the project screen: **Check again** | Claude, through context-health: the new sessions (the analysis and one call for the intents) and the rule check, after a confirm that names the count of new sessions |
-| On the project screen: Write the fix, a draft (Save as a draft), Compare, Use this version, the map of a version | None |
+| On the project screen: opening Score, a goal, or an action, Write the fix, a draft (Save as a draft), Compare, Use this version, the map of a version | None |
 | The end of a Claude Code session in a project whose Dashboard updates by itself | Claude, through context-health: the sessions that wait and the follow-up calls. Turn this on by choosing **Analyze when a Claude Code session ends** before starting an analysis. Turn it off from the Dashboard. |
 | `gcontext capture`, `preanalyse`, a viewer click on Capture, Preanalyse, Propose changes, Ask why, or Generate | Yes, for the mode and the click ([modes](../../capture/modes/index.md)) |

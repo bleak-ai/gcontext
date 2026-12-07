@@ -100,7 +100,7 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 1. **Install once.** One install and one setup step, done by the user's agent from a pasted sentence. It turns on the check after each session and adds the hint to the status line. The user never learns a command name.
 2. **Work as usual.** The status line shows the hint: `context 67 (mixed) · 5 problems · early, 4 sessions · view and fix`.
 3. **Open the view.** Click **view and fix**, or type `/gcontext`. The project screen has seven tabs: **Intents** (what the agent had to learn again and again), **Problems**, **Tests**, **Versions**, **Map**, **Sessions** and **Score**.
-4. **Fix.** Each problem shows what happened, the evidence from the sessions, and a fix. **Write the fix** writes it, **Ask an agent for a fix** lets an agent write it in a copy of the project and shows you the change first, and **Dismiss** hides it.
+4. **Fix.** Score recommends one open problem first. Its possible gain comes from replaying the saved goals with the suggested links. Each problem shows what happened, the evidence from the sessions, and a fix. **Write the fix** writes it, **Ask an agent for a fix** lets an agent write it in a copy of the project and shows you the change first, and **Dismiss** hides it.
 5. **Check.** The fixed problem moves to "Fixed, waiting to see" at the end of Problems, until the next sessions show if it holds. If you do not want to wait for sessions, run its test. **Check again** reads the new sessions now.
 
 ### Handbook gcontext

@@ -80,3 +80,52 @@ export function scoreOf({ report, checkedAt, unread, traces }) {
       missing: { value: project?.missing ?? null, ...points.missing, facts: { count: sum(g => g.missing?.count) } }
     }, sessions, recheck: { sessions: Number.isInteger(unread) ? unread : null } };
 }
+
+// Replay the measured parts from their counts. Linking a file can change only its no_path uses.
+function replay(goals, linked) {
+  let total = 0;
+  for (const goal of goals) {
+    const marks = exactMarks(goal);
+    if (marks[0] != null) {
+      const gained = goal.needs.filter(n => n.kind === 'file' && n.state === 'no_path' && linked.has(n.path)).length;
+      marks[0] = (goal.found.found + gained) / goal.found.counted;
+    }
+    const measured = marks.filter(mark => mark != null);
+    total += 100 * measured.reduce((a, b) => a + b, 0) / measured.length;
+  }
+  return total / goals.length;
+}
+
+export function scoreActions(score, problems, fixes) {
+  const goals = score.sessions.flatMap(s => s.details.filter(g => g.score != null).map(g => ({ ...g, sessionId: s.sessionId })));
+  const byId = new Map((fixes ?? []).map(f => [f.id, f]));
+  const unique = new Map(problems.map(p => [p.id, p]));
+  const candidates = [...unique.values()].map(problem => {
+    const fix = byId.get(problem.fix.reportId);
+    return { problem, paths: new Set(problem.type === 'hard-to-find' ? fix?.files : []) };
+  });
+  const result = [];
+  let linked = new Set(), shown = score.value;
+  const complete = goals.length === score.goals && shown != null && Math.round(replay(goals, linked)) === shown;
+  while (candidates.length && result.length < 3) {
+    const options = candidates.map((candidate, i) => {
+      const { problem, paths } = candidate;
+      const next = new Set([...linked, ...paths]);
+      const uses = goals.flatMap(g => {
+        const files = g.needs.filter(n => n.kind === 'file' && n.state === 'no_path' && paths.has(n.path) && !linked.has(n.path)).map(n => n.path);
+        return files.length ? [{ session: g.sessionId, goal: g.id, name: g.name, files }] : [];
+      });
+      const value = complete && uses.length ? replay(goals, next) : shown;
+      return { i, problem, next, uses, value, points: Math.round(value) - shown };
+    });
+    options.sort((a, b) => b.points - a.points || b.value - a.value || b.uses.length - a.uses.length ||
+      (b.problem.type === 'contradicts') - (a.problem.type === 'contradicts') ||
+      String(b.problem.newestAt ?? '').localeCompare(a.problem.newestAt ?? '') || a.problem.id.localeCompare(b.problem.id));
+    const { i, problem, next, uses, value, points } = options[0];
+    result.push({ id: problem.id, points: points > 0 ? points : null, uses });
+    linked = next;
+    shown = Math.round(value);
+    candidates.splice(i, 1);
+  }
+  return result;
+}

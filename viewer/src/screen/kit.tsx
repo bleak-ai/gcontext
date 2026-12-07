@@ -184,7 +184,7 @@ export const Notice = ({ children }: { children: ReactNode }) => <p className="p
 
 // Check again: the analysis of the new sessions, one call for the intents, and the rule check. It says the count of
 // new sessions, and asks once before it sends. No key starts it. extra: a sentence after the cost line.
-export function CheckAgain({ extra }: { extra?: string }) {
+export function CheckAgain({ extra, secondary }: { extra?: string; secondary?: boolean }) {
   const { data, act } = useScreen();
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
@@ -204,7 +204,7 @@ export function CheckAgain({ extra }: { extra?: string }) {
           <p>This reads {what} with the model: the analysis of each session, one call for the intents, and the rule check. The {placeName(data)} does not change.</p>
         </Confirm>
       : <Act>
-        <Btn onClick={() => setAsking(true)} disabled={data.job?.state === "running"} data={{ "data-check": "" }}>Check again</Btn>
+        <Btn ghost={secondary} onClick={() => setAsking(true)} disabled={data.job?.state === "running"} data={{ "data-check": "" }}>Check again</Btn>
         <Cost>{checkCost(data)}{extra ? ` ${extra}` : ""}</Cost>
       </Act>}
     {job?.state === "failed" && job.error && <p className="ps-error" role="alert">The last check failed: {job.error}</p>}

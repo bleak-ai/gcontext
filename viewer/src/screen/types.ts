@@ -3,6 +3,8 @@
 
 // suggest: Suggest tests (the generator). rewrite: Rewrite with AI of one test. test-fix: Propose changes for one test (id: the test).
 // traceRunId: the recorded run of the model calls while a questions, suggest, rewrite or test-fix job runs.
+export const ITEM_ID_LIMIT = 2000;
+
 export type Job = { kind: "check" | "prepare" | "questions" | "suggest" | "rewrite" | "test-fix"; id: string | null; state: "running" | "done" | "failed"; at: string; error: string | null; traceRunId?: string | null } | null;
 
 export type Moment = {
@@ -154,6 +156,7 @@ export type ScorePart = { got?: number; possible?: number; value: number | null;
 // found: { found, counted, searched, noLink }  cheap: { readTokens, neededTokens }  missing: { count }
 export type Score = {
   value: number | null; label?: string | null; checkedAt: string | null; goals: number;
+  actions?: Array<{ id: string; points: number | null; uses: Array<{session:string; goal:string; name:string; files:string[]}> }>;
   parts: { found: ScorePart; cheap: ScorePart; missing: ScorePart };
   sessions: Array<{ sessionId: string; startedAt: string | null; score: number | null; goals: number[]; title?: string; details?: Goal[]; trace?: {runId:string; callId:string} | null }>;
   recheck: { sessions: number | null }; // session files the last check did not read: a check reads them with the model. null: not known

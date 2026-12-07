@@ -2,8 +2,8 @@
 // when it was checked, three parts with a bar and one sentence each, how a goal counts, the sessions with a score,
 // and "Check again" with its cost. Another version than the handbook has no score: no session used it.
 import { useScreen } from "./index.tsx";
-import { CardList, CheckAgain as Check, day, hm, placeName, plural } from "./kit.tsx";
-import type { Goal, Score, ScoreNeed, ScorePart } from "./types.ts";
+import { Btn, CardList, CheckAgain as Check, day, hm, placeName, plural } from "./kit.tsx";
+import type { Goal, Problem, ProblemType, Score, ScoreNeed, ScorePart } from "./types.ts";
 import "./score.css";
 
 const Bar = ({ value }: { value: number }) => <span className="ps-bar" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} /></span>;
@@ -37,6 +37,7 @@ export function ScoreView() {
     <p className="ps-now">{score.checkedAt && <>Checked {day(score.checkedAt)} at {hm(score.checkedAt)}. </>}
       <a href={href({tab:"score", part:place.part === "goals" ? undefined : "goals"})}>{plural(score.goals,"goal")} in {plural(scored.length,"session")}</a></p>
     {place.part === "goals" && <Goals part="goals" />}
+    <NextActions />
     <h2 className="ps-h2">How the score is made</h2>
     <p>Each goal has 100 points, split equally between the parts we could measure for it. The score is the average of the goals.</p>
     {lost.points > 0 && <p>Most points are lost in {names[lost.key]}: {lost.points}.</p>}
@@ -67,9 +68,65 @@ function Part({ id, part }: { id: PartKey; part: ScorePart }) {
         {id === "cheap" && <> The agent needed {facts.neededTokens ?? 0} of {facts.readTokens ?? 0} tokens read.</>}
         {id === "missing" && <> You supplied {plural(facts.count ?? 0,"correction")}.</>}
       </p>
+      <ProblemGroups part={id} />
       <Goals part={id} />
     </>}
   </div>;
+}
+
+const problemNames: Record<ProblemType,string> = {
+  "hard-to-find":"Hard to find", missing:"Missing", "not-followed":"Not followed", "out-of-date":"Out of date", contradicts:"Contradicts"
+};
+const effects: Record<ProblemType,string> = {
+  "hard-to-find":"Make the route easier to follow in a later session.", missing:"Write down the answer for the next session.",
+  "not-followed":"Check whether the agent can follow the rule without a reminder.", "out-of-date":"Point the agent to the current file.",
+  contradicts:"Choose which answer the agent should use."
+};
+
+function NextActions() {
+  const {data, href} = useScreen();
+  const actions = data.score.actions ?? [];
+  return <section className="ps-score-actions"><h2 className="ps-h2">What to do next</h2>
+    {!actions.length && !data.problems.open.length && <p>No change suggested.</p>}
+    {actions.map((action,i) => {
+      const p = data.problems.open.find(row => row.id === action.id);
+      if (!p) return null;
+      const url = href({tab:"problems",open:p.id});
+      const files = p.fix.how === "agent" ? p.fix.files : [];
+      const title = p.type === "hard-to-find" && files.length && action.points ? `Link ${files[0]}${files.length > 1 ? ` and ${plural(files.length - 1,"other file")}` : ""} from the start.` : p.title;
+      return <div key={p.id} className="ps-part"><strong>{title}</strong>
+        <p>{action.points ? `Up to ${action.points}${i ? " more" : ""} ${action.points === 1 ? "point" : "points"} after Check again, if the fix links these files.` : effects[p.type]}</p>
+        {i === 0 ? <Btn href={url}>Open problem</Btn> : <a href={url}>Open problem</a>}
+        {action.points != null && <details><summary>See the goals</summary>
+          {action.uses.map(u => <p key={u.session + u.goal}><a href={href({tab:"score",part:"found",session:u.session,goal:u.goal})}>{u.name}</a> · {u.files.join(", ")}</p>)}
+        </details>}
+      </div>;
+    })}
+    {data.problems.fixed[0] && <a href={href({tab:"problems",open:data.problems.fixed[0].id})}>Fixed, waiting to see</a>}
+  </section>;
+}
+
+function matchingRule(problem: Problem, need: ScoreNeed) {
+  const line = (s?: string | null) => s?.trim().replace(/^[-*] +/, "");
+  return problem.type === "not-followed" && need.kind === "missing" && !!need.savedQuote &&
+    problem.files.includes(need.savedPath ?? "") && line(problem.rule) === line(need.savedQuote);
+}
+
+function ProblemGroups({part}: {part:PartKey}) {
+  const {data, href} = useScreen();
+  const types: ProblemType[] = part === "found" ? ["hard-to-find","out-of-date"] : part === "missing" ? ["missing","not-followed","contradicts"] : [];
+  const needs = data.score.sessions.flatMap(s => s.details ?? []).filter(g => g.score != null).flatMap(g => g.needs);
+  return <>{types.map(type => {
+    const rows = data.problems.open.filter(p => p.type === type);
+    if (!rows.length) return null;
+    return <details key={type}><summary>{problemNames[type]} ({rows.length})</summary>
+      {rows.filter(p => type === "not-followed" && needs.some(n => matchingRule(p,n))).map(p =>
+        <p key={p.id}><a href={href({tab:"problems",open:p.id})}>{p.title}</a></p>)}
+      {rows.some(p => type === "not-followed" && !needs.some(n => matchingRule(p,n))) && <strong>Related problems</strong>}
+      {rows.filter(p => type !== "not-followed" || !needs.some(n => matchingRule(p,n))).map(p =>
+        <p key={p.id}><a href={href({tab:"problems",open:p.id})}>{p.title}</a></p>)}
+    </details>;
+  })}</>;
 }
 
 function needText(need: ScoreNeed) {
@@ -113,14 +170,15 @@ function Goals({part}: {part: PartKey | "goals"}) {
 }
 
 function GoalDetail({goal, session}: {goal: Goal; session: Score["sessions"][number]}) {
-  const {sessionHref, project} = useScreen();
+  const {sessionHref, project, data, href} = useScreen();
   const trace = session.trace;
   return <div className="ps-goal-detail"><p>Messages {goal.from} to {goal.to}</p>
     {partKeys.map(key => <p key={key}><strong>{names[key]}</strong> · {goal[key]?.score == null ? "Not measured" : `${goal[key].score} of 100`}
       {key === "found" && goal.found && ` · ${goal.found.found} of ${goal.found.counted} file uses`}
       {key === "cheap" && goal.cheap && ` · ${goal.cheap.neededTokens} of ${goal.cheap.readTokens} tokens read`}
       {key === "missing" && goal.missing && ` · ${plural(goal.missing.count,"correction")}`}</p>)}
-    {goal.needs.length > 0 && <ul>{goal.needs.map((n, i) => <li key={i}>{n.path && <><code>{n.path}</code> · </>}{needText(n)}</li>)}</ul>}
+    {goal.needs.length > 0 && <ul>{goal.needs.map((n, i) => <li key={i}>{n.path && <><code>{n.path}</code> · </>}{needText(n)}
+      {data.problems.open.filter(p => matchingRule(p,n)).map(p => <span key={p.id}> · <a href={href({tab:"problems",open:p.id})}>{p.title}</a></span>)}</li>)}</ul>}
     <a href={sessionHref(session.sessionId, goal.from)}>Open session at message {goal.from}</a>
     {trace && <> · <a target="_blank" rel="noopener" href={`/workspace/trace/${encodeURIComponent(project)}/view/${trace.runId}?call=${trace.callId}`}>See the trace</a></>}
   </div>;
@@ -129,5 +187,5 @@ function GoalDetail({goal, session}: {goal: Goal; session: Score["sessions"][num
 function CheckAgain() {
   const { data } = useScreen();
   const agents = data.sessions.agents;
-  return <Check extra={agents ? `The ${plural(agents, "session")} started by agents get no score.` : undefined} />;
+  return <Check secondary={data.score.value != null && !!data.score.actions?.length} extra={agents ? `The ${plural(agents, "session")} started by agents get no score.` : undefined} />;
 }
