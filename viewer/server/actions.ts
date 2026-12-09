@@ -723,7 +723,7 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
     const request = z.object({ instance: z.string().min(1), dir: z.string().min(1), reason: z.string().trim().max(500).optional(), marks: z.string().min(1).optional() }).parse(body);
     if (action === "addition-reject") { await rejectCapture(request.instance, request.dir, request.reason); return { status: "rejected" }; }
     const accepted = await acceptCapture(request.instance, request.dir, request.marks ?? NO_MARKS);
-    return { status: "accepted", written: accepted.written, leftOut: accepted.leftOut };
+    return { status: "accepted", written: accepted.written, leftOut: accepted.leftOut, ...(accepted.note && { note: accepted.note }) };
   }
   if (action === "review-marks") {
     // The marks of the review of a capture. With no marks in the request, a read. With marks, a save of the whole list

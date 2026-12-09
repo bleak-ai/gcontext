@@ -37,6 +37,7 @@ type Status = {
   left_out?: LeftOut[]; // after a trimmed Accept: the Bad blocks that it did not write
   nothing?: true; // a request with no related fact: no model call, "Nothing to change"
   stopReason?: string; // a shortlist stop, shown as the no-change result
+  accept_note?: string; // what an Accept did when the handbook changed during the review (acceptCapture)
 };
 
 // One contribution of a proposal: a piece of a capture (label: its ID).
@@ -305,12 +306,35 @@ export function review(dir: string, color = true): string {
 
 // What an Accept did: the files that it wrote into the handbook, and the parts of the proposal that it left out (the
 // Bad blocks of the review, marks.ts).
-// removed: the files that it removed (remove_file).
-export type Accepted = { written: string[]; leftOut: LeftOut[]; removed: string[] };
+// removed: the files that it removed (remove_file). note: one line for the person when the handbook changed during the
+// review (acceptCapture in capture-flow.ts).
+export type Accepted = { written: string[]; leftOut: LeftOut[]; removed: string[]; note?: string };
+
+// The files of the handbook that changed since the proposal (manifest.json against the included files now), and the
+// ones of them that the proposal changes too. No manifest: nothing changed that Accept can see.
+export function handbookChanges(instance: string, dir: string): { changed: string[]; overlap: string[] } {
+  const sourceManifest = join(dir, "manifest.json");
+  if (!existsSync(sourceManifest)) return { changed: [], overlap: [] };
+  const expected = JSON.parse(readFileSync(sourceManifest, "utf8")) as Record<string, string>;
+  const current = manifest(readSetup(instance).handbook, included(readSetup(instance)));
+  const changed = [...new Set([...Object.keys(current), ...Object.keys(expected)])].filter((path) => current[path] !== expected[path]).sort();
+  const own = new Set((JSON.parse(readFileSync(join(dir, "status.json"), "utf8")) as Status).changed);
+  return { changed, overlap: changed.filter((path) => own.has(path)) };
+}
+// The refusal when the rules or the settings changed since the proposal. A changed handbook does not lift it.
+export function assertProposalInputs(instance: string, dir: string) {
+  if (existsSync(join(dir, "inputs.json"))) assertInputs(instance, JSON.parse(readFileSync(join(dir, "inputs.json"), "utf8")));
+}
+// The index.md that guides a file: the nearest one above it.
+const guideOf = (indexes: string[], path: string) => indexes.filter((index) => index === "index.md" || path.startsWith(`${dirname(index)}/`)).sort((a, b) => b.length - a.length)[0];
 
 // marks: the hash of review/marks.json that the Accept panel showed. Accept refuses when the marks changed after it.
 // With no value, Accept uses the saved marks (gcontext accept prints the parts it leaves out).
-export function accept(instance: string, dir: string, options: { marks?: string } = {}): Accepted {
+// rebase: the handbook may have changed since the proposal in files that the proposal does not change (the owner,
+// 2026-12-09: "This should be done automatically by the AI, ignoring or resolving the conflicts with the things that have
+// been changed."). Accept then writes the proposal onto the current handbook, and the fact index of the proposal is
+// stale only for those other files: the caller updates it (refreshIndex). note: saved in status.json as accept_note.
+export function accept(instance: string, dir: string, options: { marks?: string; rebase?: boolean; note?: string } = {}): Accepted {
   if (existsSync(join(dir, "../review/change.json"))) throw new Error("This is a previous proposal. Accept only the new capture.");
   const setup = readSetup(instance);
   const where = paths(instance);
@@ -318,14 +342,17 @@ export function accept(instance: string, dir: string, options: { marks?: string 
   const status = JSON.parse(readFileSync(file, "utf8")) as Status;
   if (status.status !== "proposed") throw new Error(`The proposal is ${status.status}, not proposed.`);
   const sourceManifest = join(dir, "manifest.json");
-  if (existsSync(sourceManifest)) assertSnapshot(setup, JSON.parse(readFileSync(sourceManifest, "utf8")));
-  if (existsSync(join(dir, "inputs.json"))) assertInputs(instance, JSON.parse(readFileSync(join(dir, "inputs.json"), "utf8")));
+  const moved = handbookChanges(instance, dir);
+  const rebased = !!options.rebase && moved.changed.length > 0 && moved.overlap.length === 0;
+  if (existsSync(sourceManifest) && !rebased) assertSnapshot(setup, JSON.parse(readFileSync(sourceManifest, "utf8")));
+  assertProposalInputs(instance, dir);
   // Validate every target before the first handbook change. A new file is checked against the real handbook again here.
   for (const path of status.changed) assertWritePath(setup, path, !existsSync(join(dir, "before", path)));
   // Each changed file and the ledger must be as at the proposal: a person, git, or another addition may have changed them.
-  const moved = status.changed.filter((path) => hashOf(join(setup.handbook, path)) !== status.before[path]);
-  if (moved.length) throw new Error(`These files changed after the proposal: ${moved.join(", ")}. Review the current files before a new capture.`);
-  if (hashOf(where.ledger) !== status.ledger) throw new Error("The fact index changed after the proposal (another proposal was accepted). Reject it and capture the session again.");
+  const changedFiles = status.changed.filter((path) => hashOf(join(setup.handbook, path)) !== status.before[path]);
+  if (changedFiles.length) throw new Error(`These files changed after the proposal: ${changedFiles.join(", ")}. Review the current files before a new capture.`);
+  // A rebased Accept takes the fact index of the proposal, and the index update after it reads the other changed files.
+  if (!rebased && hashOf(where.ledger) !== status.ledger) throw new Error("The fact index changed after the proposal (another proposal was accepted). Reject it and capture the session again.");
   // The marks of the review: the Accept panel reads the same result before this write.
   const marked = marksState(dir);
   if (options.marks !== undefined && options.marks !== marked.hash) throw new Error("The marks changed after the Accept panel showed them. Open Accept again.");
@@ -365,13 +392,34 @@ export function accept(instance: string, dir: string, options: { marks?: string 
     // The fact index of the written handbook, with no model call: the facts of the left-out parts go, the facts of a
     // restored text come back, and the guide fingerprints come from the written index.md files, so a Bad line in an
     // index.md does not start a build at the next capture.
-    const ledger = trimmedFacts(load(proposalFacts(dir))!, load(where.ledger), marked.files, result);
+    const proposalLedger = load(proposalFacts(dir))!;
+    const ledger = trimmedFacts(proposalLedger, load(where.ledger), marked.files, result);
     ledger.preparation = { ...ledger.preparation, ...indexMetadata(setup.handbook, included(setup), factIndexMode(setup)) };
+    if (rebased) {
+      // A file that the proposal does not guide keeps the guide fingerprint of the proposal: when another change edited
+      // its guide, the index update after this Accept reads the file again.
+      const files = included(setup), indexes = files.filter((path) => path === "index.md" || path.endsWith("/index.md"));
+      const own = new Set(status.changed), old = proposalLedger.preparation?.guides ?? {}, guides = ledger.preparation!.guides;
+      for (const path of Object.keys(guides)) {
+        const guide = guideOf(indexes, path);
+        if (own.has(path) || (guide && own.has(guide))) continue;
+        if (old[path] === undefined) delete guides[path]; else guides[path] = old[path]!;
+      }
+    }
     save(`${where.ledger}.next`, ledger);
     renameSync(`${where.ledger}.next`, where.ledger);
   }
-  writeJson(file, { ...status, status: "accepted", accepted_at: new Date().toISOString(), written, ...(removed.length && { removed }), ...(trimmed && { left_out: result.leftOut, marks: marked.hash }) });
-  return { written, leftOut: result.leftOut, removed };
+  writeJson(file, { ...status, status: "accepted", accepted_at: new Date().toISOString(), written, ...(removed.length && { removed }), ...(trimmed && { left_out: result.leftOut, marks: marked.hash }), ...(options.note && { accept_note: options.note }) });
+  return { written, leftOut: result.leftOut, removed, ...(options.note && { note: options.note }) };
+}
+
+// The fact index after a rebased Accept: the update of a capture (prepareIndex, build.ts) on a copy of the handbook as
+// it is now. It reads the files that changed outside the proposal: by code with no model call, or with the calls of a
+// Claude fact index for those files only. The caller holds the lock of the handbook.
+export async function refreshIndex(instance: string, dir: string) {
+  const report = join(dir, "accept-index"), copy = join(report, "handbook");
+  stage(readSetup(instance), copy);
+  return prepareIndex(instance, copy, { reportDir: report });
 }
 
 export function reject(dir: string, reason?: string): void {

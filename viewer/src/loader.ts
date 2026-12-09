@@ -323,6 +323,8 @@ export type AdditionFile = { path: string; diff: string; added: number; removed:
 export type AdditionView = {
   phase?: string | null;
   status: string; error: string | null; at: string | null; rejectionReason?: string | null;
+  // acceptNote: what Accept did when the handbook changed during the review (accept_note of status.json).
+  acceptNote?: string | null;
   // changed: the files of the proposal, from status.json. files: the same files with the diff of each.
   changed: string[]; files: AdditionFile[]; diff: string;
   summary: string; errors: string[]; pieces: AdditionPiece[];
@@ -558,7 +560,7 @@ async function readAddition(reader: Reader, dir: string): Promise<AdditionView |
     return { ...file, before: oldText, after: newText };
   }));
   return {
-    status: ruleChange.present ? "superseded" : str(value.status) ?? "unknown", phase: str(value.phase), error: str(value.error), at: str(value.at), rejectionReason: str(value.rejection_reason), changed: strs(value.changed), files, diff,
+    status: ruleChange.present ? "superseded" : str(value.status) ?? "unknown", phase: str(value.phase), error: str(value.error), at: str(value.at), rejectionReason: str(value.rejection_reason), acceptNote: str(value.accept_note), changed: strs(value.changed), files, diff,
     summary: str(ops.summary) ?? "", errors: strs(ops.errors),
     pieces: arr(ops.pieces).map(obj).map((piece) => ({ id: str(piece.label) ?? "?", summary: str(piece.summary), errors: strs(piece.errors), operations: arr(piece.operations).map(readOperation) })),
     piecesDone: (pieceFolders ?? []).filter((entry) => entry.isDirectory).length,

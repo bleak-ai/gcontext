@@ -51,6 +51,7 @@
     "e2e:displays": "node --import tsx tests/e2e/handbook-displays.ts",
     "e2e:repair": "node --import tsx tests/e2e/proposal-repair.ts",
     "e2e:review-marks": "node --import tsx tests/e2e/review-marks.ts",
+    "e2e:stale-accept": "node --import tsx tests/e2e/stale-accept.ts",
     "e2e:text": "node --import tsx tests/e2e/text-send.ts",
     "e2e:ask": "node --import tsx tests/e2e/ask-request.ts",
     "e2e:connection": "node --import tsx tests/e2e/connection.ts",

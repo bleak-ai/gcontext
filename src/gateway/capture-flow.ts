@@ -1,10 +1,10 @@
-import { messages } from "../local/messages.js";
+import { messages, shared } from "../local/messages.js";
 // The capture of one session, and the accept and the reject of its proposal. The Capture, Accept, and Reject buttons of
 // the viewer (viewer/server/actions.ts) and gcontext capture, accept, and reject call these functions, so both run the
 // same code: the guard of the session, the extraction, and the proposal, in one capture folder.
 // The guard: a session is taken once. A capture whose extraction is done takes it, also when its proposal is rejected.
 // A failed capture does not take it.
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { checkSessionCapture, finalSessionReader, inspectSource, preview, previous, savedInput, selected } from "../readers/capture-selection.js";
 import { captureRecord } from "../readers/runtime.js";
@@ -18,14 +18,14 @@ import { refusal } from "./extraction/evidence.js";
 import { USER_STOP } from "./extraction/trace.js";
 import type { Source } from "./contracts/source.js";
 import { preanalysisOf } from "./preanalyse/preanalyse.js";
-import { accept, propose, reject, writeStatus, type Accepted } from "./proposal/addition.js";
+import { accept, assertProposalInputs, handbookChanges, propose, refreshIndex, reject, writeStatus, type Accepted } from "./proposal/addition.js";
 import { proposalLooksSecret } from "./proposal/secret.js";
 import { recordCapture } from "./edit/changes.js";
 import { localCapture, reviews } from "./state/local.js";
-import { decisionLock } from "./proposal/marks.js";
+import { decisionLock, marksFile, readMarks } from "./proposal/marks.js";
 import { firstIndexBlock } from "./facts/preparation.js";
-import { handbookIndex, included, readSetup } from "./state/handbook.js";
-import { lockHeld, takeLock, withLock } from "./state/lock.js";
+import { handbookIndex, included, readSetup, stamp } from "./state/handbook.js";
+import { lockHeld, withLock } from "./state/lock.js";
 import { existingInstance, hasRules, NO_RULES } from "./state/paths.js";
 import { step, stepAttributes, timedCapture, timedLater } from "./timings.js";
 import { annotateDecision } from "./phoenix.js";
@@ -243,10 +243,15 @@ function writeMeasures(instance: string, dir: string, startedAt: string | undefi
     ].join("\n") + "\n");
   } catch { /* The measures never fail a capture. */ }
 }
-async function proposeFor(instance: string, dir: string, trace: { id: string }, steps: boolean) {
+// remake: the proposal again on the current handbook, at Accept (acceptCapture). The folder guides may have changed
+// since the capture then, so only rules.md is checked.
+async function proposeFor(instance: string, dir: string, trace: { id: string }, steps: boolean, remake = false) {
   return withLock(existingInstance(instance).lock, async () => {
     const snapshot = resolve(dir, "before/guides.json");
-    if (existsSync(snapshot)) step("rules check", () => {
+    if (remake) step("rules check", () => {
+      if (existsSync(resolve(dir, "before/rules.md")) && readFileSync(existingInstance(instance).rules, "utf8") !== readFileSync(resolve(dir, "before/rules.md"), "utf8")) throw new Error("The rules changed during the capture. Retry with the current rules.");
+    });
+    else if (existsSync(snapshot)) step("rules check", () => {
       const setup = readSetup(instance);
       const guides = JSON.parse(readFileSync(snapshot, "utf8")) as Array<{path: string; text: string}>;
       const current = included(setup).filter((path) => path === "index.md" || path.endsWith("/index.md"));
@@ -273,13 +278,39 @@ export async function applyMemoryReview(instance:string,dir:string,update:Memory
  return recordCapture(instance,captureId(instance,dir),titleOfCapture(dir),[...changed,path],async()=>{
  const result=await apply();save(file,update.after);return {...result,written:[...result.written,path]};});
 }
+// The one Accept of every entry point: the viewer (and its guided queue and automatic capture), gcontext capture, the
+// worker, and the local capture. When the handbook changed since the proposal (another Accept, a person, git), and the
+// rules and the settings did not:
+// - no file of the proposal changed: Accept writes the proposal onto the current handbook with no model call, and the
+//   fact index update reads the other changed files (refreshIndex);
+// - a file of the proposal changed too: gcontext makes the proposal again on the current handbook, with the same pieces
+//   and mode as the capture, and accepts it, because the person pressed Accept. A remade proposal that fails or changes
+//   nothing is not written. A proposal with Bad marks is remade and waits for a new review: the marks were on the old one.
+// The owner, 2026-12-09: "This should be done automatically by the AI, ignoring or resolving the conflicts with the
+// things that have been changed." The note of status.json (accept_note) says what happened.
 export async function acceptCapture(instance: string, raw: string, marks?: string, waitMs = 0, memory?:MemoryUpdate): Promise<Accepted> {
-  const lock = await takeLock(existingInstance(instance).lock, waitMs);
-  try {
+  return withLock(existingInstance(instance).lock, async () => {
     const dir = captureDir(instance, raw);
     const accepted = await decided(dir, "Accept", async () => {
+      const addition = resolve(dir, "addition");
+      let options: { marks?: string; rebase?: boolean; note?: string } = marks === undefined ? {} : { marks };
+      // Only an open proposal: accept refuses the others with their own reason.
+      const open = !existsSync(resolve(dir, "review/change.json")) && readStatus(dir) === "proposed";
+      const moved = open ? handbookChanges(instance, addition) : { changed: [], overlap: [] };
+      const files = moved.changed.join(", ");
+      if (moved.changed.length) {
+        assertProposalInputs(instance, addition);
+        if (!moved.overlap.length) options = { ...options, rebase: true, note: shared("accept-changed-written", { files }) };
+        else options = { note: await remake(instance, dir, files, moved.overlap.join(", ")) };
+      }
       // The Accept runs in its own action: it adds its span to timings.json of the capture (timings.ts).
-      const run = async () => timedLater(dir, "accept", () => accept(instance, resolve(dir, "addition"), marks === undefined ? {} : { marks }));
+      const run = async () => {
+        const result = timedLater(dir, "accept", () => accept(instance, addition, options));
+        if (!options.rebase) return result;
+        try { await refreshIndex(instance, addition); }
+        catch (error) { return withNote(addition, result, `${options.note} ${shared("accept-index-later", { error: error instanceof Error ? error.message : String(error) })}`); }
+        return result;
+      };
       if (!localCapture(readSettings(instance))) return run();
       if(memory)return applyMemoryReview(instance,dir,memory,run,changedFilesOf(dir));
       return recordCapture(instance, captureId(instance, dir), titleOfCapture(dir), changedFilesOf(dir), run);
@@ -287,8 +318,40 @@ export async function acceptCapture(instance: string, raw: string, marks?: strin
     // The decision and the marks go to the trace in Phoenix, in the background (phoenix.ts).
     annotateDecision(instance, dir, { kind: "accepted" });
     return accepted;
+  }, waitMs);
+}
+function withNote(addition: string, result: Accepted, note: string): Accepted {
+  writeStatus(addition, { ...JSON.parse(readFileSync(resolve(addition, "status.json"), "utf8")), accept_note: note });
+  return { ...result, note };
+}
+// The proposal again on the current handbook, under the lock of the handbook: the old proposal folder and its marks
+// move aside to addition-before-remake-<time>/, and the capture makes its proposal again as addToHandbook does. It
+// answers the note of the Accept that follows, or throws with the note when nothing is to be written.
+async function remake(instance: string, dir: string, files: string, same: string): Promise<string> {
+  const addition = resolve(dir, "addition");
+  const bad = readMarks(dir).marks.some((mark) => mark.mark === "bad");
+  const aside = resolve(dir, `addition-before-remake-${stamp()}`);
+  renameSync(addition, aside);
+  if (existsSync(marksFile(dir))) renameSync(marksFile(dir), resolve(aside, "marks.json"));
+  const trace = JSON.parse(readFileSync(resolve(dir, "trace.json"), "utf8")) as { id: string; startedAt?: string };
+  const mode = savedMode(dir);
+  let error: string | undefined;
+  try { await proposeFor(instance, dir, trace, mode.mode === "steps" || mode.mode === "shortlist", true); }
+  catch (thrown) { error = thrown instanceof Error ? thrown.message : String(thrown); }
+  finally { writeMeasures(instance, dir, trace.startedAt, mode); }
+  const status = existsSync(resolve(addition, "status.json")) ? JSON.parse(readFileSync(resolve(addition, "status.json"), "utf8")) as Parameters<typeof writeStatus>[1] : undefined;
+  if (!error && (status?.status === "no-change" || (status?.status === "proposed" && !status.changed?.length))) {
+    const note = shared("accept-changed-remade-nothing", { files });
+    writeStatus(addition, { ...status, status: "no-change", accept_note: note });
+    throw new Error(note);
   }
-  finally { await lock.release(); }
+  if (error || !status || status.status !== "proposed") {
+    const note = shared("accept-changed-remade-failed", { files, error: error ?? status?.error ?? `The proposal is ${status?.status ?? "missing"}.` });
+    writeStatus(addition, { ...status, status: "failed", error: note });
+    throw new Error(note);
+  }
+  if (bad) throw new Error(shared("accept-changed-remade-marks", { files, same }));
+  return shared("accept-changed-remade", { files, same });
 }
 // The title of a capture folder: the title of the proposal, else the title of its session.
 export function titleOfCapture(dir: string): string | undefined {

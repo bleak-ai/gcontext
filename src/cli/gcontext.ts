@@ -147,7 +147,7 @@ async function capture(name: string, wanted: string): Promise<number> {
     ];
     out(lines.join("\n"));
     if (byItself) {
-      try { const { written, removed } = await acceptByItself(name, dir); out(acceptedText(name, written, removed)); }
+      try { const { written, removed, note } = await acceptByItself(name, dir); out(`${note ? `${note}\n` : ""}${acceptedText(name, written, removed)}`); }
       catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (message === SECRET_WAIT) { out(`${message}\nOpen it: gcontext viewer`); return 0; }

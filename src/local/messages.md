@@ -624,3 +624,27 @@ This handbook has no fact index yet. Open the fact index for {{instance}} in the
 ## agent-login-unknown
 
 {{agent}} sign-in status is unknown.
+
+## accept-changed-written
+
+The handbook changed while you reviewed ({{files}}). Your proposal changes other files, so it was written as it was.
+
+## accept-changed-remade
+
+The handbook changed while you reviewed ({{files}}). Your proposal also changes {{same}}, so gcontext made the proposal again on the new files and wrote it.
+
+## accept-changed-remade-marks
+
+The handbook changed while you reviewed ({{files}}). Your proposal also changes {{same}}, so gcontext made the proposal again on the new files. Your marks were on the old proposal: review the new one.
+
+## accept-changed-remade-failed
+
+The handbook changed while you reviewed ({{files}}). gcontext made the proposal again on the new files, and it failed: {{error}} The handbook did not change.
+
+## accept-changed-remade-nothing
+
+The handbook changed while you reviewed ({{files}}). gcontext made the proposal again on the new files, and it changes nothing now. The handbook did not change.
+
+## accept-index-later
+
+The fact index did not update now ({{error}}). The next capture updates it.

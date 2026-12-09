@@ -618,6 +618,7 @@ export function ProposalDecision({ instance, capture, onChange, next = null, lea
       </> : <>
         <DecidedState outcome={outcome} part={part} at={addition?.at ?? capture.startedAt} rejection={rejection} />
         {outcome.kind === "accepted" && writes && <span className="dock-note" data-accepted-count="">{`Wrote ${writes}`}</span>}
+        {addition?.acceptNote && <span className="dock-note" data-accept-note="">{addition.acceptNote}</span>}
         <DockStatus error={problem} />
         <span className="inspect-spacer" />
         <NextButton next={next} />
