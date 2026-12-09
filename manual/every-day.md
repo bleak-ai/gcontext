@@ -4,7 +4,7 @@ The handbook is part of your repo. A capture changes its files in the same way t
 
 ## Example
 
-1. Work in Claude Code or Codex. The session ends.
+1. Work in Claude Code or Codex. End the session, or leave a local Claude Code session quiet for 30 minutes.
 2. The helper reads the session. It applies the Keep and Drop lines in `handbook/rules.md`.
 3. The capture writes what matters directly into the right files under `handbook/`.
 4. Git sees normal file changes. gcontext does not stage or commit them.

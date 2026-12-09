@@ -10,6 +10,7 @@ import { ITEM_ID_LIMIT } from "../src/screen/types.js";
 import { z } from "zod";
 import { mkdirSync, unlinkSync } from "node:fs";
 import { autoOf, healthCommand, healthMark, liveRun, markHealthRun, setAuto } from "../../src/local/health-tool.js";
+import { sweepFinished } from "../../src/local/finished.js";
 import { projects } from "../../src/local/registry.js";
 import { dataRoot, json, projectKey, rootOf, HealthRequest } from "./health.js";
 
@@ -102,6 +103,7 @@ export function target(body: unknown) {
 // The project screen. edition: "handbook" when the project has a handbook of gcontext.
 export async function screenView(body: unknown) {
   const { root, handbook, key } = target(body);
+  await sweepFinished(root);
   const screen = await run(["screen", root]) as Record<string, unknown>;
   const auto = autoOf(key);
   return { ...screen, edition: handbook ? "handbook" : "basic", handbook, auto: auto.on !== false, path: tilde(root), job: jobView(key, jobs.get(key)) };

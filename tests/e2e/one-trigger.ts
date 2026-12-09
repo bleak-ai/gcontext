@@ -9,6 +9,7 @@ import { exitTempRun, markFailed } from "./tmp-run.mjs";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const scope = fixture();
+scope.env.GCONTEXT_PROOF_CLI = join(repo, "bin", "gcontext.js");
 const health = join(scope.root, "CONTEXT_HEALTH_HOME"), answers = join(scope.root, "health-answers"), healthLog = join(scope.root, "health-calls.txt");
 scope.env.CONTEXT_HEALTH_HOME = health;
 scope.env.GCONTEXT_HEALTH_TOOL = join(repo, "health");
@@ -47,6 +48,7 @@ const healthCalls = () => existsSync(healthLog) ? readFileSync(healthLog, "utf8"
 const runHealth = (...args: string[]) => spawnSync(process.execPath, [join(repo, "health", "bin", "context-health.mjs"), ...args], { env: scope.env, encoding: "utf8", timeout: 60000 });
 const writeAnswer = (name: string, result: unknown) => put(join(answers, `${name}.json`), JSON.stringify({ result }));
 const waitFor = async (test: () => boolean, turns = 300) => { for (let turn = 0; turn < turns && !test(); turn += 1) await new Promise((done) => setTimeout(done, 20)); return test(); };
+const waitChild = (child: ReturnType<typeof spawn>) => new Promise<number | null>((done) => child.once("exit", done));
 
 try {
   const project = dailyProject(scope), key = keyOf(scope.project), folder = join(health, key);
@@ -181,6 +183,132 @@ try {
   }, 10000);
   const recoveredLedger = JSON.parse(readFileSync(join(checkOut, "check-queue.json"), "utf8"));
   check("F19: a dead run file does not block the next trigger", recovered.status === 0 && didRecover && recoveredLedger.sessions[E]?.tries === 2);
+
+  scope.env.GCONTEXT_SWEEP_MS = "0";
+  put(join(health, ".auto.json"), JSON.stringify({ [key]: { on: true }, [checkKey]: { on: true } }));
+  const mainLedgerFile = join(folder, "check-queue.json"), mainLedger = JSON.parse(readFileSync(mainLedgerFile, "utf8"));
+  mainLedger.sessions ??= {};
+  mainLedger.baseline = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
+  for (const name of readdirSync(notes)) {
+    const saved = JSON.parse(readFileSync(join(notes, name), "utf8"));
+    mainLedger.sessions[saved.sessionId] = { state: "checked", size: saved.size, checkedAt: new Date().toISOString(), tries: 1, error: null };
+  }
+  put(mainLedgerFile, JSON.stringify(mainLedger));
+  const sweep = () => scope.run("local-sweep");
+  const oldTime = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+
+  const recent = "recent-quiet", recentFile = join(dirname(transcript), `${recent}.jsonl`);
+  put(recentFile, [message(recent, "Keep the recent session open.", 40), message(recent, "Do not finish it after five minutes.", 41)].join("\n") + "\n");
+  event("SessionStart", recent, recentFile);
+  utimesSync(recentFile, oldTime(5), oldTime(5));
+  const recentQueue = readdirSync(queue).length;
+  sweep();
+  check("F1: a session quiet for five minutes stays open", readdirSync(queue).length === recentQueue && !existsSync(join(notes, `${recent}.json`)));
+
+  const quiet = "quiet-finish", quietFile = join(dirname(transcript), `${quiet}.jsonl`);
+  put(quietFile, [message(quiet, "Capture the quiet session.", 50), message(quiet, "Check its problems too.", 51)].join("\n") + "\n");
+  event("SessionStart", quiet, quietFile);
+  utimesSync(quietFile, oldTime(31), oldTime(31));
+  put(join(scope.env.HOME!, "sentence"), "Capture the quiet session.");
+  const quietQueue = readdirSync(queue).length, quietRuns = (JSON.parse(readFileSync(mainLedgerFile, "utf8")).runs ?? []).length;
+  sweep();
+  const quietChecked = await waitFor(() => {
+    try { return JSON.parse(readFileSync(mainLedgerFile, "utf8")).sessions?.[quiet]?.state === "checked"; } catch { return false; }
+  }, 1000);
+  scope.run("local-worker --once");
+  const afterQuiet = JSON.parse(readFileSync(mainLedgerFile, "utf8"));
+  check("F1 F20: 31 quiet minutes trigger one capture, one note, and one check without a viewer", quietChecked && readdirSync(queue).length === quietQueue + 1 && existsSync(join(notes, `${quiet}.json`)) && afterQuiet.runs.length === quietRuns + 1);
+
+  const busy = "busy-quiet", busyFile = join(dirname(transcript), `${busy}.jsonl`);
+  put(busyFile, [message(busy, "Wait while this process is busy.", 60), message(busy, "Finish after it becomes idle.", 61)].join("\n") + "\n");
+  event("SessionStart", busy, busyFile);
+  utimesSync(busyFile, oldTime(31), oldTime(31));
+  const processFile = join(scope.env.CLAUDE_CONFIG_DIR!, "sessions", "one-trigger.json");
+  put(processFile, JSON.stringify({ sessionId: busy, pid: process.pid, status: "busy" }));
+  sweep();
+  const heldBusy = !existsSync(join(notes, `${busy}.json`));
+  put(processFile, JSON.stringify({ sessionId: busy, pid: process.pid, status: "idle" }));
+  put(join(scope.env.HOME!, "sentence"), "Wait while this process is busy.");
+  sweep();
+  const idleFinished = await waitFor(() => existsSync(join(notes, `${busy}.json`)));
+  scope.run("local-worker --once");
+  check("F1: a live busy process delays quiet finish, and idle allows it", heldBusy && idleFinished);
+
+  const touchedBefore = readdirSync(queue).length, touchedNote = JSON.parse(readFileSync(join(notes, `${quiet}.json`), "utf8"));
+  const touchedAt = oldTime(30.5);
+  utimesSync(quietFile, touchedAt, touchedAt);
+  sweep();
+  const touchedAfter = JSON.parse(readFileSync(join(notes, `${quiet}.json`), "utf8"));
+  check("F3 F4: a new file time with the same size starts no second finish", readdirSync(queue).length === touchedBefore && touchedAfter.size === touchedNote.size && touchedAfter.mtime === touchedNote.mtime);
+
+  const both = "hook-sweep", bothFile = join(dirname(transcript), `${both}.jsonl`);
+  put(bothFile, [message(both, "End through the hook and sweep.", 70), message(both, "Keep one result.", 71)].join("\n") + "\n");
+  event("SessionStart", both, bothFile);
+  utimesSync(bothFile, oldTime(31), oldTime(31));
+  const bothQueue = readdirSync(queue).length;
+  event("SessionEnd", both, bothFile);
+  sweep();
+  check("F7: hook end and quiet sweep make one capture and one note", readdirSync(queue).length === bothQueue + 1 && readdirSync(notes).filter(name => name === `${both}.json`).length === 1);
+
+  const parallel = "parallel-sweep", parallelFile = join(dirname(transcript), `${parallel}.jsonl`);
+  put(parallelFile, [message(parallel, "Let two sweep callers race.", 80), message(parallel, "Keep one finish.", 81)].join("\n") + "\n");
+  event("SessionStart", parallel, parallelFile);
+  utimesSync(parallelFile, oldTime(31), oldTime(31));
+  scope.env.GCONTEXT_SWEEP_MS = "60000";
+  put(join(scope.env.GCONTEXT_DATA_DIR!, ".local", "sweep.json"), JSON.stringify({ at: new Date(0).toISOString() }));
+  const beforeParallel = readdirSync(queue).length;
+  const firstSweep = spawn(process.execPath, [scope.env.GCONTEXT_PROOF_CLI!, "local-sweep"], { cwd: repo, env: scope.env, stdio: "ignore" });
+  const secondSweep = spawn(process.execPath, [scope.env.GCONTEXT_PROOF_CLI!, "local-sweep"], { cwd: repo, env: scope.env, stdio: "ignore" });
+  await Promise.all([waitChild(firstSweep), waitChild(secondSweep)]);
+  check("F8: two sweep callers make one finish", readdirSync(queue).length === beforeParallel + 1 && readdirSync(notes).filter(name => name === `${parallel}.json`).length === 1);
+  scope.env.GCONTEXT_SWEEP_MS = "0";
+
+  const noStart = "no-hook-start", noStartFile = join(dirname(transcript), `${noStart}.jsonl`);
+  put(noStartFile, [message(noStart, "Check a session with no start hook.", 90), message(noStart, "Do not capture it.", 91)].join("\n") + "\n");
+  utimesSync(noStartFile, oldTime(31), oldTime(31));
+  const headless = "headless-run", headlessFile = join(dirname(transcript), `${headless}.jsonl`);
+  put(headlessFile, [JSON.stringify({ entrypoint: "sdk-cli", timestamp: new Date().toISOString() }), message(headless, "Ignore the model run.", 92), message(headless, "It must not call itself.", 93)].join("\n") + "\n");
+  utimesSync(headlessFile, oldTime(31), oldTime(31));
+  const beforeNoStart = readdirSync(queue).length;
+  sweep();
+  await waitFor(() => existsSync(join(notes, `${noStart}.json`)));
+  check("F6: a session without a start can be checked but is not captured, and a headless run is ignored", readdirSync(queue).length === beforeNoStart && existsSync(join(notes, `${noStart}.json`)) && !existsSync(join(notes, `${headless}.json`)));
+  await waitFor(() => {
+    try { return JSON.parse(readFileSync(mainLedgerFile, "utf8")).sessions?.[noStart]?.state === "checked"; } catch { return false; }
+  }, 1000);
+  await waitFor(() => !existsSync(join(health, ".runs", `${key}.json`)), 1000);
+
+  const empty = "empty-start", missingFile = join(dirname(transcript), `${empty}.jsonl`);
+  event("SessionStart", empty, missingFile);
+  const emptyStartFile = join(project.dir, "starts", createHash("sha256").update(`claude\0${empty}`).digest("hex") + ".json");
+  const emptyStart = JSON.parse(readFileSync(emptyStartFile, "utf8"));
+  put(emptyStartFile, JSON.stringify({ ...emptyStart, start: new Date(Date.now() - 25 * 60 * 60_000).toISOString() }));
+  const beforeEmptyCalls = healthCalls().length;
+  sweep();
+  const closedEmpty = JSON.parse(readFileSync(emptyStartFile, "utf8"));
+  check("F5: a 25 hour start with no file closes empty and makes no call", closedEmpty.ended === true && closedEmpty.empty === true && healthCalls().length === beforeEmptyCalls);
+
+  const oldRoot = join(scope.root, "older-project"), oldKey = keyOf(oldRoot), oldOut = join(health, oldKey);
+  put(join(oldRoot, "README.md"), "# Older project\n");
+  spawnSync("git", ["init", "-q"], { cwd: oldRoot, env: scope.env });
+  put(join(oldOut, "settings.json"), JSON.stringify({ root: oldRoot }));
+  const oldSession = "older-before-build", oldFile = join(scope.env.CLAUDE_CONFIG_DIR!, "projects", oldRoot.replace(/[^A-Za-z0-9]/g, "-"), `${oldSession}.jsonl`);
+  put(oldFile, [healthMessage(oldRoot, oldSession, "This session predates the build.", 100), healthMessage(oldRoot, oldSession, "Wait for Read them.", 101)].join("\n") + "\n");
+  utimesSync(oldFile, oldTime(90), oldTime(90));
+  const beforeOlderCalls = healthCalls().length;
+  sweep();
+  const oldLedger = JSON.parse(readFileSync(join(oldOut, "check-queue.json"), "utf8"));
+  check("F12: the first sweep counts older sessions and makes no call", Object.keys(oldLedger.older ?? {}).length === 1 && oldLedger.older[oldSession]?.size === statSync(oldFile).size && healthCalls().length === beforeOlderCalls);
+
+  const projectFile = join(project.dir, "project.json"), activeProject = JSON.parse(readFileSync(projectFile, "utf8"));
+  put(projectFile, JSON.stringify({ ...activeProject, phase: "off" }));
+  const inactive = "inactive-project", inactiveFile = join(dirname(transcript), `${inactive}.jsonl`);
+  put(inactiveFile, [message(inactive, "Do not scan an inactive project.", 110), message(inactive, "Leave it alone.", 111)].join("\n") + "\n");
+  utimesSync(inactiveFile, oldTime(31), oldTime(31));
+  const beforeInactive = readdirSync(queue).length;
+  sweep();
+  check("F23: an inactive registered project is skipped", readdirSync(queue).length === beforeInactive && !existsSync(join(notes, `${inactive}.json`)));
+  put(projectFile, JSON.stringify(activeProject));
 
   const fakeCalls = existsSync(join(scope.env.HOME!, "calls")) ? readFileSync(join(scope.env.HOME!, "calls"), "utf8").trim().split("\n").filter(Boolean).length : 0;
   rows.push("", `Capture fake model calls: ${fakeCalls}.`, `Check fake model calls: ${healthCalls().length}.`);

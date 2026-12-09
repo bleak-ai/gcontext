@@ -3,9 +3,9 @@
 gcontext has four parts.
 
 ```text
-session ends -> capture -> handbook files
-                    |
-                   undo
+session finishes -> capture -> handbook files
+                        |
+                       undo
 ```
 
 ## 1. The handbook
@@ -18,7 +18,7 @@ The handbook is the `handbook/` folder in your repo. It contains plain Markdown 
 
 ## 3. The capture
 
-After a session ends, the helper reads it in the background. It uses your own signed-in Claude Code or Codex to choose what matters and write it into the right handbook file.
+After a session finishes, the helper reads it in the background. A session finishes when its end hook runs. A local Claude Code session also finishes after its file stays unchanged for 30 minutes, unless its live process is busy. The helper uses your own signed-in Claude Code or Codex to choose what matters and write it into the right handbook file.
 
 ## 4. Undo
 
@@ -30,6 +30,6 @@ The helper waits for finished sessions and runs captures in the background. The 
 
 ## The project screen
 
-After a session ends, a check reads it with a model: what the session needed, and which rules the agent obeyed or broke. The project screen shows the result. It lists the intents of the project (what the agent has to learn again and again), the problems (where your context files did not help, each with a fix), the tests, the saved versions of your context files, a map of the files, the sessions, and the score. Opening it makes no model call.
+After a session finishes, a check reads it with a model: what the session needed, and which rules the agent obeyed or broke. The project screen shows the result. It lists the intents of the project (what the agent has to learn again and again), the problems (where your context files did not help, each with a fix), the tests, the saved versions of your context files, a map of the files, the sessions, and the score. Opening it makes no model call.
 
 See [Every day](every-day.md) for the Git workflow.

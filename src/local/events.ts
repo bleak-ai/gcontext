@@ -1,4 +1,5 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, watch } from "node:fs";
+import { spawn } from "node:child_process";
 import { parentPort, Worker, workerData } from "node:worker_threads";
 import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -22,7 +23,7 @@ import {
 import { configRoot, type Host } from "./install.js";
 import { inboxFolder } from "../readers/package/inbox.js";
 import { writePackage } from "../readers/package/write.js";
-import { reopenIfGrew, sessionFinished, type Start } from "./finished.js";
+import { reopenIfGrew, sessionFinished, sweepFinished, type Start } from "./finished.js";
 import { localTitle, userTexts } from "./recent.js";
 import { messages } from "./messages.js";
 const say = messages(new URL("./messages.md", import.meta.url));
@@ -112,6 +113,12 @@ export async function event(host: Host, kind: string) {
   ) {
     return "";
   }
+  const sweep = spawn(process.execPath, [process.argv[1]!, "local-sweep"], {
+    detached: true,
+    stdio: "ignore",
+    env: { ...process.env, GCONTEXT_BACKGROUND: "1" },
+  });
+  sweep.unref();
   if (kind === "SessionEnd") {
     let root: string;
     try { root = projectRoot(e.cwd); } catch { return ""; }
@@ -140,7 +147,7 @@ async function capture(host: Host, kind: string, e: { cwd: string; session_id: s
     if (registered(root)?.phase !== "active") return "";
     const old = existsSync(file) ? json<Start>(file) : undefined;
     if (!old || old.ended || Date.parse(old.start) < Date.parse(p.since)) {
-      record(file, { id: randomUUID(), session, start: new Date().toISOString(), ended: false });
+      record(file, { id: randomUUID(), session, host, start: new Date().toISOString(), ended: false });
     }
     const { start } = await import("./recent.js");
     return start(p, host, session, e.source);
@@ -166,7 +173,7 @@ export async function endSession(p: Project, host: Host, session: string, hint?:
     if (old?.ended) return old.id;
     const needsFirst = !old || old.found && !old.first && old.start === p.since;
     if (!old) {
-      old = { id: randomUUID(), session, start: p.since, ended: false, found: true };
+      old = { id: randomUUID(), session, host, start: p.since, ended: false, found: true };
       record(file, old);
     }
     if (Date.parse(old.start) < Date.parse(p.since)) old.start = p.since;
@@ -341,6 +348,7 @@ export async function worker(once: boolean, run?: Parameters<typeof drain>[0]) {
   let testing = false, draining = false;
   captures.on("message", () => { draining = false; });
   const tick = () => {
+    void sweepFinished().catch((e) => console.error(e.message));
     if (!testing) {
       testing = true;
       void handleTests().catch((e) => console.error(e.message)).finally(() => { testing = false; });

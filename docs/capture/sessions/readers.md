@@ -14,6 +14,6 @@ The `claude-code` reader:
 - The answers to AskUserQuestion are kept as a user part: each question, the chosen option, and its description. They can hold a decision.
 - A session where every line with an entrypoint is from the SDK (`claude -p` runs) is marked automated. Only `shortlist` acts on it, and stops. The other modes still capture it. A session that a person continued through an SDK client is not automated.
 
-A session package is done when it says `ended`, or 30 minutes (its `quietMinutes`) after its last part. Claude Code conversations have no such time rule.
+A session package is done when it says `ended`, or 30 minutes (its `quietMinutes`) after its last part. A local Claude Code conversation is sent to capture after SessionEnd, or after its file stays unchanged for 30 minutes and no live Claude process says it is busy. This local quiet rule is outside the reader.
 
 Code: `src/readers/`.

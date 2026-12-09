@@ -232,12 +232,12 @@ function viteRun(args: string[], env: NodeJS.ProcessEnv, quiet: boolean): Promis
 
 async function main(): Promise<number> {
   const selected = process.argv[2];
-  if (["local-worker", "setup"].includes(selected ?? "")) {
+  if (["local-worker", "local-sweep", "setup"].includes(selected ?? "")) {
     delete process.env.GCONTEXT_OTLP_URL;
     delete process.env.GCONTEXT_PHOENIX_URL;
   }
   if (
-    ["local-event", "local-worker", "setup", "restore", "reset", "uninstall", "news-ack", "captures"].includes(
+    ["local-event", "local-worker", "local-sweep", "setup", "restore", "reset", "uninstall", "news-ack", "captures"].includes(
       selected ?? "",
     )
   ) {
@@ -332,6 +332,11 @@ async function main(): Promise<number> {
     await worker(process.argv.includes("--once"), async (p, e, parts) => {
       await captureEnd(p, e, parts, process.env.GCONTEXT_HELPER_LABEL === "ai.gcontext.capture.check" ? 2 : Infinity);
     });
+    return 0;
+  }
+  if (process.argv[2] === "local-sweep") {
+    const { sweepFinished } = await import("../local/finished.js");
+    await sweepFinished(process.argv[3]);
     return 0;
   }
   // Basic gcontext: health and show context, no handbook (basic-setup.ts).

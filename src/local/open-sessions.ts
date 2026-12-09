@@ -69,7 +69,7 @@ export async function syncOpenSessions(p: Project) {
           if (old.fileTime === fileTime || Date.now() - (old.writtenAt ?? 0) < 30000) return;
           return old;
         }
-        const next: Start = { id: randomUUID(), session, start: old ? new Date().toISOString() : p.since, ended: false, found: true };
+        const next: Start = { id: randomUUID(), session, host, start: old ? new Date().toISOString() : p.since, ended: false, found: true };
         if (old) next.first = next.start;
         record(dest, next);
         return next;

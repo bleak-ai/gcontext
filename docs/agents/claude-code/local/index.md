@@ -6,6 +6,8 @@ This folder is for a handbook on the same machine as the project. `gcontext init
 - **The guard.** Before Write, Edit, MultiEdit, or NotebookEdit changes a file inside the handbook folder, Claude Code asks you. It asks and does not block: a direct request goes through with one yes. It compares real paths, so a relative path, `..`, and a symbolic link give the file that the write reaches. While the root `index.md` still holds its `{{...}}` blank, the guard lets the writes of the setup through. The guard does not see the Bash tool.
 - **The read status.** It shows the handbook files that the Read tool of Claude Code returned: This turn, Earlier, and reads before a compaction or resume. It supplies no handbook text and selects no file.
 
+A local Claude Code session counts as finished when its SessionEnd hook runs, or when its file stays unchanged for 30 minutes and no live Claude process says it is busy. The first quiet scan counts older sessions but does not read them.
+
 Why the guard and the no-write rule: in the first trial the agent wrote handbook files by itself, and the maintainer wants proposals that a person reviews. Why not a block in `CLAUDE.md`: "I am not a fan of gcontext adding this load block". Why the status shows observed reads only: a hook that picked files from the prompt words showed files that Claude never read. "I want that we show the files that are actually read".
 
 In this folder:

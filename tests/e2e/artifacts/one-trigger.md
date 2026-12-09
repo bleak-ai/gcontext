@@ -15,8 +15,18 @@ All model work uses the setup fixture's fake runner. Every home and data folder 
 - pass: F9: a finish note that arrives during a run is checked by the same process
 - pass: F14: a failed session stops after three automatic tries
 - pass: F19: a dead run file does not block the next trigger
+- pass: F1: a session quiet for five minutes stays open
+- pass: F1 F20: 31 quiet minutes trigger one capture, one note, and one check without a viewer
+- pass: F1: a live busy process delays quiet finish, and idle allows it
+- pass: F3 F4: a new file time with the same size starts no second finish
+- pass: F7: hook end and quiet sweep make one capture and one note
+- pass: F8: two sweep callers make one finish
+- pass: F6: a session without a start can be checked but is not captured, and a headless run is ignored
+- pass: F5: a 25 hour start with no file closes empty and makes no call
+- pass: F12: the first sweep counts older sessions and makes no call
+- pass: F23: an inactive registered project is skipped
 
-Capture fake model calls: 4.
-Check fake model calls: 31.
+Capture fake model calls: 9.
+Check fake model calls: 47.
 
 All checks pass.
