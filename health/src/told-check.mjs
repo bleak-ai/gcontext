@@ -224,12 +224,13 @@ async function checkSession({ id, file, session, root, home, folder, calls, mode
 }
 
 // Check the newest `limit` sessions, as the rule check picks them. calls: false uses only saved answers.
-export async function toldCheck({ root, home, outDir, limit = 10, calls = false, model = 'sonnet', log = () => {} }) {
+export async function toldCheck({ root, home, outDir, limit = 10, calls = false, model = 'sonnet', only = null, hold = [], log = () => {} }) {
   const folder = path.join(outDir, 'told-check');
   mkdirSync(folder, { recursive: true });
-  const picked = [];
-  for (const item of projectSessions(root, home, limit)) {
+  const picked = [], wanted = only ? new Set(only) : null, held = new Set(hold);
+  for (const item of projectSessions(root, home, wanted ? 1000 : limit)) {
     if (picked.length >= limit) break;
+    if (wanted && !wanted.has(item.id) || held.has(item.id)) continue;
     const session = readSession(item.file);
     if (session.headless || session.users < 2) continue;
     picked.push({ ...item, session: { startedAt: session.startedAt } });

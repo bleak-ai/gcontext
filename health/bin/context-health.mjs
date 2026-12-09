@@ -89,7 +89,9 @@ const { values, positionals } = parseArgs({
     apply: { type: 'boolean', default: false },
     file: { type: 'string', multiple: true },
     port: { type: 'string' },
-    help: { type: 'boolean', short: 'h', default: false }
+    help: { type: 'boolean', short: 'h', default: false },
+    only: { type: 'string', multiple: true },
+    hold: { type: 'string', multiple: true }
   }
 });
 
@@ -265,7 +267,7 @@ const savedReport = () => (readOnly ? (savedOnce ??= readJson(path.join(savedDir
 function modelSteps(model, memory, allowCalls, checks = null) {
   // --read-only: the saved report gives the answers of a session that went on after it, and the verdicts of a check
   // whose files changed (src/intents.mjs, src/needs.mjs).
-  const options = { allowCalls, model: settings.intentsModel, cacheDir, readOnly, savedReport: savedReport() };
+  const options = { allowCalls, model: settings.intentsModel, cacheDir, readOnly, savedReport: savedReport(), only: values.only ?? null, hold: values.hold ?? [] };
   return analysisModelSteps({ model, memory, limit, checks, options });
 }
 

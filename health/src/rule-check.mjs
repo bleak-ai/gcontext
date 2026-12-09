@@ -196,13 +196,14 @@ export function projectSessions(root, home, limit) {
 
 // Check the newest `limit` sessions. calls: false uses only saved answers. Returns the saved answers of those sessions.
 // Each answer: { sessionId, startedAt, key, tokens, ok, rules, at }.
-export async function ruleCheck({ root, home, outDir, limit = 10, calls = false, model = 'sonnet', log = () => {} }) {
+export async function ruleCheck({ root, home, outDir, limit = 10, calls = false, model = 'sonnet', only = null, hold = [], log = () => {} }) {
   const files = ruleFiles(root, home);
   const folder = path.join(outDir, 'rule-check');
   mkdirSync(folder, { recursive: true });
-  const picked = [];
-  for (const item of projectSessions(root, home, limit)) {
+  const picked = [], wanted = only ? new Set(only) : null, held = new Set(hold);
+  for (const item of projectSessions(root, home, wanted ? 1000 : limit)) {
     if (picked.length >= limit) break;
+    if (wanted && !wanted.has(item.id) || held.has(item.id)) continue;
     const session = readSession(item.file);
     if (session.headless || session.users < 2) continue;
     picked.push({ ...item, session });

@@ -207,7 +207,7 @@ async function startAuto(cwd: string, waitMs: number): Promise<void> {
       if (liveRun(mark, root, PS_MS)) return false;
       writeFileSync(mark, "");
       // check: the report and the rule check of the new sessions (health/src/screen.mjs).
-      child = spawn(process.execPath, [command, "check", root, "--yes"], { detached: true, stdio: "ignore", env: { ...process.env, GCONTEXT_BACKGROUND: "1" } });
+      child = spawn(process.execPath, [command, "check", root, "--yes", "--auto"], { detached: true, stdio: "ignore", env: { ...process.env, GCONTEXT_BACKGROUND: "1" } });
       const made = child;
       made.on("error", () => { try { unlinkSync(mark); } catch { /* gone */ } });
       made.unref();

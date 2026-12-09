@@ -14,7 +14,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { dataRootOf, projectKey, readJson, writeRunFile } from './data-folder.mjs';
-import { JOINED_RUN_ENV, traceRun } from './request-inspection.mjs';
+import { JOINED_RUN_ENV, listTraceRuns, traceRun } from './request-inspection.mjs';
 import { projectSessions, readSession, ruleCheck, ruleFiles, savedRuleChecks, sessionFolder, usedTokens } from './rule-check.mjs';
 import { stalePointers } from './stale-pointers.mjs';
 import { addScreenQuestion, questionsAndMap, removeScreenQuestion, runQuestions, testsOf, uniqueName } from './screen-questions.mjs';
@@ -29,6 +29,7 @@ import { notesReplay } from './notes-at.mjs';
 import { savedToldChecks, toldCheck } from './told-check.mjs';
 import { PROBLEMS_METHOD, problemsOf } from './problems.mjs';
 import { applyProblem, proposeProblem, rewriteProblem, savedRewrites, undoProblem } from './problem-fix.mjs';
+import { beginCheck, endCheck, finishNotes, holdSessions, resetFailed, waitingNotes } from './check-queue.mjs';
 
 const print = value => process.stdout.write(JSON.stringify(value) + '\n');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -578,17 +579,20 @@ function problemFacts({ root, home, session, at, file }) {
 // process joins it by its id (JOINED_RUN_ENV), then the rule check and the told check run inside it. traceRunId: the id
 // of that run, in map-versions/check-run.json from the start to the end, so the page can link to it while the job runs
 // (viewer/server/screen.ts).
-async function check({ root, home, outDir, toolRoot, calls, sessions }) {
+async function checkOnce({ root, home, outDir, toolRoot, calls, sessions, only = null, hold = [] }) {
+  let traceRunId = null;
   const work = async (runId) => {
-    const args = [path.join(toolRoot, 'bin', 'context-health.mjs'), root, '--no-open', calls ? '--yes' : '--no-calls'];
+    traceRunId = runId;
+    const args = [path.join(toolRoot, 'bin', 'context-health.mjs'), root, '--no-open', calls ? '--yes' : '--no-calls',
+      ...(only ?? []).flatMap(id => ['--only', id]), ...hold.flatMap(id => ['--hold', id])];
     const code = await new Promise(resolve => {
       const child = spawn(process.execPath, args, { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...(runId && { [JOINED_RUN_ENV]: runId }) } });
       child.on('exit', resolve);
       child.on('error', () => resolve(1));
     });
-    const rules = await ruleCheck({ root, home, outDir, limit: sessions, calls, log: line => console.error(line) });
+    const rules = await ruleCheck({ root, home, outDir, limit: sessions, calls, only, hold, log: line => console.error(line) });
     // The told check reads the same sessions as the rule check, so both checks and the score cover one window.
-    const told = await toldCheck({ root, home, outDir, limit: sessions, calls, model: readJson(path.join(outDir, 'settings.json'), {}).intentsModel || 'sonnet', log: line => console.error(line) });
+    const told = await toldCheck({ root, home, outDir, limit: sessions, calls, only, hold, model: readJson(path.join(outDir, 'settings.json'), {}).intentsModel || 'sonnet', log: line => console.error(line) });
     return { code, rules, told };
   };
   let result;
@@ -601,9 +605,40 @@ async function check({ root, home, outDir, toolRoot, calls, sessions }) {
     finally { rmSync(runFile, { force: true }); }
   }
   const { code, rules, told } = result;
-  if (code !== 0) throw new Error('The report of the new sessions failed. Run the check again; if it fails again, run context-health in the project folder to see why.');
+  const model = readJson(path.join(outDir, 'settings.json'), {}).intentsModel || 'sonnet';
+  const trace = traceRunId && (await listTraceRuns({ dir: outDir, root, operation: 'check' })).find(run => run.id === traceRunId);
+  const callInfo = { total: trace?.callCount ?? 0, model };
+  if (code !== 0) {
+    const error = new Error('The report of the new sessions failed. Run the check again; if it fails again, run context-health in the project folder to see why.');
+    error.callInfo = callInfo;
+    throw error;
+  }
   return { report: 'ok', rules: { sessions: rules.answers.length, checked: rules.answers.filter(a => a.ok).length },
-    told: { sessions: told.answers.length, checked: told.answers.filter(a => a.ok).length }, tokens: usedTokens(outDir) };
+    told: { sessions: told.answers.length, checked: told.answers.filter(a => a.ok).length }, tokens: usedTokens(outDir), callInfo };
+}
+
+async function check(args) {
+  if (!args.auto) {
+    resetFailed(args.outDir);
+    const result = await checkOnce(args);
+    await buildScreen(args);
+    return result;
+  }
+  const runs = [];
+  for (let round = 0; round < 3; round += 1) {
+    const notes = waitingNotes(args.outDir);
+    if (!notes.length) break;
+    const run = beginCheck(args.outDir, notes);
+    const hold = holdSessions(args.root, args.home, finishNotes(args.outDir));
+    try {
+      const result = await checkOnce({ ...args, only: notes.map(note => note.sessionId), hold });
+      runs.push(endCheck(args.outDir, run, notes, result, result.callInfo));
+    } catch (error) {
+      runs.push(endCheck(args.outDir, run, notes, { error }, error.callInfo));
+    }
+  }
+  await buildScreen(args);
+  return { automatic: true, runs, waiting: waitingNotes(args.outDir).length };
 }
 
 // Apply, Undo, Send as a proposal, and Ask the AI to rewrite it, on the row of the Problems view as it is now.
@@ -627,7 +662,8 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
       yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: '10' }, id: { type: 'string' },
       file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' },
       question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' }, expect: { type: 'string' },
-      intent: { type: 'string' }, version: { type: 'string' }, 'by-map': { type: 'boolean', default: false }, 'question-id': { type: 'string' }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, new: { type: 'string' }, ask: { type: 'string' }, a: { type: 'string' }, b: { type: 'string' }, at: { type: 'string' } } }));
+      intent: { type: 'string' }, version: { type: 'string' }, 'by-map': { type: 'boolean', default: false }, 'question-id': { type: 'string' }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, new: { type: 'string' }, ask: { type: 'string' }, a: { type: 'string' }, b: { type: 'string' }, at: { type: 'string' },
+      auto: { type: 'boolean', default: false } } }));
     const root = path.resolve(positionals[0] ?? '.');
     const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));
     const sessions = Math.max(1, Number(values.sessions) || 10);
@@ -639,7 +675,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
     } else if (command === 'told') {
       const result = await toldCheck({ root, home, outDir, limit: sessions, calls: values.yes, model: readJson(path.join(outDir, 'settings.json'), {}).intentsModel || 'sonnet', log: line => console.error(line) });
       print({ sessions: result.answers.length, checked: result.answers.filter(a => a.ok).length, waiting: result.answers.filter(a => a.waiting).length, tokens: usedTokens(outDir) });
-    } else if (command === 'check') print(await check({ root, home, outDir, toolRoot, calls: values.yes, sessions }));
+    } else if (command === 'check') print(await check({ root, home, outDir, toolRoot, calls: values.yes, sessions, auto: values.auto }));
     else if (command === 'question-add') {
       if (!values.question) throw new Error('Write a question.');
       if (!values.expected && !values['expected-file']) throw new Error('Give the expected answer: a few words or a file.');

@@ -236,14 +236,23 @@ function earlierAnswer({ sessionId, messages, folder, model, savedReport }) {
 // sessions of the saved report, also when newer sessions came. A session with no saved answer for its text of today
 // takes an earlier answer (earlierAnswer). A session with no answer at all is `not-selected`.
 export function planIntents({ sessions, memory, options }) {
-  const { model = 'sonnet', cacheDir, limit = 20, savedOnly = false, savedReport = null } = options;
+  const { model = 'sonnet', cacheDir, limit = 20, savedOnly = false, savedReport = null, only = null, hold = [] } = options;
   const prompt = readFileSync(PROMPT_FILE, 'utf8');
   const folder = path.join(cacheDir, 'intents');
   let selected = 0;
+  const wanted = only ? new Set(only) : null, held = new Set(hold);
   const entries = sessions.list.map(session => {
     const messages = memory.get(session.sessionId)?.messages || [];
     const entry = { sessionId: session.sessionId, status: null, reason: null, messages: messages.length, costUsd: null, intents: [], notes: [] };
     if (session.totals.userMessages < 2) return { entry, status: 'single-message', reason: 'fewer than 2 user messages' };
+    if ((wanted && !wanted.has(session.sessionId)) || held.has(session.sessionId)) {
+      const input = modelInput(session.sessionId, messages);
+      const file = path.join(folder, `${session.sessionId}.${sha256(`${prompt}\n${model}\n${input}`)}.json`);
+      if (input.length <= INPUT_LIMIT && readCache(file)) return { entry, input, key: sha256(`${prompt}\n${model}\n${input}`), file };
+      const earlier = earlierAnswer({ sessionId: session.sessionId, messages: messages.length, folder, model, savedReport });
+      if (earlier) return { entry, status: 'ok', checked: earlier.checked, costUsd: earlier.costUsd };
+      return { entry, status: 'not-selected', reason: held.has(session.sessionId) ? 'held while the session is open' : 'not in this automatic check' };
+    }
     if (savedOnly) {
       const input = modelInput(session.sessionId, messages);
       const file = path.join(folder, `${session.sessionId}.${sha256(`${prompt}\n${model}\n${input}`)}.json`);
