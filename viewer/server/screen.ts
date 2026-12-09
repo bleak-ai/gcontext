@@ -9,7 +9,7 @@ import { readProjectScore } from "../../health/src/project-score.mjs";
 import { ITEM_ID_LIMIT } from "../src/screen/types.js";
 import { z } from "zod";
 import { mkdirSync, unlinkSync } from "node:fs";
-import { autoOf, healthCommand, healthMark, liveRun, markHealthRun, requestCheck, setAuto } from "../../src/local/health-tool.js";
+import { autoOf, healthCommand, healthMark, liveRun, markHealthRun, startOnce, setAuto } from "../../src/local/health-tool.js";
 import { olderCount, readOlder, sweepFinished } from "../../src/local/finished.js";
 import { projects, registered, registration } from "../../src/local/registry.js";
 import { dataRoot, json, projectKey, rootOf, HealthRequest } from "./health.js";
@@ -70,7 +70,7 @@ export function startJob(key: string, root: string, kind: Job["kind"], args: str
   child.on("error", (error) => { job.state = "failed"; job.error = error.message; });
   job.child = child;
   if (mark) { try { mkdirSync(dirname(mark), { recursive: true }); markHealthRun(mark, child.pid, true); } catch { /* the run goes on without its file */ } }
-  child.on("exit", () => { if (mark) { try { unlinkSync(mark); } catch { /* gone */ } } });
+  child.on("exit", () => { if (mark && json<{pid: number}>(mark)?.pid === child.pid) { try { unlinkSync(mark); } catch { /* gone */ } } });
   jobs.set(key, job);
   return job;
 }
@@ -106,7 +106,7 @@ export async function screenView(body: unknown) {
   await sweepFinished(root);
   const screen = await run(["screen", root]) as Record<string, unknown>;
   const auto = autoOf(key);
-  const check = screen.check as { last?: { sessions?: string[]; calls?: { check?: number; capture?: number; total?: number } }; running?: { traceRunId?: string | null } } | undefined;
+  const check = screen.check as { last?: { sessions?: string[]; calls?: { check?: number; capture?: number; total?: number } }; running?: { sessions: string[]; done: number; total: number; traceRunId: string | null } } | undefined;
   if (check?.last) {
     const project = registered(root), notes = dataRoot();
     let capture = 0;
@@ -121,7 +121,7 @@ export async function screenView(body: unknown) {
   }
   const data = dataRoot(), mark = data ? healthMark(data, key) : null;
   if (mark && liveRun(mark, root) && check) {
-    check.running ??= { traceRunId: null };
+    check.running ??= { sessions: [], done: 0, total: 0, traceRunId: null };
     check.running.traceRunId = liveTraceRun(key, "check");
   } else if (check) check.running = undefined;
   if (check) (check as { on?: boolean }).on = auto.on !== false;
@@ -148,11 +148,16 @@ export function screenProjects() {
   return { projects: rows };
 }
 
-// Check new sessions. The manual command resets failed work before it reads the newest sessions.
-export function screenCheck(body: unknown) {
+// Check the newest sessions or retry the failed sessions the person confirmed.
+export async function screenCheck(body: unknown) {
   if ((body as { confirmed?: unknown } | null)?.confirmed !== true) throw new Error("Confirm the check before it makes model calls.");
   const { root, key } = target(body);
-  return jobView(key, startJob(key, root, "check", ["check", root, "--yes"]));
+  const { retry, expect } = z.object({ retry: z.boolean().optional(), expect: z.number().int().positive().optional() }).parse(body);
+  if (retry && !expect) throw new Error("Confirm the number of failed sessions first.");
+  const args = ["check", root, "--yes", ...(retry ? ["--retry", `--expect=${expect}`] : [])];
+  const data = dataRoot();
+  if (!data) throw new Error("The health tool is not on this machine.");
+  return startOnce(healthMark(data, key), () => jobView(key, startJob(key, root, "check", args)));
 }
 
 // Run the questions with no result, on the current files and on the map from before the fixes (model calls, Sonnet).
@@ -301,9 +306,8 @@ export async function screenDismiss(body: unknown) {
 // The check after each session, on or off for one project. It is on unless the person turned it off.
 export async function screenAuto(body: unknown) {
   const request = HealthRequest.extend({ on: z.boolean() }).parse(body);
-  const { root, key } = target(request);
+  const { key } = target(request);
   await setAuto(key, { on: request.on });
-  if (request.on) await requestCheck(root);
   return { on: request.on };
 }
 

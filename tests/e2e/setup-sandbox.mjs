@@ -30,6 +30,7 @@ export function sandbox() {
       "TMPDIR",
       "GCONTEXT_DATA_DIR",
       "GCONTEXT_HANDBOOKS_DIR",
+      "CONTEXT_HEALTH_HOME",
       "CLAUDE_CONFIG_DIR",
       "CODEX_HOME",
       "XDG_CONFIG_HOME",

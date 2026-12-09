@@ -192,22 +192,25 @@ export function CheckStatus() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const check = data.check;
+  const failedCount = check.failed?.count ?? 1;
   const send = async (kind: "check" | "retry" | "older") => {
     setSending(true);
     setError(null);
     try {
       if (kind === "older") await act("screen-read-older", { confirmed: true, expect: check.older.count });
-      else await act("screen-check", { confirmed: true, ...(kind === "retry" && { retry: true }) });
+      else await act("screen-check", { confirmed: true, ...(kind === "retry" && { retry: true, expect: failedCount }) });
       setAsking(null);
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     setSending(false);
   };
   const model = modelName(check.last?.model ?? check.older.model ?? data.score.recheck.model ?? "sonnet");
+  const retryModel = modelName(check.older.model ?? data.score.recheck.model ?? "sonnet");
+  const retryCost = `About ${plural(failedCount * 3, "model call")} (${retryModel}).`;
   const running = check.running;
   const manualSessions = Math.max(data.score.recheck.sessions ?? 0, data.problems.unchecked ?? 0);
   const manualCost = manualSessions ? `About ${plural(manualSessions * 3, "model call")} (${model}).` : "It may make no model call.";
   const status = running ? <>
-      <Working>Checking the session "{running.sessions[0] ?? "Session"}" now, {running.done} of {running.total}. The page updates by itself.</Working>
+      <Working>{running.sessions?.length ? <>Checking the session "{running.sessions[0]}" now, {running.done} of {running.total}. The page updates by itself.</> : "Starting the check."}</Working>
       {running.traceRunId && <div className="ps-act"><TraceLink project={data.key} runId={running.traceRunId} label="Watch it live" data={{ "data-check-trace": running.traceRunId }} /></div>}
     </> : check.failed ? <p className="ps-check-error" role="alert">The check of the session "{check.failed.title}" failed{check.failed.at ? ` on ${day(check.failed.at)}, ${hm(check.failed.at)}` : ""}, after {plural(check.failed.tries, "try", "tries")}: {check.failed.sentence}</p>
     : check.waiting ? <p>{plural(check.waiting, "session")} {check.waiting === 1 ? "is" : "are"} still open. {check.waiting === 1 ? "It is" : "They are"} checked when {check.waiting === 1 ? "it ends" : "they end"}, or after 30 minutes with no new message.</p>
@@ -215,16 +218,17 @@ export function CheckStatus() {
     : <p>No session was checked yet. The first check comes when a session ends.</p>;
   const confirmText = asking === "older"
     ? `Read ${plural(check.older.count, "older session")} now. About ${plural(check.older.calls, "model call")} (${model}).`
-    : asking === "retry" ? `Retry the failed session. About 3 model calls (${model}).`
+    : asking === "retry" ? `Retry ${plural(failedCount, "failed session")}. ${retryCost}`
     : `Check now reads the newest sessions and updates Problems. ${manualCost}`;
   return <section className="ps-check-status" data-check-status="">
     {status}
+    {!!check.pending && <p>{plural(check.pending, "finished session")} {check.pending === 1 ? "is" : "are"} waiting for a check.</p>}
     <p className="ps-check-switch">Check each session when it ends: <b>{check.on ? "on" : "off"}</b>. <TextBtn tight onClick={() => void act("screen-auto", { on: !check.on })} data={{ "data-check-auto": check.on ? "off" : "on" }}>{check.on ? "Turn off" : "Turn on"}</TextBtn></p>
     {!check.on && <p>The check after each session is off for this project.</p>}
     {check.older.count > 0 && <div className="ps-check-older"><p>{plural(check.older.count, "older session")} were never read. About {plural(check.older.calls, "model call")} ({model}).</p>
       {!asking && <Btn onClick={() => setAsking("older")} data={{ "data-check-older": "" }}>Read them</Btn>}</div>}
     {!asking && !running && <Act>
-      {check.failed ? <><Btn onClick={() => setAsking("retry")} data={{ "data-check-retry": "" }}>Retry</Btn><Cost>About 3 model calls ({model}).</Cost></>
+      {check.failed ? <><Btn onClick={() => setAsking("retry")} data={{ "data-check-retry": "" }}>Retry</Btn><Cost>{retryCost}</Cost></>
         : <TextBtn onClick={() => setAsking("check")} data={{ "data-check": "" }}>Check now</TextBtn>}
     </Act>}
     {asking && <Confirm actions={<><Btn onClick={() => void send(asking)} disabled={sending} data={{ "data-check-go": asking }}>{sending ? "Starting" : asking === "older" ? "Read them" : asking === "retry" ? "Retry" : "Check now"}</Btn><Btn ghost onClick={() => setAsking(null)}>Cancel</Btn></>}><p>{confirmText}</p></Confirm>}

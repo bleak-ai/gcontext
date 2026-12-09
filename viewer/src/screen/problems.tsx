@@ -1,7 +1,7 @@
 // Problems: what went wrong in your sessions, with your score on top. The approved prototype problems-v1
 // (gcontext-prototypes/problems-v1, 8 Dec 2026). The data is data.problems (health/src/problems.mjs).
 //   Your score   the value of 100, the sentence of the needs, a bar (kept in green, one piece per problem in the colour
-//                of its kind), the weights written out, the points that wait for a later session, and Check again.
+//                of its kind), the weights written out, the points that wait for a later session, and the status of the check.
 //   Four kinds   tabs: Ignored, Out of date, You explained, Not found, each with icon, colour, count and one sentence.
 //   A row        the title, why it matters, the points it costs, "Suggest a fix" (or a status), and one toggle that shows
 //                where it is written next to where it happened. "Not a problem" takes it out of the score (Undo).
@@ -85,7 +85,7 @@ function ScoreBlock() {
   const shown = data.problems.list.filter((row) => row.status === "open" || row.status === "waiting");
   if (!score || score.value == null || !score.perNeed) return <section className="pb-score" aria-label="Your score" data-score="none">
     <h2 className="pb-sh">Your score</h2>
-    <p className="pb-sr1">No score yet. Check again reads your sessions: where the agent broke a rule of your notes, and what you had to tell it.</p>
+    <p className="pb-sr1">No score yet. When a session ends, gcontext checks which rules the agent broke and what you had to tell it.</p>
     <CheckStatus />
   </section>;
   const exact = 100 / score.needs;

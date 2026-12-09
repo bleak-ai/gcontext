@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, lstatSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { hostStore, transcript } from "../cli/setup/usage.js";
-import { withLock } from "../gateway/state/lock.js";
+import { waitingNotes, withQueueLock } from "../../health/src/check-queue.mjs";
+import { takeLock } from "../gateway/state/lock.js";
 import { QUIET_MS } from "../readers/claude-code/cuts.js";
 import { configRoot, type Host } from "./install.js";
 import { autoOf, healthData, healthKey, requestCheck } from "./health-tool.js";
@@ -16,12 +17,13 @@ export type Start = {
 
 export function reopenIfGrew(path: string, old: Start, fileTime?: number, fileSize?: number): Start {
   if (!old.ended || !old.endedAt || !Number.isFinite(fileTime) || !Number.isFinite(fileSize)) return old;
-  if (typeof old.fileSize !== "number") {
+  if (fileSize === old.fileSize) return old;
+  if (fileTime! <= Date.parse(old.endedAt) + 10000) {
+    if (typeof old.fileSize === "number") return old;
     const same = { ...old, fileTime, fileSize };
     record(path, same);
     return same;
   }
-  if (fileSize === old.fileSize || fileTime! <= Date.parse(old.endedAt) + 10000) return old;
   const next: Start = {
     id: randomUUID(),
     session: old.session,
@@ -85,20 +87,23 @@ async function sessionKind(file: string): Promise<{ capture: boolean; check: boo
 }
 
 async function ensureBaseline(folder: string, files: ReturnType<typeof sessionFiles>, captureAllowed: boolean): Promise<boolean> {
-  const queue = readQueue(folder);
-  if (queue.baseline) return false;
-  queue.baseline = new Date().toISOString();
-  queue.older = {};
+  if (readQueue(folder).baseline) return false;
+  const baseline = new Date().toISOString(), older: Record<string, Older> = {};
   for (const item of files) {
-    const saved = queue.sessions[item.session] as { size?: number } | undefined;
-    const noteFile = join(folder, "finished", `${item.session}.json`);
-    const note = existsSync(noteFile) ? json<{ size?: number }>(noteFile) : undefined;
-    if (saved?.size === item.size || note?.size === item.size) continue;
     const kind = await sessionKind(item.file), capture = captureAllowed && kind.capture;
-    if (capture || kind.check) queue.older[item.session] = { file: item.file, size: item.size, mtime: item.mtime, capture, check: kind.check };
+    if (capture || kind.check) older[item.session] = { file: item.file, size: item.size, mtime: item.mtime, capture, check: kind.check };
   }
-  writeQueue(folder, queue);
-  return true;
+  return withQueueLock(folder, () => {
+    const queue = readQueue(folder);
+    if (queue.baseline) return false;
+    for (const [id, item] of Object.entries(older)) {
+      const saved = queue.sessions[id] as { size?: number } | undefined;
+      const note = join(folder, "finished", id + ".json");
+      if (saved?.size === item.size || (existsSync(note) && json<{ size?: number }>(note).size === item.size)) delete older[id];
+    }
+    writeQueue(folder, { ...queue, baseline, older });
+    return true;
+  });
 }
 
 function removeOlder(folder: string, session: string) {
@@ -122,38 +127,39 @@ export async function sessionFinished(input: Finished): Promise<void> {
   const captureId = input.capture !== false && project?.phase === "active"
     ? await endSession(project, input.host, input.session, input.file)
     : undefined;
-  if (input.check === false) return;
-  if (input.host === "codex" && project?.phase === "active" && !captureId) return;
+  if (input.check === false || input.host !== "claude") return;
   const data = healthData();
   if (!data) return;
   const key = healthKey(input.root), folder = join(data, key);
   if (!existsSync(join(folder, "settings.json"))) return;
   await ensureBaseline(folder, sessionFiles(input.root), project?.phase === "active");
-  removeOlder(folder, input.session);
   const file = sessionFile(input);
   if (!file) return;
-  let stat;
-  try { stat = lstatSync(file); } catch { return; }
-  if (!stat.isFile() || stat.nlink !== 1) return;
   const name = basename(input.session) === input.session && /^[A-Za-z0-9._-]+$/.test(input.session)
     ? input.session
     : sha(input.host + "\0" + input.session);
   const note = join(folder, "finished", name + ".json");
-  if (existsSync(note)) {
-    const old = json<{ size?: number }>(note);
-    if (old.size === stat.size) return;
-  }
-  record(note, {
-    sessionId: input.session,
-    host: input.host,
-    file,
-    reason: input.reason,
-    finishedAt: new Date().toISOString(),
-    size: stat.size,
-    mtime: stat.mtimeMs,
-    ...(captureId && { captureId }),
+  const added = withQueueLock(folder, () => {
+    const stat = lstatSync(file, { throwIfNoEntry: false });
+    if (!stat?.isFile() || stat.nlink !== 1) return;
+    removeOlder(folder, input.session);
+    if (existsSync(note)) {
+      const old = json<{ size?: number }>(note);
+      if (old.size === stat.size) return;
+    }
+    record(note, {
+      sessionId: input.session,
+      host: input.host,
+      file,
+      reason: input.reason,
+      finishedAt: new Date().toISOString(),
+      size: stat.size,
+      mtime: stat.mtimeMs,
+      ...(captureId && { captureId }),
+    });
+    return true;
   });
-  if (input.startCheck !== false) await requestCheck(input.root, input.waitMs);
+  if (added && input.startCheck !== false) await requestCheck(input.root, input.waitMs);
 }
 
 const SWEEP_INTERVAL_MS = 60_000;
@@ -236,21 +242,31 @@ async function sweepProject(item: { root: string; project?: Project; folder: str
     const check = existsSync(join(item.folder, "settings.json")) && (await sessionKind(session.file)).check;
     if (!capture && !check) continue;
     await sessionFinished({ root: item.root, host: "claude", session: session.session, file: session.file,
-      reason: "quiet", waitMs: 1000, capture, check });
+      reason: "quiet", capture, check, startCheck: false });
   }
 }
 
 export async function sweepFinished(onlyRoot?: string): Promise<void> {
   const lock = join(local(), "locks", "sweep"), mark = join(local(), "sweep.json");
+  mkdirSync(join(local(), "locks"), { recursive: true });
+  let held;
+  try { held = await takeLock(lock, 1000); }
+  catch (error) {
+    if (error instanceof Error && error.message.startsWith(`The lock ${lock} is busy`)) return;
+    throw error;
+  }
   try {
-    await withLock(lock, async () => {
-      const interval = Number(process.env.GCONTEXT_SWEEP_MS ?? SWEEP_INTERVAL_MS);
-      const last = existsSync(mark) ? Date.parse(json<{ at: string }>(mark).at) : NaN;
-      if (Number.isFinite(last) && Date.now() - last < interval) return;
-      record(mark, { at: new Date().toISOString() });
-      for (const item of knownProjects(onlyRoot)) await sweepProject(item);
-    }, 1000);
-  } catch { /* Another caller is sweeping, so this trigger is already covered. */ }
+    const interval = Number(process.env.GCONTEXT_SWEEP_MS ?? SWEEP_INTERVAL_MS);
+    const last = existsSync(mark) ? Date.parse(json<{ at: string }>(mark).at) : NaN;
+    if (Number.isFinite(last) && Date.now() - last < interval) return;
+    record(mark, { at: new Date().toISOString() });
+    for (const item of knownProjects(onlyRoot)) {
+      try {
+        await sweepProject(item);
+        if (autoOf(healthKey(item.root)).on !== false && waitingNotes(item.folder).length) await requestCheck(item.root, 1000);
+      } catch (error) { console.error(`Sweep failed for ${item.root}`, error); }
+    }
+  } finally { await held.release(); }
 }
 
 export function olderCount(root: string): number {
@@ -272,7 +288,7 @@ export async function readOlder(root: string): Promise<{ sessions: number }> {
     const check = checked.has(session);
     await sessionFinished({ root, host: "claude", session, file: item.file, reason: "quiet", waitMs: 1000,
       capture: item.capture, check, startCheck: false });
-    if (!check) removeOlder(folder, session);
+    if (!check) withQueueLock(folder, () => removeOlder(folder, session));
   }
   if (checked.size > 0) await requestCheck(root, 1000);
   return { sessions: older.length };

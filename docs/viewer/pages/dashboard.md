@@ -33,7 +33,7 @@ On Intents the title is one line about the project, from the step that finds the
 
 Compare counts pairs checked by the same method with a pass or miss on both sides. A pass beats a miss, then lower tokens or time can distinguish two passes. A change of grade on identical files says "one run each". Earlier file checks, unresolved choices and failed checks have no winner.
 
-The check part of the Problems row changed in stage 1 of the one-trigger work. Check again is gone. Problems now shows one status: Running while a check works, the last check when it finishes, open sessions, or one failed check with Retry. It also shows the saved project switch. Check now starts a manual check. Read them is shown once for sessions older than the first automatic check, with their count and expected model calls. A running check offers Watch it live. The rest of the Problems row above is unchanged.
+The check part of the Problems row changed in stage 1 of the one-trigger work. Check again is gone. Problems now shows one status: Running while a check works, the last check when it finishes, open sessions, or one failed check with Retry. It also shows how many finished sessions are waiting for a check and the saved project switch. Retry reads the failed sessions after you confirm their count and expected calls. Check now starts a manual check. Read them is shown once for sessions older than the first automatic check, with their count and expected model calls. A running check offers Watch it live. The rest of the Problems row above is unchanged.
 
 `?v=<version id>` on any address is the version you look at. The older Context map (`/map`), History (`/history`), and session (`/session/<id>`) pages keep their addresses.
 

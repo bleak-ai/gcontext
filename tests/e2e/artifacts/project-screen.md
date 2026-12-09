@@ -9,6 +9,10 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: `context-health screen` gives every key of ScreenData
 - ok: Its parts have their keys
 - ok: The `screen` action through the real route answers the same data, with the edition and the job (200)
+- ok: Review 1: a run before its first session renders a startup status
+- ok: Review 9: the empty score explains the automatic check
+- ok: Review 3: finished sessions waiting for a check have their own count
+- ok: Review 4: Retry names the calls for both failed sessions
 - ok: The Problems view draws the check status up to date
 - ok: The check status up to date has no price or old check prompt
 - ok: The Problems view draws the check status running

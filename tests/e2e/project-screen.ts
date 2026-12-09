@@ -213,6 +213,18 @@ try {
     { name: "older", check: { on: true, last: null, running: null, waiting: 0, failed: null, older: { count: 5, calls: 15, model: "sonnet" } }, words: ["5 older sessions were never read", "15 model calls", "Read them"] },
     { name: "never", check: { on: true, last: null, running: null, waiting: 0, failed: null, older: { count: 0, calls: 0, model: "sonnet" } }, words: ["No session was checked yet", "Check now", "on"] },
   ];
+  const emptyScore = { ...viaRoute.body, problems: { ...viaRoute.body.problems, score: null } };
+  const starting = { ...viaRoute.body.check, running: { traceRunId: null } };
+  let startingText = "";
+  try { startingText = text(draw({ ...emptyScore, check: starting }, { tab: "problems" })); } catch (error) { startingText = String(error); }
+  check("Review 1: a run before its first session renders a startup status", startingText.includes("Starting the check."), startingText.includes("TypeError") ? startingText : "");
+  const emptyText = text(draw(emptyScore, { tab: "problems" }));
+  check("Review 9: the empty score explains the automatic check", emptyText.includes("No score yet.") && !emptyText.includes("Check again"));
+  const queuedText = text(draw({ ...emptyScore, check: { ...starting, running: null, pending: 2 } }, { tab: "problems" }));
+  check("Review 3: finished sessions waiting for a check have their own count", queuedText.includes("2 finished sessions are waiting for a check."));
+  const retryText = text(draw({ ...emptyScore, check: { ...viaRoute.body.check,
+    failed: { title: "Test", sentence: "The check stopped.", tries: 3, count: 2 } } }, { tab: "problems" }));
+  check("Review 4: Retry names the calls for both failed sessions", retryText.includes("About 6 model calls"));
   for (const state of checkStates) {
     const html = draw({ ...viaRoute.body, check: state.check }, { tab: "problems" });
     rendered.push({ name: `check status, ${state.name}`, html });

@@ -488,7 +488,8 @@ export async function findNeeds({ model, memory, options, keep = null, given = n
         continue;
       } catch { /* a bad cache file counts as a miss */ }
     }
-    if (readOnly) {
+    const held = options.hold?.includes(item.entry.sessionId) || (options.only && !options.only.includes(item.entry.sessionId));
+    if (readOnly || held) {
       const results = savedVerdicts({ sessionId: item.entry.sessionId, corrections: item.corrections, savedReport, folder, today });
       item.results = results;
       item.check = results ? { status: 'ok', reason: 'read-only: the saved verdicts', costUsd: null } : { status: 'not-analysed', reason: 'read-only: no saved verdict', costUsd: null };

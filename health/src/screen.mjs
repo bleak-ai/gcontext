@@ -9,7 +9,7 @@
 // It makes no model call. Only `rules --yes` and `check --yes` call the model, and they record the tokens.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, unlinkSync, rmSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
@@ -29,7 +29,7 @@ import { notesReplay } from './notes-at.mjs';
 import { savedToldChecks, toldCheck } from './told-check.mjs';
 import { PROBLEMS_METHOD, problemsOf } from './problems.mjs';
 import { applyProblem, proposeProblem, rewriteProblem, savedRewrites, undoProblem } from './problem-fix.mjs';
-import { beginCheck, endCheck, finishNotes, holdSessions, readCheckQueue, resetFailed, waitingNotes } from './check-queue.mjs';
+import { beginCheck, closeInterrupted, endCheck, finishNotes, readCheckQueue, waitingNotes, withQueueLock } from './check-queue.mjs';
 
 const print = value => process.stdout.write(JSON.stringify(value) + '\n');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -240,25 +240,40 @@ function sessionCheckTitle(saved) {
   } catch { return `Session ${String(saved.sessionId ?? '').slice(0, 8)}`; }
 }
 
+function holdSessions(root, home, notes, quietMs = Number(process.env.GCONTEXT_QUIET_MS ?? 30 * 60 * 1000)) {
+  const folder = sessionFolder(home, root), finished = new Map(notes.map(note => [note.sessionId, note.size]));
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder).filter(name => name.endsWith('.jsonl')).map(name => name.slice(0, -6)).filter(id => {
+    try {
+      const stat = statSync(path.join(folder, `${id}.jsonl`));
+      if (finished.get(id) === stat.size) return false;
+      return Date.now() - stat.mtimeMs < quietMs;
+    } catch { return false; }
+  });
+}
+
 function checkView({ root, home, outDir, model }) {
   const queue = readCheckQueue(outDir), notes = finishNotes(outDir);
   const title = id => sessionCheckTitle({ sessionId: id, file: queue.sessions[id]?.file ?? notes.find(note => note.sessionId === id)?.file });
-  const successful = queue.runs.filter(run => run.ok).at(-1) ?? null;
+  const successful = queue.runs.findLast(run => run.ok && (run.checked ?? run.sessions).length);
+  const checked = successful?.checked ?? successful?.sessions ?? [];
   const failedRun = queue.runs.findLast(run => !run.ok && run.sessions.some(id => queue.sessions[id]?.state === 'failed')) ?? null;
-  const failedId = failedRun?.sessions.find(id => queue.sessions[id]?.state === 'failed') ?? null;
+  const failedIds = Object.keys(queue.sessions).filter(id => queue.sessions[id].state === 'failed');
+  const failedId = failedRun?.sessions.find(id => queue.sessions[id]?.state === 'failed') ?? failedIds[0];
   const failedSaved = failedId ? queue.sessions[failedId] : null;
   const older = Object.entries(queue.older ?? {});
   const olderCheck = older.filter(([, item]) => item.check).sort((a, b) => b[1].mtime - a[1].mtime).slice(0, 10).length;
   const olderCapture = older.filter(([, item]) => item.capture).length;
   return {
     on: true,
-    last: successful ? { at: successful.endedAt, session: successful.sessions.at(-1) ?? null, sessions: successful.sessions,
-      title: successful.sessions.length === 1 ? title(successful.sessions[0]) : plural(successful.sessions.length, 'session'),
+    last: successful ? { at: successful.endedAt, session: checked.at(-1), sessions: checked,
+      title: checked.length === 1 ? title(checked[0]) : plural(checked.length, 'session'),
       calls: { check: successful.calls?.total ?? 0, capture: 0, total: successful.calls?.total ?? 0 }, model: successful.calls?.model ?? model } : null,
     running: queue.active ? { sessions: queue.active.sessions.map(title), done: queue.active.sessions.length ? 1 : 0,
       total: queue.active.sessions.length, traceRunId: null } : null,
     waiting: holdSessions(root, home, notes).length,
-    failed: failedSaved ? { session: failedId, title: title(failedId), at: failedRun?.endedAt ?? null,
+    pending: waitingNotes(outDir, queue, notes).filter(note => !(queue.active?.sessions.includes(note.sessionId) && queue.sessions[note.sessionId]?.size === note.size)).length,
+    failed: failedSaved ? { session: failedId, title: title(failedId), count: failedIds.length, at: failedSaved.failedAt ?? failedRun?.endedAt ?? null,
       sentence: failedSaved.error ?? 'The check stopped.', tries: failedSaved.tries ?? 0 } : null,
     older: { count: older.length, calls: olderCapture * 2 + olderCheck * 3, model },
   };
@@ -610,7 +625,7 @@ function problemFacts({ root, home, session, at, file }) {
 // process joins it by its id (JOINED_RUN_ENV), then the rule check and the told check run inside it. traceRunId: the id
 // of that run, in map-versions/check-run.json from the start to the end, so the page can link to it while the job runs
 // (viewer/server/screen.ts).
-async function checkOnce({ root, home, outDir, toolRoot, calls, sessions, only = null, hold = [] }) {
+async function checkOnce({ root, home, outDir, toolRoot, calls, sessions, only, hold = [] }) {
   let traceRunId = null;
   const work = async (runId) => {
     traceRunId = runId;
@@ -639,51 +654,77 @@ async function checkOnce({ root, home, outDir, toolRoot, calls, sessions, only =
   const model = readJson(path.join(outDir, 'settings.json'), {}).intentsModel || 'sonnet';
   const trace = traceRunId && (await listTraceRuns({ dir: outDir, root, operation: 'check' })).find(run => run.id === traceRunId);
   const callInfo = { total: trace?.callCount ?? 0, model };
+  const failures = readJson(path.join(outDir, 'summary.json'), {})?.analysis?.failures ?? [];
+  const failedSessions = new Set(failures.map(item => item.sessionId).filter(Boolean));
+  const ruleAnswers = new Map(rules.answers.map(answer => [answer.sessionId, answer]));
+  const toldAnswers = new Map(told.answers.map(answer => [answer.sessionId, answer]));
+  const states = Object.fromEntries(only.map(id => {
+    const rule = ruleAnswers.get(id), tell = toldAnswers.get(id);
+    if (failedSessions.has(id)) return [id, 'failed'];
+    if (!rule && !tell) return [id, 'skipped'];
+    return [id, rule?.ok && tell?.ok ? 'checked' : 'failed'];
+  }));
   if (code !== 0) {
-    const error = new Error('The report of the new sessions failed. Run the check again; if it fails again, run context-health in the project folder to see why.');
+    const error = new Error('The session report failed. Run context-health in the project folder for details.');
     error.callInfo = callInfo;
+    if (code === 2 && failures.length && failures.every(item => only.includes(item.sessionId))) error.states = states;
     throw error;
   }
-  return { report: 'ok', rules: { sessions: rules.answers.length, checked: rules.answers.filter(a => a.ok).length },
+  return { states, report: 'ok', rules: { sessions: rules.answers.length, checked: rules.answers.filter(a => a.ok).length },
     told: { sessions: told.answers.length, checked: told.answers.filter(a => a.ok).length }, tokens: usedTokens(outDir), callInfo };
 }
 
 async function check(args) {
   if (!args.auto) {
-    resetFailed(args.outDir);
-    const notes = projectSessions(args.root, args.home, args.sessions * 3).flatMap(item => {
+    const failed = args.retry ? Object.entries(readCheckQueue(args.outDir).sessions)
+      .filter(([, saved]) => saved.state === 'failed')
+      .map(([sessionId, saved]) => ({ sessionId, size: saved.size, file: saved.file, reason: 'retry' })) : null;
+    if (args.retry && (!args.calls || failed.length !== args.expect || !failed.length)) throw new Error('The failed session count changed. Reload the page and try again.');
+    const notes = failed ?? projectSessions(args.root, args.home, args.sessions * 3).flatMap(item => {
       const session = readSession(item.file);
       if (session.headless || session.users < 2) return [];
       const stat = statSync(item.file);
       return [{ sessionId: item.id, file: item.file, reason: 'manual', finishedAt: new Date().toISOString(), size: stat.size, mtime: stat.mtimeMs }];
     }).slice(0, args.sessions);
     if (!notes.length) { await buildScreen(args); return { report: 'ok', rules: { sessions: 0, checked: 0 }, told: { sessions: 0, checked: 0 }, tokens: usedTokens(args.outDir) }; }
-    const run = beginCheck(args.outDir, notes, 'manual');
+    const run = beginCheck(args.outDir, notes, args.retry ? 'retry' : 'manual');
+    let result;
     try {
-      const result = await checkOnce({ ...args, only: notes.map(note => note.sessionId) });
-      endCheck(args.outDir, run, notes, result, result.callInfo);
-      await buildScreen(args);
-      return result;
+      result = await checkOnce({ ...args, only: notes.map(note => note.sessionId) });
     } catch (error) {
-      endCheck(args.outDir, run, notes, { error }, error.callInfo);
+      endCheck(args.outDir, run, notes, { error, states: error.states }, error.callInfo);
       await buildScreen(args);
       throw error;
     }
+    endCheck(args.outDir, run, notes, result, result.callInfo);
+    await buildScreen(args);
+    return result;
   }
+  closeInterrupted(args.outDir);
   const runs = [];
-  for (let round = 0; round < 3; round += 1) {
-    const notes = waitingNotes(args.outDir);
-    if (!notes.length) break;
+  const data = path.dirname(args.outDir), key = path.basename(args.outDir);
+  const mark = path.join(data, '.runs', key + '.json');
+  const next = () => readJson(path.join(data, '.auto.json'), {})[key]?.on === false ? [] : waitingNotes(args.outDir).slice(0, args.sessions);
+  for (;;) {
+    let notes = next();
+    if (!notes.length) {
+      await buildScreen(args);
+      // A finish published after this last read can start its own worker.
+      notes = withQueueLock(args.outDir, () => {
+        const batch = next();
+        const owner = readJson(mark, null);
+        if (!batch.length && owner?.auto && owner.pid === process.pid) unlinkSync(mark);
+        return batch;
+      });
+      if (!notes.length) break;
+    }
     const run = beginCheck(args.outDir, notes);
     const hold = holdSessions(args.root, args.home, finishNotes(args.outDir));
-    try {
-      const result = await checkOnce({ ...args, only: notes.map(note => note.sessionId), hold });
-      runs.push(endCheck(args.outDir, run, notes, result, result.callInfo));
-    } catch (error) {
-      runs.push(endCheck(args.outDir, run, notes, { error }, error.callInfo));
-    }
+    let result;
+    try { result = await checkOnce({ ...args, only: notes.map(note => note.sessionId), hold }); }
+    catch (error) { result = { error, states: error.states, callInfo: error.callInfo }; }
+    runs.push(endCheck(args.outDir, run, notes, result, result.callInfo));
   }
-  await buildScreen(args);
   return { automatic: true, runs, waiting: waitingNotes(args.outDir).length };
 }
 
@@ -709,7 +750,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
       file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' },
       question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' }, expect: { type: 'string' },
       intent: { type: 'string' }, version: { type: 'string' }, 'by-map': { type: 'boolean', default: false }, 'question-id': { type: 'string' }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, new: { type: 'string' }, ask: { type: 'string' }, a: { type: 'string' }, b: { type: 'string' }, at: { type: 'string' },
-      auto: { type: 'boolean', default: false } } }));
+      auto: { type: 'boolean', default: false }, retry: { type: 'boolean', default: false } } }));
     const root = path.resolve(positionals[0] ?? '.');
     const outDir = path.join(dataRootOf(toolRoot, home), projectKey(root));
     const sessions = Math.max(1, Number(values.sessions) || 10);
@@ -721,7 +762,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
     } else if (command === 'told') {
       const result = await toldCheck({ root, home, outDir, limit: sessions, calls: values.yes, model: readJson(path.join(outDir, 'settings.json'), {}).intentsModel || 'sonnet', log: line => console.error(line) });
       print({ sessions: result.answers.length, checked: result.answers.filter(a => a.ok).length, waiting: result.answers.filter(a => a.waiting).length, tokens: usedTokens(outDir) });
-    } else if (command === 'check') print(await check({ root, home, outDir, toolRoot, calls: values.yes, sessions, auto: values.auto }));
+    } else if (command === 'check') print(await check({ root, home, outDir, toolRoot, calls: values.yes, sessions, auto: values.auto, retry: values.retry, expect: Number(values.expect) }));
     else if (command === 'question-add') {
       if (!values.question) throw new Error('Write a question.');
       if (!values.expected && !values['expected-file']) throw new Error('Give the expected answer: a few words or a file.');

@@ -201,7 +201,7 @@ export function ProjectScreenView({ project, route, initial }: { project: string
   }, [project]);
   useEffect(() => { if (!initial) void load(); }, [load, initial]);
   // While a job runs, the screen reads again every 4 seconds.
-  const running = data?.job?.state === "running";
+  const running = data?.job?.state === "running" || !!data?.check.running;
   useEffect(() => {
     if (!running) return;
     const timer = window.setInterval(() => void load(), 4000);
@@ -226,7 +226,10 @@ export function ProjectScreenView({ project, route, initial }: { project: string
       replace: (next) => redrawRoute(to(next)),
       act: async <T,>(action: string, body: Record<string, unknown> = {}) => {
         const answer = await workspace<T>(action, { project, ...body });
-        await load();
+        if (action === "screen-auto" && typeof body.on === "boolean") {
+          const on = body.on;
+          setData(current => current?.key === data.key ? { ...current, auto: on, check: { ...current.check, on } } : current);
+        } else await load();
         return answer;
       },
       read: <T,>(action: string, body: Record<string, unknown> = {}) => workspace<T>(action, { project, ...body }),

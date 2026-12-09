@@ -228,9 +228,9 @@ export async function toldCheck({ root, home, outDir, limit = 10, calls = false,
   const folder = path.join(outDir, 'told-check');
   mkdirSync(folder, { recursive: true });
   const picked = [], wanted = only ? new Set(only) : null, held = new Set(hold);
-  for (const item of projectSessions(root, home, wanted ? 1000 : limit)) {
-    if (picked.length >= limit) break;
-    if (wanted && !wanted.has(item.id) || held.has(item.id)) continue;
+  for (const item of projectSessions(root, home, limit, wanted)) {
+    if (!wanted && picked.length >= limit) break;
+    if (held.has(item.id)) continue;
     const session = readSession(item.file);
     if (session.headless || session.users < 2) continue;
     picked.push({ ...item, session: { startedAt: session.startedAt } });

@@ -260,12 +260,12 @@ export function planIntents({ sessions, memory, options }) {
         const earlier = earlierAnswer({ sessionId: session.sessionId, messages: messages.length, folder, model, savedReport });
         if (!earlier) return { entry, status: 'not-selected', reason: 'no saved answer: a read-only run analyses only the sessions with a saved answer' };
         selected += 1;
-        if (selected > limit) return { entry, status: 'not-selected', reason: `not in the newest ${limit} sessions with 2 or more user messages` };
+        if (!wanted && selected > limit) return { entry, status: 'not-selected', reason: `not in the newest ${limit} sessions with 2 or more user messages` };
         return { entry, status: 'ok', checked: earlier.checked, costUsd: earlier.costUsd };
       }
     }
     selected += 1;
-    if (selected > limit) return { entry, status: 'not-selected', reason: `not in the newest ${limit} sessions with 2 or more user messages` };
+    if (!wanted && selected > limit) return { entry, status: 'not-selected', reason: `not in the newest ${limit} sessions with 2 or more user messages` };
     const input = modelInput(session.sessionId, messages);
     if (input.length > INPUT_LIMIT) {
       return { entry, status: 'too-long', reason: `the model input has ${num(input.length)} characters, the limit is ${num(INPUT_LIMIT)}` };

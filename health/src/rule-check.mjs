@@ -186,12 +186,12 @@ async function callModel({ model, input, label }) {
 // ---------- the run ----------
 
 // The sessions of the project, newest first, without headless runs and sessions with one message.
-export function projectSessions(root, home, limit) {
+export function projectSessions(root, home, limit, wanted = null) {
   const folder = sessionFolder(home, root);
   if (!existsSync(folder)) return [];
-  return readdirSync(folder).filter(name => name.endsWith('.jsonl'))
+  return readdirSync(folder).filter(name => name.endsWith('.jsonl') && (!wanted || wanted.has(name.slice(0, -6))))
     .map(name => ({ id: name.slice(0, -6), file: path.join(folder, name), mtime: statSync(path.join(folder, name)).mtimeMs }))
-    .sort((a, b) => b.mtime - a.mtime).slice(0, limit * 3);
+    .sort((a, b) => b.mtime - a.mtime).slice(0, wanted ? Infinity : limit * 3);
 }
 
 // Check the newest `limit` sessions. calls: false uses only saved answers. Returns the saved answers of those sessions.
@@ -201,9 +201,9 @@ export async function ruleCheck({ root, home, outDir, limit = 10, calls = false,
   const folder = path.join(outDir, 'rule-check');
   mkdirSync(folder, { recursive: true });
   const picked = [], wanted = only ? new Set(only) : null, held = new Set(hold);
-  for (const item of projectSessions(root, home, wanted ? 1000 : limit)) {
-    if (picked.length >= limit) break;
-    if (wanted && !wanted.has(item.id) || held.has(item.id)) continue;
+  for (const item of projectSessions(root, home, limit, wanted)) {
+    if (!wanted && picked.length >= limit) break;
+    if (held.has(item.id)) continue;
     const session = readSession(item.file);
     if (session.headless || session.users < 2) continue;
     picked.push({ ...item, session });

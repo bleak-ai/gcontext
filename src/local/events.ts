@@ -113,7 +113,7 @@ export async function event(host: Host, kind: string) {
   ) {
     return "";
   }
-  const sweep = spawn(process.execPath, [process.argv[1]!, "local-sweep"], {
+  const sweep = spawn(process.execPath, [...process.execArgv, process.argv[1]!, "local-sweep"], {
     detached: true,
     stdio: "ignore",
     env: { ...process.env, GCONTEXT_BACKGROUND: "1" },

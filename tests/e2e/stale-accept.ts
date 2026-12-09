@@ -35,7 +35,7 @@ const calls = () => read(stubKeys).split("\n").filter(Boolean).map((line) => lin
 
 mkdirSync(bin, { recursive: true });
 writeFileSync(join(bin, "claude"), `#!${process.execPath}\nrequire("node:fs").appendFileSync(${JSON.stringify(claudeCalls)}, JSON.stringify(process.argv.slice(2)) + "\\n");\n`, { mode: 0o755 });
-const cache = (path: string) => resolve("tests/e2e/runs/cache", path);
+const cache = (path: string) => resolve(process.env.GCONTEXT_E2E_CACHE || "tests/e2e/runs/cache", path);
 Object.assign(process.env, {
   GCONTEXT_DATA_DIR: data, GCONTEXT_MODEL_PROVIDER: "stub", GCONTEXT_STUB: replies, GCONTEXT_STUB_KEYS: stubKeys,
   PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`, UV_CACHE_DIR: cache("uv"), UV_PYTHON_INSTALL_DIR: cache("python"), FASTEMBED_CACHE_PATH: cache("fastembed"),

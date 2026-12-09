@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { withLock } from "../../src/gateway/state/lock.js";
 import { fixture, dailyProject } from "./setup-fixture.js";
@@ -88,6 +89,15 @@ try {
   const tailInput = inputs.find((input) => input.parts?.some((part: { text?: string }) => part.text === tail[0]));
   check("F10: a grown ended session reopens without another SessionStart", jobs.length === 2 && jobs.every((job) => job.done === true));
   check("F11: the second capture reads only the three new messages", tailInput?.parts?.length === 3 && tailInput.parts.every((part: { text?: string }) => tail.includes(part.text ?? "")));
+  const legacyFile = join(project.dir, "starts", createHash("sha256").update("claude\0" + session).digest("hex") + ".json");
+  const legacy = JSON.parse(readFileSync(legacyFile, "utf8"));
+  delete legacy.fileSize;
+  put(legacyFile, JSON.stringify(legacy));
+  put(transcript, readFileSync(transcript, "utf8") + message(session, "Keep the new delivery date.", 60) + "\n");
+  utimesSync(transcript, grownAt, new Date(Date.parse(legacy.endedAt) + 15000));
+  event("SessionEnd", session, transcript);
+  check("Review 7: an upgraded start with no saved size captures its resumed tail", readdirSync(queue).length === 3
+    && JSON.parse(readFileSync(legacyFile, "utf8")).fileSize === statSync(transcript).size);
 
   const busySession = "busy-trigger", busyTranscript = join(dirname(transcript), busySession + ".jsonl");
   put(busyTranscript, message(busySession, "A busy lock must not hold the hook.", 30) + "\n");
@@ -172,9 +182,15 @@ try {
   const failedScreen = runHealth("screen", checkRoot);
   check("F14: a failed session stops after three automatic tries", failedRun.status === 0 && failedLedger.sessions[D]?.state === "failed" && failedLedger.sessions[D]?.tries === 3 && afterFailure > beforeFailure && stoppedRun.status === 0 && healthCalls().length === afterFailure);
   writeAnswer("intents", { intents: [{ start: 1, goal: "Prepare a release", corrections: [] }] });
-  const retryRun = runHealth("check", checkRoot, "--yes");
+  const screenModule = pathToFileURL(join(repo, "viewer", "server", "screen.ts")).href;
+  const retryRun = runSource(`const screen = await import(${JSON.stringify(screenModule)});
+const request = {project:${JSON.stringify(checkKey)}, confirmed:true, retry:true, expect:1};
+await screen.screenCheck(request);
+while (screen.screenJob(request)?.state === "running") await new Promise(resolve => setTimeout(resolve, 25));`);
   const retryScreen = runHealth("screen", checkRoot);
   const retryLedger = JSON.parse(readFileSync(join(checkOut, "check-queue.json"), "utf8"));
+  check("Review 4: Retry through the viewer reads only the failed session", JSON.stringify(retryLedger.runs.at(-1)?.sessions) === JSON.stringify([D])
+    && retryLedger.sessions[D]?.state === "checked" && !healthCalls().slice(afterFailure).some(line => JSON.parse(line).stdin.includes(B)));
   check("F14 F16: a failed screen stays visible with Retry, then Retry completes that session", failedScreen.status === 0 && failedScreen.stdout.includes('"failed"')
     && retryRun.status === 0 && retryLedger.sessions[D]?.state === "checked" && retryScreen.stdout.includes('"last"') && !retryScreen.stdout.includes('"failed":{"'), `${failedScreen.status}, ${retryRun.status}, ${retryLedger.sessions[D]?.state}`);
 
@@ -310,16 +326,17 @@ try {
   sweep();
   const oldLedger = JSON.parse(readFileSync(join(oldOut, "check-queue.json"), "utf8"));
   check("F12: the first sweep counts older sessions and makes no call", Object.keys(oldLedger.older ?? {}).length === 1 && oldLedger.older[oldSession]?.size === statSync(oldFile).size && healthCalls().length === beforeOlderCalls);
-  const screenModule = pathToFileURL(join(repo, "viewer", "server", "screen.ts")).href;
   const oldActions = runSource(`const screen = await import(${JSON.stringify(screenModule)});
 const off = await screen.screenAuto({ project: ${JSON.stringify(oldKey)}, on: false });
 const on = await screen.screenAuto({ project: ${JSON.stringify(oldKey)}, on: true });
+const choice = JSON.parse((await import("node:fs")).readFileSync(${JSON.stringify(join(health, ".auto.json"))}, "utf8"))[${JSON.stringify(oldKey)}];
 const older = await screen.screenReadOlder({ project: ${JSON.stringify(oldKey)}, confirmed: true, expect: 1 });
-console.log(JSON.stringify({ off, on, older }));`);
+console.log(JSON.stringify({ off, on, older, choice }));`);
   const oldRead = await waitFor(() => {
     try { const saved = JSON.parse(readFileSync(join(oldOut, "check-queue.json"), "utf8")); return !saved.older?.[oldSession] && saved.sessions?.[oldSession]?.state === "checked"; } catch { return false; }
   }, 10000);
   const oldActionLine = oldActions.stdout.trim().split("\n").at(-1) ?? "";
+  check("Review 8: Turn on saves the switch without starting a run", oldActions.status === 0 && !JSON.parse(oldActionLine).choice.last);
   check("F12 F24: the project switch turns off and on, then Read them reads the named older session once", oldActions.status === 0 && oldActionLine.includes('"on":false')
     && oldActionLine.includes('"on":true') && oldActionLine.includes('"sessions":1') && oldRead, `${oldActions.status}: ${oldActions.stderr.trim().split("\n").at(-1) ?? oldActionLine}`);
 
@@ -332,6 +349,93 @@ console.log(JSON.stringify({ off, on, older }));`);
   sweep();
   check("F23: an inactive registered project is skipped", readdirSync(queue).length === beforeInactive && !existsSync(join(notes, `${inactive}.json`)));
   put(projectFile, JSON.stringify(activeProject));
+
+  scope.env.GCONTEXT_SWEEP_MS = "60000";
+  const codexId = "codex-review", rollout = join(scope.env.CODEX_HOME!, "sessions/2026/rollout-review.jsonl");
+  put(rollout, JSON.stringify({ type: "session_meta", payload: { id: codexId, cwd: scope.project, source: "cli" } }) + "\n");
+  const beforeCodex = readdirSync(queue).length;
+  scope.run(["local-event", "codex", "SessionEnd"], { input: JSON.stringify({ cwd: scope.project, session_id: codexId, transcript_path: rollout, hook_event_name: "SessionEnd" }) });
+  check("Review 5: a Codex end queues capture only", readdirSync(queue).length === beforeCodex + 1 && !existsSync(join(notes, codexId + ".json")));
+
+  const toggle = (on: boolean) => runSource(`const screen = await import(${JSON.stringify(screenModule)});
+await screen.screenAuto({ project: ${JSON.stringify(checkKey)}, on: ${on} });`);
+  const off = toggle(false), beforeOff = healthCalls().length;
+  const pendingIds = Array.from({ length: 5 }, (_, i) => `1234000${i}-0000-4000-8000-000000000001`);
+  for (const id of pendingIds) {
+    const file = join(sessionDir, id + ".jsonl");
+    put(file, sessionText(id, ["Read the project.", "Record the decision."]));
+    put(join(checkOut, "finished", id + ".json"), JSON.stringify({ sessionId: id, file, reason: "ended", size: statSync(file).size }));
+  }
+  const paused = runHealth("check", checkRoot, "--auto", "--yes");
+  const pending = JSON.parse(runHealth("screen", checkRoot).stdout).check.pending;
+  const enabled = toggle(true);
+  check("Review 3 and 8: five finished sessions wait with the switch off and turning it on starts no run",
+    off.status === 0 && paused.status === 0 && pending === 5 && enabled.status === 0 && healthCalls().length === beforeOff
+    && !existsSync(join(health, ".runs", checkKey + ".json")),
+    `waiting: ${pending}, calls: ${healthCalls().length - beforeOff}, exit codes: ${[off.status, paused.status, enabled.status].join(", ")}`);
+  const getQueue = () => JSON.parse(readFileSync(join(checkOut, "check-queue.json"), "utf8"));
+  const short = runHealth("check", checkRoot, "--yes", "--auto", "--sessions", "1");
+  check("Review 2 and 3: all five notes get rule and told results with a one-session limit", short.status === 0 && pendingIds.every(id => getQueue().sessions[id]?.state === "checked"
+    && ["rule-check", "told-check"].every(kind => {
+      const answer = join(checkOut, kind, id + ".json");
+      return existsSync(answer) && JSON.parse(readFileSync(answer, "utf8")).ok;
+    })));
+
+  const skippedId = "one-message-review", skippedFile = join(sessionDir, skippedId + ".jsonl");
+  put(skippedFile, sessionText(skippedId, ["Only the opening message."]));
+  put(join(checkOut, "finished", skippedId + ".json"), JSON.stringify({ sessionId: skippedId, file: skippedFile, reason: "ended", size: statSync(skippedFile).size }));
+  const noteId = "abcd1234-0000-4000-8000-000000000009", waitingFile = join(sessionDir, noteId + ".jsonl");
+  put(waitingFile, sessionText(noteId, ["Check this waiting session.", "Use the saved note."]));
+  put(join(checkOut, "finished", noteId + ".json"), JSON.stringify({ sessionId: noteId, file: waitingFile, reason: "ended", size: statSync(waitingFile).size }));
+  const brokenRoot = join(scope.root, "aaa-broken"), brokenOut = join(health, keyOf(brokenRoot));
+  put(join(brokenRoot, "README.md"), "# Broken fixture\n");
+  put(join(brokenOut, "settings.json"), JSON.stringify({ root: brokenRoot }));
+  put(join(brokenOut, "check-queue.json"), "{");
+  scope.env.GCONTEXT_SWEEP_MS = "0";
+  const sweepLog = sweep();
+  check("Review 10: a bad project is named in the sweep log", sweepLog.includes(brokenRoot));
+  check("Review 3 and 10: the sweep recovers waiting notes after a bad project", await waitFor(() => getQueue().sessions[noteId]?.state === "checked"));
+  const lastChecked = JSON.parse(runHealth("screen", checkRoot).stdout).check.last.sessions;
+  check("Review 2: a session that neither check read is skipped", getQueue().sessions[skippedId]?.state === "skipped"
+    && lastChecked.includes(noteId) && !lastChecked.includes(skippedId));
+
+  const detachedMark = join(scope.root, "detached-proof"), entry = join(scope.root, "hook.ts");
+  put(entry, `import fs from 'node:fs'; import {event} from ${JSON.stringify(join(repo, "src/local/events.js"))};
+if (process.argv[2] === 'local-sweep') fs.writeFileSync(${JSON.stringify(detachedMark)}, 'swept');
+else void event('claude', 'SessionStart');`);
+  const hooked = spawnSync(process.execPath, ["--import", import.meta.resolve("tsx"), entry], { env: scope.env, encoding: "utf8",
+    input: JSON.stringify({ cwd: checkRoot, session_id: noteId, hook_event_name: "SessionStart" }) });
+  check("Review 10: the detached sweep inherits the hook's TypeScript loader", hooked.status === 0 && await waitFor(() => existsSync(detachedMark), 100));
+
+  // A worker can own the run mark before it has claimed its first session.
+  const owner = spawn(process.execPath, ["-e", "setTimeout(() => {}, 8000)", "context-health.mjs", oldRoot, "--yes"], { env: scope.env, stdio: "ignore" });
+  const ownerExit = waitChild(owner);
+  let live;
+  try {
+    put(join(health, ".runs", oldKey + ".json"), JSON.stringify({ pid: owner.pid, auto: true, calls: true }));
+    const response = runSource(`const screen = await import(${JSON.stringify(screenModule)});
+console.log(JSON.stringify((await screen.screenView({ project: ${JSON.stringify(oldKey)} })).check.running));`);
+    live = JSON.parse(response.stdout.trim().split("\n").at(-1) || "null");
+  } finally { owner.kill(); await ownerExit; }
+  check("Review 1: the server returns full progress while the worker starts", live?.sessions?.length === 0 && live.done === 0 && live.total === 0 && live.traceRunId === null);
+
+  // Both writers must wait behind the same process lock and preserve the other writer's fields.
+  const oldQueue = () => JSON.parse(readFileSync(join(oldOut, "check-queue.json"), "utf8"));
+  const db = new DatabaseSync(join(oldOut, "check-queue.lock"));
+  db.exec("BEGIN IMMEDIATE");
+  const preLock = oldQueue();
+  delete preLock.baseline;
+  put(join(oldOut, "check-queue.json"), JSON.stringify(preLock));
+  const hookChild = spawn(process.execPath, [scope.env.GCONTEXT_PROOF_CLI!, "local-sweep"], { env: scope.env, stdio: "ignore" });
+  const checkChild = spawn(process.execPath, [join(repo, "health/bin/context-health.mjs"), "check", oldRoot, "--yes"], { env: scope.env, stdio: "ignore" });
+  const completed = Promise.all([waitChild(hookChild), waitChild(checkChild)]);
+  await new Promise(resolve => setTimeout(resolve, 900));
+  const protectedBoth = JSON.stringify(oldQueue()) === JSON.stringify(preLock);
+  db.close();
+  const codes = await completed;
+  check("Review 6: the sweep and check share a lock and both updates survive", protectedBoth && codes.every(code => code === 0)
+    && !!oldQueue().baseline && oldQueue().runs.at(-1)?.trigger === "manual" && oldQueue().runs.at(-1)?.ok,
+    `held: ${protectedBoth}, child exits: ${codes.join(", ")}`);
 
   const fakeCalls = existsSync(join(scope.env.HOME!, "calls")) ? readFileSync(join(scope.env.HOME!, "calls"), "utf8").trim().split("\n").filter(Boolean).length : 0;
   rows.push("", `Capture fake model calls: ${fakeCalls}.`, `Check fake model calls: ${healthCalls().length}.`);

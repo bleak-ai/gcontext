@@ -203,7 +203,8 @@ export type CheckState = {
   last: { at: string; session: string | null; sessions: string[]; title: string; calls: { check: number; capture: number; total: number }; model: string } | null;
   running: { sessions: string[]; done: number; total: number; traceRunId: string | null } | null;
   waiting: number;
-  failed: { session: string; title: string; at: string | null; sentence: string; tries: number } | null;
+  pending?: number;
+  failed: { session: string; count?: number; title: string; at: string | null; sentence: string; tries: number } | null;
   older: { count: number; calls: number; model: string };
 };
 
