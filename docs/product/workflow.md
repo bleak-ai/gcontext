@@ -33,13 +33,13 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 
 | What | Mark | Now |
 | --- | --- | --- |
-| `context-health [folder]`: the report, with a y/N before model calls | loop | Kept. The check after each session and **Check again** run it. |
+| `context-health [folder]`: the report, with a y/N before model calls | loop | Kept. The check after each session and **Check now** run it. |
 | `--old-path`, `--sessions` | loop | Kept in the saved settings of the project. No button on the screen yet. |
 | `--config`, `--ignore`, `--intents-model`, `--claude-settings-home`, `--out`, `--cache`, `--verbose`, `--no-save`, `--read-only`, `--estimate` | extra | Hidden: command options only. |
 | `context-health fix` (interactive Claude) and `fix --headless` / `fix --apply` (draft, then apply) | loop | Kept: **Write the fix** of a problem writes it, and **Ask an agent for a fix** runs `fix --headless` in a copy of the project and shows the diff first. |
 | `context-health ui` | loop | Hidden: the viewer is the one app. The hint opens the health page only when the gcontext door does not run. |
 | `context-health bench ...` (12 actions) | extra | Hidden: the tabs Tests and Versions drive them. |
-| Analyze when a Claude Code session ends (switch) | loop | Kept and on by default: `context-health check` runs the report, the rule check and the told check. The switch is in the header of the project screen. |
+| Analyze when a Claude Code session ends (switch) | loop | Kept and on by default for new projects: `context-health check` runs the report, the rule check and the told check. The switch is in the check status of Problems. Existing saved choices do not change during the build. |
 | `context-health screen`, `rules`, `check`, `apply`, `dismiss` | added | The data and the actions of the project screen (health/src/screen.mjs). |
 
 ### The health view (the Dashboard iframe and report.html)
@@ -57,8 +57,8 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 | "Preview this fix" draft, review diff, apply selected files | loop | On the project screen: **Ask an agent for a fix** shows the diff first. |
 | "Copy the fix prompt", "Copy improvement prompt", "Fix in terminal" | loop, but three of them | Two buttons on each problem: **Write the fix** and **Ask an agent for a fix**. |
 | "After the fix" section (only the last fix, only file reach) | loop, too weak | Rebuilt: the fold "Fixed, waiting to see" at the end of Problems keeps every fix until the next sessions show if it holds. |
-| Update report dialog: Refresh locally, Review analysis, Analyze session evidence, Open current report, Inspect requests | extra | Replaced by one **Check again** button. |
-| Settings: session limit, old folders, auto analysis | loop | The check switch is in the header. Session limit and old folders stay in the saved settings, with no button yet. |
+| Update report dialog: Refresh locally, Review analysis, Analyze session evidence, Open current report, Inspect requests | extra | Replaced by the automatic check status, with **Check now** and **Retry** when needed. |
+| Settings: session limit, old folders, auto analysis | loop | The check switch is in the check status of Problems. Session limit and old folders stay in the saved settings, with no button yet. |
 | Settings: model choice, exclude personal instructions or skills | extra | Hidden. |
 | Activity dialog, job list, Inspect requests | extra | Hidden. |
 | Context map tab: explorer, zoom, map key, distance groups, largest files | loop (the map), extra (the rest) | The map is on the project screen (goal [clear app](../development/goal-clear-app.md)): each context file in a lane by its distance from the start files, a numbered pin on the files of each failing item, and a switch to the map from before your fixes. The explorer, zoom and largest files stay, by address only. |
@@ -101,7 +101,7 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 2. **Work as usual.** The status line shows the hint: `context 67 (mixed) · 5 problems · early, 4 sessions · view and fix`.
 3. **Open the view.** Click **view and fix**, or type `/gcontext`. The project screen has seven tabs: **Intents** (what the agent had to learn again and again), **Problems**, **Tests**, **Versions**, **Map**, **Sessions** and **Score**.
 4. **Fix.** Score recommends one open problem first. Its possible gain comes from replaying the saved goals with the suggested links. Each problem shows what happened, the evidence from the sessions, and a fix. **Write the fix** writes it, **Ask an agent for a fix** lets an agent write it in a copy of the project and shows you the change first, and **Dismiss** hides it.
-5. **Check.** The fixed problem moves to "Fixed, waiting to see" at the end of Problems, until the next sessions show if it holds. If you do not want to wait for sessions, run its test. **Check again** reads new sessions with the configured model. Score shows the change since the preceding check with the same goal method. When the score moves on the same session sample, it says that the files changed and no later session has used them yet.
+5. **Check.** The fixed problem moves to "Fixed, waiting to see" at the end of Problems, until the next sessions show if it holds. A finished session starts capture and the Problems check with no press. A session with no new message for 30 minutes does the same. Problems shows Running, then the last check and its model calls. Use **Retry** after a failure, **Check now** for a manual check, or **Read them** once for older sessions. If you do not want to wait for sessions, run the problem's test.
 
 ### Handbook gcontext
 

@@ -9,7 +9,7 @@
 // It makes no model call. Only `rules --yes` and `check --yes` call the model, and they record the tokens.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
@@ -20,7 +20,7 @@ import { stalePointers } from './stale-pointers.mjs';
 import { addScreenQuestion, questionsAndMap, removeScreenQuestion, runQuestions, testsOf, uniqueName } from './screen-questions.mjs';
 import { goalMethod } from './project-score.mjs';
 import { analysisTraces, problemTraces } from './screen-score.mjs';
-import { newScreen } from './screen-data.mjs';
+import { newScreen, shortTitle } from './screen-data.mjs';
 import { hasHandbook } from './gcontext.mjs';
 import { createDraftVersion, preparedPatches, useVersion, versionDiff, versionMap, versionViews } from './screen-versions.mjs';
 import { TEST_COMMANDS, testsCommand } from './screen-tests.mjs';
@@ -29,7 +29,7 @@ import { notesReplay } from './notes-at.mjs';
 import { savedToldChecks, toldCheck } from './told-check.mjs';
 import { PROBLEMS_METHOD, problemsOf } from './problems.mjs';
 import { applyProblem, proposeProblem, rewriteProblem, savedRewrites, undoProblem } from './problem-fix.mjs';
-import { beginCheck, endCheck, finishNotes, holdSessions, resetFailed, waitingNotes } from './check-queue.mjs';
+import { beginCheck, endCheck, finishNotes, holdSessions, readCheckQueue, resetFailed, waitingNotes } from './check-queue.mjs';
 
 const print = value => process.stdout.write(JSON.stringify(value) + '\n');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -233,6 +233,37 @@ export function problemsNow({ root, home, outDir, state = readState(outDir), fil
   return found;
 }
 
+function sessionCheckTitle(saved) {
+  try {
+    const text = readSession(saved.file).steps.find(step => step.kind === 'user')?.text;
+    return text ? shortTitle(text, 80) : `Session ${String(saved.sessionId ?? '').slice(0, 8)}`;
+  } catch { return `Session ${String(saved.sessionId ?? '').slice(0, 8)}`; }
+}
+
+function checkView({ root, home, outDir, model }) {
+  const queue = readCheckQueue(outDir), notes = finishNotes(outDir);
+  const title = id => sessionCheckTitle({ sessionId: id, file: queue.sessions[id]?.file ?? notes.find(note => note.sessionId === id)?.file });
+  const successful = queue.runs.filter(run => run.ok).at(-1) ?? null;
+  const failedRun = queue.runs.findLast(run => !run.ok && run.sessions.some(id => queue.sessions[id]?.state === 'failed')) ?? null;
+  const failedId = failedRun?.sessions.find(id => queue.sessions[id]?.state === 'failed') ?? null;
+  const failedSaved = failedId ? queue.sessions[failedId] : null;
+  const older = Object.entries(queue.older ?? {});
+  const olderCheck = older.filter(([, item]) => item.check).sort((a, b) => b[1].mtime - a[1].mtime).slice(0, 10).length;
+  const olderCapture = older.filter(([, item]) => item.capture).length;
+  return {
+    on: true,
+    last: successful ? { at: successful.endedAt, session: successful.sessions.at(-1) ?? null, sessions: successful.sessions,
+      title: successful.sessions.length === 1 ? title(successful.sessions[0]) : plural(successful.sessions.length, 'session'),
+      calls: { check: successful.calls?.total ?? 0, capture: 0, total: successful.calls?.total ?? 0 }, model: successful.calls?.model ?? model } : null,
+    running: queue.active ? { sessions: queue.active.sessions.map(title), done: queue.active.sessions.length ? 1 : 0,
+      total: queue.active.sessions.length, traceRunId: null } : null,
+    waiting: holdSessions(root, home, notes).length,
+    failed: failedSaved ? { session: failedId, title: title(failedId), at: failedRun?.endedAt ?? null,
+      sentence: failedSaved.error ?? 'The check stopped.', tries: failedSaved.tries ?? 0 } : null,
+    older: { count: older.length, calls: olderCapture * 2 + olderCheck * 3, model },
+  };
+}
+
 export async function buildScreen({ root, home, outDir }) {
   const summary = readJson(path.join(outDir, 'summary.json'), null);
   const report = readJson(path.join(outDir, 'report.json'), null);
@@ -331,12 +362,12 @@ export async function buildScreen({ root, home, outDir }) {
   // The problems of the new Problems view and their score (problems.mjs), from the saved rule and told checks.
   const found = problemsNow({ root, home, outDir, state, files, ruleAnswers: answers, sessions: recent });
   await problemTraces(outDir, root, found);
+  const settings = readJson(path.join(outDir, 'settings.json'), {}), model = settings.intentsModel || 'sonnet';
   Object.assign(screen, newScreen({ root, place, found, report, summary, state, failing, shownFailing, rewritten, working: workingNow, watching, measured, checkedAt,
     traces: await analysisTraces(outDir, root, report?.score?.sessions ?? []), scoreAt: summary?.at ?? null,
     tests: testsOf({ outDir, root, place, started: new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null])) }),
-    versions: versionViews({ dir: outDir, root }), unread: unreadSessions(root, home, report) }));
-  const settings = readJson(path.join(outDir, 'settings.json'), {});
-  screen.score.recheck.model = settings.intentsModel || 'sonnet';
+    versions: versionViews({ dir: outDir, root }), unread: unreadSessions(root, home, report), check: checkView({ root, home, outDir, model }) }));
+  screen.score.recheck.model = model;
   const previous = summary?.goalMethod === goalMethod && summary.goalScore === screen.score.value && screen.score.value != null
     ? readJson(path.join(outDir, 'history.json'), []).findLast(row => row.goalMethod === goalMethod && row.at < summary.at)
     : null;
@@ -620,9 +651,24 @@ async function checkOnce({ root, home, outDir, toolRoot, calls, sessions, only =
 async function check(args) {
   if (!args.auto) {
     resetFailed(args.outDir);
-    const result = await checkOnce(args);
-    await buildScreen(args);
-    return result;
+    const notes = projectSessions(args.root, args.home, args.sessions * 3).flatMap(item => {
+      const session = readSession(item.file);
+      if (session.headless || session.users < 2) return [];
+      const stat = statSync(item.file);
+      return [{ sessionId: item.id, file: item.file, reason: 'manual', finishedAt: new Date().toISOString(), size: stat.size, mtime: stat.mtimeMs }];
+    }).slice(0, args.sessions);
+    if (!notes.length) { await buildScreen(args); return { report: 'ok', rules: { sessions: 0, checked: 0 }, told: { sessions: 0, checked: 0 }, tokens: usedTokens(args.outDir) }; }
+    const run = beginCheck(args.outDir, notes, 'manual');
+    try {
+      const result = await checkOnce({ ...args, only: notes.map(note => note.sessionId) });
+      endCheck(args.outDir, run, notes, result, result.callInfo);
+      await buildScreen(args);
+      return result;
+    } catch (error) {
+      endCheck(args.outDir, run, notes, { error }, error.callInfo);
+      await buildScreen(args);
+      throw error;
+    }
   }
   const runs = [];
   for (let round = 0; round < 3; round += 1) {

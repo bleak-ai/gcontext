@@ -1,8 +1,8 @@
 // Score: how well the agent finds what it needs in the handbook, from the sessions that a check scored. The number,
 // when it was checked, three parts with a bar and one sentence each, how a goal counts, the sessions with a score,
-// and "Check again" with its cost. Another version than the handbook has no score: no session used it.
+// and the shared check status. Another version than the handbook has no score: no session used it.
 import { useScreen } from "./index.tsx";
-import { Btn, CardList, CheckAgain as Check, day, hm, placeName, plural } from "./kit.tsx";
+import { Btn, CardList, CheckStatus, day, hm, placeName, plural } from "./kit.tsx";
 import type { Goal, Problem, ProblemType, Score, ScoreNeed, ScorePart } from "./types.ts";
 import "./score.css";
 
@@ -27,7 +27,7 @@ export function ScoreView() {
     <div className="ps-score-big"><span className="ps-score-none">No score yet</span></div>
     <p className="ps-now">{score.recheck.sessions === 0 ? "Work in this project with your agent. A session with at least two messages from you can be checked." : "Check your sessions to see which goals have a score."}</p>
     <Goals part="goals" />
-    <CheckAgain />
+    <CheckStatus />
   </div>;
 
   const scored = score.sessions.filter(s => s.score != null);
@@ -46,7 +46,7 @@ export function ScoreView() {
     <p>Each goal has 100 points, split equally between the parts we could measure for it. The score is the average of the goals.</p>
     {lost.points > 0 && <p>Most points are lost in {names[lost.key]}: {lost.points}.</p>}
     <CardList className="ps-parts">{partKeys.map(key => <Part key={key} id={key} part={score.parts[key]} />)}</CardList>
-    <CheckAgain />
+    <CheckStatus />
   </div>;
 }
 
@@ -186,10 +186,4 @@ function GoalDetail({goal, session}: {goal: Goal; session: Score["sessions"][num
     <a href={sessionHref(session.sessionId, goal.from)}>Open session at message {goal.from}</a>
     {trace && <> · <a target="_blank" rel="noopener" href={`/workspace/trace/${encodeURIComponent(project)}/view/${trace.runId}?call=${trace.callId}`}>See the trace</a></>}
   </div>;
-}
-
-function CheckAgain() {
-  const { data } = useScreen();
-  const agents = data.sessions.agents;
-  return <Check secondary={data.score.value != null && !!data.score.actions?.length} extra={agents ? `The ${plural(agents, "session")} started by agents get no score.` : undefined} />;
 }

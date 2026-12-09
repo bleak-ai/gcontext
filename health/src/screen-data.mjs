@@ -224,7 +224,7 @@ function sessionsOf(report, intents) {
 
 // ---------- all ----------
 
-export function newScreen({ root, place = 'handbook', found = null, report, state, failing, shownFailing, rewritten = [], working, watching, measured, checkedAt, tests, versions, unread, traces, scoreAt }) {
+export function newScreen({ root, place = 'handbook', found = null, report, state, failing, shownFailing, rewritten = [], working, watching, measured, checkedAt, tests, versions, unread, traces, scoreAt, check }) {
   const recurring = report?.recurring ?? null;
   const intents = intentsOf(recurring, measured.map?.now ?? null, root);
   const open = shownFailing.map(item => problemOf(item, intents));
@@ -262,6 +262,7 @@ export function newScreen({ root, place = 'handbook', found = null, report, stat
   const score = scoreOf({ report, checkedAt: scoreAt, unread, traces });
   score.actions = scoreActions(score, open, report?.fixes?.list);
   return {
+    check,
     project: typeof recurring?.project === 'string' && recurring.project ? recurring.project : null,
     intents: { status: STATUSES.has(recurring?.status) ? recurring.status : 'not-analysed',
       list: intents.map(({ sessionIds, ...intent }) => intent) },

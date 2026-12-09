@@ -28,9 +28,9 @@
 //   Compact          one row of a fold: title, where, text, and a quiet action ("Put back").
 // Formats
 //   fmtTok(3200) "3.2k", fmtTokFine(133602) "133.6k", fmtTime(75) "1 min 15 s", plural(3, "file") "3 files", day(iso) "4 Dec", hm(iso) "12:37",
-//   shortPath("a/b/c.md") "c.md", checkCost(data) the cost line of Check again, groupTitle(group, name).
+//   shortPath("a/b/c.md") "c.md", groupTitle(group, name).
 // Actions
-//   CheckAgain       the button that reads the new sessions with the model: it says how many, and asks once first.
+//   CheckStatus      the automatic check status, its switch, and the confirmed manual actions.
 //   TraceLink        "See the trace": opens the page of one recorded run (agent-trace) in a new tab.
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useScreen } from "./index.tsx";
@@ -57,14 +57,6 @@ export const groupTitle = (group: "knowledge" | "know-how", name: string) => gro
 export const modelName = (model: string | null) => {
   const family = model?.match(/opus|sonnet|haiku|fable/i)?.[0];
   return family ? family[0]!.toUpperCase() + family.slice(1).toLowerCase() : model;
-};
-
-// The cost line of Check again: the session files that the last check did not read. They are read with the model.
-export const checkCost = (data: ScreenData) => {
-  const n = data.score.recheck.sessions;
-  if (n === 0) return "No new session since the last check.";
-  const model = modelName(data.score.recheck.model ?? "sonnet");
-  return `Reads ${n ? plural(n, "new session") : "the new sessions"} with the model (${model}).`;
 };
 
 // ---------- icons ----------
@@ -194,59 +186,59 @@ export const UndoBar = ({ children, onUndo }: { children: ReactNode; onUndo: () 
   <div className="ps-undo-bar" role="status"><span>{children}</span><TextBtn tight onClick={onUndo}>Undo</TextBtn></div>;
 export const Notice = ({ children }: { children: ReactNode }) => <p className="ps-undo-bar ps-notice" role="status">{children}</p>;
 
-// Check again: the analysis of the new sessions, one call for the intents, the rule check and the told check. It says
-// the count of new sessions and of the calls of the two checks, and asks once before it sends. No key starts it.
-// extra: a sentence after the cost line.
-// The calls of the rule check and the told check for the sessions they have not read: about 3 for each (1 rule check,
-// 1 or 2 told calls). A session that grew gets new calls too, and its count is not known before.
-export const checksCost = (data: ScreenData) => {
-  const k = data.problems.unchecked;
-  if (!k) return "The rule check and the told check read again only a session that grew.";
-  return `The rule check and the told check have not read ${plural(k, "session")} yet: about ${3 * k} model calls for them.`;
-};
-export function CheckAgain({ extra, secondary }: { extra?: string; secondary?: boolean }) {
+export function CheckStatus() {
   const { data, act } = useScreen();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"check" | "retry" | "older" | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const job = data.job?.kind === "check" ? data.job : null;
-  const n = data.score.recheck.sessions;
-  const send = async () => {
+  const check = data.check;
+  const send = async (kind: "check" | "retry" | "older") => {
     setSending(true);
     setError(null);
-    try { await act("screen-check", { confirmed: true }); setAsking(false); } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    try {
+      if (kind === "older") await act("screen-read-older", { confirmed: true, expect: check.older.count });
+      else await act("screen-check", { confirmed: true, ...(kind === "retry" && { retry: true }) });
+      setAsking(null);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     setSending(false);
   };
-  const what = n ? `${plural(n, "new session")}` : "the new sessions";
-  // Nothing to check: no new session, and the two checks have read every session. Only a session that grew can still
-  // give new calls, so the page says so and offers the check only as a second choice.
-  const nothing = n === 0 && data.problems.unchecked === 0;
-  return <div data-check-again="">
-    {job?.state === "running" ? <><Working>Checking the new sessions. The page updates by itself.</Working>
-        {job.traceRunId && <div className="ps-act"><TraceLink project={data.key} runId={job.traceRunId} data={{ "data-check-trace": job.traceRunId }} /></div>}</>
-      : asking && nothing ? <Confirm actions={<><Btn onClick={() => setAsking(false)} data={{ "data-check-ok": "" }}>OK</Btn><Btn ghost onClick={() => void send()} disabled={sending} data={{ "data-check-go": "" }}>{sending ? "Starting" : "Check anyway"}</Btn></>}>
-          <p data-check-nothing="">Nothing new to check. The last check read every session, and no new session came after it. Work in the project, then press Check again. Check anyway reads again only a session that grew, so it often makes no model call.</p>
-        </Confirm>
-      : asking ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-check-go": "" }}>{sending ? "Starting" : "Check now"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-          <p>{n === 0 ? "No new session since the last check." :
-            `This reads ${what} with the model (${modelName(data.score.recheck.model ?? "sonnet")}): the analysis of each session, one call for the intents, the rule check, and the told check.`} {checksCost(data)} The {placeName(data)} does not change.</p>
-        </Confirm>
-      : <Act>
-        <Btn ghost={secondary} onClick={() => setAsking(true)} disabled={data.job?.state === "running"} data={{ "data-check": "" }}>Check again</Btn>
-        <Cost>{checkCost(data)}{extra ? ` ${extra}` : ""}</Cost>
-      </Act>}
-    {job?.state === "failed" && job.error && <p className="ps-error" role="alert">The last check failed: {job.error}</p>}
+  const model = modelName(check.last?.model ?? check.older.model ?? data.score.recheck.model ?? "sonnet");
+  const running = check.running;
+  const manualSessions = Math.max(data.score.recheck.sessions ?? 0, data.problems.unchecked ?? 0);
+  const manualCost = manualSessions ? `About ${plural(manualSessions * 3, "model call")} (${model}).` : "It may make no model call.";
+  const status = running ? <>
+      <Working>Checking the session "{running.sessions[0] ?? "Session"}" now, {running.done} of {running.total}. The page updates by itself.</Working>
+      {running.traceRunId && <div className="ps-act"><TraceLink project={data.key} runId={running.traceRunId} label="Watch it live" data={{ "data-check-trace": running.traceRunId }} /></div>}
+    </> : check.failed ? <p className="ps-check-error" role="alert">The check of the session "{check.failed.title}" failed{check.failed.at ? ` on ${day(check.failed.at)}, ${hm(check.failed.at)}` : ""}, after {plural(check.failed.tries, "try", "tries")}: {check.failed.sentence}</p>
+    : check.waiting ? <p>{plural(check.waiting, "session")} {check.waiting === 1 ? "is" : "are"} still open. {check.waiting === 1 ? "It is" : "They are"} checked when {check.waiting === 1 ? "it ends" : "they end"}, or after 30 minutes with no new message.</p>
+    : check.last ? <p>gcontext checks each session when it ends. Last check: {day(check.last.at)}, {hm(check.last.at)}, after {check.last.sessions.length === 1 ? <>the session "{check.last.title}"</> : check.last.title}. {plural(check.last.calls.total, "model call")} ({model}){check.last.calls.capture ? `: ${check.last.calls.capture} for the handbook, ${check.last.calls.check} for the check.` : "."}</p>
+    : <p>No session was checked yet. The first check comes when a session ends.</p>;
+  const confirmText = asking === "older"
+    ? `Read ${plural(check.older.count, "older session")} now. About ${plural(check.older.calls, "model call")} (${model}).`
+    : asking === "retry" ? `Retry the failed session. About 3 model calls (${model}).`
+    : `Check now reads the newest sessions and updates Problems. ${manualCost}`;
+  return <section className="ps-check-status" data-check-status="">
+    {status}
+    <p className="ps-check-switch">Check each session when it ends: <b>{check.on ? "on" : "off"}</b>. <TextBtn tight onClick={() => void act("screen-auto", { on: !check.on })} data={{ "data-check-auto": check.on ? "off" : "on" }}>{check.on ? "Turn off" : "Turn on"}</TextBtn></p>
+    {!check.on && <p>The check after each session is off for this project.</p>}
+    {check.older.count > 0 && <div className="ps-check-older"><p>{plural(check.older.count, "older session")} were never read. About {plural(check.older.calls, "model call")} ({model}).</p>
+      {!asking && <Btn onClick={() => setAsking("older")} data={{ "data-check-older": "" }}>Read them</Btn>}</div>}
+    {!asking && !running && <Act>
+      {check.failed ? <><Btn onClick={() => setAsking("retry")} data={{ "data-check-retry": "" }}>Retry</Btn><Cost>About 3 model calls ({model}).</Cost></>
+        : <TextBtn onClick={() => setAsking("check")} data={{ "data-check": "" }}>Check now</TextBtn>}
+    </Act>}
+    {asking && <Confirm actions={<><Btn onClick={() => void send(asking)} disabled={sending} data={{ "data-check-go": asking }}>{sending ? "Starting" : asking === "older" ? "Read them" : asking === "retry" ? "Retry" : "Check now"}</Btn><Btn ghost onClick={() => setAsking(null)}>Cancel</Btn></>}><p>{confirmText}</p></Confirm>}
     {error && <p className="ps-error" role="alert">{error}</p>}
-  </div>;
+  </section>;
 }
 
 // ---------- small parts ----------
 
 // See the trace: a link that opens the page of agent-trace for one recorded run in a new tab, on one call when callId is
 // given. The page shows no viewer inside itself. The viewer server serves the runs at /workspace/trace/<project key>.
-export function TraceLink({ project, runId, callId, className = "ps-text-btn tight", data }: { project: string; runId: string; callId?: string; className?: string; data?: Record<string, string> }) {
+export function TraceLink({ project, runId, callId, className = "ps-text-btn tight", label = "See the trace ↗", data }: { project: string; runId: string; callId?: string; className?: string; label?: string; data?: Record<string, string> }) {
   const href = `/workspace/trace/${encodeURIComponent(project)}/view/${encodeURIComponent(runId)}${callId ? `?call=${encodeURIComponent(callId)}` : ""}`;
-  return <a className={className} href={href} target="_blank" rel="noopener" {...data}>See the trace ↗</a>;
+  return <a className={className} href={href} target="_blank" rel="noopener" {...data}>{label}</a>;
 }
 
 // A path. A file of the map links to the lane map with the file marked.

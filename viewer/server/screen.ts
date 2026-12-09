@@ -9,9 +9,9 @@ import { readProjectScore } from "../../health/src/project-score.mjs";
 import { ITEM_ID_LIMIT } from "../src/screen/types.js";
 import { z } from "zod";
 import { mkdirSync, unlinkSync } from "node:fs";
-import { autoOf, healthCommand, healthMark, liveRun, markHealthRun, setAuto } from "../../src/local/health-tool.js";
-import { sweepFinished } from "../../src/local/finished.js";
-import { projects } from "../../src/local/registry.js";
+import { autoOf, healthCommand, healthMark, liveRun, markHealthRun, requestCheck, setAuto } from "../../src/local/health-tool.js";
+import { olderCount, readOlder, sweepFinished } from "../../src/local/finished.js";
+import { projects, registered, registration } from "../../src/local/registry.js";
 import { dataRoot, json, projectKey, rootOf, HealthRequest } from "./health.js";
 
 const tilde = (path: string) => path.startsWith(homedir() + "/") ? "~" + path.slice(homedir().length) : path;
@@ -106,6 +106,25 @@ export async function screenView(body: unknown) {
   await sweepFinished(root);
   const screen = await run(["screen", root]) as Record<string, unknown>;
   const auto = autoOf(key);
+  const check = screen.check as { last?: { sessions?: string[]; calls?: { check?: number; capture?: number; total?: number } }; running?: { traceRunId?: string | null } } | undefined;
+  if (check?.last) {
+    const project = registered(root), notes = dataRoot();
+    let capture = 0;
+    if (project && notes) for (const session of check.last.sessions ?? []) {
+      const note = json<{ captureId?: string }>(join(notes, key, "finished", `${session}.json`));
+      if (!note?.captureId) continue;
+      const usage = json<Array<number | null>>(join(registration(root), "usage", `${note.captureId}.json`));
+      capture += usage?.length ?? 0;
+    }
+    const checkCalls = check.last.calls?.check ?? 0;
+    check.last.calls = { check: checkCalls, capture, total: checkCalls + capture };
+  }
+  const data = dataRoot(), mark = data ? healthMark(data, key) : null;
+  if (mark && liveRun(mark, root) && check) {
+    check.running ??= { traceRunId: null };
+    check.running.traceRunId = liveTraceRun(key, "check");
+  } else if (check) check.running = undefined;
+  if (check) (check as { on?: boolean }).on = auto.on !== false;
   return { ...screen, edition: handbook ? "handbook" : "basic", handbook, auto: auto.on !== false, path: tilde(root), job: jobView(key, jobs.get(key)) };
 }
 
@@ -129,7 +148,7 @@ export function screenProjects() {
   return { projects: rows };
 }
 
-// Check new sessions: the report and the rule check, with model calls (the person clicked the button).
+// Check new sessions. The manual command resets failed work before it reads the newest sessions.
 export function screenCheck(body: unknown) {
   if ((body as { confirmed?: unknown } | null)?.confirmed !== true) throw new Error("Confirm the check before it makes model calls.");
   const { root, key } = target(body);
@@ -282,9 +301,17 @@ export async function screenDismiss(body: unknown) {
 // The check after each session, on or off for one project. It is on unless the person turned it off.
 export async function screenAuto(body: unknown) {
   const request = HealthRequest.extend({ on: z.boolean() }).parse(body);
-  const { key } = target(request);
+  const { root, key } = target(request);
   await setAuto(key, { on: request.on });
+  if (request.on) await requestCheck(root);
   return { on: request.on };
+}
+
+export async function screenReadOlder(body: unknown) {
+  const request = HealthRequest.extend({ confirmed: z.literal(true), expect: z.number().int().min(1) }).parse(body);
+  const { root } = target(request), count = olderCount(root);
+  if (count !== request.expect) throw new Error("The older session count changed. Reload the page and try again.");
+  return readOlder(root);
 }
 
 // The text of a file of the project, for the diff of a fix (only a markdown file inside the project).

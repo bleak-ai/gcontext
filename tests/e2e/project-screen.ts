@@ -191,7 +191,7 @@ try {
   // ---------- 1. open the project screen ----------
   section("1. Open the project screen");
   check("The analysis with the fake claude ran and saved its report", probe.status === 0 && analysed.status === 0 && momentLines.length > 0, `${probe.status} ${analysed.status}, ${momentLines.length} moments in the input`);
-  const KEYS = ["name", "root", "key", "project", "intents", "problems", "oldProblems", "tests", "versions", "map", "score", "sessions"];
+  const KEYS = ["name", "root", "key", "project", "intents", "problems", "oldProblems", "tests", "versions", "map", "score", "sessions", "check"];
   const s0 = cmd("screen", project);
   check("`context-health screen` gives every key of ScreenData", s0.status === 0 && KEYS.every((name) => s0.value && Object.hasOwn(s0.value, name)), KEYS.filter((name) => !s0.value || !Object.hasOwn(s0.value, name)).join(", ") || s0.stderr.trim().split("\n").at(-1));
   check("Its parts have their keys", JSON.stringify(Object.keys(s0.value?.problems ?? {})) === JSON.stringify(["list", "dismissed", "counts", "score", "unchecked"])
@@ -203,6 +203,23 @@ try {
   check("The `screen` action through the real route answers the same data, with the edition and the job", viaRoute.status === 200 && KEYS.every((name) => Object.hasOwn(viaRoute.body ?? {}, name))
     && viaRoute.body?.key === key && viaRoute.body?.edition === "basic" && viaRoute.body?.job === null && viaRoute.body?.intents?.list?.length === s0.value?.intents?.list?.length,
     `${viaRoute.status}${viaRoute.body?.error ? ` ${viaRoute.body.error}` : ""}`);
+
+  const checkStates = [
+    { name: "up to date", check: { on: true, last: { at: "2026-12-05T14:23:00.000Z", sessions: [U3], title: "Know which sources the pipeline uses", calls: { check: 4, capture: 2, total: 6 }, model: "sonnet" }, running: null, waiting: 0, failed: null, older: { count: 0, calls: 0, model: "sonnet" } }, words: ["Last check:", "6 model calls", "on"] },
+    { name: "running", check: { on: true, last: null, running: { sessions: ["Fix the map legend"], done: 1, total: 2, traceRunId: "run-check" }, waiting: 0, failed: null, older: { count: 0, calls: 0, model: "sonnet" } }, words: ["Checking the session \"Fix the map legend\" now, 1 of 2", "Watch it live", "on"] },
+    { name: "open", check: { on: true, last: null, running: null, waiting: 1, failed: null, older: { count: 0, calls: 0, model: "sonnet" } }, words: ["1 session is still open", "30 minutes", "on"] },
+    { name: "failed", check: { on: true, last: null, running: null, waiting: 0, failed: { session: U3, title: "Know which sources the pipeline uses", at: "2026-12-05T14:23:00.000Z", sentence: "The model stopped.", tries: 3 }, older: { count: 0, calls: 0, model: "sonnet" } }, words: ["failed", "Retry", "About 3 model calls"] },
+    { name: "off", check: { on: false, last: null, running: null, waiting: 0, failed: null, older: { count: 0, calls: 0, model: "sonnet" } }, words: ["off", "Turn on", "No session was checked yet"] },
+    { name: "older", check: { on: true, last: null, running: null, waiting: 0, failed: null, older: { count: 5, calls: 15, model: "sonnet" } }, words: ["5 older sessions were never read", "15 model calls", "Read them"] },
+    { name: "never", check: { on: true, last: null, running: null, waiting: 0, failed: null, older: { count: 0, calls: 0, model: "sonnet" } }, words: ["No session was checked yet", "Check now", "on"] },
+  ];
+  for (const state of checkStates) {
+    const html = draw({ ...viaRoute.body, check: state.check }, { tab: "problems" });
+    rendered.push({ name: `check status, ${state.name}`, html });
+    const shown = text(html);
+    check(`The Problems view draws the check status ${state.name}`, state.words.every((word) => shown.includes(word)), state.words.filter((word) => !shown.includes(word)).join(", "));
+    check(`The check status ${state.name} has no price or old check prompt`, !shown.includes("$") && !/Check \d+ sessions/.test(shown) && !shown.includes("Check again"));
+  }
 
   // ---------- 2. open an intent ----------
   section("2. Open an intent");

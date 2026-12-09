@@ -14,4 +14,6 @@ The maintainer approved this form on 2026-12-05, after many rounds. The referenc
 
 The owner's words, from the README of the prototype: "Clarity first. No labels, badges, counters or text that do not answer a question the user has." "Show little, open on demand. Plain short English." "Dark theme with good contrast, one accent, small icon cards, cards with depth, small purposeful motion."
 
+The check status from the problems-v2 design is approved and built in stage 1 of the one-trigger work. It replaces Check again with the automatic status, the project switch, Check now, Retry, and Read them. The rest of problems-v2 waits.
+
 Two rules of [always/](../../always/index.md) do not hold on this screen, by this approval: the tokens are those of the prototype, scoped to `.ps`, not of `inspection.css` ([color.md](../../always/color.md)), and a cost line names the model calls and the model ([words.md](../../always/words.md)). The other pages keep those rules. Since 5 Dec 2026 the other pages take the same amber accent and the same warn in `inspection.css`, so the app has one accent (the wish of the owner for one accent). To take it back, change the one token block at the top of `inspection.css`.

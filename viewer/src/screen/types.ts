@@ -198,8 +198,18 @@ export type Score = {
 
 export type SessionRow = { id: string; at: string | null; by: "you" | "agent"; first: string; messages: number; intents: string[] };
 
+export type CheckState = {
+  on: boolean;
+  last: { at: string; session: string | null; sessions: string[]; title: string; calls: { check: number; capture: number; total: number }; model: string } | null;
+  running: { sessions: string[]; done: number; total: number; traceRunId: string | null } | null;
+  waiting: number;
+  failed: { session: string; title: string; at: string | null; sentence: string; tries: number } | null;
+  older: { count: number; calls: number; model: string };
+};
+
 export type ScreenData = {
   name: string; root: string; key: string; path: string; handbook: string | null; auto: boolean; job: Job;
+  check: CheckState;
   project: string | null;              // the one line about the project
   intents: { status: "ok" | "not-analysed" | "failed" | "not-needed"; list: Intent[] };
   problems: ProblemsPart;              // the Problems view and the score

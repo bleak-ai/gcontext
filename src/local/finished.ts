@@ -43,6 +43,7 @@ type Finished = {
   waitMs?: number;
   capture?: boolean;
   check?: boolean;
+  startCheck?: boolean;
 };
 
 type Older = { file: string; size: number; mtime: number; capture: boolean; check: boolean };
@@ -152,7 +153,7 @@ export async function sessionFinished(input: Finished): Promise<void> {
     mtime: stat.mtimeMs,
     ...(captureId && { captureId }),
   });
-  await requestCheck(input.root, input.waitMs);
+  if (input.startCheck !== false) await requestCheck(input.root, input.waitMs);
 }
 
 const SWEEP_INTERVAL_MS = 60_000;
@@ -250,4 +251,29 @@ export async function sweepFinished(onlyRoot?: string): Promise<void> {
       for (const item of knownProjects(onlyRoot)) await sweepProject(item);
     }, 1000);
   } catch { /* Another caller is sweeping, so this trigger is already covered. */ }
+}
+
+export function olderCount(root: string): number {
+  const data = healthData();
+  if (!data) return 0;
+  return Object.keys(readQueue(join(data, healthKey(resolve(root)))).older ?? {}).length;
+}
+
+export async function readOlder(root: string): Promise<{ sessions: number }> {
+  root = resolve(root);
+  const data = healthData();
+  if (!data) return { sessions: 0 };
+  const folder = join(data, healthKey(root)), older = Object.entries(readQueue(folder).older ?? {})
+    .sort((a, b) => b[1].mtime - a[1].mtime);
+  const project = registered(root);
+  if (older.some(([, item]) => item.capture) && project?.phase !== "active") throw new Error("Turn gcontext on before you read the older sessions.");
+  const checked = new Set(older.filter(([, item]) => item.check).slice(0, 10).map(([session]) => session));
+  for (const [session, item] of older) {
+    const check = checked.has(session);
+    await sessionFinished({ root, host: "claude", session, file: item.file, reason: "quiet", waitMs: 1000,
+      capture: item.capture, check, startCheck: false });
+    if (!check) removeOlder(folder, session);
+  }
+  if (checked.size > 0) await requestCheck(root, 1000);
+  return { sessions: older.length };
 }

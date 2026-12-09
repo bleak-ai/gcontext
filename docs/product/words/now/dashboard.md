@@ -94,6 +94,9 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | Send as a proposal | The second way to use a fix of Problems: a draft version with the change. "It waits as a draft in Versions." Approved in the prototype problems-v1 on 2026-12-08, with the text of decision 2 of the build plan |
 | Ask the AI to rewrite it | The button in the fix of a problem: the AI writes the new line from your words, 1 model call (Sonnet). Approved in the prototype problems-v1 on 2026-12-08 |
 | Fixed, waiting to see | The group of Problems for a fix that is applied: its points ("+4 pending") come back only when a later session confirms the fix. If the problem happens again, it comes back. Approved in the prototype problems-v1 on 2026-12-08 |
+| Check now | The quiet manual action in the check status of Problems. It reads the newest eligible sessions after one confirmation. |
+| Retry | The action after an automatic Problems check failed three times. It retries the failed session after one confirmation. |
+| Read them | The one-time action for sessions older than the first automatic check. The status names their count and expected model calls before one confirmation. |
 | test | A question an agent answers from saved project files. Its information check says Passed, Missed, Needs your decision or Could not check. |
 | expected answer | What the answer should say, its points and the source of those facts. The source can be a file or your words. |
 | point | One fact a good answer must state and support with text the agent saw. |

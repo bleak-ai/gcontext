@@ -119,7 +119,7 @@ for (const action of ["health-root", "health-estimate"]) { actions.add(action); 
 actions.add("health-check"); IN_PROCESS.add("health-check");
 // The project screen (screen.ts): reads and short writes, in process. The long jobs (screen-check, screen-prepare) start
 // a child process and answer at once.
-const SCREEN = ["screen", "screen-projects", "screen-check", "screen-job", "screen-prepare", "screen-draft", "screen-apply", "screen-dismiss", "screen-problem-apply", "screen-problem-undo", "screen-problem-propose", "screen-problem-rewrite", "screen-auto", "screen-file", "screen-questions-run", "screen-question-add", "screen-question-remove", "screen-version-new", "screen-version-diff", "screen-version-map", "screen-version-use",
+const SCREEN = ["screen", "screen-projects", "screen-check", "screen-job", "screen-prepare", "screen-draft", "screen-apply", "screen-dismiss", "screen-problem-apply", "screen-problem-undo", "screen-problem-propose", "screen-problem-rewrite", "screen-auto", "screen-read-older", "screen-file", "screen-questions-run", "screen-question-add", "screen-question-remove", "screen-version-new", "screen-version-diff", "screen-version-map", "screen-version-use",
   // The Tests view (screen-tests.ts). screen-tests-suggest, screen-test-rewrite and screen-test-fix are long jobs as above.
   "screen-tests-suggest", "screen-tests-draft", "screen-tests-keep", "screen-test-retire", "screen-test-restore", "screen-test-quote-check",
   "screen-test-expected-set", "screen-test-expected-undo", "screen-test-accept-file", "screen-test-source", "screen-test-decide", "screen-test-rewrite",

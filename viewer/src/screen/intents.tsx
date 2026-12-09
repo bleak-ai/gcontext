@@ -2,7 +2,7 @@
 // is", "How to work on it"). A row opens in place: the dated words of the person (each opens its session), one
 // sentence about the handbook, one button to where the work is (Problems or Tests), and small links.
 import { useScreen } from "./index.tsx";
-import { Act, Btn, CardList, CheckAgain, Links, Quotes, Row, WithCode, groupTitle, momentLine, plural, shortPath, useOpenRow, type QuoteLine } from "./kit.tsx";
+import { Act, Btn, CardList, CheckStatus, Links, Quotes, Row, WithCode, groupTitle, momentLine, plural, shortPath, useOpenRow, type QuoteLine } from "./kit.tsx";
 import type { Intent } from "./types.ts";
 
 export function IntentsView() {
@@ -55,11 +55,11 @@ function IntentDetail({ intent }: { intent: Intent }) {
 function NoIntents() {
   const { data } = useScreen();
   const { status } = data.intents;
-  const sentence = status === "failed" ? "The search for intents failed. Check again to try once more."
+  const sentence = status === "failed" ? "The search for intents failed. Retry the check to try once more."
     : status === "not-analysed" ? "No intents yet. A check reads your sessions and finds what the agent had to learn again and again."
     : "No intents yet. No piece of the project came back in two or more sessions.";
   return <section className="ps-none" data-intents={status}>
     <p className="ps-view-intro">{sentence}</p>
-    <CheckAgain />
+    <CheckStatus />
   </section>;
 }

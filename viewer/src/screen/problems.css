@@ -30,7 +30,13 @@
 .ps .pb-by b { margin-right: 6px; color: var(--fg); font-weight: 500; }
 .ps .pb-sp { margin: 8px 0 0; color: var(--faint); font-size: 13px; }
 .ps .pb-sp b { color: var(--ok); }
-.ps .pb-score [data-check-again] .ps-act { margin-top: 12px; }
+.ps .ps-check-status { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+.ps .ps-check-status > * + * { margin-top: 7px; }
+.ps .ps-check-status .ps-act { margin-top: 10px; }
+.ps .ps-check-switch b { color: var(--fg); font-weight: 600; }
+.ps .ps-check-error { color: var(--bad); }
+.ps .ps-check-older { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ps .ps-check-older p { flex: 1 1 300px; }
 
 /* the four kinds: tabs */
 .ps .pb-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 22px 0 10px; }

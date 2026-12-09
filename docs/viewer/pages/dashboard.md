@@ -33,6 +33,8 @@ On Intents the title is one line about the project, from the step that finds the
 
 Compare counts pairs checked by the same method with a pass or miss on both sides. A pass beats a miss, then lower tokens or time can distinguish two passes. A change of grade on identical files says "one run each". Earlier file checks, unresolved choices and failed checks have no winner.
 
+The check part of the Problems row changed in stage 1 of the one-trigger work. Check again is gone. Problems now shows one status: Running while a check works, the last check when it finishes, open sessions, or one failed check with Retry. It also shows the saved project switch. Check now starts a manual check. Read them is shown once for sessions older than the first automatic check, with their count and expected model calls. A running check offers Watch it live. The rest of the Problems row above is unchanged.
+
 `?v=<version id>` on any address is the version you look at. The older Context map (`/map`), History (`/history`), and session (`/session/<id>`) pages keep their addresses.
 
 ## Which click writes, and which makes a model call
@@ -45,6 +47,8 @@ An action that fails shows one plain sentence. When the server refuses the body 
 - **Writes, no model call:** Apply on a problem and its Undo (one line of one file, and the versions before and after), Send as a proposal (a draft version only), Write the fix (saves the files from before the fix as a version when no version holds them, writes the file, and saves a new version), Use this version (first says which files it writes, never deletes a file, refuses a discarded draft; an open problem whose fix the version holds moves to Fixed, waiting to see, as with Write the fix), Save as a draft (only in the version store, the handbook does not change), Not a problem (it leaves the list and the score; Undo) and Put back, Keep N tests (in the review of Suggest tests), Remove a test (at once; its results stay, and Undo puts it back), Save as the expected answer and its Undo, Accept both files (grades the kept findings again by code), Update the test and Undo source update, Both files are fine, the pick of the decision, Discard the draft.
 - **No write, no model call:** opening Problems, a row, its proof or its fix. Other actions describe their effect in words. Other reads include opening any tab or row, Suggest tests when a draft waits for review (it opens the review), Copy a prompt, the quote check of the editor, Compare, the map of another version.
 
+For Problems, the Check again entry above is replaced by three confirmed actions: Check now, Retry, and Read them. Each names its model and expected call count before it starts. The automatic check needs no click: one finished session starts it when the switch is on. Turning the switch off or on writes only that saved choice and makes no model call by itself.
+
 ## Proof
 
-`npm run check`, and the screenshots of each view from the fixture `tests/e2e/fixtures/project-screen/screen.json` (the made-up project "tides"): in development, `http://127.0.0.1:<port>/?fixture=1#/project/tides-abc123` shows it with no server data. The repeatable proof is `e2e:project-screen` ([code.md](code.md)).
+`npm run check`, and the rendered states from the fixture `tests/e2e/fixtures/project-screen/screen.json` (the made-up project "tides"). The repeatable proof is `e2e:project-screen` ([code.md](code.md)). It covers up to date, running, open, failed, off, older, and never checked. `e2e:one-trigger` proves the automatic live transition, Retry, the saved switch, Read them, and recorded fake call counts.

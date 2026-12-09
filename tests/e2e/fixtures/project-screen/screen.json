@@ -6,6 +6,14 @@
   "handbook": null,
   "auto": false,
   "job": null,
+  "check": {
+    "on": true,
+    "last": { "at": "2026-12-05T14:23:00.000Z", "session": "a1f0c2d4-0004-4000-8000-000000000004", "sessions": ["a1f0c2d4-0004-4000-8000-000000000004"], "title": "Fix the map legend", "calls": { "check": 4, "capture": 2, "total": 6 }, "model": "sonnet" },
+    "running": null,
+    "waiting": 0,
+    "failed": null,
+    "older": { "count": 0, "calls": 0, "model": "sonnet" }
+  },
   "project": "When is the water high enough to sail out of the harbor?",
   "intents": {
     "status": "ok",

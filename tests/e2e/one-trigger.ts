@@ -46,6 +46,7 @@ const healthMessage = (root: string, session: string, text: string, seconds: num
 });
 const healthCalls = () => existsSync(healthLog) ? readFileSync(healthLog, "utf8").trim().split("\n").filter(Boolean) : [];
 const runHealth = (...args: string[]) => spawnSync(process.execPath, [join(repo, "health", "bin", "context-health.mjs"), ...args], { env: scope.env, encoding: "utf8", timeout: 60000 });
+const runSource = (source: string) => spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", source], { cwd: repo, env: scope.env, encoding: "utf8", timeout: 60000 });
 const writeAnswer = (name: string, result: unknown) => put(join(answers, `${name}.json`), JSON.stringify({ result }));
 const waitFor = async (test: () => boolean, turns = 300) => { for (let turn = 0; turn < turns && !test(); turn += 1) await new Promise((done) => setTimeout(done, 20)); return test(); };
 const waitChild = (child: ReturnType<typeof spawn>) => new Promise<number | null>((done) => child.once("exit", done));
@@ -149,11 +150,15 @@ try {
   const running = spawn(process.execPath, [join(repo, "health", "bin", "context-health.mjs"), "check", checkRoot, "--yes", "--auto"], { env: slowEnv, stdio: ["ignore", "pipe", "pipe"] });
   const runMark = join(checkOut, "map-versions", "check-run.json");
   await waitFor(() => existsSync(runMark));
+  const runningScreen = runHealth("screen", checkRoot);
   const cStat = statSync(cFile);
   put(join(checkOut, "finished", `${C}.json`), JSON.stringify({ sessionId: C, file: cFile, reason: "ended", finishedAt: new Date().toISOString(), size: cStat.size, mtime: cStat.mtimeMs }));
   const liveCode = await new Promise<number | null>((done) => running.once("exit", done));
+  const finishedScreen = runHealth("screen", checkRoot);
   const afterLive = JSON.parse(readFileSync(join(checkOut, "check-queue.json"), "utf8"));
   check("F9: a finish note that arrives during a run is checked by the same process", liveCode === 0 && afterLive.sessions[A]?.state === "checked" && afterLive.sessions[C]?.state === "checked" && afterLive.runs.slice(-2).every((run: { ok?: boolean }) => run.ok));
+  check("F16 F18: the screen changes from Running to the last completed check without a click", runningScreen.status === 0 && runningScreen.stdout.includes('"running"')
+    && finishedScreen.status === 0 && finishedScreen.stdout.includes('"last"') && !finishedScreen.stdout.includes('"running":{"'), `${runningScreen.status} then ${finishedScreen.status}`);
 
   const D = "dddddddd-0000-4000-8000-000000000004", dFile = join(sessionDir, `${D}.jsonl`);
   put(dFile, sessionText(D, ["Try the failing check.", "Keep its failure visible."]));
@@ -164,8 +169,14 @@ try {
   const failedLedger = JSON.parse(readFileSync(join(checkOut, "check-queue.json"), "utf8"));
   const afterFailure = healthCalls().length;
   const stoppedRun = runHealth("check", checkRoot, "--yes", "--auto");
+  const failedScreen = runHealth("screen", checkRoot);
   check("F14: a failed session stops after three automatic tries", failedRun.status === 0 && failedLedger.sessions[D]?.state === "failed" && failedLedger.sessions[D]?.tries === 3 && afterFailure > beforeFailure && stoppedRun.status === 0 && healthCalls().length === afterFailure);
   writeAnswer("intents", { intents: [{ start: 1, goal: "Prepare a release", corrections: [] }] });
+  const retryRun = runHealth("check", checkRoot, "--yes");
+  const retryScreen = runHealth("screen", checkRoot);
+  const retryLedger = JSON.parse(readFileSync(join(checkOut, "check-queue.json"), "utf8"));
+  check("F14 F16: a failed screen stays visible with Retry, then Retry completes that session", failedScreen.status === 0 && failedScreen.stdout.includes('"failed"')
+    && retryRun.status === 0 && retryLedger.sessions[D]?.state === "checked" && retryScreen.stdout.includes('"last"') && !retryScreen.stdout.includes('"failed":{"'), `${failedScreen.status}, ${retryRun.status}, ${retryLedger.sessions[D]?.state}`);
 
   const E = "eeeeeeee-0000-4000-8000-000000000005", eFile = join(sessionDir, `${E}.jsonl`);
   put(eFile, sessionText(E, ["Recover the interrupted check.", "Finish it on the next trigger."]));
@@ -299,6 +310,18 @@ try {
   sweep();
   const oldLedger = JSON.parse(readFileSync(join(oldOut, "check-queue.json"), "utf8"));
   check("F12: the first sweep counts older sessions and makes no call", Object.keys(oldLedger.older ?? {}).length === 1 && oldLedger.older[oldSession]?.size === statSync(oldFile).size && healthCalls().length === beforeOlderCalls);
+  const screenModule = pathToFileURL(join(repo, "viewer", "server", "screen.ts")).href;
+  const oldActions = runSource(`const screen = await import(${JSON.stringify(screenModule)});
+const off = await screen.screenAuto({ project: ${JSON.stringify(oldKey)}, on: false });
+const on = await screen.screenAuto({ project: ${JSON.stringify(oldKey)}, on: true });
+const older = await screen.screenReadOlder({ project: ${JSON.stringify(oldKey)}, confirmed: true, expect: 1 });
+console.log(JSON.stringify({ off, on, older }));`);
+  const oldRead = await waitFor(() => {
+    try { const saved = JSON.parse(readFileSync(join(oldOut, "check-queue.json"), "utf8")); return !saved.older?.[oldSession] && saved.sessions?.[oldSession]?.state === "checked"; } catch { return false; }
+  }, 10000);
+  const oldActionLine = oldActions.stdout.trim().split("\n").at(-1) ?? "";
+  check("F12 F24: the project switch turns off and on, then Read them reads the named older session once", oldActions.status === 0 && oldActionLine.includes('"on":false')
+    && oldActionLine.includes('"on":true') && oldActionLine.includes('"sessions":1') && oldRead, `${oldActions.status}: ${oldActions.stderr.trim().split("\n").at(-1) ?? oldActionLine}`);
 
   const projectFile = join(project.dir, "project.json"), activeProject = JSON.parse(readFileSync(projectFile, "utf8"));
   put(projectFile, JSON.stringify({ ...activeProject, phase: "off" }));

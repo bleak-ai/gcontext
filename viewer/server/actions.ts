@@ -37,7 +37,7 @@ import type { AcceptPreview, ClientsView, ConnectionCheck, ConnectionView, Creat
 import { explain, proposeRule, reviewPrompt } from "../../src/gateway/review/requests.js";
 import { saveRule, retryRule, compare as reviewCompare } from "../../src/gateway/review/lifecycle.js";
 import { gcontextTexts, handbookTexts } from "./texts.js";
-import { screenApply, screenAuto, screenCheck, screenDismiss, screenDraft, screenProblemApply, screenProblemPropose, screenProblemRewrite, screenProblemUndo, screenFile, screenJob, screenPrepare, screenProjects, screenQuestionAdd, screenQuestionRemove, screenQuestionsRun, screenVersionDiff, screenVersionMap, screenVersionNew, screenVersionUse, screenView } from "./screen.js";
+import { screenApply, screenAuto, screenCheck, screenDismiss, screenDraft, screenProblemApply, screenProblemPropose, screenProblemRewrite, screenProblemUndo, screenFile, screenJob, screenPrepare, screenProjects, screenQuestionAdd, screenQuestionRemove, screenQuestionsRun, screenReadOlder, screenVersionDiff, screenVersionMap, screenVersionNew, screenVersionUse, screenView } from "./screen.js";
 import { screenTestSource, screenTestAcceptFile, screenTestDecide, screenTestExpectedSet, screenTestExpectedUndo, screenTestFix, screenTestPrompt, screenTestQuoteCheck, screenTestRestore, screenTestRetire, screenTestRewrite, screenTestWorkClose, screenTestsDraft, screenTestsKeep, screenTestsSuggest } from "./screen-tests.js";
 import { rulesExamples, rulesView, saveRules } from "./rules.js";
 import { agentSwitches, clientsView, connectionCheck, connectionView } from "./connection.js";
@@ -376,6 +376,7 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
   if (action === "screen-problem-propose") return screenProblemPropose(body);
   if (action === "screen-problem-rewrite") return screenProblemRewrite(body);
   if (action === "screen-auto") return screenAuto(body);
+  if (action === "screen-read-older") return screenReadOlder(body);
   if (action === "screen-file") return screenFile(body);
   if (action === "screen-questions-run") return screenQuestionsRun(body);
   if (action === "screen-question-add") return screenQuestionAdd(body);

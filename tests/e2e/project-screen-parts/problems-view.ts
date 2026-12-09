@@ -17,7 +17,7 @@
 //      not show the fold "Not a problem", or Undo (the same route) does not bring it and the score back.
 //   6. The old Score tab is still reachable: /score parses to the Score tab, the score tab draws the old view, or the
 //      score chip does not show the new score and open Problems. The Problems card does not count the open rows.
-//   7. Check again does not say how many sessions the rule and told checks have not read, and the calls for them.
+//   7. The automatic check status misses the open-session sentence, the switch, or Check now, or still shows Check again.
 //   8. The phone layout scrolls sideways: the rules of problems.css for narrow screens are missing (the row head in two
 //      columns, the actions under the text, the kinds in two columns, the proof in one column), or a fixed width.
 //   9. A rendered text has an en dash or an em dash, or names a price.
@@ -123,12 +123,11 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("The score chip shows the new score, Score 29, and opens Problems; the Problems card counts the open rows", ctx.text(chip) === "Score 29" && chip.includes(`href="#/project/${ctx.key}/problems"`)
     && chip.includes('data-level="poor"') && card === `Problems ${data.problems.list.filter((row: { status: string }) => row.status === "open").length}`, `${ctx.text(chip)} | ${card} | ${data.problems.list.filter((row: { status: string }) => row.status === "open").length}`);
 
-  // 7. Check again
-  const { checksCost } = await ctx.load("/src/screen/kit.tsx");
-  const kit = readFileSync(join(ctx.repo, "viewer/src/screen/kit.tsx"), "utf8");
-  ctx.check("Check again names the told check and the calls for the sessions the checks have not read", data.problems.unchecked === 3
-    && checksCost(data) === "The rule check and the told check have not read 3 sessions yet: about 9 model calls for them."
-    && kit.includes("one call for the intents, the rule check, and the told check.") && words.includes("Check again"), `${data.problems.unchecked}: ${checksCost(data)}`);
+  // 7. the automatic check status
+  ctx.check("The check status names the open sessions, shows the switch, and offers quiet Check now", data.check.waiting === 4
+    && words.includes("4 sessions are still open. They are checked when they end, or after 30 minutes with no new message.")
+    && /Check each session when it ends: on\s*\. Turn off/.test(words) && words.includes("Check now")
+    && !words.includes("Check again") && !/Check \d+ sessions/.test(words), words.match(/4 sessions[\s\S]{0,220}/)?.[0] ?? words.slice(0, 220));
 
   // 8. the phone
   const css = readFileSync(join(ctx.repo, "viewer/src/screen/problems.css"), "utf8");

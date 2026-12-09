@@ -128,6 +128,7 @@ function normalized(raw: Loose): ScreenData {
   return {
     name: raw.name ?? "", root: raw.root ?? "", key: raw.key ?? "", path: raw.path ?? raw.root ?? "", handbook: raw.handbook ?? null,
     auto: raw.auto ?? false, job: raw.job ?? null, project: raw.project ?? null,
+    check: raw.check ?? { on: raw.auto ?? false, last: null, running: null, waiting: 0, failed: null, older: { count: 0, calls: 0, model: "sonnet" } },
     intents: raw.intents?.list ? raw.intents : { status: "not-analysed", list: [] },
     problems: problemsPart(raw.problems),
     // An older server gives the old list as problems.

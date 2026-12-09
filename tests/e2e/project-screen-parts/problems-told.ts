@@ -164,11 +164,12 @@ async function traceOfCheck(ctx: Ctx, p: ReturnType<typeof toldProject>, answer:
   ctx.check("While it runs, the job view carries that run id, and after the job it is null", jobIds.size === 1 && jobIds.has(runId ?? "") && job?.traceRunId === null,
     `${[...jobIds].join(", ") || "none"}, after ${job?.traceRunId}`);
   const s1 = await ctx.post("screen", { project: p.key });
-  const runningPage = ctx.draw({ ...s1.body, job: runningJob }, { tab: "problems" });
+  const runningPage = ctx.draw({ ...s1.body, job: runningJob, check: { ...s1.body.check,
+    running: { sessions: ["Save the new project rule"], done: 1, total: 1, traceRunId: runId } } }, { tab: "problems" });
   const runLink = runningPage.match(/<a [^>]*data-check-trace="[^"]*"[^>]*>[^<]*<\/a>/)?.[0] ?? "";
-  ctx.check("While it runs, Check again draws one link \"See the trace\" that opens the page of that run in a new tab, and no viewer inside the page",
-    runLink.includes(`href="/workspace/trace/${encodeURIComponent(p.key)}/view/${runId}"`) && runLink.includes(`target="_blank"`) && runLink.includes("See the trace")
-      && !runningPage.includes("<agent-trace") && !runningPage.includes("Watch it live"), runLink || "no link");
+  ctx.check("While it runs, the check status draws one link \"Watch it live\" that opens the page of that run in a new tab, and no viewer inside the page",
+    runLink.includes(`href="/workspace/trace/${encodeURIComponent(p.key)}/view/${runId}"`) && runLink.includes(`target="_blank"`) && runLink.includes("Watch it live")
+      && !runningPage.includes("<agent-trace"), runLink || "no link");
   const rows = [...(s1.body?.problems?.list ?? []), ...(s1.body?.problems?.dismissed ?? [])];
   const told = rows.find((row: any) => row.id === `told:${F8}:f1`);
   const rule = rows.find((row: any) => row.id === "rule:CLAUDE.md:3");

@@ -12,7 +12,7 @@
 // Addresses: /problems/<id> opens the proof of that row on its tab; /problems?fix=<id> opens its fix.
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useScreen } from "./index.tsx";
-import { CardList, CheckAgain, Compact, Detail, Icon, OpenRow, TextBtn, TraceLink, UndoBar, Working, day, modelName, plural, type IconName } from "./kit.tsx";
+import { CardList, CheckStatus, Compact, Detail, Icon, OpenRow, TextBtn, TraceLink, UndoBar, Working, day, modelName, plural, type IconName } from "./kit.tsx";
 import type { ProblemCost, ProblemKind, ProblemRow } from "./types.ts";
 import "./problems.css";
 
@@ -63,7 +63,7 @@ export function ProblemsView() {
     <KindTabs kind={kind} pick={pick} />
     <div className="pb-list" role="tabpanel" id="pb-list" aria-labelledby={`pb-tab-${kind}`} data-kind={kind}>
       {todo.length > 0 ? <><h2 className="pb-sr">To fix</h2><div className="pb-rows" data-group="open">{todo.map((row) => <Problem key={row.id} row={row} {...rowProps} />)}</div></>
-        : <p className="ps-view-intro" data-group="none">{ofKind.length ? "Nothing left to fix of this kind." : !data.problems.score?.sessions ? "No checked session yet. Check again reads your sessions." : "No problem of this kind in your checked sessions."}</p>}
+        : <p className="ps-view-intro" data-group="none">{ofKind.length ? "Nothing left to fix of this kind." : !data.problems.score?.sessions ? "No checked session yet." : "No problem of this kind in your checked sessions."}</p>}
       {waiting.length > 0 && <>
         <div className="pb-grp"><h2><Icon name="check" />Fixed, waiting to see</h2><p>A later session will show if the fix worked. If the problem happens again, it comes back.</p></div>
         <div className="pb-rows" data-group="waiting">{waiting.map((row) => <Problem key={row.id} row={row} {...rowProps} />)}</div>
@@ -86,7 +86,7 @@ function ScoreBlock() {
   if (!score || score.value == null || !score.perNeed) return <section className="pb-score" aria-label="Your score" data-score="none">
     <h2 className="pb-sh">Your score</h2>
     <p className="pb-sr1">No score yet. Check again reads your sessions: where the agent broke a rule of your notes, and what you had to tell it.</p>
-    <CheckAgain secondary />
+    <CheckStatus />
   </section>;
   const exact = 100 / score.needs;
   const lostAll = score.lost.steppedIn + score.lost.wrong + score.lost.long;
@@ -110,7 +110,7 @@ function ScoreBlock() {
         {score.returned > 0 && <p className="pb-sp">Confirmed fixes gave back <b>+{num(score.returned)} points</b>.</p>}
       </div>
     </div>
-    <CheckAgain secondary />
+    <CheckStatus />
   </section>;
 }
 
