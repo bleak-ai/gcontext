@@ -79,6 +79,7 @@
     "setup:pack": "node scripts/release-setup.mjs",
     "e2e:dashboard": "node --import tsx tests/e2e/dashboard.ts",
     "e2e:health-data": "node --import tsx tests/e2e/health-data.ts",
+    "e2e:one-trigger": "node --import tsx tests/e2e/one-trigger.ts",
     "e2e:context-pages": "node --import tsx tests/e2e/context-pages.ts",
     "e2e:shell-pages": "node --import tsx tests/e2e/shell-pages.ts",
     "e2e:session-page": "node --import tsx tests/e2e/session-page.ts",

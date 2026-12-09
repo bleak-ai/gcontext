@@ -648,7 +648,7 @@ test('gcontext automatic analysis shares its preference and run with Context Hea
     return current?.status === status && current;
   }, 'Expected activity ' + status);
   const hook = () => execFileSync(process.execPath, ['--input-type=module', '-e',
-    'const { load } = await import(process.argv[1]); await (await load("health-tools")).autoAnalyze(process.argv[2]);',
+    'const { load } = await import(process.argv[1]); await (await load("health-tools")).requestCheck(process.argv[2]);',
     pathToFileURL(path.join(gcontext, 'bin/dev.js')).href, root], { env, timeout: 10000 });
   const mark = path.join(data, '.runs', key + '.json');
   const readMark = () => JSON.parse(readFileSync(mark, 'utf8'));

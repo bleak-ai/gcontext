@@ -781,9 +781,9 @@ check("The home page gets the folder of the project of a handbook, for the name 
   check("The first analysis that the user starts turns on the update by itself when its choice is checked, and the page says so", healthView({ project: freshKey }).auto.on === true && healthView({ project: key }).auto.on === null);
   const before = autoRuns();
   mkdirSync(join(fresh, "src"), { recursive: true });
-  await tools.autoAnalyze(join(fresh, "src"));
+  await tools.requestCheck(join(fresh, "src"));
   check("At the end of a session the analysis of the project starts by itself", await wait(() => autoRuns() === before + 1) && healthView({ project: freshKey }).auto.last !== null, String(autoRuns()));
-  await tools.autoAnalyze(project);
+  await tools.requestCheck(project);
   check("A project that is not on starts nothing", full().filter((line) => line.startsWith(project + " ") && line.includes("--yes")).length === 0);
   // The run above still goes on (the stand-in is slow). Stop ends it, also a run that started by itself.
   const stopAuto = await post("health-stop", { project: freshKey });
@@ -792,7 +792,7 @@ check("The home page gets the folder of the project of a handbook, for the name 
   // Three hook processes at the same instant, with the file of a run that ended still in place.
   write(markFile, { pid: 2147480000, calls: true, auto: true });
   const { spawn: start } = await import("node:child_process");
-  const hook = (cwd: string) => new Promise<void>((done) => start(process.execPath, ["--import", "tsx", "-e", `const t = await import(${JSON.stringify(join(repo, "src/local/health-tool.ts"))}); await t.autoAnalyze(${JSON.stringify(cwd)});`, "--input-type=module"], { cwd: repo, env: process.env, stdio: "ignore" }).on("close", () => done()));
+  const hook = (cwd: string) => new Promise<void>((done) => start(process.execPath, ["--import", "tsx", "-e", `const t = await import(${JSON.stringify(join(repo, "src/local/health-tool.ts"))}); await t.requestCheck(${JSON.stringify(cwd)});`, "--input-type=module"], { cwd: repo, env: process.env, stdio: "ignore" }).on("close", () => done()));
   await Promise.all([hook(fresh), hook(fresh), hook(join(fresh, "src"))]);
   check("Sessions that end in the same instant start one run, not more", await wait(() => autoRuns() > single) && (await new Promise((done) => setTimeout(done, 500)), autoRuns() === single + 1), String(autoRuns() - single));
   check("The Dashboard can stop a run that started by itself", stopAuto.body?.state === "stopped", JSON.stringify(stopAuto.body));
@@ -800,7 +800,7 @@ check("The home page gets the folder of the project of a handbook, for the name 
   const off = await post("health-auto", { project: freshKey, on: false });
   await wait(() => !existsSync(markFile) || !tools.liveRun(markFile, fresh));
   const count = autoRuns();
-  await tools.autoAnalyze(fresh);
+  await tools.requestCheck(fresh);
   await new Promise((done) => setTimeout(done, 400));
   check("The switch turns it off, and then the end of a session starts nothing", off.status === 200 && healthView({ project: freshKey }).auto.on === false && autoRuns() === count);
 }

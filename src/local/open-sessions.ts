@@ -7,13 +7,11 @@ import { withLock } from "../gateway/state/lock.js";
 import { inboxFolder } from "../readers/package/inbox.js";
 import { writePackage } from "../readers/package/write.js";
 import { readParts } from "./events.js";
+import { reopenIfGrew, type Start } from "./finished.js";
 import { localTitle, userTexts } from "./recent.js";
 import { json, projectLock, record, registered, registration, plain, sha, walk, type Project } from "./registry.js";
 
-export type Start = {
-  id: string; session: string; start: string; ended: boolean; endedAt?: string; background?: boolean; found?: boolean;
-  first?: string; last?: string; fileTime?: number; writtenAt?: number;
-};
+export type { Start } from "./finished.js";
 export function starts(p: Project) {
   const dir = join(registration(p.project), "starts");
   return (existsSync(dir) ? readdirSync(dir) : []).filter(f => f.endsWith(".json")).map(f => json<Start>(join(dir, f)));
@@ -39,12 +37,13 @@ export async function syncOpenSessions(p: Project) {
     let paths: string[];
     try { paths = host === "claude" ? readdirSync(plain(root)) : walk(root); } catch { continue; }
     for (const key of paths.filter(k => k.endsWith(".jsonl"))) {
-      let file: string, fileTime: number, session: string | undefined;
+      let file: string, fileTime: number, fileSize: number, session: string | undefined;
       try {
         file = plain(join(root, key));
         const stat = lstatSync(file);
         if (!stat.isFile() || stat.nlink !== 1 || stat.mtimeMs < Date.parse(p.since)) continue;
         fileTime = stat.mtimeMs;
+        fileSize = stat.size;
         session = host === "claude" ? basename(file, ".jsonl") : rolloutSession(file, p.project, fileTime);
       } catch { continue; }
       if (!session) continue;
@@ -57,14 +56,15 @@ export async function syncOpenSessions(p: Project) {
       }
       const start = await withLock(lock, async () => {
         if (registered(p.project)?.phase !== "active") return;
-        const old = existsSync(dest) ? json<Start>(dest) : undefined;
+        let old = existsSync(dest) ? json<Start>(dest) : undefined;
         if (old?.ended) {
           if (!old.endedAt && legacyEnd && snapshot?.id === old.id) {
             old.endedAt = legacyEnd;
             record(dest, old);
           }
-          const end = old.endedAt;
-          if (!end || !(fileTime > Date.parse(end) + 10000)) return;
+          old = reopenIfGrew(dest, old, fileTime, fileSize);
+          if (old.ended) return;
+          return old;
         } else if (old) {
           if (old.fileTime === fileTime || Date.now() - (old.writtenAt ?? 0) < 30000) return;
           return old;

@@ -22,7 +22,7 @@ import {
 import { configRoot, type Host } from "./install.js";
 import { inboxFolder } from "../readers/package/inbox.js";
 import { writePackage } from "../readers/package/write.js";
-import type { Start } from "./open-sessions.js";
+import { reopenIfGrew, sessionFinished, type Start } from "./finished.js";
 import { localTitle, userTexts } from "./recent.js";
 import { messages } from "./messages.js";
 const say = messages(new URL("./messages.md", import.meta.url));
@@ -112,15 +112,15 @@ export async function event(host: Host, kind: string) {
   ) {
     return "";
   }
-  try {
-    return await capture(host, kind, e);
-  } finally {
-    // The Dashboard keeps itself up to date: the analysis of the project starts by itself, when it is on
-    // (health-tool.ts). It comes after the capture work, and it waits for its locks about 1 s in all.
-    if (kind === "SessionEnd" && host === "claude") {
-      try { await (await import("./health-tool.js")).autoAnalyze(e.cwd, AUTO_WAIT_MS); } catch { /* never in the way of the capture */ }
-    }
+  if (kind === "SessionEnd") {
+    let root: string;
+    try { root = projectRoot(e.cwd); } catch { return ""; }
+    try {
+      await sessionFinished({ root, host, session: e.session_id, file: typeof e.transcript_path === "string" ? e.transcript_path : undefined, reason: "ended", waitMs: AUTO_WAIT_MS });
+    } catch { /* never hold the end of a session */ }
+    return "";
   }
+  return capture(host, kind, e);
 }
 const AUTO_WAIT_MS = 1000;
 // The capture work of a start or an end of a session.
@@ -135,17 +135,7 @@ async function capture(host: Host, kind: string, e: { cwd: string; session_id: s
   if (!p || p.phase !== "active") return "";
   const session = e.session_id, hint = typeof e.transcript_path === "string" ? e.transcript_path : undefined;
   const file = startFile(root, host, session);
-  if (host === "codex" && isBackground(root, hint)) {
-    if (kind === "SessionEnd") {
-      await withLock(projectLock(root, "events"), async () => {
-        if (registered(root)?.phase !== "active" || !existsSync(file)) return;
-        const old = json<Start>(file);
-        if (!old.ended) record(file, { ...old, background: true, ended: true });
-      });
-    }
-    return "";
-  }
-  if (kind === "SessionEnd") return endSession(p, host, session, hint);
+  if (host === "codex" && isBackground(root, hint)) return "";
   return withLock(projectLock(root, "events"), async () => {
     if (registered(root)?.phase !== "active") return "";
     const old = existsSync(file) ? json<Start>(file) : undefined;
@@ -156,12 +146,24 @@ async function capture(host: Host, kind: string, e: { cwd: string; session_id: s
     return start(p, host, session, e.source);
   });
 }
-export async function endSession(p: Project, host: Host, session: string, hint?: string): Promise<string> {
+export async function endSession(p: Project, host: Host, session: string, hint?: string): Promise<string | undefined> {
   const dir = registration(p.project), file = startFile(p.project, host, session);
   return withLock(projectLock(p.project, "events"), async () => {
     if (registered(p.project)?.phase !== "active") return "";
+    if (host === "codex" && isBackground(p.project, hint)) {
+      if (!existsSync(file)) return;
+      const old = json<Start>(file);
+      if (!old.ended) record(file, { ...old, background: true, ended: true });
+      return;
+    }
     let old = existsSync(file) ? json<Start>(file) : undefined;
-    if (old?.ended) return "";
+    if (old?.ended && hint) {
+      try {
+        const stat = lstatSync(hint);
+        old = reopenIfGrew(file, old, stat.mtimeMs, stat.size);
+      } catch { /* The transcript read below gives the useful error. */ }
+    }
+    if (old?.ended) return old.id;
     const needsFirst = !old || old.found && !old.first && old.start === p.since;
     if (!old) {
       old = { id: randomUUID(), session, start: p.since, ended: false, found: true };
@@ -188,6 +190,11 @@ export async function endSession(p: Project, host: Host, session: string, hint?:
           if (first && Date.parse(first) > Date.parse(p.since)) old.start = end.start = first;
         }
         end.parts = readParts(p, end, rec);
+        try {
+          const stat = lstatSync(rec.file);
+          old.fileTime = stat.mtimeMs;
+          old.fileSize = stat.size;
+        } catch { /* The capture can still use the rows already read. */ }
       } catch (err) {
         end.code = err instanceof CaptureProblem ? err.code : "no-record";
         end.error = (err as Error).message;
@@ -203,7 +210,7 @@ export async function endSession(p: Project, host: Host, session: string, hint?:
     acknowledge(p, host, session, true);
     record(file, { ...old, start: end.start, session, ended: true, endedAt: end.time, last: end.parts?.findLast(part => part.at)?.at ?? end.time });
     record(join(local(), "wake"), randomUUID());
-    return "";
+    return old.id;
   });
 }
 function setupChat(p: Project) {

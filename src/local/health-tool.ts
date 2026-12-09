@@ -175,7 +175,7 @@ function psAnswers(): Promise<boolean> {
     try { execFile("ps", ["-o", "lstart=", "-p", String(process.pid)], { timeout: PS_MS }, (error) => done(!error)); } catch { done(false); }
   });
 }
-export async function autoAnalyze(cwd: string, waitMs = 15000): Promise<void> {
+export async function requestCheck(cwd: string, waitMs = 15000): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<void>((done) => { timer = setTimeout(done, waitMs + AUTO_SLACK_MS); timer.unref?.(); });
   try { await Promise.race([startAuto(cwd, waitMs), late]); } finally { clearTimeout(timer); }

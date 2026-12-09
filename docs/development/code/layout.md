@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | `bin/` | The entry of the command | `bin/gcontext.js`, `bin/gcontext-load.js` (the local hooks) |
 | `src/cli/` | The command `gcontext`: init, doctor, load, capture, build, viewer, serve, and the commands of the clients | `src/cli/gcontext.ts` |
+| `src/local/` | The local setup, session events, finished-session trigger, capture helper, and project registration | `src/local/events.ts`, `src/local/finished.ts` |
 | `src/readers/` | Reads session records: `claude-code` and `package` | `src/readers/contract.ts`, `src/readers/index.ts` |
 | `src/readers/claude-code/load/` | The local hooks: start text, guard, read status | `index.md` in the folder |
 | `src/models/` | The model runners (`claude`, `anthropic`, `openrouter`, `replay`, `stub`), and Jev | `runner.ts`, `jev.ts` |

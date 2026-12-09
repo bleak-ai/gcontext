@@ -171,9 +171,9 @@ const defaultKey = projectKey(defaultOn);
 write(join(health, defaultKey, "settings.json"), { root: defaultOn });
 const defaultRuns = () => calls().filter((line) => line.startsWith(`check ${defaultOn} `) && line.includes("--yes")).length;
 const waitFor = async (test: () => boolean) => { for (let turn = 0; turn < 50 && !test(); turn += 1) await new Promise((done) => setTimeout(done, 20)); return test(); };
-await tools.autoAnalyze(defaultOn);
+await tools.requestCheck(defaultOn);
 await waitFor(() => defaultRuns() === 1 && !tools.liveRun(tools.healthMark(health, defaultKey), defaultOn));
-await tools.autoAnalyze(defaultOn);
+await tools.requestCheck(defaultOn);
 await waitFor(() => defaultRuns() === 2);
 check("F16: a project with a report and no saved choice runs after each end, and writing the run time does not turn it off", defaultRuns() === 2 && tools.autoOf(defaultKey).on === null && tools.autoOf(defaultKey).last !== null, `${defaultRuns()} runs, on ${tools.autoOf(defaultKey).on}`);
 await tools.setAuto(key, { on: true });
@@ -186,13 +186,13 @@ const taken = new Promise<void>((done) => { held = done; });
 const holder = withLock(tools.startLock(mark), async () => { held(); await holding; });
 await taken;
 const before = calls().length, start = Date.now();
-await tools.autoAnalyze(project, 1000);
+await tools.requestCheck(project, 1000);
 const waited = Date.now() - start;
 release();
 await holder;
 check("F11: with a busy start lock (another start in progress), the end of a session waits about 1 s and starts nothing", waited < 2500 && calls().length === before && tools.autoOf(key).last === null, `${waited} ms`);
 const events = readFileSync(join(repo, "src/local/events.ts"), "utf8");
-check("F11: the end of a session runs the update by itself after the capture work, with a wait of about 1 s", /return await capture\(host, kind, e\);\s*\} finally \{[\s\S]*autoAnalyze\(e\.cwd, AUTO_WAIT_MS\)/.test(events) && /const AUTO_WAIT_MS = 1000;/.test(events));
+check("F11: the end of a session sends one finished-session trigger with a wait of about 1 s", /sessionFinished\(\{ root, host, session: e\.session_id,[\s\S]*waitMs: AUTO_WAIT_MS \}\)/.test(events) && /const AUTO_WAIT_MS = 1000;/.test(events));
 
 // F12: a Start that fails (the file of the run can not be written: a folder is in its place) leaves no choice.
 write(join(health, routedKey, "settings.json"), { root: routed });
