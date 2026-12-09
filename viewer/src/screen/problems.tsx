@@ -1,290 +1,382 @@
-// Problems: where the handbook did not help the agent. The open problems in groups by type (Not followed, Out of date,
-// Contradicts, Missing, Hard to find), each with one line of help ("{place}" is "handbook" or "project", kit.tsx placeName). A row opens in place: what happened with its dated
-// evidence, where it is, the rule, the intents, and the fix with one button that says what it costs. At the end three
-// folds, closed: Fixed, waiting to see; Works; Dismissed. Problems is the one place that writes a fix.
-import { useEffect, useState, type ReactNode } from "react";
-import { workspace } from "../workspace.tsx";
+// Problems: what went wrong in your sessions, with your score on top. The approved prototype problems-v1
+// (gcontext-prototypes/problems-v1, 8 Dec 2026). The data is data.problems (health/src/problems.mjs).
+//   Your score   the value of 100, the sentence of the needs, a bar (kept in green, one piece per problem in the colour
+//                of its kind), the weights written out, the points that wait for a later session, and Check again.
+//   Four kinds   tabs: Ignored, Out of date, You explained, Not found, each with icon, colour, count and one sentence.
+//   A row        the title, why it matters, the points it costs, "Suggest a fix" (or a status), and one toggle that shows
+//                where it is written next to where it happened. "Not a problem" takes it out of the score (Undo).
+//   The fix      step 1: the change, with the new line editable, and "Ask the AI to rewrite it" (1 model call). Step 2:
+//                review, then Apply (a new version, Undo) or Send as a proposal (a draft in Versions).
+//   Groups       Fixed, waiting to see (the points come back when a later session confirms the fix); Fixed and
+//                confirmed; and the fold "Not a problem" at the end, with Put back.
+// Addresses: /problems/<id> opens the proof of that row on its tab; /problems?fix=<id> opens its fix.
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useScreen } from "./index.tsx";
-import { Act, ActEnd, Btn, CardList, Cost, Detail, Diff, FileLink, Icon, Links, Notice, OpenRow, Row, Sub, TextBtn, UndoBar, WithCode, Working, day, placeName, shortPath, useOpenRow, type IconName } from "./kit.tsx";
-import type { Problem, ProblemType, Settled, Version } from "./types.ts";
+import { CardList, CheckAgain, Compact, Detail, Icon, OpenRow, TextBtn, TraceLink, UndoBar, Working, day, modelName, plural, type IconName } from "./kit.tsx";
+import type { ProblemCost, ProblemKind, ProblemRow } from "./types.ts";
 import "./problems.css";
 
-// The types in the order of the prototype. Buried and Said twice are not measured, so they are not here.
-const TYPES: Array<{ type: ProblemType; name: string; help: string; icon: IconName }> = [
-  { type: "not-followed", name: "Not followed", help: "The rule was in the agent's context, and the agent broke it.", icon: "ban" },
-  { type: "out-of-date", name: "Out of date", help: "The {place} says something you changed later.", icon: "clock" },
-  { type: "contradicts", name: "Contradicts", help: "Two places say different things.", icon: "split" },
-  { type: "missing", name: "Missing", help: "The {place} does not have it, so you had to explain it.", icon: "file-plus" },
-  { type: "hard-to-find", name: "Hard to find", help: "The file exists, but no link leads to it, or the link does not say what the file holds, so agents searched.", icon: "search" },
+// The four kinds, in the order of the prototype, with the sentence of each tab (approved on 8 Dec 2026).
+export const KINDS: Array<{ kind: ProblemKind; name: string; help: string; icon: IconName }> = [
+  { kind: "ignored", name: "Ignored", help: "Your notes say it. The agent did something else.", icon: "ban" },
+  { kind: "out-of-date", name: "Out of date", help: "Your notes say it, but it is no longer true.", icon: "clock" },
+  { kind: "you-explained", name: "You explained", help: "Your notes did not say it. You had to explain.", icon: "say" },
+  { kind: "not-found", name: "Not found", help: "Your notes say it. The agent searched the code instead.", icon: "search" },
 ];
-
-type Fold = "fixed" | "works" | "dismissed";
-type Note = { kind: "written"; file: string; versionId: string | null } | { kind: "dismissed"; id: string; title: string };
+const COSTS: Array<{ cost: ProblemCost; key: "steppedIn" | "wrong" | "long"; name: string }> = [
+  { cost: "stepped-in", key: "steppedIn", name: "You stepped in" },
+  { cost: "wrong", key: "wrong", name: "It did the wrong thing" },
+  { cost: "long", key: "long", name: "It took the long way" },
+];
+// 17.3 stays 17.3, 4.0 is 4.
+const num = (n: number) => String(Math.round(n * 10) / 10);
 const failureText = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
 
 export function ProblemsView() {
-  const { data, place, viewed, replace } = useScreen();
-  const [open, toggle] = useOpenRow();
-  const [note, setNote] = useState<Note | null>(null);
-  const { open: problems, fixed, works, dismissed } = data.problems;
-  // A settled item named by the address opens its fold.
-  const foldOf = (id: string | undefined): Fold | null => !id ? null
-    : fixed.some((item) => item.id === id) ? "fixed" : works.some((item) => item.id === id) ? "works" : dismissed.some((item) => item.id === id) ? "dismissed" : null;
-  const [folds, setFolds] = useState<Record<Fold, boolean>>(() => {
-    const named = foldOf(place.open);
-    return { fixed: named === "fixed", works: named === "works", dismissed: named === "dismissed" };
-  });
+  const { data, place } = useScreen();
+  const { list, dismissed } = data.problems;
+  const named = list.find((row) => row.id === (place.fix ?? place.open));
+  const firstKind = KINDS.find(({ kind }) => list.some((row) => row.kind === kind && row.status === "open"))?.kind
+    ?? KINDS.find(({ kind }) => list.some((row) => row.kind === kind))?.kind ?? "ignored";
+  const [kind, setKind] = useState<ProblemKind>(named?.kind ?? firstKind);
+  const [proofs, setProofs] = useState<Set<string>>(() => new Set(place.open ? [place.open] : []));
+  const [fixOpen, setFixOpen] = useState<string | null>(place.fix ?? null);
+  const [note, setNote] = useState<{ id: string; title: string } | null>(null);
+  // An address that names a row opens its tab, its proof, or its fix.
   useEffect(() => {
-    const named = foldOf(place.open);
-    if (named) setFolds((now) => ({ ...now, [named]: true }));
-  }, [place.open]);
+    if (named) setKind(named.kind);
+    if (place.open) setProofs((now) => new Set([...now, place.open!]));
+    if (place.fix) setFixOpen(place.fix);
+  }, [place.open, place.fix, named?.kind]);
 
-  // A draft holds some fixes: on that draft those problems are fixed, not open.
-  const draft: Version | undefined = data.versions.list.find((version) => version.id === viewed && version.draft);
-  const inDraft = new Set(draft?.fixes.map((fix) => fix.id) ?? []);
-  const shown = problems.filter((problem) => !inDraft.has(problem.id));
-  const draftFixed = problems.filter((problem) => inDraft.has(problem.id));
+  const pick = (next: ProblemKind) => { setKind(next); setFixOpen(null); };
+  const ofKind = list.filter((row) => row.kind === kind);
+  const todo = ofKind.filter((row) => row.status === "open");
+  const waiting = ofKind.filter((row) => row.status === "waiting");
+  const held = ofKind.filter((row) => row.status === "held");
+  const toggleProof = (id: string) => setProofs((now) => { const next = new Set(now); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const rowProps = { proofs, toggleProof, fixOpen, setFixOpen, onDismissed: (row: ProblemRow) => setNote({ id: row.id, title: row.title }) };
 
-  const written = (file: string, versionId: string | null) => {
-    setNote({ kind: "written", file, versionId });
-    setFolds((now) => ({ ...now, fixed: true }));
-    if (place.open) replace({ ...place, open: undefined });
-    window.scrollTo({ top: 0 });
-  };
-  const wasDismissed = (problem: Problem) => setNote({ kind: "dismissed", id: problem.id, title: problem.title });
-
-  return <>
-    {note && <NoteBar note={note} onDone={() => setNote(null)} />}
-    {draft && draftFixed.length > 0 && <section data-draft-fixed>
-      <h2 className="ps-h2">Fixed in this draft</h2>
-      <CardList>{draftFixed.map((problem) => <Compact key={problem.id} id={problem.id} title={problem.title} where={problem.where} text={`In ${draft.name}`} />)}</CardList>
-    </section>}
-    {!shown.length && <p className="ps-view-intro">No open problem.</p>}
-    {TYPES.map(({ type, name, help, icon }) => {
-      const list = shown.filter((problem) => problem.type === type);
-      if (!list.length) return null;
-      return <section key={type} data-type={type}>
-        <div className="ps-type-head"><Icon name={icon} /><div><div className="ps-type-name">{name}</div><div className="ps-type-help">{help.replace("{place}", placeName(data))}</div></div></div>
-        <CardList>{list.map((problem) => <Row key={problem.id} id={problem.id} open={open === problem.id} onToggle={() => toggle(problem.id)}
-          title={problem.title} meta={<><span className="ps-file">{problem.where}</span>{problem.newestAt ? ` · ${day(problem.newestAt)}` : ""}</>}>
-          <ProblemDetail problem={problem} onWritten={written} onDismissed={wasDismissed} />
-        </Row>)}</CardList>
-      </section>;
-    })}
-    <Folds open={folds} onToggle={(fold) => setFolds((now) => ({ ...now, [fold]: !now[fold] }))} />
-  </>;
+  return <div className="pb">
+    {note && <DismissNote note={note} onDone={() => setNote(null)} />}
+    <ScoreBlock />
+    <KindTabs kind={kind} pick={pick} />
+    <div className="pb-list" role="tabpanel" id="pb-list" aria-labelledby={`pb-tab-${kind}`} data-kind={kind}>
+      {todo.length > 0 ? <><h2 className="pb-sr">To fix</h2><div className="pb-rows" data-group="open">{todo.map((row) => <Problem key={row.id} row={row} {...rowProps} />)}</div></>
+        : <p className="ps-view-intro" data-group="none">{ofKind.length ? "Nothing left to fix of this kind." : !data.problems.score?.sessions ? "No checked session yet. Check again reads your sessions." : "No problem of this kind in your checked sessions."}</p>}
+      {waiting.length > 0 && <>
+        <div className="pb-grp"><h2><Icon name="check" />Fixed, waiting to see</h2><p>A later session will show if the fix worked. If the problem happens again, it comes back.</p></div>
+        <div className="pb-rows" data-group="waiting">{waiting.map((row) => <Problem key={row.id} row={row} {...rowProps} />)}</div>
+      </>}
+      {held.length > 0 && <>
+        <div className="pb-grp"><h2><Icon name="check" />Fixed and confirmed</h2><p>A later session met the fix, and the problem did not happen again. Its points came back.</p></div>
+        <div className="pb-rows" data-group="held">{held.map((row) => <Problem key={row.id} row={row} {...rowProps} />)}</div>
+      </>}
+    </div>
+    {dismissed.length > 0 && <NotAProblem rows={dismissed} />}
+  </div>;
 }
 
-// The green line after a write, or the bar with Undo after a dismiss.
-function NoteBar({ note, onDone }: { note: Note; onDone: () => void }) {
-  const { data, act, href } = useScreen();
-  const [error, setError] = useState<string | null>(null);
-  if (note.kind === "written") return <Notice>
-    Written to <code>{shortPath(note.file)}</code>. It is in "Fixed, waiting to see" now. The {placeName(data)} is saved as a new version, so you can go back.
-    {note.versionId && <> <a href={href({ tab: "versions", open: note.versionId })}>See the version</a></>}
-  </Notice>;
-  const undo = async () => {
-    try { await act("screen-dismiss", { id: note.id, undo: true }); onDone(); } catch (failure) { setError(failureText(failure)); }
-  };
-  return <>
-    <UndoBar onUndo={() => void undo()}>Dismissed: {note.title}. It is in "Dismissed" now.</UndoBar>
-    {error && <p className="ps-error" role="alert">{error}</p>}
-  </>;
-}
+// ---------- the score ----------
 
-function ProblemDetail({ problem, onWritten, onDismissed }: { problem: Problem; onWritten: (file: string, versionId: string | null) => void; onDismissed: (problem: Problem) => void }) {
-  const { data, href, sessionHref } = useScreen();
-  // Each file with its part of "where" ("handbook/index.md, line 14"), else the path.
-  const parts = problem.where.split(/, (?=[^ ,]+\.\w+)/);
-  // A broken rule quotes what the agent did (code). The other types quote your words.
-  const words = problem.type !== "not-followed";
-  const intents = problem.intents.map((id) => data.intents.list.find((intent) => intent.id === id)).filter((intent) => intent !== undefined);
-  return <>
-    <Sub>What happened</Sub>
-    <div>{problem.what}</div>
-    {problem.evidence.length > 0 && <ul className="ps-quotes ps-evidence">{problem.evidence.map((item, index) => {
-      const link = item.sessionId ? sessionHref(item.sessionId) : undefined;
-      const date = day(item.startedAt);
-      return <li key={index}>
-        {link ? <a className="ps-date" href={link}>{date}</a> : <span className="ps-date">{date}</span>}
-        <span>
-          {item.quotes?.map((quote, at) => words
-            ? <q key={at} className="ps-ev-quote">{quote}</q>
-            : <code key={at} className="ps-ev-quote">{quote}</code>)}
-          {item.text && <span className="ps-ev-text">{item.text}</span>}
-          {item.why && <span className="ps-why">{item.why}</span>}
-        </span>
-      </li>;
-    })}</ul>}
-    <Sub>Where</Sub>
-    <div className="ps-where">{problem.files.map((path) => {
-      const part = parts.find((text) => text === path || text.startsWith(`${path}, line `) || text.startsWith(`${path} (`));
-      return <div key={path}><FileLink path={path} label={part ?? path} /></div>;
-    })}</div>
-    {problem.rule && <p className="ps-rule-quote"><q>{problem.rule}</q></p>}
-    {intents.length > 0 && <Links>{intents.map((intent) => <a key={intent.id} href={href({ open: intent.id })}>Intent: {intent.name}</a>)}</Links>}
-    <Sub>The fix</Sub>
-    <FixBlock problem={problem} onWritten={onWritten} onDismissed={onDismissed} />
-  </>;
-}
-
-// The lines of a unified diff, as the prototype shows them: the head lines left out, and the list sign of a changed
-// markdown line dropped, so "-- Run it" reads "- Run it".
-function diffLines(diff: string): Array<{ kind: "add" | "rm" | "ctx"; text: string }> {
-  return diff.split("\n").filter((line) => line !== "" && !/^(---|\+\+\+|@@|diff |index |\\ No newline)/.test(line)).map((line) => {
-    const kind = line[0] === "+" ? "add" as const : line[0] === "-" ? "rm" as const : "ctx" as const;
-    const body = kind === "ctx" ? line.replace(/^ /, "") : line.slice(1).replace(/^- /, "");
-    return { kind, text: kind === "ctx" ? `  ${body}` : `${line[0]} ${body}` };
+function ScoreBlock() {
+  const { data } = useScreen();
+  const score = data.problems.score;
+  const shown = data.problems.list.filter((row) => row.status === "open" || row.status === "waiting");
+  if (!score || score.value == null || !score.perNeed) return <section className="pb-score" aria-label="Your score" data-score="none">
+    <h2 className="pb-sh">Your score</h2>
+    <p className="pb-sr1">No score yet. Check again reads your sessions: where the agent broke a rule of your notes, and what you had to tell it.</p>
+    <CheckAgain secondary />
+  </section>;
+  const exact = 100 / score.needs;
+  const lostAll = score.lost.steppedIn + score.lost.wrong + score.lost.long;
+  const kept = Math.max(0, 100 - lostAll);
+  const by = COSTS.filter(({ key, cost }) => cost !== "long" || score.times[key] > 0).map(({ key, name }) => {
+    const per = Math.round(exact * score.weights[key] * 10) / 10;
+    return { key, name, times: score.times[key], per, total: Math.round(score.times[key] * per * 10) / 10 };
   });
+  return <section className="pb-score" aria-label="Your score" data-score={score.value}>
+    <h2 className="pb-sh">Your score</h2>
+    <div className="pb-sb">
+      <div className="pb-sn"><b>{score.value}</b><span>of 100</span></div>
+      <div className="pb-sx">
+        <p className="pb-sr1">Your agent had a rule or needed a fact <b>{plural(score.needs, "time")}</b> in {plural(score.sessions, "session")}. Each time is worth {num(score.perNeed)} points. A problem takes away what it cost you.</p>
+        <div className="pb-bar" aria-hidden="true">
+          <i className="ok" style={{ width: `${kept}%` }} />
+          {shown.map((row) => <i key={row.id} data-kind={row.kind} style={{ width: `${row.points}%` }} title={`${row.title}: ${num(row.points)}`} />)}
+        </div>
+        <ul className="pb-by">{by.map((item) => <li key={item.key} data-cost={item.key}><b>{item.name}</b><span>{item.times} &times; {num(item.per)} = {num(item.total)} points</span></li>)}</ul>
+        {score.waiting > 0 && <p className="pb-sp">{plural(score.waiting, "fix", "fixes")} waiting: <b>+{num(score.pending)} points</b> when a later session confirms {score.waiting === 1 ? "it" : "them"}.</p>}
+        {score.returned > 0 && <p className="pb-sp">Confirmed fixes gave back <b>+{num(score.returned)} points</b>.</p>}
+      </div>
+    </div>
+    <CheckAgain secondary />
+  </section>;
 }
 
-type Prepared = { ready: boolean; files: Array<{ path: string; patch: string; status: string }>; findings?: string[] };
+// ---------- the four kinds ----------
 
-// The fix: a known diff, a diff an agent prepares, or a text to give to your agent.
-function FixBlock({ problem, onWritten, onDismissed }: { problem: Problem; onWritten: (file: string, versionId: string | null) => void; onDismissed: (problem: Problem) => void }) {
-  const { data, project, act, href } = useScreen();
+function KindTabs({ kind, pick }: { kind: ProblemKind; pick: (kind: ProblemKind) => void }) {
+  const { data } = useScreen();
+  // The count of a tab: its problems to fix and its fixes that wait, as in the prototype.
+  const count = (k: ProblemKind) => data.problems.list.filter((row) => row.kind === k && row.status !== "held").length;
+  const keys = (event: KeyboardEvent) => {
+    const at = KINDS.findIndex((item) => item.kind === kind), n = KINDS.length;
+    const to = ({ ArrowRight: (at + 1) % n, ArrowLeft: (at + n - 1) % n, Home: 0, End: n - 1 } as Record<string, number>)[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    pick(KINDS[to]!.kind);
+    document.getElementById(`pb-tab-${KINDS[to]!.kind}`)?.focus();
+  };
+  return <div className="pb-kinds" role="tablist" aria-label="Kind of problem" onKeyDown={keys}>
+    {KINDS.map((item) => {
+      const on = item.kind === kind;
+      return <button key={item.kind} type="button" className="pb-kind" role="tab" id={`pb-tab-${item.kind}`} data-kind={item.kind} aria-selected={on}
+        aria-controls="pb-list" tabIndex={on ? 0 : -1} onClick={() => pick(item.kind)}>
+        <span className="pb-kh"><Icon name={item.icon} /><span className="pb-kl">{item.name}</span><span className="pb-kn">{count(item.kind)}</span></span>
+        <span className="pb-ks">{item.help}</span>
+      </button>;
+    })}
+  </div>;
+}
+
+// ---------- one problem ----------
+
+type RowProps = {
+  row: ProblemRow; proofs: Set<string>; toggleProof: (id: string) => void;
+  fixOpen: string | null; setFixOpen: (id: string | null) => void; onDismissed: (row: ProblemRow) => void;
+};
+
+function Problem({ row, proofs, toggleProof, fixOpen, setFixOpen, onDismissed }: RowProps) {
+  const { act, href } = useScreen();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [prepared, setPrepared] = useState<Prepared | null>(null);
-  const fix = problem.fix;
-  const job = data.job?.kind === "prepare" && data.job.id === problem.id ? data.job : null;
-  const preparing = job?.state === "running";
-
-  // An agent fix: read the prepared change when the row opens and when its job ends.
-  useEffect(() => {
-    if (fix.how !== "agent" || preparing) return;
-    let live = true;
-    workspace<Prepared>("screen-draft", { project })
-      .then((answer) => { if (live) setPrepared(answer); })
-      .catch(() => { if (live) setPrepared(null); });
-    return () => { live = false; };
-  }, [fix.how, preparing, project, job?.state]);
-
   const run = async (work: () => Promise<void>) => {
     setError(null); setBusy(true);
     try { await work(); } catch (failure) { setError(failureText(failure)); } finally { setBusy(false); }
   };
-  const write = (body: Record<string, unknown>, file: string) => run(async () => {
-    const answer = await act<{ applied?: { versionId?: string | null } }>("screen-apply", { id: problem.id, ...body });
-    onWritten(file, answer?.applied?.versionId ?? null);
-  });
-  const dismiss = () => run(async () => { await act("screen-dismiss", { id: problem.id }); onDismissed(problem); });
-  const copy = (text: string) => run(async () => {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2400);
-  });
-  const dismissBtn = <TextBtn tight onClick={() => void dismiss()} data={{ "data-dismiss": "" }}>Dismiss</TextBtn>;
-  const tryIt = <TextBtn tight href={href({ tab: "versions", sub: "new", fix: problem.id })}>Try it in a new version</TextBtn>;
-  const drafts = data.versions.list.filter((version) => version.draft && version.fixes.some((item) => item.id === problem.id));
-  const inDrafts = drafts.length > 0 && <p className="ps-now">This fix is in the draft {drafts.map((version, index) =>
-    <span key={version.id}>{index ? " and " : ""}<a href={href({ tab: "versions", open: version.id })}>{version.name}</a></span>)}.</p>;
-  const errorLine = error && <p className="ps-error" role="alert">{error}</p>;
-  const copyAct = (prompt: string, extra?: ReactNode) => <Act>
-    <Btn onClick={() => void copy(prompt)} disabled={busy} data={{ "data-copy": "" }}>Copy for your agent</Btn>
-    <Cost>{copied ? "Copied. Paste it in a session of your agent." : "Copies the request. Nothing runs here."}</Cost>
-    <ActEnd>{extra}{dismissBtn}</ActEnd>
-  </Act>;
-
-  if (fix.how === "diff" && fix.same) return <>
-    <p className="ps-now">The suggested fix does not change the line.</p>
-    {copyAct(fix.prompt)}
-    {errorLine}
-  </>;
-
-  if (fix.how === "diff") return <>
-    <Diff file={fix.file} lines={diffLines(fix.diff)} />
-    {inDrafts}
-    <Act>
-      <Btn onClick={() => void write({ shown: fix.diff }, fix.file)} disabled={busy} data={{ "data-write": "" }}>Write the fix</Btn>
-      <Cost>Saves a new version. No model calls.</Cost>
-      <ActEnd>{tryIt}{dismissBtn}</ActEnd>
-    </Act>
-    {errorLine}
-  </>;
-
-  if (fix.how === "agent") {
-    const target = fix.target ?? fix.files[0] ?? `the ${placeName(data)}`;
-    const ready = prepared?.ready && (prepared.findings ?? []).includes(fix.reportId) ? prepared.files : null;
-    if (preparing) return <Working>An agent writes the fix for {shortPath(target)} in a copy. The page updates by itself.</Working>;
-    if (ready && ready.length) return <>
-      {ready.map((file) => <Diff key={file.path} file={file.path} lines={diffLines(file.patch)} />)}
-      {inDrafts}
-      <Act>
-        <Btn onClick={() => void write({ files: ready.map((file) => file.path) }, ready[0]!.path)} disabled={busy} data={{ "data-write": "" }}>Write the fix</Btn>
-        <Cost>Saves a new version. No model calls.</Cost>
-        <ActEnd>{tryIt}{dismissBtn}</ActEnd>
-      </Act>
-      {errorLine}
-    </>;
-    const ask = () => run(async () => { await act("screen-prepare", { id: problem.id, reportId: fix.reportId }); });
-    const otherJob = data.job?.state === "running";
-    return <>
-      {fix.text && <p className="ps-now"><WithCode text={fix.text} /></p>}
-      <Act>
-        <Btn onClick={() => void ask()} disabled={busy || otherJob} data={{ "data-ask": "" }}>Ask an agent for a fix</Btn>
-        <Cost>{otherJob ? "Another job of this project runs. Ask when it is over." : <>An agent changes <code>{target}</code> in a copy. One agent run (Sonnet). You see the diff first.</>}</Cost>
-        <ActEnd>{dismissBtn}</ActEnd>
-      </Act>
-      {job?.state === "failed" && job.error && <p className="ps-error" role="alert">The agent could not write the fix: {job.error}</p>}
-      {errorLine}
-    </>;
-  }
-
-  if (fix.how === "rerun") return <>
-    <p className="ps-now"><WithCode text={fix.text} /></p>
-    {copyAct(fix.prompt, <TextBtn tight href={href({ tab: "tests", open: fix.questionId })}>Open the test</TextBtn>)}
-    {errorLine}
-  </>;
-
-  return <>
-    <p className="ps-now"><WithCode text={fix.text} /></p>
-    {copyAct(fix.prompt)}
-    {errorLine}
-  </>;
+  const open = row.status === "open";
+  const fixed = row.status === "waiting" || row.status === "held";
+  const proof = proofs.has(row.id);
+  const showFix = fixOpen === row.id && open && !!row.fix && !row.proposed;
+  const notSure = row.tags.includes("not-sure");
+  const chip = row.status === "waiting" ? <span className="pb-sc pend" title="Comes back when a later session confirms the fix">+{num(row.pending ?? row.points)} pending</span>
+    : row.status === "held" ? <span className="pb-sc pend" title="Came back when a later session confirmed the fix">+{num(row.points)} back</span>
+    : <span className="pb-sc" title="Points this problem costs your score">&minus;{num(row.points)} points</span>;
+  const action = row.status === "waiting" ? <span className="pb-status ok">Fix applied</span>
+    : row.status === "held" ? <span className="pb-status ok">Confirmed</span>
+    : row.proposed ? <span className="pb-status"><Icon name="sent" />Proposal sent</span>
+    : !row.fix ? <span className="pb-status">Nothing to fix</span>
+    : <button type="button" className={`ps-btn${showFix ? " ghost" : ""}`} aria-expanded={showFix} data-suggest={row.id}
+      onClick={() => setFixOpen(showFix ? null : row.id)}>{showFix ? "Close" : "Suggest a fix"}</button>;
+  const undo = () => run(async () => { await act("screen-problem-undo", { id: row.id }); });
+  const dismiss = () => run(async () => { await act("screen-dismiss", { id: row.id }); onDismissed(row); });
+  const where = row.applied?.file ? `${row.applied.file}${row.applied.line ? ` · line ${row.applied.line}` : ""}` : "The file";
+  const strip = row.status === "waiting" ? <p className="pb-strip" data-strip="applied"><span><b>Applied{row.applied?.at ? ` on ${day(row.applied.at)}` : ""}.</b> {where} changed, and saved as a new version.</span>
+      {row.applied?.after != null && <button type="button" className="pb-lnk" data-undo={row.id} disabled={busy} onClick={() => void undo()}>Undo</button>}</p>
+    : row.status === "held" ? <p className="pb-strip" data-strip="held"><span><b>Confirmed{row.held?.at ? ` on ${day(row.held.at)}` : ""}.</b> A later session met the fix, and the problem did not happen again.</span></p>
+    : row.cameBack ? <p className="pb-strip back" data-strip="came-back"><span><b>It came back.</b> It happened again{row.cameBack.at ? ` on ${day(row.cameBack.at)}` : ""}, after your fix{row.applied?.at ? ` of ${day(row.applied.at)}` : ""}.</span></p>
+    : row.proposed ? <p className="pb-strip" data-strip="proposed"><span><b>Sent as a proposal.</b> Nothing changed yet. It waits as a draft in Versions.</span>
+      {row.proposed.versionId && <a className="pb-lnk" href={href({ tab: "versions", open: row.proposed.versionId })}>Open the draft</a>}</p>
+    : null;
+  return <article className={`pb-row${fixed ? " wait" : ""}`} data-problem={row.id} data-status={row.status} data-open-id={row.id}>
+    <div className="pb-rh">
+      <span className="pb-mark" data-kind={row.kind}><Icon name={fixed ? "check" : KINDS.find((item) => item.kind === row.kind)!.icon} /></span>
+      <div>
+        <h3 className="pb-rt">{row.title}{notSure && <> <span className="pb-tag">Not sure</span></>}</h3>
+        <p className="pb-rs">{row.why}{row.occurrences > 1 ? `, in ${plural(row.occurrences, "session")}` : ""}</p>
+        <div className="pb-tgs">
+          <button type="button" className="pb-tg" aria-expanded={proof} aria-controls={`pb-ev-${row.id}`} data-proof={row.id} onClick={() => toggleProof(row.id)}>
+            <Icon name="chev" /><span>Where it is written and where it happened</span>
+          </button>
+          {open && <button type="button" className="pb-tg pb-quiet" data-dismiss={row.id} disabled={busy} onClick={() => void dismiss()}><span>Not a problem</span></button>}
+        </div>
+      </div>
+      <div className="pb-ra">{chip}{action}</div>
+    </div>
+    {strip}
+    {error && <p className="ps-error pb-in" role="alert">{error}</p>}
+    {proof && <Proof row={row} />}
+    {showFix && <FixPanel row={row} onDone={() => setFixOpen(null)} />}
+  </article>;
 }
 
-// One row of a fold: the title, then where and what is known. A part that is empty is left out.
-function Compact({ id, title, where, text, action }: { id: string; title: string; where: string; text: string; action?: ReactNode }) {
-  const parts = [where, text].filter(Boolean);
-  return <div className="ps-compact-row" data-open-id={id}>
-    <span>{title}</span>
-    {parts.length > 0 && <span className="ps-meta">{parts.map((part, index) => <span key={index}>{index ? " · " : ""}<WithCode text={part} /></span>)}</span>}
-    {action}
+// ---------- the proof: where it is written, where it happened ----------
+
+function Proof({ row }: { row: ProblemRow }) {
+  const { data, href, sessionHref } = useScreen();
+  const inMap = (file: string | null) => !!file && !!data.map?.files.some((item) => item.path === file);
+  const w = row.where;
+  const seenNote = w.state === "stale" ? "You said this is no longer true."
+    : w.seen === "start load" ? (row.check === "rule" ? "Loaded at the start of every session." : "Loaded at the start of the session.")
+    : w.seen === "read before" ? "The agent read this file before your message."
+    : w.state === "file" ? "Written, but the agent did not read it before your message." : null;
+  const nameOf = (id: string, given: string | null) => {
+    const first = data.sessions.list.find((session) => session.id === id)?.first ?? given;
+    return first ? (first.length > 70 ? `${first.slice(0, 67).trimEnd()}...` : first) : `Session ${id.slice(0, 8)}`;
+  };
+  const note = row.tags.includes("not-sure") ? "We are not sure this one is a real problem. Read both sides before you fix it." : null;
+  let last: string | null = null;
+  return <div className="pb-ev" id={`pb-ev-${row.id}`} data-ev={row.id}>
+    {note && <p className="pb-evn">{note}</p>}
+    <div className="pb-cols">
+      <section className="pb-col" data-col="written">
+        <h4>Where it is written</h4>
+        {w.state === "nowhere" || !w.file ? <p className="pb-none">Not written anywhere{w.at ? ` on ${day(w.at)}` : ""}.</p>
+          : <div className="pb-it">
+            <div className="pb-hd"><span className="pb-file">{w.file}{w.line ? <i> · line {w.line}</i> : null}</span>
+              {inMap(w.file) && <a className="pb-lnk" href={href({ tab: "lanes", mark: w.file })} aria-label={`Open the file ${w.file}`}>Open the file</a>}</div>
+            {w.text != null && <blockquote className="pb-qt">{w.text.replace(/^\s*([-*]|\d+\.)\s+/, "")}</blockquote>}
+            {seenNote && <p className="pb-note">{seenNote}</p>}
+          </div>}
+      </section>
+      <section className="pb-col" data-col="happened">
+        <h4>Where it happened</h4>
+        {row.happened.map((item, index) => {
+          const head = item.session !== last ? <div className="pb-hd"><span className="pb-sn">{nameOf(item.session, item.sessionTitle)}</span>
+            <a className="pb-lnk" href={sessionHref(item.session, item.message ?? undefined)} aria-label={`Open the session ${nameOf(item.session, item.sessionTitle)}`}>Open the session</a></div> : null;
+          last = item.session;
+          const quotes = row.check === "rule" ? row.need.proof.filter((proofItem) => proofItem.session === item.session && proofItem.who === "agent").slice(0, 2) : [];
+          return <div key={index} className="pb-happen">
+            {head}
+            <div className="pb-mo">
+              <div className="pb-when">{day(item.at)}{item.message ? `, message ${item.message}` : ""}
+                {item.trace && <> · <TraceLink project={data.key} runId={item.trace.runId} callId={item.trace.callId} className="pb-lnk" data={{ "data-problem-trace": item.trace.callId }} /></>}</div>
+              {item.what && <p className="pb-what">{row.check === "told" ? <>The agent said before: <q>{cutText(item.what, 220)}</q></> : item.what}</p>}
+              {quotes.map((quote, at) => <p key={at} className="pb-what"><code>{quote.quote}</code></p>)}
+              {item.you && <p className="pb-what pb-you"><b>You</b><q>{item.you}</q></p>}
+            </div>
+          </div>;
+        })}
+      </section>
+    </div>
+  </div>;
+}
+const cutText = (text: string, n: number) => text.length > n ? `${text.slice(0, n - 3).trimEnd()}...` : text;
+
+// ---------- the fix: the change, then the review ----------
+
+const WHY: Record<ProblemKind, string> = {
+  "ignored": "Your notes say it, but the agent did something else. The new line says it so that it is hard to miss.",
+  "out-of-date": "Your notes say something that is no longer true. The new line says what you told the agent.",
+  "you-explained": "Your notes did not say it. This line writes down what you told the agent, so you do not have to say it again.",
+  "not-found": "Your notes say it, but the agent did not read it. This line puts it where the agent looks.",
+};
+const RULE_WHY = "The agent broke this rule. Saying it more exactly makes it hard to miss.";
+
+function placeOf(fix: NonNullable<ProblemRow["fix"]>): string {
+  return fix.how === "append" ? `${fix.file} · end of the file` : fix.how === "after" ? `${fix.file} · after line ${fix.line}` : `${fix.file} · line ${fix.line}`;
+}
+
+function FixPanel({ row, onDone }: { row: ProblemRow; onDone: () => void }) {
+  const { data, act } = useScreen();
+  const fix = row.fix!;
+  const [text, setText] = useState(fix.new);
+  const [ask, setAsk] = useState("");
+  const [step, setStep] = useState<"edit" | "review">("edit");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // A rewrite of the AI that ended replaces the line in the box.
+  useEffect(() => { setText(fix.new); }, [fix.new]);
+  const job = data.job?.kind === "problem-rewrite" && data.job.id === row.id ? data.job : null;
+  const rewriting = job?.state === "running";
+  const otherJob = data.job?.state === "running" && !rewriting;
+  const model = modelName(data.score.recheck.model ?? "sonnet");
+  const run = async (work: () => Promise<void>) => {
+    setError(null); setBusy(true);
+    try { await work(); } catch (failure) { setError(failureText(failure)); } finally { setBusy(false); }
+  };
+  const review = () => { if (!text.trim()) { setError("Write the new line first."); return; } setError(null); setStep("review"); };
+  const rewrite = () => run(async () => {
+    if (!ask.trim()) throw new Error("Say what you want first, in your own words.");
+    await act("screen-problem-rewrite", { id: row.id, ask, new: text });
+  });
+  const apply = () => run(async () => { await act("screen-problem-apply", { id: row.id, new: text }); onDone(); });
+  const send = () => run(async () => { await act("screen-problem-propose", { id: row.id, new: text }); onDone(); });
+  const aiError = job?.state === "failed" ? job.error : row.rewrite && !row.rewrite.ok ? row.rewrite.error : null;
+  const errorLine = (error || aiError) && <p className="ps-error" role="alert">{error ?? aiError}</p>;
+
+  if (step === "review") return <div className="pb-fix" id={`pb-fix-${row.id}`} data-fix={row.id} data-step="review">
+    <div className="pb-fh"><h4>Review the change</h4><span className="pb-stp">Step 2 of 2</span></div>
+    <Change fix={fix} value={text} />
+    <div className="pb-acts">
+      <button type="button" className="ps-btn" data-apply={row.id} disabled={busy} onClick={() => void apply()}>Apply</button>
+      <button type="button" className="ps-btn ghost" data-propose={row.id} disabled={busy} onClick={() => void send()}>Send as a proposal</button>
+      <button type="button" className="pb-lnk" data-back="" onClick={() => setStep("edit")}>Back</button>
+    </div>
+    <p className="pb-hint">Apply saves a new version now, and you can undo it. A proposal changes nothing: it waits as a draft in Versions.</p>
+    {errorLine}
+  </div>;
+
+  return <div className="pb-fix" id={`pb-fix-${row.id}`} data-fix={row.id} data-step="edit">
+    <div className="pb-fh"><h4>The change</h4><span className="pb-stp">Step 1 of 2</span></div>
+    <p className="pb-ft">{fix.how === "replace" ? "Change the line" : fix.how === "after" ? "Add a line after it" : `Add a line to ${fix.file}`}</p>
+    <p className="pb-fw">{row.rewrite?.used ? "The AI rewrote it from your words. You can still edit it." : row.check === "rule" ? RULE_WHY : WHY[row.kind]}</p>
+    <Change fix={fix} value={text} onChange={setText} id={row.id} />
+    <p className="pb-hint">Type in the green line to change it. What you see is exactly what gets written.</p>
+    <div className="pb-askai">
+      <label className="pb-ql" htmlFor={`pb-own-${row.id}`}>Or ask the AI to change it</label>
+      <textarea className="pb-own" id={`pb-own-${row.id}`} rows={2} value={ask} data-ask={row.id} onChange={(event) => setAsk(event.target.value)}
+        placeholder="Say what you want, in your own words. For example: say it as a rule, and name the case where it went wrong." />
+      {rewriting ? <Working>The AI rewrites the line. The page updates by itself.</Working>
+        : <div className="pb-acts">
+          <button type="button" className="ps-btn ghost" data-rewrite={row.id} disabled={busy || otherJob} onClick={() => void rewrite()}>Ask the AI to rewrite it</button>
+          <span className="pb-hint" data-rewrite-cost="">{otherJob ? "Another job of this project runs. Ask when it is over." : `1 model call (${model})`}</span>
+        </div>}
+    </div>
+    <div className="pb-acts">
+      <button type="button" className="ps-btn" data-review={row.id} disabled={rewriting} onClick={review}>Review the change</button>
+      <span className="pb-hint">Nothing is saved yet.</span>
+    </div>
+    {errorLine}
   </div>;
 }
 
-// The line of a fold row, with the day of the write or the dismiss in local time.
-function foldText(fold: Fold, item: Settled): string {
-  const on = item.at ? day(item.at) : "";
-  if (fold === "dismissed") return on ? `Dismissed on ${on}.` : item.text;
-  if (fold === "fixed" && on) return `Written on ${on}. ${item.text}`.trim();
-  return item.text;
+// The change: the file and its place, Now (the line it replaces), and New (editable in step 1).
+function Change({ fix, value, onChange, id }: { fix: NonNullable<ProblemRow["fix"]>; value: string; onChange?: (text: string) => void; id?: string }) {
+  const label = fix.how === "replace" ? "New" : "Add";
+  return <div className="pb-chg" data-how={fix.how}>
+    <div className="pb-cf">{placeOf(fix)}</div>
+    {fix.how === "replace" && fix.now != null && <div className="pb-cl del"><span className="pb-cw">Now</span><span>{fix.now}</span></div>}
+    <div className="pb-cl add"><span className="pb-cw">{label}</span>
+      {onChange ? <textarea className="pb-ed" rows={2} value={value} data-new={id} aria-label="The new line. You can edit it."
+        onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, " "))}
+        onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
+        : <span data-final="">{value}</span>}
+    </div>
+  </div>;
 }
 
-function Folds({ open, onToggle }: { open: Record<Fold, boolean>; onToggle: (fold: Fold) => void }) {
-  const { data, act } = useScreen();
+// ---------- Not a problem ----------
+
+function DismissNote({ note, onDone }: { note: { id: string; title: string }; onDone: () => void }) {
+  const { act } = useScreen();
   const [error, setError] = useState<string | null>(null);
-  const putBack = async (item: Settled) => {
-    setError(null);
-    try { await act("screen-dismiss", { id: item.id, undo: true }); } catch (failure) { setError(failureText(failure)); }
+  const undo = async () => {
+    try { await act("screen-dismiss", { id: note.id, undo: true }); onDone(); } catch (failure) { setError(failureText(failure)); }
   };
-  const folds: Array<{ key: Fold; name: string; items: Settled[] }> = [
-    { key: "fixed", name: "Fixed, waiting to see", items: data.problems.fixed },
-    { key: "works", name: "Works", items: data.problems.works },
-    { key: "dismissed", name: "Dismissed", items: data.problems.dismissed },
-  ];
-  const shown = folds.filter((fold) => fold.items.length);
-  if (!shown.length) return null;
   return <>
-    <CardList className="ps-folds">{shown.map((fold) => <div key={fold.key} className="ps-row-block" data-fold={fold.key}>
-      <OpenRow id={`fold-${fold.key}`} open={open[fold.key]} onToggle={() => onToggle(fold.key)} className="ps-fold-row" title={fold.name} side={String(fold.items.length)} controls={`ps-fold-${fold.key}`} />
-      <Detail open={open[fold.key]} id={`ps-fold-${fold.key}`} className="ps-fold-body">
-        {fold.items.map((item) => <Compact key={item.id} id={item.id} title={item.title} where={item.where} text={foldText(fold.key, item)}
-          action={fold.key === "dismissed" ? <TextBtn onClick={() => void putBack(item)} data={{ "data-put-back": "" }}>Put back</TextBtn> : undefined} />)}
-      </Detail>
-    </div>)}</CardList>
+    <UndoBar onUndo={() => void undo()}>Not a problem: {note.title}. It left your score.</UndoBar>
+    {error && <p className="ps-error" role="alert">{error}</p>}
+  </>;
+}
+
+function NotAProblem({ rows }: { rows: ProblemRow[] }) {
+  const { act } = useScreen();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const names = useMemo(() => new Map(KINDS.map((item) => [item.kind, item.name])), []);
+  const putBack = async (row: ProblemRow) => {
+    setError(null);
+    try { await act("screen-dismiss", { id: row.id, undo: true }); } catch (failure) { setError(failureText(failure)); }
+  };
+  const body: ReactNode = rows.map((row) => <Compact key={row.id} id={row.id} title={row.title} where={names.get(row.kind) ?? ""}
+    text={row.at ? `Marked on ${day(row.at)}.` : ""} action={<TextBtn onClick={() => void putBack(row)} data={{ "data-put-back": row.id }}>Put back</TextBtn>} />);
+  return <>
+    <CardList className="ps-folds pb-folds"><div className="ps-row-block" data-fold="not-a-problem">
+      <OpenRow id="fold-not-a-problem" open={open} onToggle={() => setOpen(!open)} className="ps-fold-row" title="Not a problem" side={String(rows.length)} controls="pb-fold-dismissed" />
+      <Detail open={open} id="pb-fold-dismissed" className="ps-fold-body">{body}</Detail>
+    </div></CardList>
     {error && <p className="ps-error" role="alert">{error}</p>}
   </>;
 }

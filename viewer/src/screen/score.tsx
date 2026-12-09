@@ -91,9 +91,9 @@ function NextActions() {
   const {data, href} = useScreen();
   const actions = data.score.actions ?? [];
   return <section className="ps-score-actions"><h2 className="ps-h2">What to do next</h2>
-    {!actions.length && !data.problems.open.length && <p>No change suggested.</p>}
+    {!actions.length && !data.oldProblems.open.length && <p>No change suggested.</p>}
     {actions.map((action,i) => {
-      const p = data.problems.open.find(row => row.id === action.id);
+      const p = data.oldProblems.open.find(row => row.id === action.id);
       if (!p) return null;
       const url = href({tab:"problems",open:p.id});
       const files = p.fix.how === "agent" ? p.fix.files : [];
@@ -106,7 +106,7 @@ function NextActions() {
         </details>}
       </div>;
     })}
-    {data.problems.fixed[0] && <a href={href({tab:"problems",open:data.problems.fixed[0].id})}>Fixed, waiting to see</a>}
+    {data.oldProblems.fixed[0] && <a href={href({tab:"problems",open:data.oldProblems.fixed[0].id})}>Fixed, waiting to see</a>}
   </section>;
 }
 
@@ -121,7 +121,7 @@ function ProblemGroups({part}: {part:PartKey}) {
   const types: ProblemType[] = part === "found" ? ["hard-to-find","out-of-date"] : part === "missing" ? ["missing","not-followed","contradicts"] : [];
   const needs = data.score.sessions.flatMap(s => s.details ?? []).filter(g => g.score != null).flatMap(g => g.needs);
   return <>{types.map(type => {
-    const rows = data.problems.open.filter(p => p.type === type);
+    const rows = data.oldProblems.open.filter(p => p.type === type);
     if (!rows.length) return null;
     return <details key={type}><summary>{problemNames[type]} ({rows.length})</summary>
       {rows.filter(p => type === "not-followed" && needs.some(n => matchingRule(p,n))).map(p =>
@@ -182,7 +182,7 @@ function GoalDetail({goal, session}: {goal: Goal; session: Score["sessions"][num
       {key === "cheap" && goal.cheap && ` · ${goal.cheap.neededTokens} of ${goal.cheap.readTokens} tokens read`}
       {key === "missing" && goal.missing && ` · ${plural(goal.missing.count,"correction")}`}</p>)}
     {goal.needs.length > 0 && <ul>{goal.needs.map((n, i) => <li key={i}>{n.path && <><code>{n.path}</code> · </>}{needText(n)}
-      {data.problems.open.filter(p => matchingRule(p,n)).map(p => <span key={p.id}> · <a href={href({tab:"problems",open:p.id})}>{p.title}</a></span>)}</li>)}</ul>}
+      {data.oldProblems.open.filter(p => matchingRule(p,n)).map(p => <span key={p.id}> · <a href={href({tab:"problems",open:p.id})}>{p.title}</a></span>)}</li>)}</ul>}
     <a href={sessionHref(session.sessionId, goal.from)}>Open session at message {goal.from}</a>
     {trace && <> · <a target="_blank" rel="noopener" href={`/workspace/trace/${encodeURIComponent(project)}/view/${trace.runId}?call=${trace.callId}`}>See the trace</a></>}
   </div>;

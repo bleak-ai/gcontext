@@ -1,20 +1,48 @@
 // The counts in the saved file check are exact. Its displayed goal and part marks are rounded.
 import { listTraceRuns, traceStore } from './request-inspection.mjs';
 
-export async function analysisTraces(dir, root, sessions) {
-  const wanted = new Set(sessions.map(s => s.sessionId));
+// The newest done call for each wanted key, across the recorded runs of the project that can hold it: the runs of
+// context-health alone (analysis) and the runs of the check job (check), newest first. keyOf(label): the key of a call, or null.
+async function latestCalls(dir, root, wanted, keyOf) {
   const traces = new Map();
   if (!wanted.size) return traces;
-  for (const { id } of await listTraceRuns({ dir, root, operation: 'analysis' })) {
-    const run = await traceStore(dir).readRun(id);
+  const runs = [...await listTraceRuns({ dir, root, operation: 'analysis' }), ...await listTraceRuns({ dir, root, operation: 'check' })]
+    .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''));
+  for (const { id } of runs) {
+    const run = await traceStore(dir).readRun(id).catch(() => null);
     for (const call of (run?.items ?? []).toReversed()) {
       if (call.kind !== 'call' || call.status !== 'done') continue;
-      const session = /^Session analysis: (.+?)(?: \(retry\))?$/.exec(call.label)?.[1];
-      if (wanted.delete(session)) traces.set(session, { runId: id, callId: call.id });
+      const key = keyOf(call.label ?? '');
+      if (key && wanted.delete(key)) traces.set(key, { runId: id, callId: call.id });
     }
     if (!wanted.size) break;
   }
   return traces;
+}
+
+export function analysisTraces(dir, root, sessions) {
+  return latestCalls(dir, root, new Set(sessions.map(s => s.sessionId)),
+    label => /^Session analysis: (.+?)(?: \(retry\))?$/.exec(label)?.[1] ?? null);
+}
+
+// The call that found each problem, for "See the trace" in "Where it happened": the rule check of the session for a
+// rule problem, the told check of the session (else its notes call) for a told problem. It adds trace to each item of
+// happened: { runId, callId }, or null when no recorded call is left.
+const CHECK_CALL = /^(Rule check|Told check|Told check notes) (\S{8})(?: \(\d+\))?(?: \(retry\))?$/;
+export async function problemTraces(dir, root, found) {
+  const rows = [...(found?.list ?? []), ...(found?.dismissed ?? [])];
+  const wanted = new Set();
+  for (const row of rows) for (const item of row.happened ?? []) {
+    const id = String(item.session ?? '').slice(0, 8);
+    if (row.check === 'rule') wanted.add(`Rule check ${id}`);
+    else wanted.add(`Told check ${id}`), wanted.add(`Told check notes ${id}`);
+  }
+  const traces = await latestCalls(dir, root, wanted, label => { const m = CHECK_CALL.exec(label); return m ? `${m[1]} ${m[2]}` : null; });
+  for (const row of rows) for (const item of row.happened ?? []) {
+    const id = String(item.session ?? '').slice(0, 8);
+    item.trace = (row.check === 'rule' ? traces.get(`Rule check ${id}`) : traces.get(`Told check ${id}`) ?? traces.get(`Told check notes ${id}`)) ?? null;
+  }
+  return found;
 }
 
 const keys = ['found', 'cheap', 'missing'];

@@ -31,7 +31,8 @@ export function run(args: string[], timeout = 120000): Promise<unknown> {
 // ---------- the long jobs ----------
 
 // suggest: Suggest tests. rewrite: Rewrite with AI of one test. test-fix: Propose changes for one test. id: the test.
-type Job = { kind: "check" | "prepare" | "questions" | "suggest" | "rewrite" | "test-fix"; id?: string; state: "running" | "done" | "failed"; at: string; error?: string; child?: ChildProcess };
+// problem-rewrite: "Ask the AI to rewrite it" of one problem of the Problems view. id: the problem.
+type Job = { kind: "check" | "prepare" | "questions" | "suggest" | "rewrite" | "test-fix" | "problem-rewrite"; id?: string; state: "running" | "done" | "failed"; at: string; error?: string; child?: ChildProcess };
 const jobs = new Map<string, Job>();
 const BUSY: Record<Job["kind"], string> = {
   check: "A check of the new sessions is running. Wait for it to finish.",
@@ -40,6 +41,7 @@ const BUSY: Record<Job["kind"], string> = {
   suggest: "The tests are being suggested. Wait for it to finish.",
   rewrite: "An expected answer is being rewritten. Wait for it to finish.",
   "test-fix": "An agent is proposing changes for a test. Wait for it to finish.",
+  "problem-rewrite": "The AI is rewriting the change of a problem. Wait for it to finish.",
 };
 // The job of a project that runs now, if any.
 export const runningJob = (key: string) => { const job = jobs.get(key); return job?.state === "running" ? job : undefined; };
@@ -73,10 +75,10 @@ export function startJob(key: string, root: string, kind: Job["kind"], args: str
 }
 // traceRunId: while a job with model calls runs, the recorded run of its calls (agent-trace), so the page can show it live.
 // The health tool writes it in a file of map-versions/ when its run starts and deletes the file when it ends: bench-run.json
-// for the tests (health/src/bench.mjs), and suggest-run.json, rewrite-run.json, test-fix-run.json for the jobs of the Tests
-// view. Before that, and for the other jobs, it is null.
+// for the tests (health/src/bench.mjs), suggest-run.json, rewrite-run.json, test-fix-run.json for the jobs of the Tests
+// view, and check-run.json for Check again (check in health/src/screen.mjs). Before that, and for the other jobs, it is null.
 const TRACE_RUN_ID = /^[0-9a-f-]{36}$/;
-const RUN_FILE: Partial<Record<Job["kind"], string>> = { questions: "bench-run.json", suggest: "suggest-run.json", rewrite: "rewrite-run.json", "test-fix": "test-fix-run.json" };
+const RUN_FILE: Partial<Record<Job["kind"], string>> = { questions: "bench-run.json", suggest: "suggest-run.json", rewrite: "rewrite-run.json", "test-fix": "test-fix-run.json", check: "check-run.json" };
 function liveTraceRun(key: string, kind: Job["kind"]): string | null {
   const data = dataRoot();
   const file = RUN_FILE[kind];
@@ -240,6 +242,33 @@ export async function screenApply(body: unknown) {
   const request = ItemRequest.extend({ files: z.array(z.string().max(1000)).max(200).optional(), shown: z.string().max(200000).optional() }).parse(body);
   const { root } = target(request);
   return run(["apply", root, `--id=${request.id}`, ...(request.files ?? []).map((file) => `--file=${file}`), ...(request.shown !== undefined ? [`--shown=${request.shown}`] : [])]);
+}
+
+// The Problems view (health/src/problem-fix.mjs). new: the line as the person typed it; it is what gets written.
+const ProblemLine = ItemRequest.extend({ new: z.string().max(2000) });
+// Apply: writes the line, and saves the version before and the version with the fix. No model call.
+export async function screenProblemApply(body: unknown) {
+  const request = ProblemLine.parse(body);
+  const { root } = target(request);
+  return run(["problem-apply", root, `--id=${request.id}`, `--new=${request.new}`]);
+}
+// Undo: writes the line back, only when the file still holds what the fix wrote. No model call.
+export async function screenProblemUndo(body: unknown) {
+  const request = ItemRequest.parse(body);
+  const { root } = target(request);
+  return run(["problem-undo", root, `--id=${request.id}`]);
+}
+// Send as a proposal: a draft version with the change. No file of the project changes. No model call.
+export async function screenProblemPropose(body: unknown) {
+  const request = ProblemLine.parse(body);
+  const { root } = target(request);
+  return run(["problem-propose", root, `--id=${request.id}`, `--new=${request.new}`]);
+}
+// Ask the AI to rewrite it: a job with one model call. ask: what the person wants, in their words. new: the line now.
+export function screenProblemRewrite(body: unknown) {
+  const request = ProblemLine.extend({ ask: z.string().trim().min(1, "Say what you want first, in your own words.").max(2000) }).parse(body);
+  const { root, key } = target(request);
+  return jobView(key, startJob(key, root, "problem-rewrite", ["problem-rewrite", root, "--yes", `--id=${request.id}`, `--ask=${request.ask}`, `--new=${request.new}`], request.id));
 }
 
 export async function screenDismiss(body: unknown) {

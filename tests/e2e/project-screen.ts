@@ -44,7 +44,9 @@ import { createServer } from "vite";
 import type { Ctx, Part } from "./project-screen-parts/context.js";
 
 // The parts, in the order they run. Each one is tests/e2e/project-screen-parts/<name>.ts.
-const PARTS = ["store", "engine", "view-list", "view-page", "tests-data", "expected", "fix", "view-expected", "view-fix", "flow", "score-sources", "score-view", "score-actions", "score-flow"];
+const PARTS = ["store", "engine", "view-list", "view-page", "tests-data", "expected", "fix", "view-expected", "view-fix", "flow", "problems-facts", "problems-told", "problems-score", "problems-view", "problems-fix", "problems-rewrite", "problems-confirm"];
+// Left out since the Problems view (slice 4 of .handoff/problems-build-plan.md) replaced the Score tab: score-sources,
+// score-view, score-actions, score-flow. Their files stay until slice 8 removes them.
 const onlyArg = process.argv.slice(2).find((arg) => arg.startsWith("--only="));
 const only = onlyArg ? onlyArg.slice("--only=".length) : null;
 if (only !== null && !PARTS.includes(only)) {
@@ -189,10 +191,11 @@ try {
   // ---------- 1. open the project screen ----------
   section("1. Open the project screen");
   check("The analysis with the fake claude ran and saved its report", probe.status === 0 && analysed.status === 0 && momentLines.length > 0, `${probe.status} ${analysed.status}, ${momentLines.length} moments in the input`);
-  const KEYS = ["name", "root", "key", "project", "intents", "problems", "tests", "versions", "map", "score", "sessions"];
+  const KEYS = ["name", "root", "key", "project", "intents", "problems", "oldProblems", "tests", "versions", "map", "score", "sessions"];
   const s0 = cmd("screen", project);
   check("`context-health screen` gives every key of ScreenData", s0.status === 0 && KEYS.every((name) => s0.value && Object.hasOwn(s0.value, name)), KEYS.filter((name) => !s0.value || !Object.hasOwn(s0.value, name)).join(", ") || s0.stderr.trim().split("\n").at(-1));
-  check("Its parts have their keys", JSON.stringify(Object.keys(s0.value?.problems ?? {})) === JSON.stringify(["open", "fixed", "works", "dismissed"])
+  check("Its parts have their keys", JSON.stringify(Object.keys(s0.value?.problems ?? {})) === JSON.stringify(["list", "dismissed", "counts", "score", "unchecked"])
+    && JSON.stringify(Object.keys(s0.value?.oldProblems ?? {})) === JSON.stringify(["open", "fixed", "works", "dismissed"])
     && JSON.stringify(Object.keys(s0.value?.tests ?? {})) === JSON.stringify(["list", "problem", "suggest"])
     && JSON.stringify(Object.keys(s0.value?.versions ?? {})) === JSON.stringify(["list", "inHandbook", "changed"])
     && JSON.stringify(Object.keys(s0.value?.sessions ?? {})) === JSON.stringify(["list", "you", "agents"]));
@@ -220,7 +223,7 @@ try {
   // ---------- 3. write a fix ----------
   section("3. Write a fix");
   const RULE = "rule:CLAUDE.md:4";
-  const problem = viaRoute.body?.problems?.open?.find((item: { id: string }) => item.id === RULE);
+  const problem = viaRoute.body?.oldProblems?.open?.find((item: { id: string }) => item.id === RULE);
   check("The broken rule is an open problem with a known diff", problem?.fix?.how === "diff" && typeof problem?.fix?.diff === "string", problem ? problem.fix?.how : "no problem");
   const versionsBefore = viaRoute.body?.versions?.list?.length ?? 0;
   const applied = await post("screen-apply", { project: key, id: RULE, shown: problem?.fix?.diff });
@@ -231,12 +234,14 @@ try {
   const made = s1.body?.versions?.list?.find((version: { id: string }) => version.id === applied.body?.applied?.versionId);
   check("It saves a new version with the fix, and that version is in the handbook", s1.body?.versions?.list?.length > versionsBefore && JSON.stringify(made?.fixes?.map((item: { id: string }) => item.id)) === JSON.stringify([RULE]) && s1.body?.versions?.inHandbook === made?.id,
     `${versionsBefore} to ${s1.body?.versions?.list?.length} versions`);
-  check("The problem moves to \"Fixed, waiting to see\"", !s1.body?.problems?.open?.some((item: { id: string }) => item.id === RULE) && s1.body?.problems?.fixed?.some((item: { id: string }) => item.id === RULE));
+  check("The problem moves to \"Fixed, waiting to see\"", !s1.body?.oldProblems?.open?.some((item: { id: string }) => item.id === RULE) && s1.body?.oldProblems?.fixed?.some((item: { id: string }) => item.id === RULE));
   const problemsPage = draw(s1.body, { tab: "problems", open: RULE });
   rendered.push({ name: "problems after the fix", html: problemsPage });
-  const fixedTitle = s1.body?.problems?.fixed?.find((item: { id: string }) => item.id === RULE)?.title ?? "no title";
-  const fold = problemsPage.split('data-fold="fixed"')[1]?.split('data-fold="')[0] ?? "";
-  check("The Problems view draws the fold \"Fixed, waiting to see\" with a count of 1, and the address of the fixed problem opens it", fold.includes("Fixed, waiting to see") && /<[^>]*>1<\//.test(fold) && fold.includes(fixedTitle.replace(/"/g, "&quot;")), fixedTitle);
+  // The new Problems view (slice 4) shows the rule written by the old fix as waiting: its line moved to the new text.
+  const waitingRow = s1.body?.problems?.list?.find((item: { id: string }) => item.id === RULE);
+  const group = problemsPage.split('data-group="waiting"')[1] ?? "";
+  check("The Problems view draws the group \"Fixed, waiting to see\" with the fixed rule, and the address of the fixed problem opens it", waitingRow?.status === "waiting"
+    && problemsPage.includes("Fixed, waiting to see") && group.includes(`data-problem="${RULE}"`) && problemsPage.includes(`data-ev="${RULE}"`), waitingRow ? `${waitingRow.title}, ${waitingRow.status}` : "no row");
 
   // ---------- 4. compare two versions ----------
   section("4. Compare two versions");
@@ -405,7 +410,7 @@ try {
     && Object.keys(beforeUse.all).every((path) => path in afterUse.all), `${used.body?.error ?? used.status}, wrote ${changed.join(", ") || "nothing"}`);
   const s8 = await post("screen", { project: key });
   check("Version B is in the handbook now, and the problem of its fix waits in \"Fixed, waiting to see\"", s8.body?.versions?.inHandbook === B && !s8.body?.versions?.changed
-    && !s8.body?.problems?.open?.some((item: { id: string }) => item.id === OTHER) && s8.body?.problems?.fixed?.some((item: { id: string }) => item.id === OTHER),
+    && !s8.body?.oldProblems?.open?.some((item: { id: string }) => item.id === OTHER) && s8.body?.oldProblems?.fixed?.some((item: { id: string }) => item.id === OTHER),
     `in the handbook: ${nameOf(s8.body?.versions?.inHandbook)}`);
 
   // ---------- 7. no dash ----------
@@ -441,7 +446,7 @@ try {
     return { root, key: rootKey, dir, file };
   };
   const ctx: Ctx = { repo, run, project, key, health, cli, answers, post, get, cmd, draw, load: (path) => vite.ssrLoadModule(path), text, rendered,
-    check, section, snapshot, calls, waitJob, fake, v6Store };
+    check, section, note: (text: string) => { lines.push(text); }, snapshot, calls, waitJob, fake, v6Store };
   for (const name of PARTS) {
     if (only !== null && name !== only) continue;
     const path = join(repo, "tests/e2e/project-screen-parts", `${name}.ts`);

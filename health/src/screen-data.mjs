@@ -224,7 +224,7 @@ function sessionsOf(report, intents) {
 
 // ---------- all ----------
 
-export function newScreen({ root, place = 'handbook', report, state, failing, shownFailing, rewritten = [], working, watching, measured, checkedAt, tests, versions, unread, traces, scoreAt }) {
+export function newScreen({ root, place = 'handbook', found = null, report, state, failing, shownFailing, rewritten = [], working, watching, measured, checkedAt, tests, versions, unread, traces, scoreAt }) {
   const recurring = report?.recurring ?? null;
   const intents = intentsOf(recurring, measured.map?.now ?? null, root);
   const open = shownFailing.map(item => problemOf(item, intents));
@@ -265,7 +265,9 @@ export function newScreen({ root, place = 'handbook', report, state, failing, sh
     project: typeof recurring?.project === 'string' && recurring.project ? recurring.project : null,
     intents: { status: STATUSES.has(recurring?.status) ? recurring.status : 'not-analysed',
       list: intents.map(({ sessionIds, ...intent }) => intent) },
-    problems: {
+    // The data of the old Problems view, which the Map, the Versions and the old Score code still read until slice 8 of
+    // .handoff/problems-build-plan.md removes them.
+    oldProblems: {
       open,
       fixed, works,
       dismissed: [
@@ -283,6 +285,8 @@ export function newScreen({ root, place = 'handbook', report, state, failing, sh
     // The map of the files now, and the old fields (now, before, changes) that the old views read.
     map: measured.map ? { ...measured.map, entries: map.entries, files: map.files, links: map.links } : null,
     score,
-    sessions: sessionsOf(report, intents)
+    sessions: sessionsOf(report, intents),
+    // The problems of the Problems view and their score (problems.mjs, buildScreen in screen.mjs).
+    problems: found ?? { list: [], dismissed: [], counts: {}, score: null, unchecked: null }
   };
 }

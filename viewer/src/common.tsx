@@ -34,7 +34,8 @@ export type NeedsHandbook = "handbook" | "rules" | "review" | "agents";
 // The place on the project screen (viewer/src/screen/). No view and no tab is the intents. Addresses:
 // #/project/<key> (intents), /i/<intent id>, /problems/<problem id>, /tests/<test id>, /test/<test id> (the page of one
 // test: tab tests, open the test, full), /versions/<version id>,
-// /versions/new?fix=<problem id>, /versions/compare/<a>/<b>, /lanes?intent=<id> or /lanes?file=<path>, /sessions, /score.
+// /versions/new?fix=<problem id>, /versions/compare/<a>/<b>, /lanes?intent=<id> or /lanes?file=<path>, /sessions.
+// /problems?fix=<problem id> opens the fix of that problem. /score, the old Score tab, opens /problems.
 // ?v=<version id> on any of them: the version the person looks at. No v: the version in the handbook.
 // open: the row to open (an intent on /i/, else the item of the tab), encoded as one part of the address.
 // full: the item has its own page instead of a row opened in place (only a test, at /test/<id>).
@@ -92,16 +93,12 @@ export function parseRoute(hash: string): Route {
     const place: ScreenPlace = screenParams(params);
     if (part === "i") { if (one) place.open = one; }
     else {
-      place.tab = part as ScreenTab;
+      // The old Score tab is part of Problems now: /score and its old parameters open Problems.
+      place.tab = part === "score" ? "problems" : part as ScreenTab;
+      if (part === "problems") { const fix = params.get("fix"); if (fix && fix.length <= ITEM_ID_LIMIT) place.fix = fix; }
       if (part === "versions" && one === "new") { place.sub = "new"; const fix = params.get("fix"); if (fix && fix.length <= ITEM_ID_LIMIT) place.fix = fix; }
       else if (part === "versions" && one === "compare") { place.sub = "compare"; if (two && safeId(two)) place.a = two; if (three && safeId(three)) place.b = three; }
       else if (one && (part === "problems" || part === "tests" || part === "versions")) place.open = one;
-      if (part === "score") {
-        for (const key of ["part", "session", "goal"] as const) {
-          const value = params.get(key);
-          if (value && safeId(value)) place[key] = value;
-        }
-      }
       if (part === "lanes") {
         const intent = params.get("intent"), file = params.get("file");
         if (intent && safeId(intent)) place.intent = intent;
@@ -154,6 +151,7 @@ function screenPath(route: ScreenPlace, scope: URLSearchParams): string {
     if (route.tab === "score") {
       for (const key of ["part", "session", "goal"] as const) if (route[key]) scope.set(key, route[key]);
     }
+    if (route.tab === "problems" && route.fix) scope.set("fix", route.fix);
     if (route.tab === "lanes" && route.intent) scope.set("intent", route.intent);
     if (route.tab === "lanes" && route.mark) scope.set("file", route.mark);
   }

@@ -39,7 +39,7 @@ import { buildPrompt } from '../src/prompt.mjs';
 import { render } from '../src/render.mjs';
 import { rehome } from '../src/recurring.mjs';
 import { buildRoutes } from '../src/routes.mjs';
-import { traceRun } from '../src/request-inspection.mjs';
+import { joinedRunId, traceRun } from '../src/request-inspection.mjs';
 import { badgeStamp, sessionStamp } from '../src/ui/projects.mjs';
 import { score } from '../src/score.mjs';
 import { sinceSaved } from '../src/since-saved.mjs';
@@ -55,9 +55,9 @@ if (process.argv[2] === 'bench') {
   await new Promise(resolve => process.stdout.write('', resolve)); // a pipe gets all of the JSON before the exit
   process.exit(code);
 }
-// rules, screen, check, apply, dismiss, question-add, question-remove, questions-run, version-*, and the tests-* and test-* commands
+// rules, screen, check, problem-facts (debug), told, apply, dismiss, problem-apply, problem-undo, problem-propose, problem-rewrite, question-add, question-remove, questions-run, version-*, and the tests-* and test-* commands
 // of the Tests view (src/screen-tests.mjs): the checks and the actions of the project screen (src/screen.mjs). They print JSON.
-if (['rules', 'screen', 'check', 'apply', 'dismiss', 'question-add', 'question-remove', 'questions-run', 'version-new', 'version-diff', 'version-map', 'version-use', ...TEST_COMMANDS].includes(process.argv[2])) {
+if (['rules', 'screen', 'check', 'problem-facts', 'told', 'apply', 'dismiss', 'problem-apply', 'problem-undo', 'problem-propose', 'problem-rewrite', 'question-add', 'question-remove', 'questions-run', 'version-new', 'version-diff', 'version-map', 'version-use', ...TEST_COMMANDS].includes(process.argv[2])) {
   const { screenCommand } = await import('../src/screen.mjs');
   const code = await screenCommand(process.argv[2], process.argv.slice(3), { toolRoot, home: os.homedir() });
   await new Promise(resolve => process.stdout.write('', resolve));
@@ -375,7 +375,8 @@ async function report(kind, applied) {
   const runSteps = () => modelSteps(model, memory, allowCalls, checks);
   const recordRun = allowCalls && !readOnly && !values['no-save'] && outDir === defaultOut;
   const calls = recordRun
-    ? await traceRun({ dir: outDir, root, operation: 'analysis' }, runSteps)
+    // Started by the check job (screen.mjs): the calls go into its run.
+    ? await traceRun({ dir: outDir, root, operation: 'analysis', ...(joinedRunId() && { id: joinedRunId(), join: true }) }, runSteps)
     : allowCalls || values.verbose ? await runSteps() : await quiet(runSteps);
   const analysis = analysisState(model);
   if (settings.ignore.length) model = await withoutIgnored({ model, collected, files, sessions, memory, checks });

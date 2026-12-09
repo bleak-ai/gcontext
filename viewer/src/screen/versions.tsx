@@ -220,7 +220,7 @@ function countDiff(diff: string) {
 function useReadyFixes(): ReadyFix[] | null {
   const { data, project } = useScreen();
   const [prepared, setPrepared] = useState<{ findings: string[]; files: Array<{ path: string; patch: string }> } | null | undefined>(undefined);
-  const needs = data.problems.open.some((problem) => problem.fix.how === "agent");
+  const needs = data.oldProblems.open.some((problem) => problem.fix.how === "agent");
   useEffect(() => {
     if (!needs) { setPrepared(null); return; }
     let live = true;
@@ -232,7 +232,7 @@ function useReadyFixes(): ReadyFix[] | null {
   return useMemo(() => {
     if (prepared === undefined) return null;
     const picks: ReadyFix[] = [];
-    for (const problem of data.problems.open as Problem[]) {
+    for (const problem of data.oldProblems.open as Problem[]) {
       const fix = problem.fix;
       if (fix.how === "diff" && !fix.same) picks.push({ id: problem.id, name: problem.fixName, file: fix.file, where: problem.where.startsWith(`${fix.file},`) ? problem.where : `${fix.file}, end of file`, ...countDiff(fix.diff) });
       if (fix.how === "agent" && prepared?.findings.includes(fix.reportId)) {
@@ -242,7 +242,7 @@ function useReadyFixes(): ReadyFix[] | null {
       }
     }
     return picks;
-  }, [data.problems.open, prepared]);
+  }, [data.oldProblems.open, prepared]);
 }
 
 const joinNames = (names: string[]) => names.map((name, index) => index ? name.charAt(0).toLowerCase() + name.slice(1) : name).join(", ");

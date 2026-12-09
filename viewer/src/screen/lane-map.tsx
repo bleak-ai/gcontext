@@ -55,7 +55,7 @@ export function LaneMapView() {
 
   // The problems still open on the version the person looks at: a draft has fixed the ones it holds.
   const fixedHere = new Set(version?.draft ? version.fixes.map((fix) => fix.id) : []);
-  const problems = data.problems.open.filter((problem) => !fixedHere.has(problem.id));
+  const problems = data.oldProblems.open.filter((problem) => !fixedHere.has(problem.id));
   // A problem marks only the file it names: in where, or the file of its fix.
   const problemsOf = (path: string) => problems.filter((problem) => problem.files.includes(path)
     && (problem.where.includes(path) || ("file" in problem.fix && problem.fix.file === path) || ("target" in problem.fix && problem.fix.target === path)));

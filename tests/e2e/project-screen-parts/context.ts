@@ -31,6 +31,7 @@ export type Ctx = {
   rendered: Array<{ name: string; html: string }>;                     // pages for the dash check at the end
   check: (name: string, ok: boolean, detail?: string) => void;
   section: (title: string) => void;
+  note: (text: string) => void;       // a line of Markdown in the artifact, for a table of what a part saw
   snapshot: () => string;             // every file of the project with its text, and the git status
   calls: () => Call[];                // every call of the fake model so far
   waitJob: (projectKey?: string) => Promise<any>;        // waits until the job of the project is no longer running

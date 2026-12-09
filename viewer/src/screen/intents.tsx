@@ -24,27 +24,15 @@ export function IntentsView() {
 
 function IntentDetail({ intent }: { intent: Intent }) {
   const { data, href } = useScreen();
-  const open = intent.problems.map((id) => data.problems.open.find((problem) => problem.id === id)).filter((problem) => problem !== undefined);
-  const fixed = intent.problems.map((id) => data.problems.fixed.find((item) => item.id === id)).find((item) => item !== undefined);
   const tests = intent.tests.filter((id) => data.tests.list.some((test) => test.id === id));
-  // The one problem whose fix answers the intent: the first open one. The others are a link.
-  const main = open[0];
-  const others = open.slice(1);
-  // The map link names the file of the verdict.
+  // The map link names the file of the verdict. The problems are no longer linked here: the Problems view finds them
+  // in the sessions, not by intent (.handoff/problems-build-plan.md, slice 4).
   const home = intent.homes.find((item) => item.path === intent.verdictFile) ?? intent.homes.find((item) => !item.missing) ?? intent.homes[0];
-  // A fixed problem and nothing open: the fix waits for the next session that needs this intent.
-  const verdict = !main && fixed
-    ? <>Fixed in <code>{shortPath(fixed.where.split(",")[0]!.trim())}</code>. Waiting for the next session to see if it holds.</>
-    : <WithCode text={intent.verdict} />;
-  const testButton = !main && !fixed && tests[0];
-  const button = main ? <Btn href={href({ tab: "problems", open: main.id })}>See the fix</Btn>
-    : testButton ? <Btn href={href({ tab: "tests", open: testButton })}>Open the test</Btn> : null;
-  const fixedCount = intent.problems.filter((id) => data.problems.fixed.some((item) => item.id === id)).length;
+  const verdict = <WithCode text={intent.verdict} />;
+  const button = tests[0] ? <Btn href={href({ tab: "tests", open: tests[0] })}>Open the test</Btn> : null;
   const links = [
     home && <a key="map" href={href({ tab: "lanes", intent: intent.id })}>{shortPath(home.path)} on the map</a>,
-    others[0] && <a key="problems" href={href({ tab: "problems", open: others[0].id })}>{plural(others.length, "more problem")}</a>,
-    !main && fixed && <a key="fixed" href={href({ tab: "problems", open: fixed.id })}>{plural(fixedCount, "problem")}</a>,
-    tests[0] && (!testButton || tests.length > 1) && <a key="tests" href={href({ tab: "tests", open: tests[0] })}>{plural(tests.length, "test")}</a>,
+    tests.length > 1 && <a key="tests" href={href({ tab: "tests", open: tests[1]! })}>{plural(tests.length, "test")}</a>,
   ].filter(Boolean);
   // The words of the person, each a line. All the read moments are one line: the file most sessions read, and how
   // many more files.

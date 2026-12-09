@@ -33,15 +33,23 @@ export function traceStore(dir) {
 
 const LABELS = { analysis: 'Analyze sessions', benchmark: 'Run benchmark questions', intents: 'Generate from intents',
   generate: 'Generate from project', fix: 'Draft edits', rewrite: 'Rewrite the expected answer',
-  'test-fix': 'Propose changes for a test' };
+  'test-fix': 'Propose changes for a test', check: 'Check the new sessions' };
 
 // Record every model call of task as one run of the project. id: the run id, when the caller must know it before the
 // run starts (the bench writes it in bench-run.json, so the page can follow the run live).
-export function traceRun({ dir, root, operation, versionId, revision, id }, task) {
+// join: the run with this id was started by the parent process (the check job, screen.mjs). The calls of task go into
+// that run, and its start and end lines stay those of the parent, so the run ends only when the parent ends it.
+export function traceRun({ dir, root, operation, versionId, revision, id, join = false }, task) {
   const meta = { operation, projectRoot: realpathSync(root), ...(versionId && { versionId }),
     ...(revision != null && { revision: String(revision) }) };
-  return withRun(LABELS[operation] ?? operation, task, { store: traceStore(dir), meta, ...(id && { id }) });
+  const store = traceStore(dir);
+  const inner = join && id ? { ...store, append: (runId, line) => line.type === 'run' || line.type === 'run.end' ? Promise.resolve() : store.append(runId, line) } : store;
+  return withRun(LABELS[operation] ?? operation, task, { store: inner, meta, ...(id && { id }) });
 }
+
+// The run id that the check job gives to its child process (context-health.mjs), so the session analysis joins its run.
+export const JOINED_RUN_ENV = 'CONTEXT_HEALTH_TRACE_RUN';
+export const joinedRunId = () => /^[0-9a-f-]{36}$/.test(process.env[JOINED_RUN_ENV] ?? '') ? process.env[JOINED_RUN_ENV] : null;
 
 // The recorded runs of one action of the project, newest first.
 export async function listTraceRuns({ dir, root, operation, versionId }) {

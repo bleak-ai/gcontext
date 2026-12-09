@@ -1,0 +1,122 @@
+// Part "problems-fix" (slice 5 of the Problems view): Apply and Undo, with the new line that the user can edit. Through
+// the real route (screen-problem-apply, screen-problem-undo), on the fixture of problems-view.ts. No model call.
+//
+// The ways it can fail, written before the code. Each one is a check.
+//   1. Apply writes another text than the one the user typed, on another line, or changes anything else of the project.
+//   2. Apply saves no version with the fix (by the title of the problem), or no version of the files from before.
+//   3. After Apply the row does not wait in "Fixed, waiting to see" with "+N pending", or the score moves before a later
+//      session confirms the fix.
+//   4. Apply writes when the line of Now changed since the check, or takes an empty line or a line with a line break.
+//   5. Undo does not give back the file as it was, or the row does not come back to open.
+//   6. Undo writes over a later change of the same line, instead of refusing.
+//   7. The fix panel misses the file and its line, Now, the editable New line, the hint, "Ask the AI to rewrite it" with
+//      its cost, or "Review the change"; the waiting row misses its strip with Undo, its pending points or its status.
+//   8. A model call is made.
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { B } from "./problems-fixture.js";
+import { problemsProject } from "./problems-view.js";
+import type { Ctx } from "./context.js";
+
+export default async function (ctx: Ctx): Promise<void> {
+  ctx.section("Problems: Apply and Undo");
+  const p = problemsProject(ctx, "told-fix");
+  const callsBefore = ctx.calls().length;
+  const S = B.slice(0, 8), RULE = "rule:CLAUDE.md:3", F3 = `told:${S}:f3`, F4 = `told:${S}:f4`;
+  const screen = async () => (await ctx.post("screen", { project: p.key })).body;
+  const files = () => {
+    const out: Record<string, string> = {};
+    for (const name of ["CLAUDE.md", "docs/index.md", "docs/run.md", "docs/testing.md", "docs/sources.md"]) out[name] = readFileSync(join(p.root, name), "utf8");
+    return out;
+  };
+  const changed = (a: Record<string, string>, b: Record<string, string>) => Object.keys(a).filter((name) => a[name] !== b[name]);
+  const rowOf = (data: any, id: string) => data?.problems?.list?.find((row: { id: string }) => row.id === id);
+
+  const s0 = await screen();
+  const versionsBefore = s0.versions.list.length;
+  // 7. the fix panel, as the address /problems?fix=<id> opens it
+  const panel = ctx.draw(s0, { tab: "problems", fix: RULE });
+  const fixHtml = panel.match(/<div class="pb-fix"[\s\S]*?<\/div><\/div><\/div><\/article>/)?.[0] ?? panel.split('class="pb-fix"')[1] ?? "";
+  const fixText = ctx.text(fixHtml);
+  ctx.check("The fix panel: the file and line, Now, the editable New line, the hint, Ask the AI with its cost, Review the change", panel.includes(`data-fix="${RULE}" data-step="edit"`)
+    && fixText.includes("The change Step 1 of 2") && fixText.includes("CLAUDE.md · line 3") && fixText.includes("Now - Run Python with uv run.")
+    && /<textarea class="pb-ed"[^>]*>- Run every Python command with uv run, never python\.<\/textarea>/.test(panel)
+    && fixText.includes("Type in the green line to change it. What you see is exactly what gets written.")
+    && fixText.includes("Ask the AI to rewrite it 1 model call (Sonnet)") && fixText.includes("Review the change Nothing is saved yet."), fixText.slice(0, 400));
+  ctx.rendered.push({ name: "problems-fix, the fix open", html: panel });
+
+  // 1 to 3. Apply the rule fix with a line that the user edited
+  const typed = "- Run every Python command with uv run, also a quick one-off script.";
+  const before = files();
+  const applied = await ctx.post("screen-problem-apply", { project: p.key, id: RULE, new: typed });
+  const after = files();
+  const lines = after["CLAUDE.md"]!.split("\n");
+  ctx.check("Apply writes exactly the typed line on line 3 of CLAUDE.md, and nothing else", applied.status === 200 && lines[2] === typed
+    && JSON.stringify(changed(before, after)) === JSON.stringify(["CLAUDE.md"])
+    && after["CLAUDE.md"] === before["CLAUDE.md"]!.replace("- Run Python with uv run.", typed), `${applied.body?.error ?? applied.status}, ${changed(before, after).join(", ")}`);
+  const s1 = await screen();
+  const made = s1.versions.list.find((version: { id: string }) => version.id === applied.body?.applied?.versionId);
+  const parent = s1.versions.list.find((version: { id: string }) => version.id === applied.body?.applied?.parentId);
+  ctx.check("It saves the files from before as a version, and a new version with the fix by its title, in the project now", !!made && !!parent && made.parentId === parent.id
+    && JSON.stringify(made.fixes) === JSON.stringify([{ id: RULE, name: "Ran python instead of uv run, 4 times" }]) && s1.versions.inHandbook === made.id
+    && s1.versions.list.length === versionsBefore + 2, `${versionsBefore} to ${s1.versions.list.length} versions`);
+  const waiting = rowOf(s1, RULE);
+  ctx.check("The row waits in Fixed, waiting to see, with +17.3 pending, and the score stays 29", waiting?.status === "waiting" && waiting?.pending === 17.3
+    && s1.problems.score.value === 29 && s1.problems.score.pending === 17.3 && s1.problems.score.waiting === 1 && waiting?.applied?.after === typed,
+    `${waiting?.status}, ${waiting?.pending}, score ${s1.problems.score.value}`);
+  const waitPage = ctx.draw(s1, { tab: "problems", open: RULE });
+  ctx.rendered.push({ name: "problems-fix, a fix waits", html: waitPage });
+  const group = ctx.text(waitPage.split('data-group="waiting"')[0]!.split('<div class="pb-grp">').at(-1) ?? "") + " " + ctx.text(waitPage.split('data-group="waiting"')[1] ?? "");
+  ctx.check("The page: the group Fixed, waiting to see, the row with +17.3 pending, Fix applied, and its strip with Undo", group.includes("Fixed, waiting to see A later session will show if the fix worked.")
+    && group.includes("+17.3 pending Fix applied") && /Applied on \d+ \w+\. CLAUDE\.md · line 3 changed, and saved as a new version\. Undo/.test(group)
+    && waitPage.includes(`data-undo="${RULE}"`) && ctx.text(waitPage).includes("1 fix waiting: +17.3 points when a later session confirms it."), group.slice(0, 300));
+
+  // 5. Undo gives the file back
+  const undone = await ctx.post("screen-problem-undo", { project: p.key, id: RULE });
+  const s2 = await screen();
+  ctx.check("Undo gives back the file as it was, and the row is open again", undone.status === 200 && JSON.stringify(files()) === JSON.stringify(before)
+    && rowOf(s2, RULE)?.status === "open" && s2.problems.score.pending === 0, undone.body?.error ?? "");
+
+  // 4. Apply refuses a changed line, an empty line, and a line break
+  const testing = join(p.root, "docs/testing.md");
+  const original = readFileSync(testing, "utf8");
+  writeFileSync(testing, original.replace("Run the tests with npm test.", "Run the tests with make test."));
+  const moved = files();
+  const refused = await ctx.post("screen-problem-apply", { project: p.key, id: F3, new: "The tests run with uv run pytest." });
+  ctx.check("Apply refuses when the line of Now changed since the check, and writes nothing", refused.status !== 200 && /changed/.test(refused.body?.error ?? "")
+    && JSON.stringify(files()) === JSON.stringify(moved) && rowOf(await screen(), F3)?.status === "open", refused.body?.error ?? String(refused.status));
+  writeFileSync(testing, original);
+  const empty = await ctx.post("screen-problem-apply", { project: p.key, id: F3, new: "  " });
+  const broken = await ctx.post("screen-problem-apply", { project: p.key, id: F3, new: "one\ntwo" });
+  ctx.check("Apply refuses an empty line and a line with a line break", empty.status !== 200 && broken.status !== 200 && JSON.stringify(files()) === JSON.stringify(before),
+    `${empty.body?.error} | ${broken.body?.error}`);
+
+  // 6. Undo refuses after a later change
+  const added = "- We never commit the data folder, also not a sample of it.";
+  const appended = await ctx.post("screen-problem-apply", { project: p.key, id: F4, new: added });
+  const claude = join(p.root, "CLAUDE.md");
+  const withFix = readFileSync(claude, "utf8");
+  ctx.check("You explained adds the typed line at the end of the start file", appended.status === 200 && withFix === `${before["CLAUDE.md"]}${added}\n`, appended.body?.error ?? "");
+  writeFileSync(claude, withFix.replace(added, "- We never commit the data folder."));
+  const later = readFileSync(claude, "utf8");
+  const late = await ctx.post("screen-problem-undo", { project: p.key, id: F4 });
+  ctx.check("Undo refuses after a later change of that line, and writes nothing", late.status !== 200 && late.body?.error === "Changed again later. Undo the newer change first."
+    && readFileSync(claude, "utf8") === later && rowOf(await screen(), F4)?.status === "waiting", late.body?.error ?? String(late.status));
+
+  ctx.check("No model call", ctx.calls().length === callsBefore, `${ctx.calls().length - callsBefore} calls`);
+
+  ctx.note("");
+  ctx.note("The project after Apply of the rule fix with the edited line (then undone):");
+  ctx.note("");
+  ctx.note("```diff");
+  ctx.note("--- CLAUDE.md");
+  ctx.note("+++ CLAUDE.md");
+  ctx.note("@@ line 3 @@");
+  ctx.note("-- Run Python with uv run.");
+  ctx.note(`+${typed}`);
+  ctx.note("```");
+  ctx.note("");
+  ctx.note("The versions after Apply:");
+  ctx.note("");
+  for (const version of s1.versions.list) ctx.note(`- ${version.name}${version.id === s1.versions.inHandbook ? " (in the project)" : ""}${version.fixes.length ? `, fixes: ${version.fixes.map((fix: { name: string }) => fix.name).join(", ")}` : ""}`);
+}

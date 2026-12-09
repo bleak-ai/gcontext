@@ -261,7 +261,10 @@ if (stdin.startsWith('{')) {
     emit({ result: JSON.stringify(action), modelUsage: { 'fixture-sonnet': {} } });
   }
 }
-const head = stdin.split('\n', 1)[0].match(/^context-health (\S+) \S+ session (\S+)$/);
+// The rule check (src/rule-check.mjs) has no head line: its input starts with RULES and names the session in a line
+// SESSION <id>. Its answer file is <sessionId>.rule-check.json; with none, it fails as before.
+const ruleSession = stdin.startsWith('RULES\n') ? stdin.match(/^SESSION (\S+)$/m)?.[1] : null;
+const head = stdin.split('\n', 1)[0].match(/^context-health (\S+) \S+ session (\S+)$/) ?? (ruleSession ? [null, 'rule-check', ruleSession] : null);
 if (head?.[1] === 'intents' && control.pauseAnalysis) await new Promise(resolve => setTimeout(resolve, 15000));
 if (head?.[1] === 'intents' && control.failAnalysisSession === head[2]) process.exit(1);
 const extra = process.env.CONTEXT_HEALTH_FAKE_ANSWERS;

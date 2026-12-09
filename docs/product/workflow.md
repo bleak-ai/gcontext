@@ -39,7 +39,7 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 | `context-health fix` (interactive Claude) and `fix --headless` / `fix --apply` (draft, then apply) | loop | Kept: **Write the fix** of a problem writes it, and **Ask an agent for a fix** runs `fix --headless` in a copy of the project and shows the diff first. |
 | `context-health ui` | loop | Hidden: the viewer is the one app. The hint opens the health page only when the gcontext door does not run. |
 | `context-health bench ...` (12 actions) | extra | Hidden: the tabs Tests and Versions drive them. |
-| Analyze when a Claude Code session ends (switch) | loop | Kept and on by default: `context-health check` runs the report and the rule check. The switch is in the header of the project screen. |
+| Analyze when a Claude Code session ends (switch) | loop | Kept and on by default: `context-health check` runs the report, the rule check and the told check. The switch is in the header of the project screen. |
 | `context-health screen`, `rules`, `check`, `apply`, `dismiss` | added | The data and the actions of the project screen (health/src/screen.mjs). |
 
 ### The health view (the Dashboard iframe and report.html)

@@ -37,6 +37,8 @@ export function describeAnalysisRequest({ label, systemPrompt, input, files, not
 }
 
 const exited = code => code != null && code !== 0;
+// The tokens of one call: input, output and the cache, as the rule check counts them.
+const tokensOf = usage => (usage?.input ?? 0) + (usage?.output ?? 0) + (usage?.cacheRead ?? 0) + (usage?.cacheWrite ?? 0);
 
 // The reason of a failed call, and whether one more try can help.
 function failure(error) {
@@ -56,34 +58,36 @@ async function callOnce({ model, systemPrompt, input, label }) {
     const result = await runAgent({ cli: 'claude', model, system: systemPrompt, input, label, timeoutMs: CALL_TIMEOUT_MS, safe: false,
       extraArgs: ['--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config'], onProcess: modelActivity() });
     const costUsd = result.costUsd || 0;
-    if (exited(result.exitCode)) return { ok: false, reason: `claude exited with code ${result.exitCode}`, retry: true, costUsd };
-    return { ok: true, text: result.text, costUsd };
+    const tokens = tokensOf(result.usage);
+    if (exited(result.exitCode)) return { ok: false, reason: `claude exited with code ${result.exitCode}`, retry: true, costUsd, tokens };
+    return { ok: true, text: result.text, costUsd, tokens };
   } catch (error) {
     if (!(error instanceof AgentError)) throw error;
     // A failed try costs too.
-    return { ok: false, ...failure(error), costUsd: error.costUsd || 0 };
+    return { ok: false, ...failure(error), costUsd: error.costUsd || 0, tokens: tokensOf(error.usage) };
   }
 }
 
 // One model call, with one more try on a bad answer. `parse(text)` throws an Error on a bad answer.
-// Returns { ok: true, text, value, costUsd } or { ok: false, reason }.
+// Returns { ok: true, text, value, costUsd, tokens } or { ok: false, reason, tokens }. tokens: of every try.
 export async function runClaude({ model, systemPrompt, input, parse = text => text, label = 'Analysis' }) {
-  let cost = 0;
+  let cost = 0, tokens = 0;
   let last = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const result = await callOnce({ model, systemPrompt, input, label: attempt ? label + ' (retry)' : label });
     // The dashboard counts these lines for its progress bar.
     if (process.env.CONTEXT_HEALTH_PROGRESS && (result.ok || attempt === 1 || !result.retry)) console.log('progress: call done');
     cost += result.costUsd || 0;
+    tokens += result.tokens || 0;
     if (result.ok) {
       try {
-        return { ok: true, text: result.text, value: parse(result.text), costUsd: roundCost(cost) };
+        return { ok: true, text: result.text, value: parse(result.text), costUsd: roundCost(cost), tokens };
       } catch (error) {
-        last = { ok: false, reason: `bad answer: ${error.message}` };
+        last = { ok: false, reason: `bad answer: ${error.message}`, tokens };
         continue;
       }
     }
-    last = { ok: false, reason: result.reason };
+    last = { ok: false, reason: result.reason, tokens };
     if (!result.retry) break;
   }
   return last;

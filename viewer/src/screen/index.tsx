@@ -18,9 +18,8 @@ import { TestPage } from "./test-page.tsx";
 import { VersionsView } from "./versions.tsx";
 import { LaneMapView } from "./lane-map.tsx";
 import { SessionsView } from "./sessions.tsx";
-import { ScoreView } from "./score.tsx";
 import { done, resultOn, totals } from "./test-run.tsx";
-import type { Expected, ScreenData, Test, TestResult, TestsPart, Version } from "./types.ts";
+import type { Expected, ProblemsPart, ScreenData, Test, TestResult, TestsPart, Version } from "./types.ts";
 import "./screen.css";
 
 export type Place = ScreenPlace;
@@ -73,12 +72,17 @@ const CARDS: Array<{ tab: ScreenTab | null; icon: IconName; name: string }> = [
   { tab: "lanes", icon: "map", name: "Map" },
   { tab: "sessions", icon: "sessions", name: "Sessions" },
 ];
-const VIEW_NAMES: Record<ScreenTab, string> = { problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Score" };
+const VIEW_NAMES: Record<ScreenTab, string> = { problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Problems" };
 
 // The line under the title of each tab.
 function lede(tab: ScreenTab | null, data: ScreenData): string | null {
   if (!tab) return data.intents.status === "ok" && data.intents.list.length ? `${plural(data.intents.list.length, "thing")} the agent had to learn again and again.` : null;
-  if (tab === "problems") return `Where the ${placeName(data)} did not help the agent.`;
+  if (tab === "problems" || tab === "score") {
+    const { score, list } = data.problems;
+    const open = list.filter((row) => row.status === "open").length;
+    if (!score?.sessions) return "What went wrong in your sessions. No session is checked yet.";
+    return `What went wrong in your sessions: ${plural(score.sessions, "checked session")}${score.checkedAt ? `, checked on ${day(score.checkedAt)}` : ""}, ${plural(open, "problem")} to fix.`;
+  }
   if (tab === "tests") return `A fresh agent answers each question from the ${placeName(data)}. We check that it finds the answer you expect, in which file, and how many steps and tokens it takes.`;
   if (tab === "versions") return `Saved copies of the ${placeName(data)}. Try changes in a draft, test it, and compare.`;
   if (tab === "lanes") return "How many links the agent follows from the start to reach each file. Pick an intent to see where it is written.";
@@ -125,7 +129,10 @@ function normalized(raw: Loose): ScreenData {
     name: raw.name ?? "", root: raw.root ?? "", key: raw.key ?? "", path: raw.path ?? raw.root ?? "", handbook: raw.handbook ?? null,
     auto: raw.auto ?? false, job: raw.job ?? null, project: raw.project ?? null,
     intents: raw.intents?.list ? raw.intents : { status: "not-analysed", list: [] },
-    problems: { open: [], fixed: [], works: [], dismissed: [], ...(raw.problems && Array.isArray(raw.problems.open) ? raw.problems : {}) },
+    problems: problemsPart(raw.problems),
+    // An older server gives the old list as problems.
+    oldProblems: { open: [], fixed: [], works: [], dismissed: [], ...(raw.oldProblems && Array.isArray(raw.oldProblems.open) ? raw.oldProblems
+      : raw.problems && Array.isArray((raw.problems as { open?: unknown }).open) ? raw.problems as unknown as ScreenData["oldProblems"] : {}) },
     tests: testsPart(raw.tests),
     // test: null on the versions of an older server.
     versions: raw.versions?.list ? { ...raw.versions, list: raw.versions.list.map((version) => ({ ...version, test: version.test ?? null })) } : { list: [], inHandbook: null, changed: false },
@@ -133,6 +140,15 @@ function normalized(raw: Loose): ScreenData {
     score,
     sessions: raw.sessions && Array.isArray(raw.sessions.list) ? raw.sessions : { list: [], you: 0, agents: 0 },
   };
+}
+
+// The problems of the Problems view, or their empty form (an older server, or no check yet).
+function problemsPart(raw: unknown): ProblemsPart {
+  const part = raw as Partial<ProblemsPart> | null | undefined;
+  const counts = { ignored: 0, "out-of-date": 0, "you-explained": 0, "not-found": 0, ...part?.counts };
+  return part && Array.isArray(part.list)
+    ? { list: part.list, dismissed: Array.isArray(part.dismissed) ? part.dismissed : [], counts, score: part.score ?? null, unchecked: part.unchecked ?? null }
+    : { list: [], dismissed: [], counts, score: null, unchecked: null };
 }
 
 // The tests of an older server: each test and each result that lacks a field of the new shape gets its empty value.
@@ -265,15 +281,16 @@ function View({ tab, place }: { tab: ScreenTab | null; place: Place }): ReactNod
   if (tab === "versions") return <VersionsView />;
   if (tab === "lanes") return <LaneMapView />;
   if (tab === "sessions") return <SessionsView />;
-  return <ScoreView />;
+  // The old Score tab is drawn no more: its address shows Problems, with the score on top.
+  return <ProblemsView />;
 }
 
 function Cards() {
   const { data, place, href, viewed } = useScreen();
-  const active = place.tab === "score" ? undefined : place.tab ?? null;
+  const active = place.tab === "score" ? "problems" : place.tab ?? null;
   const facts: Record<string, string> = {
     intents: data.intents.status === "ok" ? String(data.intents.list.length) : "None yet",
-    problems: String(data.problems.open.length),
+    problems: String(data.problems.list.filter((row) => row.status === "open").length),
     tests: data.tests.list.length ? passFact(data, testedOf(data, viewed).id) : "None yet",
     versions: String(data.versions.list.length),
     map: data.map ? plural(data.map.files.length, "file") : "No map yet",
@@ -351,11 +368,13 @@ function VersionChip() {
   </label>;
 }
 
-// The score of the files in the handbook. Another version has no score: the score comes from sessions.
+// The score of the Problems view (problems.mjs), for the files in the handbook. Another version has no score: the
+// score comes from sessions. It opens Problems, where the score is on top. Good from 75, Mixed from 50, else Poor.
+export const scoreLevel = (value: number | null | undefined) => value == null ? "none" : value >= 75 ? "good" : value >= 50 ? "mixed" : "poor";
 function ScoreChip() {
   const { data, atHandbook, href } = useScreen();
-  const value = atHandbook ? data.score.value : null;
-  return <a className="ps-score-chip" data-level={value == null ? "none" : data.score.label} href={href({ tab: "score" })} title={`How well the agent finds what it needs in the ${placeName(data)}.`}>
+  const value = atHandbook ? data.problems.score?.value ?? null : null;
+  return <a className="ps-score-chip" data-level={scoreLevel(value)} data-score={value ?? "none"} href={href({ tab: "problems" })} title="Your score: what the problems of your sessions cost. It opens Problems.">
     {value == null ? "No score yet" : <>Score <b>{value}</b></>}
   </a>;
 }

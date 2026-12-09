@@ -25,11 +25,13 @@
 //                    statusLook(result) gives its tone, icon and word, for a part with another shape.
 //   PlusMinus        "+12 -3" in green and red.
 //   WithCode         a sentence with each path in it set in mono.
+//   Compact          one row of a fold: title, where, text, and a quiet action ("Put back").
 // Formats
 //   fmtTok(3200) "3.2k", fmtTokFine(133602) "133.6k", fmtTime(75) "1 min 15 s", plural(3, "file") "3 files", day(iso) "4 Dec", hm(iso) "12:37",
 //   shortPath("a/b/c.md") "c.md", checkCost(data) the cost line of Check again, groupTitle(group, name).
 // Actions
 //   CheckAgain       the button that reads the new sessions with the model: it says how many, and asks once first.
+//   TraceLink        "See the trace": opens the page of one recorded run (agent-trace) in a new tab.
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useScreen } from "./index.tsx";
 import type { Moment, ScreenData, TestResult, TestStatus } from "./types.ts";
@@ -85,6 +87,9 @@ const ICONS = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
   copy: <><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
   file: <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6" />,
+  // The Problems view (problems-v1 prototype): You explained, and a fix sent as a proposal.
+  say: <path d="M5 6.5h14v9H10l-4 3.5v-3.5H5z" />,
+  sent: <path d="M20.5 3.5 10 14M20.5 3.5l-6.5 17-4-6.5-6.5-4z" />,
 } as const;
 export type IconName = keyof typeof ICONS;
 export const ICON_NAMES = Object.keys(ICONS) as IconName[];
@@ -189,8 +194,16 @@ export const UndoBar = ({ children, onUndo }: { children: ReactNode; onUndo: () 
   <div className="ps-undo-bar" role="status"><span>{children}</span><TextBtn tight onClick={onUndo}>Undo</TextBtn></div>;
 export const Notice = ({ children }: { children: ReactNode }) => <p className="ps-undo-bar ps-notice" role="status">{children}</p>;
 
-// Check again: the analysis of the new sessions, one call for the intents, and the rule check. It says the count of
-// new sessions, and asks once before it sends. No key starts it. extra: a sentence after the cost line.
+// Check again: the analysis of the new sessions, one call for the intents, the rule check and the told check. It says
+// the count of new sessions and of the calls of the two checks, and asks once before it sends. No key starts it.
+// extra: a sentence after the cost line.
+// The calls of the rule check and the told check for the sessions they have not read: about 3 for each (1 rule check,
+// 1 or 2 told calls). A session that grew gets new calls too, and its count is not known before.
+export const checksCost = (data: ScreenData) => {
+  const k = data.problems.unchecked;
+  if (!k) return "The rule check and the told check read again only a session that grew.";
+  return `The rule check and the told check have not read ${plural(k, "session")} yet: about ${3 * k} model calls for them.`;
+};
 export function CheckAgain({ extra, secondary }: { extra?: string; secondary?: boolean }) {
   const { data, act } = useScreen();
   const [asking, setAsking] = useState(false);
@@ -205,11 +218,18 @@ export function CheckAgain({ extra, secondary }: { extra?: string; secondary?: b
     setSending(false);
   };
   const what = n ? `${plural(n, "new session")}` : "the new sessions";
+  // Nothing to check: no new session, and the two checks have read every session. Only a session that grew can still
+  // give new calls, so the page says so and offers the check only as a second choice.
+  const nothing = n === 0 && data.problems.unchecked === 0;
   return <div data-check-again="">
-    {job?.state === "running" ? <Working>Checking the new sessions. The page updates by itself.</Working>
+    {job?.state === "running" ? <><Working>Checking the new sessions. The page updates by itself.</Working>
+        {job.traceRunId && <div className="ps-act"><TraceLink project={data.key} runId={job.traceRunId} data={{ "data-check-trace": job.traceRunId }} /></div>}</>
+      : asking && nothing ? <Confirm actions={<><Btn onClick={() => setAsking(false)} data={{ "data-check-ok": "" }}>OK</Btn><Btn ghost onClick={() => void send()} disabled={sending} data={{ "data-check-go": "" }}>{sending ? "Starting" : "Check anyway"}</Btn></>}>
+          <p data-check-nothing="">Nothing new to check. The last check read every session, and no new session came after it. Work in the project, then press Check again. Check anyway reads again only a session that grew, so it often makes no model call.</p>
+        </Confirm>
       : asking ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-check-go": "" }}>{sending ? "Starting" : "Check now"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
-          <p>{n === 0 ? "No new session since the last check. The rule check can run again if a rules file changed." :
-            `This reads ${what} with the model (${modelName(data.score.recheck.model ?? "sonnet")}): the analysis of each session, one call for the intents, and the rule check.`} The {placeName(data)} does not change.</p>
+          <p>{n === 0 ? "No new session since the last check." :
+            `This reads ${what} with the model (${modelName(data.score.recheck.model ?? "sonnet")}): the analysis of each session, one call for the intents, the rule check, and the told check.`} {checksCost(data)} The {placeName(data)} does not change.</p>
         </Confirm>
       : <Act>
         <Btn ghost={secondary} onClick={() => setAsking(true)} disabled={data.job?.state === "running"} data={{ "data-check": "" }}>Check again</Btn>
@@ -222,12 +242,29 @@ export function CheckAgain({ extra, secondary }: { extra?: string; secondary?: b
 
 // ---------- small parts ----------
 
+// See the trace: a link that opens the page of agent-trace for one recorded run in a new tab, on one call when callId is
+// given. The page shows no viewer inside itself. The viewer server serves the runs at /workspace/trace/<project key>.
+export function TraceLink({ project, runId, callId, className = "ps-text-btn tight", data }: { project: string; runId: string; callId?: string; className?: string; data?: Record<string, string> }) {
+  const href = `/workspace/trace/${encodeURIComponent(project)}/view/${encodeURIComponent(runId)}${callId ? `?call=${encodeURIComponent(callId)}` : ""}`;
+  return <a className={className} href={href} target="_blank" rel="noopener" {...data}>See the trace ↗</a>;
+}
+
 // A path. A file of the map links to the lane map with the file marked.
 export function FileLink({ path, label }: { path: string; label?: ReactNode }) {
   const { data, href } = useScreen();
   return data.map?.files.some((file) => file.path === path)
     ? <a className="ps-file" href={href({ tab: "lanes", mark: path })}>{label ?? path}</a>
     : <span className="ps-file">{label ?? path}</span>;
+}
+
+// One row of a fold: the title, then where and what is known. A part that is empty is left out.
+export function Compact({ id, title, where, text, action }: { id: string; title: string; where: string; text: string; action?: ReactNode }) {
+  const parts = [where, text].filter(Boolean);
+  return <div className="ps-compact-row" data-open-id={id}>
+    <span>{title}</span>
+    {parts.length > 0 && <span className="ps-meta">{parts.map((part, index) => <span key={index}>{index ? " · " : ""}<WithCode text={part} /></span>)}</span>}
+    {action}
+  </div>;
 }
 
 // A sentence with each path in it in mono, such as the verdict of an intent.

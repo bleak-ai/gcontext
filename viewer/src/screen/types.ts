@@ -2,10 +2,11 @@
 // The plan: one shared contract, so the engine and the views can be built at the same time.
 
 // suggest: Suggest tests (the generator). rewrite: Rewrite with AI of one test. test-fix: Propose changes for one test (id: the test).
-// traceRunId: the recorded run of the model calls while a questions, suggest, rewrite or test-fix job runs.
+// traceRunId: the recorded run of the model calls while a questions, suggest, rewrite, test-fix or check job runs.
 export const ITEM_ID_LIMIT = 2000;
 
-export type Job = { kind: "check" | "prepare" | "questions" | "suggest" | "rewrite" | "test-fix"; id: string | null; state: "running" | "done" | "failed"; at: string; error: string | null; traceRunId?: string | null } | null;
+// problem-rewrite: "Ask the AI to rewrite it" of one problem (id: the problem).
+export type Job = { kind: "check" | "prepare" | "questions" | "suggest" | "rewrite" | "test-fix" | "problem-rewrite"; id: string | null; state: "running" | "done" | "failed"; at: string; error: string | null; traceRunId?: string | null } | null;
 
 export type Moment = {
   kind: "asked" | "explained" | "read";
@@ -43,6 +44,38 @@ export type Problem = {
   fixName: string;                     // the name of the fix in a version
 };
 export type Settled = { id: string; title: string; where: string; text: string; at?: string | null }; // rows of the three folds; at: written or dismissed
+
+// ---------- the Problems view (health/src/problems.mjs) ----------
+// One row is one need that went wrong, with its times (occurrences). kind: the tab. check: which check found it.
+// cost: what it cost you; points: what it takes from the score. status: open; waiting (fixed, waiting to see: its
+// points still count); held (a later session confirmed the fix: its points came back); dismissed (Not a problem).
+export type ProblemKind = "ignored" | "out-of-date" | "you-explained" | "not-found";
+export type ProblemCost = "stepped-in" | "wrong" | "long";
+export type ProblemFix = { file: string; line: number | null; now: string | null; new: string; how: "replace" | "after" | "append" };
+export type ProblemRow = {
+  id: string; kind: ProblemKind; check: "rule" | "told"; title: string; why: string;
+  need: { text: string; proof: Array<{ who: "you" | "agent"; quote: string; session: string; message: number | string | null; at: string | null }> };
+  // state: seen (in front of the agent), file (written, not seen), stale (written, no longer true), nowhere
+  where: { state: "seen" | "file" | "stale" | "nowhere"; file: string | null; line: number | null; text: string | null; seen: string | null; at: string | null };
+  // trace: the recorded call of the check that found it in that session (screen-score.mjs problemTraces), or null.
+  happened: Array<{ session: string; sessionTitle: string | null; at: string | null; message: number | null; what: string | null; you: string | null; trace?: { runId: string; callId: string } | null }>;
+  ended: string; cost: ProblemCost; occurrences: number; points: number; tags: string[];
+  fix: ProblemFix | null;
+  status: "open" | "waiting" | "held" | "dismissed"; pending: number | null;
+  applied?: { at: string | null; versionId: string | null; file: string | null; line: number | null; before: string | null; after: string | null };
+  cameBack?: { session: string; at: string | null }; held?: { session: string; at: string | null };
+  proposed?: { at: string | null; versionId: string | null };
+  rewrite?: { at: string | null; ask: string; ok: boolean; used: boolean; error: string | null };
+  at?: string | null;                  // dismissed: when
+};
+export type ProblemScore = {
+  method: string; value: number | null; needs: number; perNeed: number | null;
+  lost: { steppedIn: number; wrong: number; long: number }; times: { steppedIn: number; wrong: number; long: number };
+  pending: number; waiting: number; returned: number; sessions: number; checkedAt: string | null;
+  weights: { steppedIn: number; wrong: number; long: number }; sentence: string;
+};
+// unchecked: of the newest 10 sessions, the ones that the rule check or the told check has not read yet. null: not known.
+export type ProblemsPart = { list: ProblemRow[]; dismissed: ProblemRow[]; counts: Record<ProblemKind, number>; score: ProblemScore | null; unchecked: number | null };
 
 export type Opened = { path: string; tokens: number };
 export type TestKind = "overview" | "system" | "how" | "process" | "why" | "rule" | "state";
@@ -169,7 +202,8 @@ export type ScreenData = {
   name: string; root: string; key: string; path: string; handbook: string | null; auto: boolean; job: Job;
   project: string | null;              // the one line about the project
   intents: { status: "ok" | "not-analysed" | "failed" | "not-needed"; list: Intent[] };
-  problems: { open: Problem[]; fixed: Settled[]; works: Settled[]; dismissed: Settled[] };
+  problems: ProblemsPart;              // the Problems view and the score
+  oldProblems: { open: Problem[]; fixed: Settled[]; works: Settled[]; dismissed: Settled[] }; // the old list: Map and Versions read it
   tests: TestsPart;
   versions: { list: Version[]; inHandbook: string | null; changed: boolean }; // changed: the files differ from every saved version
   map: ScreenMap | null;               // the files as they are now

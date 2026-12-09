@@ -9,7 +9,7 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | context health | The score of a project, from 0 to 100. Good starts at 75, Mixed at 50, and Poor is below 50 |
 | Estimate | A map score in the older report, calculated when the git history check had too little evidence to confirm it |
 | analysis | Reads session records for what the agent needed and what it found, then updates the context health score and the list of errors. "Analyze" is the button |
-| need | One file or one fact that the agent needed for a piece of work in a session. "Recorded needs" are the needs of the analyzed sessions |
+| need | On the project screen: one moment in a real session where the agent had a rule or needed a fact about the project or your ways: a rule line that the rule check judged, or a time you had to tell the agent something. The score counts them: "Your agent had a rule or needed a fact 13 times in 6 sessions. Each time is worth 7.7 points." Approved in the prototype problems-v1 on 2026-12-08. On the older Dashboard it still means one file or one fact that the agent needed for a piece of work in a session ("Recorded needs") |
 | Routes to information | The recorded needs by the way the agent got them |
 | Found directly | The need was at the start of the session, or one link from it |
 | Found through extra links | The agent followed two or more links, or a link to a folder only |
@@ -80,8 +80,20 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | Checked by file | The saved method that measures these three parts for each goal. |
 | asked in N sessions | The count beside an intent: the sessions where it came back. Approved in the prototype on 2026-12-05 |
 | N things the agent had to learn again and again | The line under the title of the project screen, with the count of intents. Approved in the prototype on 2026-12-05 |
-| problem | A place where the handbook did not help the agent, with its fix. Five types: Not followed (the rule was in the context, and the agent broke it), Out of date (the handbook says something you changed later), Contradicts (two places say different things), Missing (the handbook does not have it, so you explained it), Hard to find (no link leads to the file, or the link does not say what it holds, so agents searched). Approved in the prototype on 2026-12-05 |
-| Fixed, waiting to see; Works; Dismissed | The three folds at the end of Problems: a written fix that waits for the next session that needs it, the rules that agents obey, and the problems that you dismissed ("Put back" undoes it). Approved in the prototype on 2026-12-05 |
+| problem | A need that went wrong in a real session, with what it cost you and its fix. Four kinds: Ignored, Out of date, You explained, Not found. Approved in the prototype problems-v1 on 2026-12-08. The five types of 2026-12-05 (Not followed, Out of date, Contradicts, Missing, Hard to find) are gone with the old view |
+| Your score | The score on top of Problems, of 100: each need is worth 100 divided by the needs, and a problem takes away what it cost you. The score chip shows the same number. Approved in the prototype problems-v1 on 2026-12-08 |
+| You stepped in, It did the wrong thing, It took the long way | What a problem cost you: a full need (you had to correct, remind or explain), 3/4 of a need (it went against your notes and you did not have to step in), 1/4 of a need (it searched or read the code; not found yet by the checks). Approved in the prototype problems-v1 on 2026-12-08 |
+| Ignored | A kind of problem: "Your notes say it. The agent did something else." Approved in the prototype problems-v1 on 2026-12-08 |
+| Out of date | A kind of problem: "Your notes say it, but it is no longer true." Approved in the prototype problems-v1 on 2026-12-08 |
+| You explained | A kind of problem: "Your notes did not say it. You had to explain." Approved in the prototype problems-v1 on 2026-12-08 |
+| Not found | A kind of problem: "Your notes say it. The agent searched the code instead." Approved in the prototype problems-v1 on 2026-12-08 |
+| Not sure | The tag of a problem when code had to correct the answer of the model (a cite or a quote it rejected). Approved in the prototype problems-v1 on 2026-12-08 |
+| Where it is written and where it happened | The toggle of a row of Problems: the file, the line and its exact text (or "Not written anywhere on 3 Dec"), next to the session, the message, and your own words. Approved in the prototype problems-v1 on 2026-12-08 |
+| Not a problem | The button of a row of Problems: the problem leaves the list and the score (Undo). The fold "Not a problem" at the end keeps it, with "Put back". Added on 2026-12-08 by the build plan; the prototype has no such button |
+| Fixed and confirmed, It came back | A fix that a later session confirmed (its points came back: "+4 back"), and a fix after which the problem happened again (it is open again). Added on 2026-12-08 by the build of slice 7; the prototype has only "Fixed, waiting to see" |
+| Send as a proposal | The second way to use a fix of Problems: a draft version with the change. "It waits as a draft in Versions." Approved in the prototype problems-v1 on 2026-12-08, with the text of decision 2 of the build plan |
+| Ask the AI to rewrite it | The button in the fix of a problem: the AI writes the new line from your words, 1 model call (Sonnet). Approved in the prototype problems-v1 on 2026-12-08 |
+| Fixed, waiting to see | The group of Problems for a fix that is applied: its points ("+4 pending") come back only when a later session confirms the fix. If the problem happens again, it comes back. Approved in the prototype problems-v1 on 2026-12-08 |
 | test | A question an agent answers from saved project files. Its information check says Passed, Missed, Needs your decision or Could not check. |
 | expected answer | What the answer should say, its points and the source of those facts. The source can be a file or your words. |
 | point | One fact a good answer must state and support with text the agent saw. |
