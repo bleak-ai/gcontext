@@ -129,7 +129,7 @@ export function markHealthRun(mark: string, pid: number | undefined, calls: bool
 // (the Dashboard), or turned the switch on there. .auto.json in the data folder keeps it: for each report folder, on or
 // off, and when the last run began. Each write takes the lock .auto.lock, reads the file, and writes a new one by
 // rename, so a switch that turns off and a hook that writes the time of a run in the same instant both stay.
-type Auto = { on: boolean; last?: string };
+type Auto = { on?: boolean; last?: string };
 const autoFile = (data: string) => join(data, ".auto.json");
 function autoAll(data: string): Record<string, Auto> {
   try { const all = JSON.parse(readFileSync(autoFile(data), "utf8")); return all && typeof all === "object" ? all : {}; } catch { return {}; }
@@ -146,7 +146,7 @@ export async function setAuto(key: string, change: Partial<Auto>, unset = false,
   await withLock(join(data, ".auto.lock"), async () => {
     const all = autoAll(data);
     if (unset && typeof all[key]?.on === "boolean") return;
-    all[key] = { on: false, ...all[key], ...change };
+    all[key] = { ...all[key], ...change };
     const temp = `${autoFile(data)}.${randomUUID()}.tmp`;
     writeFileSync(temp, JSON.stringify(all, null, 2) + "\n");
     renameSync(temp, autoFile(data));

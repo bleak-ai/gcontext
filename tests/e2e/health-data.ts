@@ -40,14 +40,14 @@ import { dirname, join, resolve } from "node:path";
 const repo = resolve(".");
 const run = makeTempRun("gcontext-health-data-");
 const health = join(run, "health"), tool = join(run, "tool"), log = join(run, "tool-calls.txt");
-const project = join(run, "my-proj"), twin = join(run, "my", "proj"), routed = join(run, "routed");
+const project = join(run, "my-proj"), twin = join(run, "my", "proj"), routed = join(run, "routed"), defaultOn = join(run, "default-on");
 process.env.GCONTEXT_DATA_DIR = join(run, "data");
 process.env.CONTEXT_HEALTH_HOME = health;
 process.env.GCONTEXT_HEALTH_TOOL = tool;
 process.env.CLAUDE_CONFIG_DIR = join(run, "claude");
 delete process.env.GCONTEXT_SERVE;
 const write = (path: string, value: unknown) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, typeof value === "string" ? value : JSON.stringify(value)); };
-for (const folder of [project, twin, routed, join(run, "data")]) mkdirSync(folder, { recursive: true });
+for (const folder of [project, twin, routed, defaultOn, join(run, "data")]) mkdirSync(folder, { recursive: true });
 
 // The stand-in for context-health. --help fails while the file help-fail is there (a timeout of a real call). A
 // --read-only run writes the changes of a project with no start file: a root change and a told change whose target is
@@ -167,6 +167,15 @@ check("F10: a long run of blank signs folds fast", took < 500, `${Math.round(too
 // ---------- the update by itself (F11, F12) ----------
 const tools = await import("../../src/local/health-tool.js");
 const { withLock } = await import("../../src/gateway/state/lock.js");
+const defaultKey = projectKey(defaultOn);
+write(join(health, defaultKey, "settings.json"), { root: defaultOn });
+const defaultRuns = () => calls().filter((line) => line.startsWith(`check ${defaultOn} `) && line.includes("--yes")).length;
+const waitFor = async (test: () => boolean) => { for (let turn = 0; turn < 50 && !test(); turn += 1) await new Promise((done) => setTimeout(done, 20)); return test(); };
+await tools.autoAnalyze(defaultOn);
+await waitFor(() => defaultRuns() === 1 && !tools.liveRun(tools.healthMark(health, defaultKey), defaultOn));
+await tools.autoAnalyze(defaultOn);
+await waitFor(() => defaultRuns() === 2);
+check("F16: a project with a report and no saved choice runs after each end, and writing the run time does not turn it off", defaultRuns() === 2 && tools.autoOf(defaultKey).on === null && tools.autoOf(defaultKey).last !== null, `${defaultRuns()} runs, on ${tools.autoOf(defaultKey).on}`);
 await tools.setAuto(key, { on: true });
 const mark = tools.healthMark(health, key);
 mkdirSync(dirname(mark), { recursive: true });
