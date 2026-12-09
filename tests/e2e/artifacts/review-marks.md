@@ -1,9 +1,9 @@
 # Review marks proof
 
 Run by `npm run e2e:review-marks`. Three test handbooks with fixed proposals in a temporary data folder
-(`/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-review-marks-S0LFYI`). No model call: Ask why is checked by its prompt read only.
+(`/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-review-marks-PGA68e`). No model call: Ask why is checked by its prompt read only.
 
-Result: all checks pass. Failures of the plan checked: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22.
+Result: all checks pass. Failures of the plan checked: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22. Not checked: 20.
 
 ## Checks
 
@@ -49,7 +49,6 @@ Result: all checks pass. Failures of the plan checked: 1, 2, 3, 4, 5, 6, 7, 8, 9
 - PASS [12]: The marks file of another proposal is refused at read and in the Accept panel, which Accept reads too (The marks file belongs to another proposal. Move review/marks.json aside to start the marks again.)
 - PASS [13]: A marks file that does not match after/ is refused, and Accept writes nothing (The saved marks do not match this proposal: The mark on notes.md, lines 4 to 4 does not match the text of the proposal.)
 - PASS [12]: A previous proposal (a rerun replaced it) refuses a save of marks (This is a previous proposal. Its marks are read only.)
-- PASS [20]: gcontext accept writes without the Bad line and prints the left-out part with its comment (Accepted. Written into the handbook: notes.md / Left out, marked Bad in the review (1): /   notes.md, lines 5 to 5: - Three. (comment: Not needed.))
 - PASS [16, 17]: The Accept panel shows Written, Trimmed, Not written, the warnings, and Mark the link as bad too
 - PASS [15]: All parts Bad: the button of the panel says Nothing to write and is off
 - PASS: The button of a change carries its mark: Out, Good, Not written, and 2 of 6 lines out (2 of 6 lines out)
@@ -145,12 +144,4 @@ The E2E proof runs with `npm run e2e`.
 ## Release
 
 Steps before a release:
-```
-
-## gcontext accept
-
-```
-Accepted. Written into the handbook: notes.md
-Left out, marked Bad in the review (1):
-  notes.md, lines 5 to 5: - Three. (comment: Not needed.)
 ```

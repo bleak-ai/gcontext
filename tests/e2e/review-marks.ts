@@ -26,11 +26,10 @@ import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 // 17. A heading or a list intro is written with no body, and no warning shows.
 // 18. A Bad heading rename leaves facts with the new section title.
 // 19. The A key or the guided queue accepts with marks that changed after the Accept panel showed them.
-// 20. gcontext accept on the command line ignores the marks.
+// 20. (Gone: the command gcontext accept was removed on 2026-11-29. Accept is only in the viewer, checks 1, 2, 15, 19.)
 // 21. A marks save during a capture is lost without a message. (Since 2026-11-16 it saves; during the Accept of its own
 //     proposal it is refused with a message.)
 // 22. The locked review allows a change of the marks.
-import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { createServer as httpServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
@@ -192,7 +191,7 @@ const post = async <T = any>(action: string, body: object): Promise<T & { error?
 const at = (target: typeof main) => ({ instance: target.name, dir: target.capture });
 type Preview = { hash: string; result: import("../../src/gateway/proposal/changes.js").MarksResult; error?: string };
 
-let previewMarkup = "", nothingMarkup = "", allOutMarkup = "", finalPreview: Preview | null = null, cliOutput = "";
+let previewMarkup = "", nothingMarkup = "", allOutMarkup = "", finalPreview: Preview | null = null;
 try {
   // ---------- the marks of the main proposal ----------
   const empty = await post("review-marks", at(main));
@@ -362,17 +361,6 @@ try {
   const rerunSave = await post("review-marks", { ...at(other), marks: [] });
   check([12], "A previous proposal (a rerun replaced it) refuses a save of marks", !!rerunSave.error, rerunSave.error);
 
-  // ---------- the command ----------
-  const cli = handbook("marks-cli", { "index.md": "# C\n\n- notes.md: notes.\n", "notes.md": notesBefore }, { "index.md": "# C\n\n- notes.md: notes.\n", "notes.md": notesAfter },
-    [entry("e1", "notes.md", "", "One.")], [entry("e1", "notes.md", "", "One."), entry("e2", "notes.md", "", "Two."), entry("e3", "notes.md", "", "Three.")],
-    [{ label: "notes", operations: [{ op: "add", file: "notes.md", text: "- Two.\n- Three." }] }]);
-  const cBlocks = blocksOf(cli.addition);
-  await post("review-marks", { ...at(cli), marks: [bad(cBlocks.find((block) => block.text === "- Three.")!, "Not needed.")], base: "none" });
-  const command = spawnSync(process.execPath, [join(repo, "bin/gcontext.js"), "accept", cli.name, "session-1/capture-2026-11-11T10-00-00-000"], { cwd: run, env: { ...process.env, GCONTEXT_DATA_DIR: data }, encoding: "utf8" });
-  cliOutput = `${command.stdout}${command.stderr}`;
-  check([20], "gcontext accept writes without the Bad line and prints the left-out part with its comment",
-    command.status === 0 && read(join(cli.folder, "notes.md")) === "# Notes\n\n- One.\n- Two.\n" && cliOutput.includes("Left out") && cliOutput.includes("- Three.") && cliOutput.includes("(comment: Not needed.)"), cliOutput.trim().replace(/\n/g, " / "));
-
   // ---------- the viewer views, rendered from the results ----------
   const vite = await createServer({ root: join(repo, "viewer"), configFile: join(repo, "viewer/vite.config.ts"), server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
   try {
@@ -431,12 +419,6 @@ ${JSON.stringify(finalPreview?.result.changes.map((item) => ({ file: item.file, 
 
 \`\`\`markdown
 ${read(join(main.folder, W))}\`\`\`
-
-## gcontext accept
-
-\`\`\`
-${cliOutput.trim()}
-\`\`\`
 `;
 mkdirSync(join(repo, "tests/e2e/artifacts"), { recursive: true });
 writeFileSync(join(repo, "tests/e2e/artifacts/review-marks.md"), artifact);
