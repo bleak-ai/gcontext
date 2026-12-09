@@ -315,6 +315,8 @@
 .display-branches-mark { display: inline-flex; align-items: center; gap: 5px; margin-left: 3px; color: var(--new); font-size: 12px; font-weight: 400; }
 .display-branches-mark::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--new); }
 .display-branches-file:has(.display-branches-mark) { color: var(--foreground); }
+.display-branches-mark[data-branches-mark="guide"] { color: var(--faint); }
+.display-branches-mark[data-branches-mark="guide"]::before { display: none; }
 .display-branches-calm { display: flex; justify-content: flex-end; }
 .display-branches-calm button { color: var(--faint); font-size: 12.5px; cursor: pointer; }
 .display-branches-calm button:hover { color: var(--foreground); }

@@ -26,3 +26,6 @@ viewer/dist/
 
 # E2E run output. The kept artifact is in tests/e2e/artifacts/.
 tests/e2e/runs/
+
+# A link to the node_modules of another checkout (the pattern above matches only a folder).
+node_modules

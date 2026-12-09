@@ -15,7 +15,7 @@ import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
 //   8. Code with no function Display gives an unclear error, or the import and export lines of a file break it.
 //   9. A built-in display does not render the fixture files.
 //  10. Branches is not the first tile of the menu, or not the default, or Map is gone from the menu.
-//  11. Branches cuts a folder out of the first view, shows index.md as a file row, shows a description line, or loses
+//  11. Branches cuts a folder out of the first view, hides the guide row of index.md, shows a description line, or loses
 //      its settings row (Files, Levels down, Names, Sizes, Sort) before it knows its size.
 //  13. The copy button of Branches gives a reference without the handbook name or without the "/" of a folder, so
 //      the agent cannot read it with one call.
@@ -164,7 +164,7 @@ try {
   const fileRows = (branches.match(/data-display-file="[^"]*"/g) ?? []).map((item) => item.slice(19, -1));
   check("Branches shows every folder in the first view: the top, connections, harborline, modules, parser", shown(folderRows.sort()) === shown(["", "connections", "connections/harborline", "modules", "modules/parser"]) && branches.includes(">alpha<"),
     folderRows.map((item) => item || "(top)").join(", "));
-  check("Branches shows each file as its own row, and index.md is no file row", shown(fileRows.sort()) === shown(["connections/harborline/guide.md", "modules/parser/long.md", "modules/parser/notes.md"]),
+  check("Branches shows each file as its own row, and the root index.md as a row marked guide", shown(fileRows.sort()) === shown(["connections/harborline/guide.md", "index.md", "modules/parser/long.md", "modules/parser/notes.md"]) && branches.includes('data-branches-mark="guide"'),
     fileRows.join(", "));
   check("Branches shows no description line of a file", !branches.includes("The tide source for Europe.") && !branches.includes("No title here, only text.") && !branches.includes("What the tides project knows."), `${branches.length} characters`);
   check("Branches has a copy button with \"<handbook>: <path>\" for each folder and file, with a / after a folder", branches.includes(`data-branches-copy="alpha: modules/parser/"`) && branches.includes(`data-branches-copy="alpha: modules/parser/notes.md"`),

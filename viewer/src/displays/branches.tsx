@@ -9,8 +9,8 @@ import { PendingDot, size } from "./shared.tsx";
 import type { BuiltInDisplay, BuiltInProps } from "./types.ts";
 
 // The Branches display: the whole handbook as a tree from left to
-// right. Each folder is a box, each file is its own leaf branch after the subfolders of its folder. index.md and
-// README.md are no rows: their folder stands for them. One click on a folder opens it and puts its branch in the light (an open folder that is not in the light comes into the light and stays open),
+// right. Each folder is a box, each file is its own leaf branch after the subfolders of its folder. The guide of a
+// folder (index.md, else README.md) is its first file row, marked "guide". One click on a folder opens it and puts its branch in the light (an open folder that is not in the light comes into the light and stays open),
 // or closes it. The settings row above the tree sets the files, the levels, the names, and the order.
 // The folder visuals: each folder of the first three levels shows
 // its own part in place of the folder sign, once a person made it with Generate in the side panel. The side panel shows
@@ -135,7 +135,7 @@ function VisualPanel({ folder, label, crumbs, composed, own, picture, missing, k
 }
 
 // The mark of what the newest change made or changed (the first screen).
-const Mark = ({ word }: { word?: "new" | "changed" }) => word ? <span className="display-branches-mark" data-branches-mark={word}>{word}</span> : null;
+const Mark = ({ word }: { word?: "new" | "changed" | "guide" }) => word ? <span className="display-branches-mark" data-branches-mark={word}>{word}</span> : null;
 
 // The items in the order that is known, and the new ones after them.
 export function keepOrder<T>(known: string[], items: T[], id: (item: T) => string): { items: T[]; known: string[] } {
@@ -285,6 +285,9 @@ function BranchesDisplay({ files, all, filter, clearFilter, shown, openFile, nam
       const list = `${settings.sort} ${settings.names} ${folder.path}`;
       const kids = shut ? [] : steady(`d ${list}`, sortBy(folder.folders.filter((kid) => forced || kid.depth <= level), nameOf), (kid) => kid.path).map(make);
       const leaves = shut || (settings.files === "hide" && !forced) ? [] : steady(`f ${list}`, sortBy(ownFiles(folder).filter((file) => forced || segs(file) <= level), fileLabel), (file) => file.path);
+      // The guide of the folder comes first, and a long list never folds it away.
+      const guide = guideOf(folder);
+      if (guide && !shut && (settings.files === "show" || forced) && (forced || segs(guide) <= level)) kids.push({ key: `f:${guide.path}`, depth: folder.depth + 1, kids: [], file: guide, hidden: 0 });
       const folded = leaves.length > FOLD && !more.has(folder.path) && !filtering;
       // A marked file shows also in a folded list.
       const visible = folded ? leaves.filter((file, index) => index < SHOWN || marks?.[file.path]) : leaves;
@@ -486,7 +489,7 @@ function BranchesDisplay({ files, all, filter, clearFilter, shown, openFile, nam
       return <div key={node.key} ref={keep} className={cn("display-branches-node", dim && "display-branches-dim")}>
         <button type="button" className={cn("display-branches-file", shown === file.path && "display-branches-on")} data-display-file={file.path} data-pending={file.pending.length || undefined} title={`${file.path} (${size(file.size)})`}
           onMouseEnter={() => setHover({ path: dirOf(file.path), file: fileLabel(file) })} onMouseLeave={() => setHover(null)} onClick={() => openFile(file.path)}>
-          <FileSign />{fileLabel(file)}<PendingDot count={file.pending.length} /><Mark word={marks?.[file.path]} />
+          <FileSign />{fileLabel(file)}<PendingDot count={file.pending.length} /><Mark word={marks?.[file.path] ?? (isIndex(file) ? "guide" : undefined)} />
         </button>
         <CopyRef text={`${rootName}: ${file.path}`} />
       </div>;

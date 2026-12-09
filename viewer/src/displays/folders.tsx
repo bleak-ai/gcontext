@@ -32,13 +32,15 @@ function FoldersDisplay({ files, all, openFile }: BuiltInProps) {
     {about && <p className="mb-3 text-[13px] text-muted-foreground">{about}</p>}
     <div className={"grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-2.5" + (about ? "" : " mt-3")}>{items.map(card)}</div>
   </section>;
-  const loose = root.children.filter((item) => item.kind === "file" && item.path !== "index.md");
+  // The root index.md is the first card of the top of the handbook.
+  const loose = root.children.filter((item) => item.kind === "file").sort((a, b) => Number(b.path === "index.md") - Number(a.path === "index.md"));
   return <div data-display-folders>
     {top && <p className="mb-6 max-w-[70ch] text-[13px] text-muted-foreground">{top.lead} <Button variant="outline" size="xs" className="ml-1.5" onClick={() => openFile("index.md")}>Open index</Button></p>}
     {root.children.filter((item): item is FolderItem => item.kind === "folder").map((folder) => {
-      // The index of a shelf is its about line. It is a card only when the shelf holds nothing else.
-      const items = folder.children.filter((item) => item.kind === "folder" || item.path !== `${folder.path}/index.md`);
-      return shelf(label(folder.name), indexLead(folder.path), items.length ? items : folder.children, folder.path, folder.children.filter((item) => item.kind === "folder").length);
+      // The index of a shelf is its about line, and its first card.
+      const guide = folder.children.filter((item) => item.kind === "file" && item.path === `${folder.path}/index.md`);
+      const items = [...guide, ...folder.children.filter((item) => !guide.includes(item))];
+      return shelf(label(folder.name), indexLead(folder.path), items, folder.path, folder.children.filter((item) => item.kind === "folder").length);
     })}
     {shelf("Top of the handbook", "", loose, "(top)")}
   </div>;
