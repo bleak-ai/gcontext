@@ -100,7 +100,7 @@ function ScoreBlock() {
     <div className="pb-sb">
       <div className="pb-sn"><b>{score.value}</b><span>of 100</span></div>
       <div className="pb-sx">
-        <p className="pb-sr1">Your agent had a rule or needed a fact <b>{plural(score.needs, "time")}</b> in {plural(score.sessions, "session")}. Each time is worth {num(score.perNeed)} points. A problem takes away what it cost you.</p>
+        <p className="pb-sr1">{score.sentence}</p>
         <div className="pb-bar" aria-hidden="true">
           <i className="ok" style={{ width: `${kept}%` }} />
           {shown.map((row) => <i key={row.id} data-kind={row.kind} style={{ width: `${row.points}%` }} title={`${row.title}: ${num(row.points)}`} />)}
@@ -195,6 +195,7 @@ function Problem({ row, proofs, toggleProof, fixOpen, setFixOpen, onDismissed }:
       <div className="pb-ra">{chip}{action}</div>
     </div>
     {strip}
+    {row.outsideWindow && row.status === "waiting" && <p className="pb-note pb-in">The original problem is outside the current score window. This fix stays here until a later session checks the fixed line.</p>}
     {error && <p className="ps-error pb-in" role="alert">{error}</p>}
     {proof && <Proof row={row} />}
     {showFix && <FixPanel row={row} onDone={() => setFixOpen(null)} />}

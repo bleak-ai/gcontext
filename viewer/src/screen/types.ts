@@ -66,6 +66,7 @@ export type ProblemRow = {
   cameBack?: { session: string; at: string | null }; held?: { session: string; at: string | null };
   proposed?: { at: string | null; versionId: string | null };
   rewrite?: { at: string | null; ask: string; ok: boolean; used: boolean; error: string | null };
+  outsideWindow?: boolean;             // the applied fix remains after its original problem left the score window
   at?: string | null;                  // dismissed: when
 };
 export type ProblemScore = {

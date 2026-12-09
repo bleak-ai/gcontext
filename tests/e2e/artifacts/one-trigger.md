@@ -15,6 +15,7 @@ All model work uses the setup fixture's fake runner. Every home and data folder 
 - pass: F22: the screen summary is newer than the completed run
 - pass: F9: a finish note that arrives during a run is checked by the same process
 - pass: F16 F18: the screen changes from Running to the last completed check without a click (0 then 0)
+- pass: The running check skips a task notification and names the session from the first real user message (Prepare the release note)
 - pass: F14: a failed session stops after three automatic tries
 - pass: Review 4: Retry through the viewer reads only the failed session
 - pass: F14 F16: a failed screen stays visible with Retry, then Retry completes that session (0, 0, checked)

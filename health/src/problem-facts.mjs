@@ -12,7 +12,7 @@ import path from 'node:path';
 
 // The text of the start hook of a gcontext handbook names this page (sessions.mjs HOOK_PAGE).
 const HOOK_PAGE = 'handbook/index.md';
-const NOT_USER_TEXT = /^(<task-notification|<local-command-|<bash-input|<bash-stdout|<bash-stderr|<system-reminder|<user-memory-input|\[SYSTEM NOTIFICATION)/;
+export const NOT_USER_TEXT = /^(<task-notification|<local-command-|<bash-input|<bash-stdout|<bash-stderr|<system-reminder|<user-memory-input|\[SYSTEM NOTIFICATION)/;
 const READ_PROGRAMS = new Set(['cat', 'head', 'tail', 'less', 'more', 'bat']);
 
 const textOf = content => {

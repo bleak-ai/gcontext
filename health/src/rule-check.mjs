@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { jsonOf, mapLimit } from './intents.mjs';
+import { NOT_USER_TEXT } from './problem-facts.mjs';
 
 export const RULE_PROMPT_VERSION = 'rule-check-v5';
 const STEP_CUT = 240;
@@ -99,7 +100,7 @@ export function readSession(file) {
     if (entry.isSidechain) continue;
     if (entry.type === 'user' && !entry.isMeta) {
       const text = clean(userText(entry.message));
-      if (!text || text.startsWith('<local-command') || text.startsWith('<command-')) continue;
+      if (!text || NOT_USER_TEXT.test(text) || text.startsWith('<command-') || entry.promptSource === 'system' || entry.origin?.kind === 'task-notification') continue;
       users += 1;
       steps.push({ kind: 'user', text: cut(text, USER_CUT) });
     }

@@ -150,7 +150,10 @@ try {
 
   const C = "cccccccc-0000-4000-8000-000000000003", cFile = join(sessionDir, `${C}.jsonl`);
   put(cFile, sessionText(C, ["Finish the release checklist.", "Record the release result."]));
-  put(aFile, sessionText(A, ["Prepare the release note.", "Name the release owner.", "Record the approval time.", "Publish the approved note."]));
+  const taskNotice = JSON.stringify({ type: "user", uuid: `${A}-notice`, cwd: checkRoot, sessionId: A,
+    timestamp: new Date(Date.now() + 99000).toISOString(), origin: { kind: "task-notification" },
+    message: { role: "user", content: "<task-notification>\n<task-id>b374shato</task-id>\n</task-notification>" } });
+  put(aFile, taskNotice + "\n" + sessionText(A, ["Prepare the release note.", "Name the release owner.", "Record the approval time.", "Publish the approved note."]));
   const aNext = statSync(aFile);
   put(join(checkOut, "finished", `${A}.json`), JSON.stringify({ sessionId: A, file: aFile, reason: "ended", finishedAt: new Date().toISOString(), size: aNext.size, mtime: aNext.mtimeMs }));
   const slowFake = join(scope.root, "slow-fake.mjs");
@@ -169,6 +172,9 @@ try {
   check("F9: a finish note that arrives during a run is checked by the same process", liveCode === 0 && afterLive.sessions[A]?.state === "checked" && afterLive.sessions[C]?.state === "checked" && afterLive.runs.slice(-2).every((run: { ok?: boolean }) => run.ok));
   check("F16 F18: the screen changes from Running to the last completed check without a click", runningScreen.status === 0 && runningScreen.stdout.includes('"running"')
     && finishedScreen.status === 0 && finishedScreen.stdout.includes('"last"') && !finishedScreen.stdout.includes('"running":{"'), `${runningScreen.status} then ${finishedScreen.status}`);
+  const runningData = JSON.parse(runningScreen.stdout);
+  check("The running check skips a task notification and names the session from the first real user message",
+    runningData.check.running.sessions[0] === "Prepare the release note", runningData.check.running.sessions[0]);
 
   const D = "dddddddd-0000-4000-8000-000000000004", dFile = join(sessionDir, `${D}.jsonl`);
   put(dFile, sessionText(D, ["Try the failing check.", "Keep its failure visible."]));

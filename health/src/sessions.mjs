@@ -7,6 +7,7 @@ import path from 'node:path';
 import { TOKEN_METHOD, tokens } from './collect.mjs';
 import { cacheKey, isSaved, loadParse, pruneParses, saveParse, tracker } from './session-cache.mjs';
 import { PIPE_FILTERS, classifyShellCommand, removePrefixes, shellWords, splitSegments } from '../vendor/show-context/shell-kind.mjs';
+import { NOT_USER_TEXT } from './problem-facts.mjs';
 
 const P = path.posix;
 // The start page of a gcontext handbook, which its start hook gives at the start of a session (src/gcontext.mjs).
@@ -17,7 +18,6 @@ const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
 const SEARCH_PROGRAMS = new Set(['ls', 'find', 'grep', 'rg', 'fd', 'tree']);
 const AGENT_FIRST_CUT = 240;
-const NOT_USER_TEXT = /^(<task-notification|<local-command-|<bash-input|<bash-stdout|<bash-stderr|<system-reminder|<user-memory-input)/;
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const encode = folder => folder.replace(/[^A-Za-z0-9]/g, '-');

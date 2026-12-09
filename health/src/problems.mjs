@@ -108,19 +108,28 @@ export function problemsOf({ ruleAnswers = [], toldAnswers = [], files = [], sta
     const change = changeOf(record);
     if (change?.before && change.after) renamed.set(`${change.file}\n${trim(change.before)}`, trim(change.after));
   }
+  const appliedRuleChanges = (state.applied ?? []).map(record => ({ record, change: changeOf(record) }))
+    .filter(item => item.change && (item.record.check === 'rule' || item.record.kind === 'rule' || String(item.record.id).startsWith('rule:')));
+  const stableRuleKey = (found, line) => {
+    const saved = appliedRuleChanges.find(({ change }) => change.file === found.file
+      && [change.before, change.after].some(text => text && trim(text) === trim(found.text)));
+    return saved ? saved.record.id.slice('rule:'.length) : `${found.file}:${line}`;
+  };
 
   // ---------- broken rules ----------
   const rules = new Map();
   let judged = 0;
-  // Every verdict of a later session, by line, for the confirmation of a rule fix: [{ key, verdict, sessionId, startedAt }].
+  // Every verdict, including verdicts outside the score window, confirms or brings back an applied fix. The row and
+  // score themselves still come from the window below.
   const verdicts = [];
-  for (const answer of ruleAnswers.filter(inWindow)) {
+  for (const answer of ruleAnswers.filter(answer => answer?.ok)) {
     for (const found of answer.rules ?? []) {
       const line = lineNow(files, found.file, found.line, found.text, renamed);
       if (!line) continue;
+      const key = stableRuleKey(found, line);
+      verdicts.push({ key, file: found.file, text: found.text, verdict: found.verdict, sessionId: answer.sessionId, startedAt: answer.startedAt ?? null });
+      if (!inWindow(answer)) continue;
       judged += 1;
-      const key = `${found.file}:${line}`;
-      verdicts.push({ key, verdict: found.verdict, sessionId: answer.sessionId, startedAt: answer.startedAt ?? null });
       if (found.verdict !== 'broken') continue;
       const item = rules.get(key) ?? { key, file: found.file, line, rule: found.rule, sharper: null, broken: [] };
       item.broken.push({ sessionId: answer.sessionId, startedAt: answer.startedAt ?? null, times: found.times || 1, evidence: found.evidence ?? [],
@@ -129,6 +138,7 @@ export function problemsOf({ ruleAnswers = [], toldAnswers = [], files = [], sta
       rules.set(key, item);
     }
   }
+
   const rows = [];
   for (const item of rules.values()) {
     item.broken.sort((a, b) => ((a.startedAt ?? '') < (b.startedAt ?? '') ? 1 : -1));
@@ -162,6 +172,23 @@ export function problemsOf({ ruleAnswers = [], toldAnswers = [], files = [], sta
     }
   }
 
+  // An applied fix outlives the problem row that led to it. Keep a small row when that original verdict has left the
+  // score window, so the fix can still wait, hold, or come back instead of disappearing.
+  for (const record of state.applied ?? []) {
+    if (rows.some(row => row.id === record.id)) continue;
+    const change = changeOf(record);
+    const check = record.check ?? (String(record.id).startsWith('rule:') || record.kind === 'rule' ? 'rule' : String(record.id).startsWith('told:') ? 'told' : null);
+    if (!change || !check) continue;
+    const line = lineNow(files, change.file, change.line, change.after, new Map()) ?? change.line;
+    const lineText = files.find(file => file.label === change.file)?.lines[line - 1] ?? change.after;
+    const need = trim(change.after).replace(/^([-*]|\d+\.)\s+/, '');
+    rows.push({ id: record.id, kind: check === 'rule' ? 'ignored' : 'you-explained', check,
+      title: shortTitle(record.title || need, 80), why: check === 'rule' ? 'It did the wrong thing' : 'You had to tell it',
+      need: { text: need, proof: [] }, where: { state: 'seen', file: change.file, line, text: lineText, seen: 'start load', at: null },
+      happened: [], ended: check === 'rule' ? 'against' : 'you-stepped-in', cost: check === 'rule' ? 'wrong' : 'stepped-in',
+      occurrences: 1, tags: [], fix: null, outsideWindow: true });
+  }
+
   // ---------- fixes: applied, waiting, held, came back ----------
   const absorbed = new Set();
   for (const row of rows) {
@@ -173,7 +200,9 @@ export function problemsOf({ ruleAnswers = [], toldAnswers = [], files = [], sta
     let back = null, held = null;
     if (row.check === 'rule') {
       const keys = new Set([row.id.slice('rule:'.length), ...(change?.file && change.line ? [`${change.file}:${change.line}`] : [])]);
-      const after = verdicts.filter(item => keys.has(item.key) && later(item.startedAt, record.at)).sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
+      const after = verdicts.filter(item => later(item.startedAt, record.at) && (keys.has(item.key)
+        || (change?.file === item.file && trim(change.after) === trim(item.text))))
+        .sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
       back = after.find(item => item.verdict === 'broken') ?? null;
       held = back ? null : after.find(item => item.verdict === 'obeyed') ?? null;
     } else {
@@ -216,9 +245,10 @@ export function problemsOf({ ruleAnswers = [], toldAnswers = [], files = [], sta
 
   // ---------- the score ----------
   const counted = live.filter(row => !dismissed[row.id]);
-  const toldNeeds = counted.filter(row => row.check === 'told').reduce((sum, row) => sum + row.occurrences, 0);
+  const toldNeeds = counted.filter(row => row.check === 'told' && !row.outsideWindow).reduce((sum, row) => sum + row.occurrences, 0);
   const dismissedRuleMoments = live.filter(row => row.check === 'rule' && dismissed[row.id]).reduce((sum, row) => sum + row.occurrences, 0);
-  const needs = judged - dismissedRuleMoments + toldNeeds;
+  const outsideNeeds = counted.filter(row => row.outsideWindow).reduce((sum, row) => sum + row.occurrences, 0);
+  const needs = judged - dismissedRuleMoments + toldNeeds + outsideNeeds;
   const perNeed = needs > 0 ? 100 / needs : null;
   const lost = { steppedIn: 0, wrong: 0, long: 0 };
   let pending = 0, returned = 0;
@@ -248,7 +278,8 @@ export function problemsOf({ ruleAnswers = [], toldAnswers = [], files = [], sta
     pending: round1(pending), waiting: shown.filter(row => row.status === 'waiting').length,
     returned: round1(returned), sessions, checkedAt, weights: { ...WEIGHTS },
     sentence: perNeed == null ? 'No checked session yet. Check again reads your sessions.'
-      : `Your agent had a rule or needed a fact ${plural(needs, 'time')} in ${plural(sessions, 'session')}. Each time is worth ${number(round1(perNeed))} points. A problem takes away what it cost you.`,
+      : outsideNeeds ? `Your score counts ${plural(needs, 'need')}: the newest ${plural(sessions, 'checked session')}, plus ${plural(outsideNeeds, 'applied fix', 'applied fixes')} from earlier sessions. Each need is worth ${number(round1(perNeed))} points. A problem takes away what it cost you.`
+        : `Your agent had a rule or needed a fact ${plural(needs, 'time')} in ${plural(sessions, 'session')}. Each time is worth ${number(round1(perNeed))} points. A problem takes away what it cost you.`,
   };
   const order = (a, b) => b.points - a.points || (a.id < b.id ? -1 : 1);
   const list = shown.sort(order);

@@ -664,12 +664,14 @@ The proposal: draft "Fix: The pipeline uses public records as sources only", fix
 ## Problems: a fix that waits, then later sessions
 
 - ok: A later session that judged the fixed rule obeyed gives the points back: held, score 29 to 53 (held, 29 to 53)
+- ok: A later verdict still confirms the fixed rule after an inserted line moved it down (rule:CLAUDE.md:3, line 4, held)
 - ok: The page: the group Fixed and confirmed, +15 back, Confirmed, and the points that came back (Your score 53 of 100 Your agent had a rule or needed a fact 15 times in 7 sessions. Each time is worth 6.7 points. A problem takes away what it cost you. You stepped in 7 × 6.7 = 46.9 points It did the wrong thing 0 × 5 = 0 points Confirmed fixes gave back +15 points . 4 sessions are still open. They are checked when they end, or after 30 minutes with no new message. Check each session when it ends: on . Turn off Check now Ignored 2 Your notes say it. The agent did something else. Out of date 1 )
 - ok: A later session that breaks it opens the row again, with 4 times, and the score follows: 41 (open, 4 times, score 41)
 - ok: A later session that never met the fixed line keeps the fix waiting ( waiting, score 29)
 - ok: A later session that read the fixed file, with no repeat, confirms the told fix: score 29 to 37 (held, score 37)
 - ok: A later session where the user told the same fact again brings it back, as one more time of the same row: score 27 (open, 2 times, 14 needs, score 27)
 - ok: The row that came back says so, and its proof shows both sessions
+- ok: An applied fix stays waiting after its original row leaves the score window, with consistent pending points (waiting, needs 11, pending 6.8)
 
 The score before the fix, after Apply, and after the later checks:
 
