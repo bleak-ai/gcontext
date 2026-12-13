@@ -43,6 +43,8 @@ export class ViewFixture {
       cpSync(join(repo, path), join(source, path), { recursive: true, filter: file => !["node_modules", "dist"].includes(basename(file)) });
     }
     symlinkSync(join(repo, "node_modules"), join(source, "node_modules"));
+    // The bundled session hooks use the check queue from the health source tree.
+    symlinkSync(join(repo, "health"), join(source, "health"));
     execFileSync(process.execPath, ["scripts/build-package.mjs"], { cwd: source, env: scope.env, stdio: "pipe" });
     mkdirSync(install);
     cpSync(join(source, "dist"), join(install, "dist"), { recursive: true });

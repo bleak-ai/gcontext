@@ -233,16 +233,17 @@ type Mark = "wait" | "done" | "stuck";
 const agentOf = (block: ConnectionBlock) => block.key.slice("agent:".length);
 const rowList = (block: ConnectionBlock) => SIDES.flatMap((item) => block.rows?.[item.side] ? [{ ...item, row: block.rows[item.side]! }] : []);
 
-type TestState = { check: ConnectionCheck | null; failure: string | null; live: ConnectionBlock; late: boolean };
+type TestState = { statusUnavailable?: boolean; check: ConnectionCheck | null; failure: string | null; live: ConnectionBlock; late: boolean };
 function useAgentTest(instance: string, block: ConnectionBlock, active: boolean, initial?: ConnectionCheck): TestState {
   const agent = agentOf(block);
   const [check, setCheck] = useState<ConnectionCheck | null>(initial ?? null);
   const [failure, setFailure] = useState<string | null>(null);
   const [live, setLive] = useState(block);
+  const [statusUnavailable, setStatusUnavailable] = useState(false);
   const [late, setLate] = useState(false);
   useEffect(() => { setLive(block); }, [block]);
   useEffect(() => {
-    if (!active) { setCheck(initial ?? null); setFailure(null); setLate(false); return; }
+    if (!active) { setCheck(initial ?? null); setFailure(null); setLate(false); setStatusUnavailable(false); return; }
     let on = true;
     workspace<ConnectionCheck>("connection-check", { instance, agent }).then(
       (value) => { if (on) setCheck(value); },
@@ -262,34 +263,40 @@ function useAgentTest(instance: string, block: ConnectionBlock, active: boolean,
     const poll = async () => {
       try {
         const next = (await workspace<ConnectionView>("connection", { instance })).blocks.find((item) => item.key === block.key);
-        if (on && next) setLive(next);
-      } catch { /* The next poll asks again. */ }
+        if (on) {
+          setStatusUnavailable(!next);
+          if (next) setLive(next);
+        }
+      } catch { if (on) setStatusUnavailable(true); }
       if (on) timer = window.setTimeout(() => void poll(), POLL_EVERY);
     };
     void poll();
     return () => { on = false; window.clearTimeout(timer); };
   }, [active, check, allCame, instance, block.key]);
-  return { check, failure, live, late };
+  return { check, failure, live, late, statusUnavailable };
 }
 const came = (row: ConnectionRow, check: ConnectionCheck | null) => !!check && !!row.seen && Date.parse(row.seen.last) > Date.parse(check.now);
 
 // connected: the project folder when Connect of a waiting list opened this test: the line on top says what to do.
-export function TestPanel({ block, test, server, connected, close }: { block: ConnectionBlock; test: TestState; server: string; connected?: string; close: () => void }) {
-  const { check, failure, live, late } = test;
+export function TestPanel({ block, test, server, connected, sessions, close }: { block: ConnectionBlock; test: TestState; server: string; connected?: string; sessions?: string; close: () => void }) {
+  const { check, failure, live, late, statusUnavailable } = test;
+  const page = useContext(SessionsName);
   const rows = rowList(live);
   const problems = failure ? [{ reason: failure, detail: undefined }] : (check?.checks ?? []).filter((item) => !item.ok);
-  const markOf = (row: ConnectionRow): Mark => came(row, check) ? "done" : check && late ? "stuck" : "wait";
+  const markOf = (row: ConnectionRow): Mark => came(row, check) ? "done" : check && late && !statusUnavailable ? "stuck" : "wait";
   const allCame = !!check && !problems.length && rows.every(({ row }) => came(row, check));
   const withServer = (text: string) => text.replaceAll("<server>", server);
   // The line on top. The test send of a row with a command writes nothing, and the line says so.
   const note = problems.length ? "The server side has a problem:"
-    : allCame ? [rows.length > 1 ? "Both came. The connection works now." : "It came. The connection works now.",
-      rows.some(({ row }) => row.testCommand) ? "The test text did not go into Sessions." : "", connected ? "The session is in Sessions." : ""].filter(Boolean).join(" ")
+    : allCame ? <>{rows.length > 1 ? "Both came. The connection works now." : "It came. The connection works now."}
+      {rows.some(({ row }) => row.testCommand) ? ` The test text did not go into ${page}.`
+        : connected && live.rows?.write && sessions && <> Open <a href={sessions}>{page}</a> to see your sessions.</>}</>
     : connected ? `Connected. Open a new ${block.client.name} conversation in ${short(connected)}.`
     : "Do each step. A line turns green when the server sees the call.";
   return <div className="conn-test" data-test={agentOf(block)} data-result={problems.length ? "bad" : allCame ? "ok" : "wait"}>
     <div className="conn-test-head"><b>Test</b><span className="note" role="status">{note}</span>
       <button type="button" className="conn-act" data-test-close="" onClick={close}>{allCame ? "Close" : "Stop"}</button></div>
+    {statusUnavailable && !allCame && <p role="status" className="conn-status warn">Could not read the latest calls. Retrying.</p>}
     {!!problems.length && <div className="conn-status warn" role="alert">{problems.map((item) => <div key={item.reason} title={item.detail}>{item.reason}</div>)}</div>}
     <ol className="conn-test-rows">
       {rows.map(({ side, label, arrow, row }) => {
@@ -390,7 +397,7 @@ export function AgentCard({ instance, block, client, server, publicAddress, test
       read: { ...flows.read, flow: live.flows?.read ?? flows.read.flow }, write: { ...flows.write, flow: live.flows?.write ?? flows.write.flow } }} />
     <AllowGroup instance={instance} block={block} changed={changed} flows={flows && { read: flows.read.on, write: flows.write.on }} />
     {hint && <p className="conn-line conn-hint" data-setup-hint="">{hint}</p>}
-    {testing && <TestPanel block={block} test={state} server={server} connected={connected} close={endTest} />}
+    {testing && <TestPanel block={block} test={state} server={server} connected={connected} sessions={sessions} close={endTest} />}
     {removing && <RemoveAgent instance={instance} block={block} cancel={() => setRemoving(false)} done={() => { setRemoving(false); changed(); }} />}
     {block.actions && <div className="conn-agent-actions"><ClientActions key={block.key} actions={block.actions} evidence={block.evidence} sent={changed} automatic={!!block.automatic?.on} sessions={sessions} /></div>}
     {setup && <Setup instance={instance} block={block} client={client} server={server} publicAddress={publicAddress} />}

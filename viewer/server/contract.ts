@@ -68,7 +68,7 @@ export type IndexCost = import("../../src/gateway/facts/build.js").Cost;
 // todo: the count of the sessions to do (pendingRow), and last: the newest change of the handbook (an accepted capture or a
 // direct change, handbook-changes.ts), for the line of the home page. Absent on a handbook with a problem.
 // local: a handbook of the local version on this machine. It has the first screen (home.ts). Never on gcontext serve.
-export type WorkspaceInstance = { name: string; traces: string; handbook: string; inputs: SavedInput[]; problem?: string; todo?: number; last?: { time: string; who: ChangeWho }; local?: true };
+export type WorkspaceInstance = { name: string; traces: string; handbook: string; inputs: SavedInput[]; problem?: string; todo?: number; last?: { time: string; who: ChangeWho }; local?: true; noProjectFolder?: true; needsAgent?: true };
 // The first screen of a handbook of the local version (home.ts). path: the handbook folder with ~. git: it is in a git
 // work tree and not ignored. running: a capture runs. changes: the newest ones, older: the count of the others. quiet: the
 // sessions that kept nothing, after the change with the ID after ("": before every change). waits: the proposals that
@@ -76,11 +76,15 @@ export type WorkspaceInstance = { name: string; traces: string; handbook: string
 // stamp: the state that the events name (events.ts). problem: the files do not read.
 export type HomeFile = { path: string; added: number; removed: number; state: "new" | "changed" | "removed"; to?: string };
 // undo: gcontext undo takes this one back. reason, again: of a failed session. dir: its capture folder.
-export type HomeChange = { id: string; kind: "session" | "remembered" | "direct" | "failed"; title: string; time: string; files: HomeFile[]; undone?: string; undo?: true; reason?: string; again?: string; dir?: string };
+export type HomeChange = { id: string; kind: "session" | "remembered" | "direct" | "failed"; title: string; time: string; files: HomeFile[]; undone?: string; undo?: true; reason?: string; again?: string; dir?: string; receipt?: string };
+export type HomeQuietResult = { receipt: string; title: string; time: string };
 export type HomeView = {
+  sessionQueued?: boolean;
+  retryReason?: string;
+  projectPhase?: "organizing" | "connecting" | "active" | "off";
   name: string; traces: string; handbook: string; path: string; home: string; git: boolean; running: boolean; reader: string;
   files: HandbookFile[]; marks: Record<string, "new" | "changed">; changes: HomeChange[]; older: number;
-  quiet: Array<{ after: string; time: string; sessions: number }>; waits: number; secretWait?: true; stamp: string; problem?: string;
+  quiet: Array<{ after: string; time: string; sessions: number; results?: HomeQuietResult[] }>; waits: number; waitingCapture?: string; secretWait?: true; stamp: string; problem?: string;
   // dashboard: a local viewer, so the top bar has the tabs Dashboard, Context map, and History, and the Dashboard is the
   // first destination (the local Context Health app). health: context-health is on this machine too, so these pages have numbers.
   dashboard?: true; health?: true;
@@ -121,7 +125,7 @@ export type RulesVersion = { date: string; captures: number; current: boolean; c
 // agents: the agents of the handbook with their switches, so the flow says who is captured how (agentSwitches of
 // connection.ts).
 // none: the handbook has no rules.md yet (Start a handbook): text is empty, and parts and parseError are null.
-export type RulesView = { path: string; text: string; parts: RulesParts | null; parseError: string | null; none?: true; gcontext: Line[]; folders: number | null; versions: RulesVersion[]; last: string | null; agents: AgentSwitches[] };
+export type RulesView = { path: string; text: string; parts: RulesParts | null; parseError: string | null; none?: true; recovery?: { copy: string | null }; gcontext: Line[]; folders: number | null; versions: RulesVersion[]; last: string | null; lastExtraction?: { dir: string; call: string } | null; lastProposal?: { dir: string; call: string } | null; lastPreanalyse?: { dir: string; call: string } | null; lastIndex?: { dir: string; call: string } | null; agents: AgentSwitches[] };
 // The switches of one agent: label, the name that a person sees; client, the name of its client; sends, the agent sends
 // sessions. automatic: the switch Automatic capture, only for an agent of a client with ready marks that sends.
 // changeFiles: the switch Change files, only for an agent that reaches the door.
@@ -351,7 +355,7 @@ export type CreateReply = { name: string; traces: string; handbook: string; file
 // The Start box of the Agents tab (start.ts): the prompt for the agent with every blank filled, and the checks of the
 // start in their order. prompt null and no check: the handbook was not made by Start a handbook.
 export type StartCheck = { label: string; done: boolean };
-export type StartView = { prompt: string | null; checks: StartCheck[] };
+export type StartView = { prompt: string | null; checks: StartCheck[]; kickoffHint?: string; firstContentStep?: { traces: string; proposals: number; capture?: string } };
 // The answer of Remove handbook, DELETE /handbooks/<name> (src/gateway/server/handbook-remove.ts).
 export type { HandbookRemoveReply } from "../../src/gateway/server/handbook-remove.js";
 

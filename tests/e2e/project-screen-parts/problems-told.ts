@@ -21,6 +21,7 @@
 //      problem, the told check for a told problem), or the link has another run or call, or does not open a new tab.
 //  12. A problem whose check left no recorded call (a told check run alone, or a saved answer) still draws a link.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { B, C, D, E, NOTES_B, TELLS_B, toldProject, writeSession, A } from "./problems-fixture.js";
 import type { Ctx } from "./context.js";
@@ -52,6 +53,9 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("same on a start load line gives Ignored (seen at the start), same on a file read before gives Ignored (read before)",
     kinds.f2 === "ignored" && line("f2")?.seen === "start load" && kinds.f1 === "ignored" && line("f1")?.seen === "read before" && line("f1")?.line === 4,
     `f1 ${line("f1")?.path}:${line("f1")?.line} ${line("f1")?.seen}, f2 ${line("f2")?.path}:${line("f2")?.line} ${line("f2")?.seen}`);
+  const excerpt = line("f1")?.excerpt;
+  ctx.check("The saved citation includes its numbered context from the replayed edit", excerpt?.source === "replay"
+    && excerpt.first === 3 && excerpt.lines[0] === "Run the pipeline with make run." && excerpt.lines[1] === line("f1").text);
   ctx.check("same on a line the agent never saw gives Not found", kinds.f5 === "not-found" && line("f5")?.path === "docs/sources.md" && line("f5")?.seen === null);
   ctx.check("A cite of the line of another fact is rejected, and the need is You explained", kinds.f6 === "you-explained" && !line("f6")
     && flags("f6").some((flag: string) => flag.includes("not in the list of f6")), flags("f6").join("; "));
@@ -153,12 +157,15 @@ async function traceOfCheck(ctx: Ctx, p: ReturnType<typeof toldProject>, answer:
     .find((text) => text.startsWith(`{"type":"run","v":1,"id":"${runId}"`))!.trim().split("\n").map((line) => JSON.parse(line)) : [];
   const done = new Map<string, string>();
   for (const line of lines) if (line.type === "call.end" && line.status === "done") done.set(line.label, line.id);
+  const { listTraceRuns } = await import(pathToFileURL(join(ctx.repo, "health/src/request-inspection.mjs")).href);
+  const recorded = await listTraceRuns({ dir: p.dir, root: p.root, operation: "check" }) as Array<{ id: string; status: string }>;
+  const status = recorded.find(entry => entry.id === runId)?.status;
   const labels = [`Session analysis: ${F}`, `Rule check ${F8}`, `Told check ${F8}`, `Told check notes ${F8}`];
   ctx.check("Check again records one run (operation check) with the session analysis, the rule check and the told check of the new session in it, and the run has ended",
     job?.state === "done" && run?.meta?.operation === "check" && labels.every((label) => done.has(label)) && lines.filter((line) => line.type === "run").length === 1
-      && lines.filter((line) => line.type === "run.end").length === 1 && lines.at(-1)?.type === "run.end"
+      && (status === "done" || status === "failed")
       && headers().filter((h) => h.meta?.operation === "analysis").length === analysisBefore,
-    `${job?.state} ${job?.error ?? ""}, ${run?.meta?.operation ?? "no run"}, calls: ${[...done.keys()].join("; ")}`);
+    `${job?.state} ${job?.error ?? ""}, ${run?.meta?.operation ?? "no run"}, trace status: ${status}, calls: ${[...done.keys()].join("; ")}`);
   ctx.check("While it runs, map-versions/check-run.json holds the id of that run, and the file is gone at the end",
     fileIds.size === 1 && !!run && !existsSync(runFile), `${[...fileIds].join(", ") || "never seen"}, gone ${!existsSync(runFile)}`);
   ctx.check("While it runs, the job view carries that run id, and after the job it is null", jobIds.size === 1 && jobIds.has(runId ?? "") && job?.traceRunId === null,

@@ -91,7 +91,7 @@ export default async function flow(ctx: Ctx): Promise<void> {
   ctx.fake(fileTask,{[pointerQuestion]:{result:{source:"docs/run.md",quote:how.quote},steps:[{tool:"Read",path:"docs/run.md"}]}});
   const old = ctx.cmd("bench",project,"--run","--yes","--version",A,"--question-id",pointerId);
   const oldCard = page(await screen(),pointerId,A);
-  check("The earlier file check shows its passage and offers an information check",old.status === 0 && oldCard.includes("Checked by file") && oldCard.includes("Run with the new check"));
+  check("The earlier file check shows its passage and offers an information check",old.status === 0 && oldCard.includes("Checked by file") && oldCard.includes("Check the answer"));
 
   // ---------- run them with the point check ----------
   const usage = { input_tokens: 900, cache_creation_input_tokens: 400, cache_read_input_tokens: 15000, output_tokens: 200 };

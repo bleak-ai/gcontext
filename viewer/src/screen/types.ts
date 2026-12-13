@@ -56,7 +56,7 @@ export type ProblemRow = {
   id: string; kind: ProblemKind; check: "rule" | "told"; title: string; why: string;
   need: { text: string; proof: Array<{ who: "you" | "agent"; quote: string; session: string; message: number | string | null; at: string | null }> };
   // state: seen (in front of the agent), file (written, not seen), stale (written, no longer true), nowhere
-  where: { state: "seen" | "file" | "stale" | "nowhere"; file: string | null; line: number | null; text: string | null; seen: string | null; at: string | null };
+  where: { excerpt?: { first: number; lines: string[]; source: "current" | "replay" }; state: "seen" | "file" | "stale" | "nowhere"; file: string | null; line: number | null; text: string | null; seen: string | null; at: string | null };
   // trace: the recorded call of the check that found it in that session (screen-score.mjs problemTraces), or null.
   happened: Array<{ session: string; sessionTitle: string | null; at: string | null; message: number | null; what: string | null; you: string | null; trace?: { runId: string; callId: string } | null }>;
   ended: string; cost: ProblemCost; occurrences: number; points: number; tags: string[];
@@ -165,7 +165,7 @@ export type Test = {
 // stale: the files changed since the draft.
 export type TestsPart = {
   list: Test[]; problem: string | null;
-  suggest: { ready: boolean; reason: string | null; draft: { batchId: string; at: string; open: number; kept: number; stale: boolean } | null };
+  suggest: { next?: "check" | "map" | null; ready: boolean; reason: string | null; draft: { batchId: string; at: string; open: number; kept: number; stale: boolean } | null };
 };
 
 export type Change = { path: string; kind: "added" | "edited" | "removed"; add: number; rm: number; movedFrom?: string };
@@ -201,6 +201,8 @@ export type SessionRow = { id: string; at: string | null; by: "you" | "agent"; f
 
 export type CheckState = {
   on: boolean;
+  canCheck?: boolean;
+  folderAvailable?: boolean;
   last: { at: string; session: string | null; sessions: string[]; title: string; calls: { check: number; capture: number; total: number }; model: string } | null;
   running: { sessions: string[]; done: number; total: number; traceRunId: string | null } | null;
   waiting: number;
@@ -210,14 +212,16 @@ export type CheckState = {
 };
 
 export type ScreenData = {
+  latestQuiet?: { id: string; title: string };
+  latestChange?: { id: string; title: string };
   name: string; root: string; key: string; path: string; handbook: string | null; auto: boolean; job: Job;
   check: CheckState;
   project: string | null;              // the one line about the project
   intents: { status: "ok" | "not-analysed" | "failed" | "not-needed"; list: Intent[] };
   problems: ProblemsPart;              // the Problems view and the score
-  oldProblems: { open: Problem[]; fixed: Settled[]; works: Settled[]; dismissed: Settled[] }; // the old list: Map and Versions read it
+  oldProblems: { open: Problem[]; fixed: Settled[]; works: Settled[]; dismissed: Settled[] }; // the old list used by Versions
   tests: TestsPart;
-  versions: { list: Version[]; inHandbook: string | null; changed: boolean }; // changed: the files differ from every saved version
+  versions: { comparisonUnavailable?: boolean; list: Version[]; inHandbook: string | null; changed: boolean }; // changed: the files differ from every saved version
   map: ScreenMap | null;               // the files as they are now
   score: Score;
   sessions: { list: SessionRow[]; you: number; agents: number };

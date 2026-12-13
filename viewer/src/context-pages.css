@@ -168,10 +168,11 @@
 
 .project-companion > iframe { display: block; width: 100%; height: calc(100dvh - 63px); border: 0; background: var(--background); }
 .project-companion[hidden] { display: block; position: fixed; inset: 63px 0 auto; visibility: hidden; pointer-events: none; }
-.project-map-summary { padding: 10px 26px; }
+.transcript-summary { display: flex; gap: 1rem; }
+.transcript-summary, .project-map-summary { padding: 10px 26px; }
 .project-map-summary > summary { cursor: pointer; color: var(--muted-foreground); }
-.project-map-summary + .project-companion > iframe { height: calc(100dvh - 103px); }
+:is(.transcript-summary, .project-map-summary) + .project-companion > iframe { height: calc(100dvh - 103px); }
 @media (max-width: 700px) {
   .project-companion > iframe { height: calc(100dvh - 98px); }
-  .project-map-summary + .project-companion > iframe { height: calc(100dvh - 138px); }
+  :is(.transcript-summary, .project-map-summary) + .project-companion > iframe { height: calc(100dvh - 138px); }
 }

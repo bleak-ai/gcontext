@@ -25,13 +25,13 @@ export function HandbookDashboard({ name }: { name: string }) {
   </div>;
 }
 
-// A handbook with no project folder on this machine has no project screen, but its first screen opens.
+// Without a project folder the handbook can still open its files.
 const NO_FOLDER = /no project folder/i;
 // A page of a project that did not open: the error, and what can help. A new try can not fix a lasting error.
-// handbook: the way to the first screen of the handbook, for a handbook with no project folder.
+// handbook: the instance name used by the file reader for both editions.
 export function OpenError({ error, retry, handbook }: { error: string; retry: () => void; handbook?: string }) {
   const folder = NO_FOLDER.test(error);
-  return <PageError data-open-error="" actions={folder && handbook ? <ArrowLink href={routeHash({ screen: "home", name: handbook })} data-handbook-way="">Handbook</ArrowLink>
+  return <PageError data-open-error="" actions={folder && handbook ? <ArrowLink href={routeHash({ screen: "instance", instance: handbook, mode: "handbook" })} data-handbook-way="">Read handbook files</ArrowLink>
     : folder || lasting(error) ? null : <button className="page-act" onClick={retry}>Try again</button>}>{error}</PageError>;
 }
 function CompanionFrame({ title, action, request, connect }: {
@@ -162,8 +162,12 @@ export function ProjectScreen({ project, route }: { route: ProjectRoute; project
         </details>}
         {view === "map" && health && <MapFrame project={project} route={route} />}
         {view === "session" && id && (invalidLocator ? <PageError>This link does not identify a saved read or message.</PageError> : transcript
-          ? <CompanionFrame key={`${id}:${readId ?? message ?? ""}`} title="Session transcript" action="session-read"
-              request={JSON.stringify({ project, session: id, readId, message, content: true })} />
+          ? <><nav className="transcript-summary" aria-label="Session navigation">
+                <ArrowLink href={routeHash({ screen: "project", key: project, tab: "sessions" })}>Sessions</ArrowLink>
+                <ArrowLink href={routeHash({ screen: "project", key: project, view: "session", id })}>Session summary</ArrowLink>
+              </nav>
+              <CompanionFrame key={`${id}:${readId ?? message ?? ""}`} title="Session transcript" action="session-read"
+              request={JSON.stringify({ project, session: id, readId, message, content: true })} /></>
           : <SessionPage project={project} session={id} />)}
         {view === "history" && <HistoryPage project={project} />}
       </>}

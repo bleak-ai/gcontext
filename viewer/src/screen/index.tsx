@@ -1,5 +1,5 @@
 // The project screen: the first page of a project (#/project/<key>), under the one top bar of project-screen.tsx.
-// The approved form is the prototype project-screen-v5 (docs/viewer/design/choices/approved/project-screen.md).
+// The approved form is the prototype project-screen-v5 (handbook/viewer/design/choices/approved/project-screen.md).
 // This file is the shell: it loads the data of `context-health screen` (the action `screen`, viewer/server/screen.ts),
 // draws the head (the project, the version chip, the score chip), the six cards, the title and the line of the tab,
 // and gives each view its data and its place through useScreen(). Each tab is one file of this folder.
@@ -29,7 +29,7 @@ export type ScreenApi = {
   data: ScreenData;
   // The key of the project (its report folder), for the actions and the addresses.
   project: string;
-  // Where the person is: the tab (none = intents), the opened row, and the version. See ScreenPlace in common.tsx.
+  // Where the person is: the tab (none = Problems, the home), the opened row, and the version. See ScreenPlace in common.tsx.
   place: Place;
   // The id of the version the person looks at: place.v, else the version in the handbook. null: the files in the
   // handbook are not a saved version (versions.changed).
@@ -64,19 +64,19 @@ export function useScreen(): ScreenApi {
 type ProjectRoute = Extract<Route, { screen: "project" }>;
 
 // The six cards, in the order of the prototype.
-const CARDS: Array<{ tab: ScreenTab | null; icon: IconName; name: string }> = [
-  { tab: null, icon: "intents", name: "Intents" },
+const CARDS: Array<{ tab: ScreenTab; icon: IconName; name: string }> = [
   { tab: "problems", icon: "problems", name: "Problems" },
+  { tab: "intents", icon: "intents", name: "Intents" },
   { tab: "tests", icon: "tests", name: "Tests" },
   { tab: "versions", icon: "versions", name: "Versions" },
   { tab: "lanes", icon: "map", name: "Map" },
   { tab: "sessions", icon: "sessions", name: "Sessions" },
 ];
-const VIEW_NAMES: Record<ScreenTab, string> = { problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Problems" };
+const VIEW_NAMES: Record<ScreenTab, string> = { intents: "Intents", problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Problems" };
 
 // The line under the title of each tab.
 function lede(tab: ScreenTab | null, data: ScreenData): string | null {
-  if (!tab) return data.intents.status === "ok" && data.intents.list.length ? `${plural(data.intents.list.length, "thing")} the agent had to learn again and again.` : null;
+  if (tab === "intents") return data.intents.status === "ok" && data.intents.list.length ? `${plural(data.intents.list.length, "thing")} the agent had to learn again and again.` : null;
   if (tab === "problems" || tab === "score") {
     const { score, list } = data.problems;
     const open = list.filter((row) => row.status === "open").length;
@@ -85,7 +85,7 @@ function lede(tab: ScreenTab | null, data: ScreenData): string | null {
   }
   if (tab === "tests") return `A fresh agent answers each question from the ${placeName(data)}. We check that it finds the answer you expect, in which file, and how many steps and tokens it takes.`;
   if (tab === "versions") return `Saved copies of the ${placeName(data)}. Try changes in a draft, test it, and compare.`;
-  if (tab === "lanes") return "How many links the agent follows from the start to reach each file. Pick an intent to see where it is written.";
+  if (tab === "lanes") return "How many links the agent follows from the start to reach each file.";
   if (tab === "sessions") {
     const { you, agents } = data.sessions;
     const at = data.score.checkedAt ? ` at the check of ${day(data.score.checkedAt)}` : "";
@@ -94,6 +94,10 @@ function lede(tab: ScreenTab | null, data: ScreenData): string | null {
       + (waiting ? ` ${plural(waiting, "newer session")} ${waiting === 1 ? "waits" : "wait"}.` : "");
   }
   return `How well the agent finds what it needs in the ${placeName(data)}.`;
+}
+
+export function currentFilesUnavailable(data: ScreenData, viewed: string | null) {
+  return !viewed && (data.check.folderAvailable === false || data.versions.comparisonUnavailable === true);
 }
 
 // The version whose test results the page shows. The files in the handbook that no version holds have no results, so
@@ -126,7 +130,7 @@ function normalized(raw: Loose): ScreenData {
   const score = raw.score && typeof raw.score === "object" && "parts" in raw.score ? raw.score
     : { value: null, checkedAt: header?.checkedAt ?? null, goals: 0, parts: { found: part, cheap: part, missing: part }, sessions: [], recheck: { sessions: null } };
   return {
-    name: raw.name ?? "", root: raw.root ?? "", key: raw.key ?? "", path: raw.path ?? raw.root ?? "", handbook: raw.handbook ?? null,
+    latestQuiet: raw.latestQuiet, latestChange: raw.latestChange, name: raw.name ?? "", root: raw.root ?? "", key: raw.key ?? "", path: raw.path ?? raw.root ?? "", handbook: raw.handbook ?? null,
     auto: raw.auto ?? false, job: raw.job ?? null, project: raw.project ?? null,
     check: raw.check ?? { on: raw.auto ?? false, last: null, running: null, waiting: 0, failed: null, older: { count: 0, calls: 0, model: "sonnet" } },
     intents: raw.intents?.list ? raw.intents : { status: "not-analysed", list: [] },
@@ -262,23 +266,26 @@ export function ProjectScreenView({ project, route, initial }: { project: string
 
 function Shell() {
   const { data, place, href } = useScreen();
-  const tab = place.tab ?? null;
-  const title = tab ? VIEW_NAMES[tab] : data.project ?? data.name;
+  // Problems, with the score, is the home of a project: an address with no tab shows it.
+  const tab: ScreenTab = place.tab ?? "problems";
+  const title = VIEW_NAMES[tab];
   const line = place.full ? null : lede(tab, data);
-  return <main className="ps" data-project-screen={tab ?? "intents"}>
+  return <main className="ps" data-project-screen={tab}>
     <div className="ps-top">
       <a className="ps-project" href={href({})}>{data.name}</a>
       <div className="ps-top-right"><VersionChip /><ScoreChip /></div>
     </div>
     <Cards />
-    <h1 className={`ps-title${tab ? " sr" : ""}`}>{title}</h1>
+    <h1 className="ps-title sr">{title}</h1>
     {line && <p className="ps-lede">{line}</p>}
+    {tab === "problems" && data.latestQuiet && data.handbook && <p className="ps-latest-change">Latest session <a href={routeHash({ screen: "home", name: data.handbook, receipt: data.latestQuiet.id })}>{data.latestQuiet.title}</a> · Nothing added to the handbook.</p>}
+    {tab === "problems" && data.latestChange && data.handbook && <p className="ps-latest-change">Latest handbook change <a href={routeHash({ screen: "home", name: data.handbook, change: data.latestChange.id })}>{data.latestChange.title}</a></p>}
     <View tab={tab} place={place} />
   </main>;
 }
 
-function View({ tab, place }: { tab: ScreenTab | null; place: Place }): ReactNode {
-  if (!tab) return <IntentsView />;
+function View({ tab, place }: { tab: ScreenTab; place: Place }): ReactNode {
+  if (tab === "intents") return <IntentsView />;
   if (tab === "problems") return <ProblemsView />;
   // A key for each test: the page of another test starts fresh (no "test removed" of the test before).
   if (tab === "tests") return place.full && place.open ? <TestPage key={place.open} id={place.open} /> : <TestsView />;
@@ -291,19 +298,19 @@ function View({ tab, place }: { tab: ScreenTab | null; place: Place }): ReactNod
 
 function Cards() {
   const { data, place, href, viewed } = useScreen();
-  const active = place.tab === "score" ? "problems" : place.tab ?? null;
+  const active = place.tab === "score" ? "problems" : place.tab ?? "problems";
   const facts: Record<string, string> = {
     intents: data.intents.status === "ok" ? String(data.intents.list.length) : "None yet",
     problems: String(data.problems.list.filter((row) => row.status === "open").length),
     tests: data.tests.list.length ? passFact(data, testedOf(data, viewed).id) : "None yet",
     versions: String(data.versions.list.length),
-    map: data.map ? plural(data.map.files.length, "file") : "No map yet",
+    map: data.map ? plural(data.map.files.length, "file") : data.check.folderAvailable === false ? "Current files unavailable" : "No map yet",
     sessions: String(data.sessions.you + data.sessions.agents),
   };
   return <nav className="ps-nav" aria-label="Parts of the project">
     {CARDS.map((card) => {
       const on = active === card.tab;
-      return <a key={card.name} className="ps-nav-card" href={href(card.tab ? { tab: card.tab } : {})} aria-current={on ? "page" : undefined} data-card={card.tab ?? "intents"}>
+      return <a key={card.name} className="ps-nav-card" href={href(card.tab === "problems" ? {} : { tab: card.tab })} aria-current={on ? "page" : undefined} data-card={card.tab}>
         <span className="ps-nav-name"><Icon name={card.icon} />{card.name}</span>
         <span className="ps-nav-fact">{facts[card.icon]}</span>
       </a>;
@@ -340,7 +347,8 @@ function VersionChip() {
   const options: Array<{ value: string; label: string }> = [];
   // The files in the handbook that differ from every saved version are the first choice, with no version id. The
   // Versions tab says since which version.
-  if (changed) options.push({ value: "", label: saved[0] ? here("not saved yet") : inPlace });
+  if (data.versions.comparisonUnavailable || data.check.folderAvailable === false) options.push({ value: "", label: "Current files unavailable" });
+  else if (changed) options.push({ value: "", label: saved[0] ? here("not saved yet") : inPlace });
   for (const version of newestFirst(list)) {
     options.push({ value: version.id, label: version.id === inHandbook && !changed ? here(version.name) : version.draft ? `Draft: ${version.name}` : version.name });
   }

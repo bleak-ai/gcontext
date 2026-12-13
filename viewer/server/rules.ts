@@ -10,6 +10,7 @@ import { existingInstance } from "../../src/gateway/state/paths.js";
 import { parseRules } from "../../src/gateway/state/rules.js";
 import { CAPTURE_RUNNING, CHANGED_ELSEWHERE, lineName, rulesParts, saveProblem, type RulesParts } from "../../src/gateway/state/rules-text.js";
 import { readSettings } from "../../src/gateway/state/settings.js";
+import { inspectCapture } from "./inspection.js";
 import { agentSwitches } from "./connection.js";
 import type { LineExamples, RulesExamples, RulesVersion, RulesView } from "./contract.js";
 
@@ -36,6 +37,34 @@ async function capturesOf(instance: string): Promise<Captured[]> {
     }
   }
   return out.sort((a, b) => a.time.localeCompare(b.time) || a.dir.localeCompare(b.dir));
+}
+
+const proposalCall = /^(?:(?:group operations|operations|request)(?: after need)?|group sentences again|write group [0-9]+)$/;
+type CallTarget = { dir: string; call: string };
+
+function lastCalls(instance: string, captures: Captured[]) {
+  let lastExtraction: CallTarget | null = null, lastProposal: CallTarget | null = null;
+  let lastPreanalyse: CallTarget | null = null, lastIndex: CallTarget | null = null;
+  for (let index = captures.length - 1; index >= 0 && !(lastExtraction && lastProposal && lastPreanalyse && lastIndex); index--) {
+    const { dir } = captures[index]!;
+    const needCalls = (!lastExtraction || !lastProposal || !lastIndex) && ["calls", "ai-calls", "addition/calls.json", "addition/index/calls.json"].some(path => existsSync(resolve(dir, path)));
+    const needPreanalyse = !lastPreanalyse && existsSync(resolve(dir, "preanalyse.json"));
+    if (!needCalls && !needPreanalyse) continue;
+    try {
+      const { calls, preanalyse } = inspectCapture(instance, dir);
+      if (needPreanalyse && preanalyse && preanalyse.calls > 0) {
+        const attempt = preanalyse.attempts?.findLast(record => record.id && record.request?.prompt);
+        if (attempt) lastPreanalyse = { dir, call: attempt.id };
+      }
+      for (const call of calls.slice().reverse()) {
+        if (!call.input) continue;
+        if (!lastIndex && call.label.startsWith("build ")) lastIndex = { dir, call: call.id };
+        if (!lastExtraction && call.label === "extract") lastExtraction = { dir, call: call.id };
+        if (!lastProposal && proposalCall.test(call.label)) lastProposal = { dir, call: call.id };
+      }
+    } catch { /* An incomplete capture cannot open its call inspector. */ }
+  }
+  return { lastExtraction, lastProposal, lastPreanalyse, lastIndex };
 }
 
 // The parts of a text, or the error of the parser.
@@ -99,12 +128,22 @@ async function folderCount(instance: string): Promise<number | null> {
 // A handbook of Start a handbook with no rules.md yet: none, and no text, parts, or versions.
 export async function rulesView(instance: string): Promise<RulesView> {
   const paths = existingInstance(instance);
-  if (!existsSync(paths.rules)) return { path: paths.rules, text: "", parts: null, parseError: null, none: true, gcontext: GCONTEXT_LINES.map((line) => ({ ...line })),
-    folders: await folderCount(instance), versions: [], last: null, agents: agentSwitches(instance) };
-  const [text, info, captures] = await Promise.all([readFile(paths.rules, "utf8"), stat(paths.rules), capturesOf(instance)]);
+  if (!existsSync(paths.rules)) {
+    const latest = (await capturesOf(instance)).at(-1);
+    const recovery = latest || readSettings(instance).start !== "empty"
+      ? { copy: latest ? resolve(latest.dir, "before/rules.md") : null } : undefined;
+    return { path: paths.rules, text: "", parts: null, parseError: null, none: true, recovery, gcontext: GCONTEXT_LINES.map((line) => ({ ...line })),
+      folders: await folderCount(instance), versions: [], last: null, lastExtraction: null, lastProposal: null, lastPreanalyse: null, lastIndex: null, agents: agentSwitches(instance) };
+  }
+  const contents = readFile(paths.rules, "utf8").catch((error: unknown) => {
+    const reason = message(error);
+    if (reason.includes(paths.rules)) throw error;
+    throw new Error(`${paths.rules}: ${reason}`, { cause: error });
+  });
+  const [text, info, captures] = await Promise.all([contents, stat(paths.rules), capturesOf(instance)]);
   return {
     path: paths.rules, text, ...partsOf(text), gcontext: GCONTEXT_LINES.map((line) => ({ ...line })), folders: await folderCount(instance),
-    versions: versionsOf(text, info.mtime.toISOString(), captures), last: captures.at(-1)?.dir ?? null, agents: agentSwitches(instance),
+    versions: versionsOf(text, info.mtime.toISOString(), captures), last: captures.at(-1)?.dir ?? null, ...lastCalls(instance, captures), agents: agentSwitches(instance),
   };
 }
 

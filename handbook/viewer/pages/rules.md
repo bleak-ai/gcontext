@@ -1,0 +1,7 @@
+# The Rules page
+
+The page has two tabs. **This handbook** shows `rules.md` as a flow: the purpose, then "A session ends", "Keep or drop", "How it writes", "The handbook". A click on a line changes it in place. Remove shows Undo for some seconds. The purpose starts with the name of the handbook. For a handbook of the local version that is the name of the folder of the project, and the long name (`local-<folder>-<12 hex>`) is only its tooltip. **Examples** is a switch, off by default: it shows what each line took in the captures. The versions and **Edit the file** are at the top. How the file works is in [handbook/rules/](../../handbook/rules/index.md).
+
+An empty-start handbook waiting for its first rules points to **Agents**. If an established handbook loses its rules file, the page shows the path to restore. When a capture saved a copy, the page also names the latest copy used by a capture. On a local handbook that tab can open by handbook name while Rules loads. On a server it opens Agents for the handbook selected in the top bar. The start link shows **Go to Agents** while the handbook has readable rules and no capture has used them.
+
+**How it works** shows the steps of gcontext (Load, Session, Setup, Preanalyse, Extraction, Proposal, Review, Fact index), each with its prompt, what it reads, and its result. It does not show every prompt of the code. The full list is in [development/text-changes/](../../development/text-changes/index.md).

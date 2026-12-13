@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { Client } from "../server/contract.ts";
 import { answerJson } from "./workspace.tsx";
 
@@ -21,25 +21,50 @@ type ClientStep = NonNullable<Client["steps"]>[number];
 
 // Copy copies the command only. A page on a plain http address of another host has no clipboard API: the text is
 // copied through a hidden field then.
-export async function copyText(text: string): Promise<void> {
-  try { await navigator.clipboard.writeText(text); }
+export async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; }
   catch {
     const field = document.createElement("textarea");
     field.value = text;
     document.body.append(field);
-    field.select();
-    document.execCommand("copy");
-    field.remove();
+    try {
+      field.select();
+      return document.execCommand("copy");
+    } catch { return false; }
+    finally { field.remove(); }
   }
 }
-export function Command({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
+
+export function useSetupCopy(text: string) {
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const timer = useRef<number | undefined>(undefined);
+  const attempt = useRef(0);
+  const [copying, setCopying] = useState(false);
+  useEffect(() => {
+    setStatus("idle");
+    return () => {
+      attempt.current++;
+      window.clearTimeout(timer.current);
+    };
+  }, [text]);
   const copy = async () => {
-    await copyText(text);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
+    if (copying) return;
+    setCopying(true);
+    const current = ++attempt.current;
+    window.clearTimeout(timer.current);
+    setStatus("idle");
+    const ok = await copyText(text);
+    setCopying(false);
+    if (current !== attempt.current) return;
+    setStatus(ok ? "copied" : "failed");
+    if (ok) timer.current = window.setTimeout(() => setStatus("idle"), 1200);
   };
-  return <div className="conn-cmd"><code data-command>{text}</code><button type="button" className="conn-copy" onClick={(event) => { event.stopPropagation(); void copy(); }}>{copied ? "Copied" : "Copy"}</button></div>;
+  return { status, copying, copy };
+}
+export function Command({ text }: { text: string }) {
+  const { status, copying, copy } = useSetupCopy(text);
+  return <div className="conn-cmd"><code data-command>{text}</code><button type="button" className="conn-copy" disabled={copying} onClick={(event) => { event.stopPropagation(); void copy(); }}>{status === "copied" ? "Copied" : "Copy"}</button>
+    {status === "failed" && <span role="alert">Copy failed. Select the text to copy it.</span>}</div>;
 }
 
 // A text of a client file: a part in backticks shows as code.
@@ -117,12 +142,13 @@ function useWaiting(address: string | undefined): Waiting {
 }
 
 // One item of the waiting list: the folder, the machine and the time, the agent name, Connect, and Ignore. quiet: a
-// folder that asked before the page opened: Connect is a quiet button, and the agent name is the proposed one.
+// folder that asked before the page opened. It needs a name field only if its proposed name is taken.
 function Found({ item, clientId, clientName, handbook, records, taken, ignoreAddress, connected, changed, quiet = false }: {
   item: WaitingItem; clientId: string; clientName: string; handbook: string; records: boolean; taken: string[]; ignoreAddress?: string;
   connected?: (agent: string, project: string) => void; changed: () => void; quiet?: boolean;
 }) {
-  const [typed, setTyped] = useState(() => proposedAgent(item));
+  const proposed = proposedAgent(item);
+  const [typed, setTyped] = useState(proposed);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const id = useId();
@@ -158,7 +184,7 @@ function Found({ item, clientId, clientName, handbook, records, taken, ignoreAdd
         {ignoreAddress && <button type="button" className="conn-quiet" disabled={busy} onClick={() => void ignore()} data-ignore="">Ignore</button>}
       </div>
     </div>
-    {!quiet && <label htmlFor={id}>Agent name <input id={id} value={typed} onChange={(event) => setTyped(event.target.value)} spellCheck={false} data-found-agent="" />
+    {(!quiet || taken.includes(proposed)) && <label htmlFor={id}>Agent name <input id={id} value={typed} onChange={(event) => setTyped(event.target.value)} spellCheck={false} data-found-agent="" />
       {typed.trim() && agent !== typed.trim() && <span data-agent-id="">ID {agent || "none"}</span>}</label>}
     {error && <span className="conn-status warn" role="alert">{error}</span>}
   </div>;

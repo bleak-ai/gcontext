@@ -137,6 +137,17 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("Close: the work is discarded, its draft version is marked discarded, and both rows stay", store.readTestWork({ dir: s.dir, questionId: FIND, open: true }).length === 0
     && store.readTestWork({ dir: s.dir, id: work.id })[0]?.status === "discarded" && draft?.discarded === true);
 
+  const { versionViews } = await import(join(ctx.repo, "health/src/screen-versions.mjs"));
+  const absent = versionViews({ dir: s.dir, root: join(s.root, "absent-project-folder") });
+  ctx.check("Saved versions keep their names when the current folder cannot be compared",
+    absent.comparisonUnavailable && !absent.changed && absent.inHandbook === null
+    && absent.list.some((version: { id: string; name: string }) => version.id === versionB.id && version.name === versionB.name));
+
+  const { testsOf } = await import(join(ctx.repo, "health/src/screen-questions.mjs"));
+  const absentTests = testsOf({ outDir: s.dir, root: join(s.root, "absent-project-folder") });
+  ctx.check("A saved test remains reachable from Tests when its project folder is unavailable",
+    absentTests.list.some((test: { id: string }) => test.id === FIND) && absentTests.problem.includes("current files are unavailable"));
+
   const currentQuestion = store.mapState({ dir: s.dir }).questions.find((q: any) => q.id === FIND);
   const writeAttempt = (method: string, status: string, callId: string) => store.recordResult({
     dir: s.dir, revision: versionB.revision, questionRevision: currentQuestion.revision,

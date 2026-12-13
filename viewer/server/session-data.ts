@@ -20,6 +20,9 @@ import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { z } from "zod";
+import { registered } from "../../src/local/registry.js";
+import { sessionProblems, type SessionProblems } from "./session-problems.js";
+import { handbookResults } from "../../src/local/recent.js";
 import { configRoot } from "../../src/local/install.js";
 import type { AnalysisMark } from "./contract.js";
 import { HealthRequest, dataRoot, inProjectFolder, json, openNow, projectKey, reportOf, limitFor, rootOf, sessionMark, sessionTitle, showContext, titleIn } from "./health.js";
@@ -50,6 +53,8 @@ export type SessionInReport = "score" | "analyzed" | "not-analyzed" | "newer" | 
 // analysis: the mark of the session by the estimate of an analysis, the same as its row on the Dashboard (waits, or the
 // reason why an analysis leaves it out), null when the estimate does not name it or can not be asked.
 export type SessionView = {
+  related?: SessionProblems;
+  handbookResults?: ReturnType<typeof handbookResults>;
   project: string; handbook: string | null; id: string; title: string;
   start: string | null; end: string | null; open: boolean; report: SessionInReport; analysis: AnalysisMark; limit: number;
   // reads, readTokens: of the main agent (show-context). files: the files read of the report of the context analysis,
@@ -429,7 +434,8 @@ async function viewOf(body: unknown): Promise<SessionView> {
     built = await pending;
   }
   const files = listed?.totals && typeof listed.totals.readTokens === "number" ? { reads: listed.totals.reads ?? 0, tokens: listed.totals.readTokens } : null;
-  return { project: projectKey(root), handbook, id, open: openNow(root).some((item) => item.id === id), report: inReportOf(root, id, !!listed, built.start), analysis: await marked, limit: limitFor(root), ...built, totals: { ...built.totals, files } };
+  const project = handbook && registered(root);
+  return { project: projectKey(root), handbook, id, handbookResults: project ? handbookResults(project, id) : [], related: await sessionProblems(root, id), open: openNow(root).some((item) => item.id === id), report: inReportOf(root, id, !!listed, built.start), analysis: await marked, limit: limitFor(root), ...built, totals: { ...built.totals, files } };
 }
 // Where a session stands in the report (SessionInReport): the analysis of each session in the report, and the time of
 // the report (its summary, else the time of the file).

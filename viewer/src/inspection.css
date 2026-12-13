@@ -1154,7 +1154,7 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
   .conn-row.conn-flow .last { display: none; }
   .conn-calls td.what { display: none; }
 }
-/* Remove handbook, at the bottom of the Connection tab (docs/server/handbooks/remove.md). */
+/* Remove handbook, at the bottom of the Connection tab (handbook/server/handbooks/remove.md). */
 .conn-remove { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); }
 .conn-remove p { margin: 4px 0; font-size: 13px; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .conn-remove .conn-act { margin-top: 10px; }
@@ -1288,6 +1288,22 @@ button.index-row:hover .index-path { color: var(--foreground); }
 .wait-notice-row button { margin-left: auto; flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 8px; color: var(--muted-foreground); }
 .wait-notice-row button:hover { background: var(--muted); color: var(--foreground); }
 .wait-spin { flex-shrink: 0; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--primary); animation: inspect-spin .9s linear infinite; }
+
+.page-main.session-change { max-width: 860px; overflow-wrap: anywhere; }
+.session-change .change-file { margin: 0; border-bottom: 1px solid var(--line); padding: 14px 0; }
+.change-file summary { cursor: pointer; font: 600 15px var(--font-mono); }
+.change-file summary small { margin-left: 12px; color: var(--muted-foreground); font: 13px var(--font-sans); }
+.change-file[open] { padding-bottom: 20px; }
+.session-change pre { margin: 12px 0; padding: 14px; background: var(--rail); white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--font-mono); }
+.session-change .plus { color: var(--ok); }
+.session-change .minus { color: var(--bad); }
+.change-undo { margin-top: 20px; }
+.change-undo button + button { margin-left: 12px; }
+.change-source { margin-top: 16px; }
+.change-source blockquote { margin: 4px 0; padding-left: 12px; border-left: 2px solid var(--line-strong); white-space: pre-wrap; }
+.change-source p { margin: 8px 0; }
+.session-change details, .session-change .page-back { margin-top: 24px; }
+.home-entry-top a, .ps-latest-change a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* The first screen of a handbook of the local version (home.tsx), and the one top bar of a project. */
 .home-app h2:focus { outline: none; }

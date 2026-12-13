@@ -4,7 +4,7 @@ No model call. A small report in the form of context-health, and a stand-in for 
 
 - ok: The list has the projects with a report and no handbook, by name (empty-project,tides)
 - ok: A scored project carries its score and its level in the list, and a project with too few needs has none
-- ok: A row of the list carries the suggested changes and the sessions that wait, as the report counted them ({"key":"tides-21a063","name":"tides","path":"/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-dashboard-JMDLPb/tides","score":62,"label":"mixed","at":"2026-11-24T11:50:31.184Z","fixes":3,"waits":3})
+- ok: A row of the list carries the suggested changes and the sessions that wait, as the report counted them ({"key":"tides-7cf7f2","name":"tides","path":"/var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-dashboard-xv1g6d/tides","score":62,"label":"mixed","at":"2026-11-24T11:50:31.184Z","fixes":3,"waits":3})
 - ok: The view has the score, the level, and the time of the report
 - ok: The four results keep their order and their counts
 - ok: A question shows at most five items and counts the rest
@@ -56,11 +56,11 @@ No model call. A small report in the form of context-health, and a stand-in for 
 - ok: Installation copy names only the tools that are missing and agrees with the session page (Install show-context on this Mac with npm install -g show-context (context-health needs Node.js 24 or later, show-context needs Node.js 22 or later).)
 - ok: While gcontext asks what waits, the page says that it looks for new sessions
 - ok: The routes of the Dashboard keep their form
-- ok: parseRoute and routeHash agree on each page of a project, also with a key that has a space and other signs (#/project/tides-21a063 #/project/tides-21a063/map #/project/tides-21a063/history #/project/tides-21a063/session/11111111-aaaa #/project/My%20App%20%232%3F-abc123 #/project/My%20App%20%232%3F-abc123/map #/project/My%20App%20%232%3F-abc123/history #/project/My%20App%20%232%3F-abc123/session/11111111-aaaa)
+- ok: parseRoute and routeHash agree on each page of a project, also with a key that has a space and other signs (#/project/tides-7cf7f2 #/project/tides-7cf7f2/map #/project/tides-7cf7f2/history #/project/tides-7cf7f2/session/11111111-aaaa #/project/My%20App%20%232%3F-abc123 #/project/My%20App%20%232%3F-abc123/map #/project/My%20App%20%232%3F-abc123/history #/project/My%20App%20%232%3F-abc123/session/11111111-aaaa)
 - ok: An address with a broken key or a key that is a path is not a project page
 - ok: The home list draws one row for each project, with its name, its line, and its score and level or No score yet (drift:61,empty-project:null,held:null,tides:62)
 - ok: A row says the day of its report under the score, when the report has a score or suggested changes, and a report that only counted files has no day (<span class="dash-row-score">No score yet<small data-row-report="">Report of 24 Nov</small></span>)
-- ok: While the project loads, its top bar has no name: the raw key is never shown as one
+- ok: While the project loads, its top bar has the name of the folder from the key, never the raw key, and the five tabs
 - ok: The home page is Your projects with the Dashboard, and Your handbooks with none
 - ok: The empty list of a local viewer has one way to start: the sentence for the agent, and what then happens, with no bare Start a handbook; gcontext serve keeps its page
 - ok: A row of a handbook with something to do says of what: sessions to review
@@ -69,10 +69,11 @@ No model call. A small report in the form of context-health, and a stand-in for 
 - ok: No context analysis and no project yet: the sentence for the tools names both, and its copy is no filled button, so the sentence that starts a handbook stays the main action
 - ok: No context analysis: the Context map and History have the words of the Dashboard and the sentence for the agent
 - ok: The browser tab names the project and the page (tides · Project)
-- ok: The top bar of a handbook has the Project tab only when the project screen is on the machine
+- ok: Detail tabs identify the saved change or capture
+- ok: The top bar of a handbook has the Project tab from the first view on, before the page knows its project screen
 - ok: With the report folder, the Project tab of a handbook opens the project screen, marks the older Context map as Project, and the bar shows the name of the project
 - ok: Every page of a project with a handbook has one bar: Project, Handbook, Rules, Review, Agents, with no Sessions and no Advanced (dashboard,handbook,rules,review,agents)
-- ok: The bar names the folder of the project, never the long name of the handbook, the name leads to the project screen, and Review has the To do count of the home row only when it is over 0 (<nav aria-label="Main navigation"><a href="#/project/tides-21a063" data-dashboard-link="">Project</a><a href="#/home/local-tides-0123456789ab" data-handbook-link="">Handbook</a><a href="#/home/local-tides-0123456789ab/rules" data-rules-link="">Rules</a><a href="#/instance?instance=%2Fd" aria-current="page" data-review-link="">Review<span class="inspect-count" data-todo-count=""><span class="visually-hidden">, </span>3<span class="visually-hidden"> to do</span></span></a><a href="#/instance?instance=%2Fd&amp;mode=connection" data-agents-link="">Agents</a></nav>)
+- ok: The bar names the folder of the project, never the long name of the handbook, the name leads to the project screen, and Review has the To do count of the home row only when it is over 0 (<nav aria-label="Main navigation"><a href="#/project/tides-7cf7f2" data-dashboard-link="">Project</a><a href="#/home/local-tides-0123456789ab" data-handbook-link="">Handbook</a><a href="#/home/local-tides-0123456789ab/rules" data-rules-link="">Rules</a><a href="#/instance?instance=%2Fd" aria-current="page" data-review-link="">Review<span class="inspect-count" data-todo-count=""><span class="visually-hidden">, </span>3<span class="visually-hidden"> to do</span></span></a><a href="#/instance?instance=%2Fd&amp;mode=connection" data-agents-link="">Agents</a></nav>)
 - ok: The review pages of a local handbook mark the right tab: sessions and captures are Review, Agents is Agents, Handbook is Handbook
 - ok: A handbook that is not on the machine gives a sentence for the agent with Copy for your agent, and no command or data path
 - ok: The line of a project in the list says what its Dashboard has
@@ -83,17 +84,17 @@ No model call. A small report in the form of context-health, and a stand-in for 
 - ok: Failed, missing or malformed proof and missing scores never show an estimate
 - ok: The styles of the Dashboard use the tokens: no hex color, no uppercase, no colored strip
 - ok: A page that comes back gets its place when it is tall enough, and a page that stays shorter is not scrolled at the time limit ([0,1500] [])
-- ok: Check the files again counts the files with no model call and no save, in a new temp folder, with the options of the project (--no-calls --no-open --no-save --out /var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-check-XNdyeM/report --cache /var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-check-XNdyeM/cache --sessions 10 --intents-model sonnet --ignore user,skills)
+- ok: Check the files again counts the files with no model call and no save, in a new temp folder, with the options of the project (--no-calls --no-open --no-save --out /var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-check-CAwuZ5/report --cache /var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-check-CAwuZ5/cache --sessions 10 --intents-model sonnet --ignore user,skills)
 - ok: Two checks at the same time make one count
-- ok: The check gives the files now and the counts of the saved report ({"at":"2026-12-05T00:59:47.236Z","now":{"count":5,"tokens":3092,"start":3,"startTokens":1892,"unreachable":0,"broken":1},"was":{"count":4,"tokens":2972,"start":2,"startTokens":1772,"unreachable":1,"broken":2}})
-- ok: The check writes nothing in the report folder or the data folder, keeps the score, and leaves no temp folder (/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-check-XNdyeM/report)
-- ok: A check that fails says why and leaves no temp folder (400 The count stopped. /var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-check-poBRd3/report)
+- ok: The check gives the files now and the counts of the saved report ({"at":"2026-12-12T22:05:40.548Z","now":{"count":5,"tokens":3092,"start":3,"startTokens":1892,"unreachable":0,"broken":1},"was":{"count":4,"tokens":2972,"start":2,"startTokens":1772,"unreachable":1,"broken":2}})
+- ok: The check writes nothing in the report folder or the data folder, keeps the score, and leaves no temp folder (/var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-check-CAwuZ5/report)
+- ok: A check that fails says why and leaves no temp folder (400 The count stopped. /var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-check-uCOKcH/report)
 - ok: A check removes the folder of an earlier check older than 10 minutes, and keeps a newer one (false true)
 - ok: The next check removes that folder too, once it is old
 - ok: The help text is asked one time for each version of the command (1 2)
-- ok: With a context-health that knows --read-only, Check the files again runs it with no saved option and no cache: it reads them itself (--read-only --no-open --out /var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-check-ds0xwH/report)
+- ok: With a context-health that knows --read-only, Check the files again runs it with no saved option and no cache: it reads them itself (--read-only --no-open --out /var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-check-TujDGW/report)
 - ok: The check gives the changes that fit the files now, the saved changes that went away, and how many fresh changes name a file that is gone ({"fixes":[{"id":"x1","title":"Make docs/configuration.md easier to find","why":"The agent found this file without following a link.","text":"Link docs/configuration.md from CLAUDE.md.","copy":"Link docs/configuration.md from CLAUDE.md.","path":"docs/configuration.md","needs":8}],"smaller":[{"id":"x11","title":"Link docs/small.md from CLAUDE.md","why":"No link leads from the start to this file, and past work needed it.","text":"In CLAUDE.md (line 4), add a link to docs/small.md.","copy":"In CLAUDE.md (line 4), add a link to docs/small.md.","path":"docs/small.md","needs":1}],"gone":[{"id":"x2","title":"Link src/agents/index.md from AGENTS.md","why":"No link leads from the start to this file, and past work needed it.","text":"In AGENTS.md (line 18), add a link to src/agents/index.md.","copy":"In AGENTS.md (line 18), add a link to src/agents/index.md.","path":"src/agents/index.md"}],"unchecked":[],"unfit":1,"kept":["x1","x11","x9"],"added":0,"counts":{"had":4,"done":1,"fit":3,"added":0,"unchecked":0}})
-- ok: The read-only check leaves the report folder and the score as they were, and no temp folder (/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-check-ds0xwH/report)
+- ok: The read-only check leaves the report folder and the score as they were, and no temp folder (/var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-check-TujDGW/report)
 - ok: A second question in the same minute does not start the command again
 - ok: The estimate asks the command and makes no run ({"sessions":3,"total":5,"model":"sonnet","cost":{"low":0.06,"high":0.18000000000000002,"basis":"own"},"runCost":{"low":0.04,"high":0.08,"basis":"own","firstRunSessions":3},"ids":["77777777-0000-4000-8000-000000000007","a1","a2"],"skipped":[{"id":"66666666-0000-4000-8000-000000000006","reason":"one-message"}],"skippedTotal":4})
 - ok: The estimate gives the sessions that an analysis reads and the ones it leaves out with their reason, and drops an item with no reason ({"sessions":3,"total":5,"model":"sonnet","cost":{"low":0.06,"high":0.18000000000000002,"basis":"own"},"runCost":{"low":0.04,"high":0.08,"basis":"own","firstRunSessions":3},"ids":["77777777-0000-4000-8000-000000000007","a1","a2"],"skipped":[{"id":"66666666-0000-4000-8000-000000000006","reason":"one-message"}],"skippedTotal":4})
@@ -108,19 +109,20 @@ No model call. A small report in the form of context-health, and a stand-in for 
 - ok: Stop ends the run, the report stays as it was, and the file of the run is gone
 - ok: A file of a run whose process is gone shows no run, and is removed ({"state":"none"})
 - ok: A file with the number of another process shows no run, Stop ends nothing, and the file is removed ({"state":"none"})
-- FAILED: The link of a project opens its Dashboard, also with no context analysis on the machine, and nothing for a name that is not registered (/#/p/tides-21a063 /#/p/tides-21a063)
+- ok: The registered project opens its project screen with context-health and its handbook without it (/#/p/tides-7cf7f2 /#/home/local-tides)
 - ok: A project with a handbook reads its report by the name of the handbook, and the home page has its score by that name
-- ok: The home page gets the folder of the project of a handbook, for the name of its row and the ways to its context pages ({"key":"tides-21a063","project":"tides","path":"/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-dashboard-JMDLPb/tides","score":62,"label":"mixed","at":"2026-11-24T11:50:31.184Z","fixes":3,"waits":3})
+- ok: The home page gets the folder of the project of a handbook, for the name of its row and the ways to its context pages ({"key":"tides-7cf7f2","project":"tides","path":"/var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-dashboard-xv1g6d/tides","score":62,"label":"mixed","at":"2026-11-24T11:50:31.184Z","fixes":3,"waits":3})
 - ok: The first analysis that the user starts turns on the update by itself when its choice is checked, and the page says so
-- FAILED: At the end of a session the analysis of the project starts by itself (1)
-- ok: A project that is not on starts nothing
-- FAILED: Sessions that end in the same instant start one run, not more (0)
+- ok: At the end of a session the analysis of the project starts by itself (1)
+- ok: The automatic check records when it started
+- ok: A project with a report starts a check when no switch choice was saved
+- ok: Sessions that end in the same instant start one run, not more (1)
 - ok: The Dashboard can stop a run that started by itself ({"state":"stopped","calls":true})
 - ok: The switch turns it off, and then the end of a session starts nothing
 - ok: A first run with the choice unchecked leaves the update by itself off (202 {"state":"running","calls":true,"sessions":2})
 - ok: A first run with no auto field on a project with no choice leaves the update by itself off, never on (null 202 false)
 - ok: A switch that turns off and a hook that writes the time of a run in the same instant both stay (.auto.json under a lock) ({"on":false,"last":"2026-11-30T11:00:00.000Z"})
-- ok: A project whose folder has a space is in the list, and its Dashboard and Context map open through the route (My App #2-da2630 200 200 "")
+- ok: A project whose folder has a space is in the list, and its Dashboard and Context map open through the route (My App #2-7d6aa3 200 200 "")
 - ok: A key that is a path, a dot, or empty is refused, and a key with the wrong hash has no report (400,400,400,400,400,400 400 No report of this project.)
 - ok: The handbook has no report folder in the proof
 - ok: Its Dashboard gives its key, says no report, and lists the session that is open now ([{"id":"55555555-0000-4000-8000-00000000000e","title":"Where is the config?","start":"2026-11-30T09:00:01.000Z","reads":0,"readTokens":0,"fresh":true,"open":true}])
@@ -129,14 +131,15 @@ No model call. A small report in the form of context-health, and a stand-in for 
 - ok: The session that is open now opens on its page, with the handbook (200 )
 - ok: Another session is refused as not a session of the project, not as a project with no report (400 This session is not a session of the project.)
 - ok: The viewer keeps at most two reports in memory (2)
-- FAILED: A file named show-context that is not the tool is not taken, and the tool behind a link is (/Users/bsampera/Documents/bleak-dev/gcontext-dashboard/show-context/bin/show-context.mjs /Users/bsampera/Documents/bleak-dev/gcontext-dashboard/show-context/bin/show-context.mjs)
-- FAILED: A relative folder of PATH is not taken for show-context or context-health, and the same folders written whole are (["/Users/bsampera/Documents/bleak-dev/gcontext-dashboard/show-context/bin/show-context.mjs","/Users/bsampera/Documents/bleak-dev/gcontext-dashboard/health"] ["/Users/bsampera/Documents/bleak-dev/gcontext-dashboard/show-context/bin/show-context.mjs","/Users/bsampera/Documents/bleak-dev/gcontext-dashboard/health"])
-- FAILED: Open in show-context asks the page of the tool for its dark look, and keeps the query and the hash (http://127.0.0.1:57992/518e77026714a3c74ceff046a427b45bf32138f04e80a729c677e3b3034d5a54/?theme=dark)
-- FAILED: No context analysis: the catalog says that the Dashboard pages exist, that they have no numbers, and which tools are missing ({"dashboard":true,"health":true,"missing":[]})
-- FAILED: No context analysis: the Dashboard of a handbook and of a project key answers the calm state with the missing tools, and reads no report (200 score score)
-- FAILED: No context analysis: the Context map and History answer the calm state with the missing tools (ready ready)
-- FAILED: No context analysis: the rows give a handbook its key for the tabs Context map and History, with no score and no project of a report ({"key":"tides-21a063","project":"tides","path":"/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-dashboard-JMDLPb/tides","score":62,"label":"mixed","at":"2026-11-24T11:50:31.184Z","fixes":3,"waits":3})
-- FAILED: With show-context on the machine, the sentence names only context-health
+- ok: A file named show-context that is not the tool is not taken, and the tool behind a link is (null /var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-dashboard-xv1g6d/sc-tool/bin/show-context.mjs)
+- ok: The checkout finds its bundled companions even without absolute PATH entries
+- ok: A relative folder of PATH is not taken for show-context or context-health, and the same folders written whole are ([null,null] ["/var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-dashboard-xv1g6d/sc-tool/bin/show-context.mjs","/var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-dashboard-xv1g6d/tool"])
+- ok: Open in show-context asks the page of the tool for its dark look, and keeps the query and the hash ({"status":200,"body":{"url":"http://127.0.0.1:5999/s/abc?view=turns&theme=dark#top"}})
+- ok: No context analysis: the catalog says that the Dashboard pages exist, that they have no numbers, and which tools are missing ({"dashboard":true,"missing":["context-health","show-context"]})
+- ok: No context analysis: the Dashboard of a handbook and of a project key answers the calm state with the missing tools, and reads no report (200 tool-missing tool-missing)
+- ok: No context analysis: the Context map and History answer the calm state with the missing tools (tool-missing tool-missing)
+- ok: No context analysis: the rows give a handbook its key for the tabs Context map and History, with no score and no project of a report ({"key":"tides-7cf7f2","project":"tides","path":"/var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-dashboard-xv1g6d/tides","score":null,"label":null,"at":null,"fixes":0,"waits":0})
+- ok: With show-context on the machine, the sentence names only context-health (["context-health"])
 - ok: A tool that appears later is seen on the next read, with no restart: the catalog has numbers, and the Dashboard and the map read the report (true score ready)
 - ok: A project with no past price gets the price of one session on the other projects of this Mac, and one with its own price does not ({"sessions":3,"total":5,"model":"sonnet","others":{"low":0.01,"high":0.05,"projects":1},"cost":{"low":0.06,"high":0.18000000000000002,"basis":"others","projects":1},"runCost":{"low":0.04,"high":0.08,"basis":"others","projects":1,"firstRunSessions":3},"ids":["77777777-0000-4000-8000-000000000007","a1","a2"],"skipped":[{"id":"66666666-0000-4000-8000-000000000006","reason":"one-message"}],"skippedTotal":4} {"sessions":3,"total":5,"model":"sonnet","cost":{"low":0.06,"high":0.18000000000000002,"basis":"own"},"runCost":{"low":0.04,"high":0.08,"basis":"own","firstRunSessions":3},"ids":["77777777-0000-4000-8000-000000000007","a1","a2"],"skipped":[{"id":"66666666-0000-4000-8000-000000000006","reason":"one-message"}],"skippedTotal":4})
 - ok: Large search results crowd file reads out of the heaviest list, but the Dashboard still sums file tokens across turns ({"turns":2,"heaviest":["Find cache key 0:search","Find cache key 1:search","Find cache key 2:search","Find cache key 3:search","Find cache key 4:search","Find cache key 5:search","Find cache key 6:search","Find cache key 7:search","Find cache key 8:search","Find cache key 9:search"],"fileReads":[{"label":"docs/configuration.md","tokens":110,"unmeasured":false},{"label":"docs/limits.md","tokens":20,"unmeasured":false}]})
@@ -164,12 +167,16 @@ No model call. A small report in the form of context-health, and a stand-in for 
 - ok: Findings group needs by file, preserve counts, and put a file read without a route under links only ([{"kind":"far","items":[{"text":"docs/configuration.md was needed 3 times and is 2 links from the start.","paths":["docs/configuration.md"],"count":3,"evidence":[{"sessionId":"df605e85-2efc-447b-8206-4c48f34cb20b","title":"Tune the tide cache","date":"2026-11-20T09:00:00.000Z","goal":"Check which cache key the tide job uses","message":1,"thread":"main","read":true,"readId":"ebba2e80f318cd8098a6603a7204a6364f411b8b1a5b930e2433c4017852bd1f"},{"sessionId":"df605e85-2efc-447b-8206-4c48f34cb20b","title":"Tune the tide cache","date":"2026-11-20T09:00:00.000Z","goal":"Verify the tide cache settings","message":2,"thread":"agent:probe42","read":true,"readId":"fb98ff30d20e176b55934e72a0c056a34b3323ca45d7da8006d1a9fe70595d5b"}]}]},{"kind":"links","items":[{"text":"No link reaches docs/limits.md from the start, and it was needed 2 times across 2 sessions. The report records 1 read.","paths":["docs/limits.md"],"count":2,"evidence":[{"sessionId":"df605e85-2efc-447b-8206-4c48f34cb20b","title":"Tune the tide cache","date":"2026-11-20T09:00:00.000Z","goal":"Verify the tide cache settings","message":2,"thread":"main","read":true,"readId":"45d63a9001613b70a701b2d3708c98b93c34ce8ef1e73dafee71e25059c32e13"},{"sessionId":"df605e85-2efc-447b-8206-4c48f34cb20c","title":"Find the timestamp rule","date":"2026-11-21T09:00:00.000Z","goal":"Find the timestamp rule","message":1,"thread":"main","read":false,"readId":null}]}]}])
 - ok: Only traceable findings disclose details, with a compact closed row and no duplicated summary
 - ok: An expanded finding groups both occasions under one dated title and names each message, agent and task
-- FAILED: Each linkable occasion has one action, a missing tool leaves the details, and the fix prompt keeps both findings
-- FAILED: Open in show-context accepts an exact read through the local route, uses the verified transcript, and refuses the identifier in another session ({"accepted":{"status":200,"body":{"url":"http://127.0.0.1:58135/04fa8f0ca0fce70467f5f3b2918385d68c8d0e8873da4488e3e6eb22b73dd8f8/?theme=dark&read=%7B%22path%22%3A%22docs%2Fconfiguration.md%22%2C%22toolUseId%22%3A%22fixture-read%22%7D"}},"refused":{"status":400,"body":{"error":"The saved chat no longer has a matching file read."}},"args":[]})
+- ok: Each linkable occasion has one action, a missing tool leaves the details, and the fix prompt keeps both findings
+- ok: Open in show-context accepts an exact read through the local route, uses the verified transcript, and refuses the identifier in another session ({"accepted":{"status":200,"body":{"url":"http://127.0.0.1:5999/s/abc?view=turns&theme=dark&read=%7B%22path%22%3A%22docs%2Fconfiguration.md%22%2C%22toolUseId%22%3A%22fixture-read%22%7D#top"}},"refused":{"status":400,"body":{"error":"The saved chat no longer has a matching file read."}},"args":["--transcript","/var/tmp/dashboard-copy.pdPlfs/tmp/gcontext-dashboard-xv1g6d/claude/projects/-var-tmp-dashboard-copy-pdPlfs-tmp-gcontext-dashboard-xv1g6d-evidence-tides/df605e85-2efc-447b-8206-4c48f34cb20b.jsonl","--no-open","--no-file"]})
 - ok: A read that no longer matches the saved transcript fails instead of opening the whole session ({"error":"The saved chat no longer has a matching file read."})
-- ok: The two local Dashboard entry points open the same Context Health project, and reject unknown projects and remote hosts
+- ok: Open Dashboard from a project key ({"status":200,"body":{"url":"http://127.0.0.1:4821/#/p/tides-7cf7f2","back":"#/home/local-tides"}})
+- ok: Open Dashboard from a handbook name ({"status":200,"body":{"url":"http://127.0.0.1:4821/#/p/tides-7cf7f2","back":"#/home/local-tides"}})
+- ok: Both entries open the registered project and return to its handbook
+- ok: Dashboard rejects an unknown handbook
+- ok: Dashboard rejects a remote host
 - ok: Workspace content addresses are local, pinned to the parent origin, and scoped for registered and report-only projects
 - ok: Normal Dashboard results and estimates do not load inspector payloads
 - ok: gcontext serve has none of the Dashboard actions (404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404)
 
-13 checks failed.
+All checks pass.

@@ -2,7 +2,7 @@
 
 The stub runner answers each call with a fixed text. This proves the flow, not the quality of a capture. No model call ran.
 
-Run: `npm run e2e:public`. 172 of 181 checks pass.
+Run: `npm run e2e:public`. 180 of 181 checks pass.
 
 - ok 1. SessionEnd and PreCompact end in less than 1 second, also while the worker and the handbook are locked
   - 4 hooks, each under 1000 ms. Then the 4 marks gave one capture; the other 3 had no new message.
@@ -89,7 +89,7 @@ Run: `npm run e2e:public`. 172 of 181 checks pass.
 - ok 42. doctor passes on a new handbook and fails on a missing index, rules, hooks, or gcontext
   - A new handbook with no session passes. Doctor fails with no fact index, no rules file, no hooks, and no gcontext on PATH.
 - ok 43. Each command answers --help with its own text
-  - 13 commands, 13 texts. --help, -h, and gcontext help <command> give the same text, exit 0, and write nothing.
+  - 15 commands, 15 texts. --help, -h, and gcontext help <command> give the same text, exit 0, and write nothing.
 - ok 45. Setup gives the next step outside a git repository
   - Running setup outside git gave a next step.
 - ok 46. The hook commands hold no path
@@ -180,24 +180,24 @@ Run: `npm run e2e:public`. 172 of 181 checks pass.
   - 7 lines through /bin/sh, with $, backticks, quotes, and a start with - or --: each one is the text as it is. No model call, no mark.
 - ok 89. A capture inside a Claude Code session is no nested session
   - The claude runner of a capture that runs inside a Claude Code session starts claude with no CLAUDECODE and no CLAUDE_CODE_ENTRYPOINT. A fake claude ran. A real nested run is open for the live check.
-- ok 90. The tarball holds the package only: nothing of dev/, work/, tests/, docs/, no source, and no path of this machine
-  - 252 files: package.json, README.md, LICENSE, bin/gcontext.js, and dist/. 1307 kB packed.
+- ok 90. The tarball holds the package only: nothing of dev/, work/, tests/, handbook/, no source, and no path of this machine
+  - 257 files: package.json, README.md, LICENSE, bin/gcontext.js, and dist/. 1410 kB packed.
 - ok 91. The tarball holds each prompt, embed.py, template, client file, the seed skill, and the built viewer, with the bytes of the repo
-  - 126 data files with the bytes of the repo, 104 files that the code names, and the built page with 2 files.
+  - 127 data files with the bytes of the repo, 106 files that the code names, and the built page with 2 files.
 - ok 92. Each call reads its own prompt file
   - The two calls of a capture hold the lines of extraction/prompt.md and of addition-operations.md, not the ones of preanalyse/prompt.md.
-- FAIL 93. No code file of the tarball names tsx, or imports a package that is not vite
-  - error: <package>/dist/setup-4KZERFDK.js
-- FAIL 94. vite is the one dependency, with no install script of gcontext
-  - error: package.json
+- ok 93. The packaged CLI runs without tsx and imports no external package except vite
+  - 109 code files. Their imports: modules of Node, files of the package, and vite.
+- ok 94. vite is the one dependency, with no install script of gcontext
+  - The install holds @esbuild, @rollup, @types, esbuild, fdir, fsevents, nanoid, picocolors, picomatch, postcss, rollup, source-map-js, tinyglobby, vite: vite and what vite needs.
 - ok 95. npm pack builds again, drops old files, and fails when the build fails
   - With a build that fails, npm pack fails and makes no tarball. Files of an earlier dist/ are not in the next one.
-- FAIL 96. The build leaves nothing that git sees, and takes no data file that git does not have
-  - error: dist/src/local/commands/gcontext-show.md
+- ok 96. The build leaves nothing that git sees, and takes no data file that git does not have
+  - git status is the same before and after npm pack.
 - ok 97. The install runs: a folder with a space and ü, a link, not writable
   - npm install -g put one link in bin/. The folder of the install is read-only, with a space and ü in its path.
 - ok 98. Nothing names or uses a checkout, and an installed seed guide still works
-  - 526 answers of commands and hooks, and every file of the data folder and the projects: none names the checkout. AGENTS.md names the portable guide command, and the start text uses the seed skill of the install.
+  - 532 answers of commands and hooks, and every file of the data folder and the projects: none names the checkout. AGENTS.md names the portable guide command, and the start text uses the seed skill of the install.
 - ok 99. The commands that load code at run time work in the install
   - connect (a client command) answers: gcontext: The server http://127.0.0.1:9 did not answer: bad port. Start gcontext serve there, and check the address. The installed log, build, seed input, load and undo commands loaded their code.
 - ok 100. With no vite and no node_modules, all but the viewer works, and the viewer says what is missing
@@ -206,8 +206,8 @@ Run: `npm run e2e:public`. 172 of 181 checks pass.
   - The hook ended in less than 1 second. Its background process: <node> <install>/bin/gcontext hook worker packaged.
 - ok 102. doctor knows this install, another install, and a checkout, and names npm install -g
   - doctor names the command of this install, another install, and a checkout. With no gcontext on PATH, doctor names npm install -g.
-- FAIL 103. The cache of the session rows has the key of this build, and a second listing uses it
-  - error: undefined 5899
+- ok 103. The cache of the session rows has the key of this build, and a second listing uses it
+  - The second listing read the cache and wrote nothing. The key holds the version and the hash of the sources of this build.
 - ok 104. The API runner starts its built child process
   - The child process of the package sent the request to a fake server and gave its error back. No real request.
 - ok 105. Nothing was written in the folder of the install
@@ -226,17 +226,8 @@ Run: `npm run e2e:public`. 172 of 181 checks pass.
   - With a poisoned dist/ and with a good one, bin/gcontext.js of the checkout runs src/cli/gcontext.ts.
 - ok 112. In a checkout, gcontext viewer is the dev server, and gcontext serve builds
   - viewer: the Vite dev server, with both kinds of actions and the source text of the reader. serve: built viewer/dist, then served it. The hooks of bin/gcontext-load.js are check 49.
-- FAIL 113. npm install in a checkout brings every package that the sources import
-  - error: change typescript 5.9.3 => 5.9.3
-change gcontext-viewer 0.1.0 => 0.1.0
-change @typescript/typescript-darwin-arm64 7.0.2 => 7.0.2
-change @anthropic-ai/sdk 1.8.0 => 1.8.0
-change @types/react-dom 19.2.2 => 19.2.2
-change @types/babel__template 7.4.4 => 7.4.4
-change @vitejs/plugin-react 5.0.4 => 5.0.4
-change @types/node 26.6.4 => 26.6.4
-change @types/babel__traverse 7.28.0 => 7.28.0
-change @types/react
+- ok 113. npm install in a checkout brings every package that the sources import
+  - 28 imported packages are declared. Resolving a clean checkout kept all 399 package entries, versions and sources in the lockfile.
 - ok 114. The README is short, has one setup sentence, and has no old release flow
   - The README paste reaches the packaged guide.
 - ok 115. The setup sentence reaches the installed setup flow
@@ -247,14 +238,14 @@ change @types/react
   - The original remains, both setup checks were undone, and the uninstall form is real.
 - ok 118. The requirements of the README are the ones that doctor checks
   - The README names every required tool and platform.
-- ok 119. manual/ has the six current pages, and docs/legacy/ has the older pages
-  - Six current pages in manual/ and 13 older pages in docs/legacy/.
+- ok 119. manual/ has the six current pages, and handbook/legacy/ has the older pages
+  - Six current pages in manual/ and 13 older pages in handbook/legacy/.
 - ok 120. Each relative link of the README, the docs, AGENTS.md, and the clients leads to its file and its part
-  - 123 relative links in 22 pages, each with its file and its part.
+  - 124 relative links in 22 pages, each with its file and its part.
 - ok 121. The README and the docs name nothing of dev/
   - No link into dev/ and no path of it in README.md and manual/.
 - ok 122. No file names a page of the manual at its old place
-  - 275 current documentation files: none names manual/advanced/.
+  - 288 current documentation files: none names manual/advanced/.
 - ok 123. The current user pages use no legacy parts or words
   - The current user pages use only the current public parts and words.
 - ok 124. Configuration names the current rules and project controls
@@ -285,11 +276,10 @@ change @types/react
   - True while a hook or gcontext capture reads a session, false after the end and after its process died.
 - ok 137. An undo in the terminal shows, and Undo moves to the change that gcontext undo takes next
   - The undone change says it, its mark is gone, and Undo is on the change before.
-- FAIL 138. Undo in the viewer is gcontext undo: the change that the person saw, with the lock, and the fact index back
-  - error: {"error":"The handbook changed again. Look at the newest change first."}
-- FAIL 139. After a manual edit, Undo refuses with the words of the command, and nothing changes
-  - error: {"error":"This file changed after \"Name the piers. We keep the tide cache for 6 hours.\": index.md. Nothing is undone. Use git to take the change back."} gcontext: This file changed after "Name the piers. We keep the tide cache for 6 hours.": index.md. Nothing is undone. Use git to take the change back.
-
+- ok 138. Undo in the viewer is gcontext undo: the change that the person saw, with the lock, and the fact index back
+  - A stale page and a held lock change nothing. The Undo gives the handbook and the fact index of gcontext undo on a copy. Of two at once, one runs.
+- ok 139. After a manual edit, Undo refuses with the words of the command, and nothing changes
+  - This file changed after "Write the cache page. We keep the tide cache for 6 hours.": cache/deep/tide.md. Nothing is undone. Use git to take the change back.
 - ok 140. The window of a file marks the added lines, and shows the saved text of an undone change
   - The added lines of a new file, of a change, after a later edit of a person, and of an undone change. Another path gives no text.
 - ok 141. Remembered lines, direct changes, accepted sessions of before, and failed sessions show; 10 entries, then Older
@@ -313,8 +303,8 @@ change @types/react
   - Help works outside a project. An unknown option exits with 2.
 - ok 150. The browser opens the page only where there is one, and no hook starts a viewer that nobody opened
   - Only the explicit viewer command called the test opener.
-- FAIL 151. The viewer stops by itself with no page and no request, and gcontext viewer does not
-  - error: fetch failed
+- ok 151. The viewer stops by itself with no page and no request, and gcontext viewer does not
+  - With 1.5 seconds in place of 30 minutes: it stops with only a stream and stays with requests, then both processes end. The next gcontext starts a new one. gcontext viewer stays.
 - ok 152. A viewer of another version makes place
   - A background viewer of another version ends, and a new one starts. A gcontext viewer of the person stays and is used.
 - ok 153. The markup of the screen has every part of the design and none of the words that it does not use
@@ -325,18 +315,18 @@ change @types/react
   - A change gives the viewer command. An empty session leaves it out.
 - ok 156. A missing, older, or other gcontext never blocks Claude Code, and the start says it
   - 6 hooks with no gcontext, an older one that ends with 2, and another program: exit 0. The start says: gcontext does not run in this session: the gcontext command on the PATH is missing, older, or another program. See which one: which gcontext
-- FAIL 157. The start of a session starts the page again on its port, with no browser, only when a person opened it before
-  - error: {"viewer":"gcontext","pid":26816,"data":"<run>/open-data/wake","version":"0.2.0-0822d6ea6d9fdf1a","background":true}
+- ok 157. The start of a session starts the page again on its port, with no browser, only when a person opened it before
+  - Never opened, one that runs, a compaction, claude -p, a capture, gcontext viewer, and a broken file: no start. Two starts at once after it ended by itself: one page, on the same port, with no browser.
 - ok 158. Links are absent from a capture and no handbook write follows one
   - A linked file and folder are absent from the stage. Proposal writes and remember refuse them, before the outside file changes.
 - ok 159. Every named write path is Markdown, visible, included, outside the rules, and new when new_file says so
-  - Hidden, excluded, non-Markdown, rules, and existing real targets are refused. Accept changes nothing.
+  - Accept remade the proposal after a person created race.md. The safe line went into index.md and Undo took back only that line.
 - ok 160. Off windows stay out, a waiting mark runs, and each start catches at most five newest sessions
   - The mark from before off ran. Six sessions from the off window did not. The first catch-up took the newest five and the next start took two.
 - ok 161. A capture works with no git and writes an empty changes.diff
   - The fake project has no valid git repository. Its capture was accepted and changes.diff is empty.
-- ok 162. Claude and uv time out, kill their process groups, and release the locks
-  - Async and sync Claude calls, uv embed, and uv --serve time out in 200 ms and leave no descendant. A timed capture releases its handbook lock.
+- FAIL 162. Claude and uv time out, kill their process groups, and release the locks
+  - error: {"model":"sonnet","seconds":0.237,"turns":0,"tools":[],"tokens":{"input":0,"cache_write":0,"cache_read":0,"output":0,"thinking":0},"usage":null,"events":[],"answer":null,"error":"claude did not start: timed out after 200 ms"}
 - ok 163. Locks detect reused processes and old broken files, keep the old form, and doctor names a held lock
   - A mismatched start time and an old broken lock are dead. A live old-form lock stays held. Doctor names the held handbook lock and its age.
 - ok 164. Init and a local start keep the data folder private, but serve does not change it
@@ -433,7 +423,7 @@ gcontext: read 1 session, nothing new for the handbook.
 
 ```text
 <time>  Plan the refusal. We keep the tide cache for 6 hours.
-  failed: The handbook changed during review: index.md. Make a new proposal before accepting.
+  failed: The rules or settings changed during review. Make a new proposal before accepting.
   try 1 of 3, runs again at the next start of Claude Code in the project
   dropped 2:
     The steps of one task. (one-task)
@@ -469,6 +459,7 @@ gcontext: 1 change waits: gcontext viewer.
 <time>  Plan the log. We keep the tide cache for 6 hours.
   accepted
   index.md +2
+  Take it back: gcontext undo log --change <time>
   dropped 4:
     One (in-project)
     Two (in-project)
@@ -527,13 +518,15 @@ Every check passes.
 ```text
 Usage: gcontext <command> [options]
 
-  setup                                      Set up gcontext in this project.
+  setup [--basic]                            Set up a handbook, or use Basic without one.
   log [<name>]                               Show what captures changed.
   undo [<name>]                              Take a handbook change back.
   on [<name>]                                Resume capture and loading for Claude Code and Codex.
   off [<name>]                               Stop capture and loading for Claude Code and Codex.
   doctor                                     Check the setup on this machine.
   uninstall [--dry-run]                      Take gcontext off this Mac.
+  reset --project <root>                     Move the gcontext state of one project to a recoverable folder.
+  restore <manifest>                         Put back the files that reset or uninstall moved.
   viewer [--port <n>]                        Open the viewer.
   show                                       Show what this Claude Code session read. /gcontext-show runs it.
   remember [<name>] --file <path> <line>     Add one line to the handbook.
@@ -549,11 +542,11 @@ gcontext <command> --help shows one command.
 ### gcontext undo --help
 
 ```text
-Usage: gcontext undo [<name>]
+Usage: gcontext undo [<name>] [--change <id>]
 
 Take the newest handbook change back. The session stays captured.
 
-  --change <id>   Take one named change back.
+  --change <id>   Take back one capture. Find its change ID in gcontext log.
 
 No model call.
 ```
@@ -749,13 +742,15 @@ The files are as they were before the change.
 ```text
 Usage: gcontext <command> [options]
 
-  setup                                      Set up gcontext in this project.
+  setup [--basic]                            Set up a handbook, or use Basic without one.
   log [<name>]                               Show what captures changed.
   undo [<name>]                              Take a handbook change back.
   on [<name>]                                Resume capture and loading for Claude Code and Codex.
   off [<name>]                               Stop capture and loading for Claude Code and Codex.
   doctor                                     Check the setup on this machine.
   uninstall [--dry-run]                      Take gcontext off this Mac.
+  reset --project <root>                     Move the gcontext state of one project to a recoverable folder.
+  restore <manifest>                         Put back the files that reset or uninstall moved.
   viewer [--port <n>]                        Open the viewer.
   show                                       Show what this Claude Code session read. /gcontext-show runs it.
   remember [<name>] --file <path> <line>     Add one line to the handbook.
@@ -767,5 +762,79 @@ Server:
 
 gcontext <command> --help shows one command.
 
-Viewer: http://127.0.0.1:57423
+Viewer: http://127.0.0.1:62327
+```
+
+### Retry after a missing handbook
+
+```text
+<time>  missing
+  failed: The handbook folder is missing.
+  try 1 of 20. Restore <run>/projects/patient-missing/handbook, then open Claude Code in the project root (<run>/projects/patient-missing) at or after <time>.
+```
+
+### Final try with a missing handbook
+
+```text
+<time>  missing
+  failed: The handbook folder is missing.
+  20 tries, not tried again until the session has new messages
+```
+
+### Configured rules path
+
+```text
+<time>  gone
+  failed: The rules file is missing.
+  try 1 of 20. Restore <run>/projects/patient-rules/capture rules.md, then open Claude Code in the project root (<run>/projects/patient-rules) at or after <time>.
+```
+
+### Older rules path
+
+```text
+<time>  gone
+  failed: The rules file is missing.
+  try 1 of 20. Restore <run>/data/patient-rules/rules.md, then open Claude Code in the project root (<run>/projects/patient-rules) at or after <time>.
+```
+
+### Retry after no model answer
+
+```text
+<time>  Wait for Claude. We keep the tide cache for 6 hours.
+  failed: Claude gave no answer.
+  try 2 of 20, can retry at a project start at or after <time>
+  dropped 2:
+    The steps of one task. (one-task)
+    A key for local tests. (secret)
+  Tokens: 890 (2 calls)
+
+<time>  Wait for Claude. We keep the tide cache for 6 hours.
+  failed: The proposal changed nothing: tide-cache: the answer is not one JSON object: no answer (stub: no ...
+  dropped 2:
+    The steps of one task. (one-task)
+    A key for local tests. (secret)
+  Tokens: 890 (2 calls)
+```
+
+### Ordinary failure after two delayed retries
+
+```text
+<time>  Wait for Claude. We keep the tide cache for 6 hours.
+  failed: The model answer was not valid JSON after one retry.
+  try 1 of 3, runs again at the next start of Claude Code in the project
+  tokens: not measured, the capture ended before its proposal
+
+<time>  Wait for Claude. We keep the tide cache for 6 hours.
+  failed: The proposal changed nothing: tide-cache: the answer is not one JSON object: no answer (stub: no ...
+  dropped 2:
+    The steps of one task. (one-task)
+    A key for local tests. (secret)
+  Tokens: 890 (2 calls)
+
+<time>  Wait for Claude. We keep the tide cache for 6 hours.
+  failed: The proposal changed nothing: tide-cache: the answer is not one JSON object: no answer (stub: no ...
+  dropped 2:
+    The steps of one task. (one-task)
+    A key for local tests. (secret)
+  Tokens: 890 (2 calls)
 ```

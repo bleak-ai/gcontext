@@ -212,7 +212,7 @@ import { makeTempRun } from "./tmp-run.mjs";
 // M4, the package: npm pack, the install of the tarball, and every check above with the gcontext of that install.
 //
 // The tarball (item 6).
-// 90. The tarball holds a file of dev/, work/, tests/, or docs/, a TypeScript source, a test answer, a source map, an env
+// 90. The tarball holds a file of dev/, work/, tests/, or handbook/, a TypeScript source, a test answer, a source map, an env
 //     file, or a path of the machine that made it.
 // 91. The tarball misses a prompt, embed.py, a template, the seed skill, a client file, or the built viewer, or one of
 //     them has other bytes than the repo. Or a code file of the bundle asks for a file that is not there.
@@ -261,7 +261,7 @@ import { makeTempRun } from "./tmp-run.mjs";
 //      gcontext serve (it builds, then serves) do another thing than before.
 // 113. npm install in a checkout, as the service runs it, does not bring tsx or a package that the sources import.
 //
-// M5, the documents: the README, the six user pages, docs/legacy/, and each text that names one of them.
+// M5, the documents: the README, the six user pages, handbook/legacy/, and each text that names one of them.
 //
 // The README (item 12).
 // 114. The README has more than 80 lines, or more than one first run, or the first run is not the local one (a clone, a
@@ -276,8 +276,8 @@ import { makeTempRun } from "./tmp-run.mjs";
 // 118. The README or a user page gives a requirement that is not one, leaves one out (Node, uv, Claude Code), or says
 //      that the package is on npm, outside the install line.
 //
-// The pages of docs/ (item 12).
-// 119. manual/ does not have exactly the six current pages, a legacy page is lost in the move, or docs/legacy/ holds an
+// The pages of handbook/ (item 12).
+// 119. manual/ does not have exactly the six current pages, a legacy page is lost in the move, or handbook/legacy/ holds an
 //      unexpected page.
 // 120. A relative link of the README, manual/, AGENTS.md, or a README of a client, or its #part, leads to nothing.
 // 121. The README or a file of manual/ links into dev/, or names a path of dev/ to the reader.
@@ -657,10 +657,10 @@ Object.assign(TITLES, {
   87: "remember works in a review handbook, an old handbook, and by name",
   88: "remember takes the line as text and makes no model call",
   89: "A capture inside a Claude Code session is no nested session",
-  90: "The tarball holds the package only: nothing of dev/, work/, tests/, docs/, no source, and no path of this machine",
+  90: "The tarball holds the package only: nothing of dev/, work/, tests/, handbook/, no source, and no path of this machine",
   91: "The tarball holds each prompt, embed.py, template, client file, the seed skill, and the built viewer, with the bytes of the repo",
   92: "Each call reads its own prompt file",
-  93: "No code file of the tarball names tsx, or imports a package that is not vite",
+  93: "The packaged CLI runs without tsx and imports no external package except vite",
   94: "vite is the one dependency, with no install script of gcontext",
   95: "npm pack builds again, drops old files, and fails when the build fails",
   96: "The build leaves nothing that git sees, and takes no data file that git does not have",
@@ -686,7 +686,7 @@ Object.assign(TITLES, {
   116: "Each documented command is plain, and each gcontext command has help",
   117: "Setup keeps the project README, Undo works, and uninstall is a real command",
   118: "The requirements of the README are the ones that doctor checks",
-  119: "manual/ has the six current pages, and docs/legacy/ has the older pages",
+  119: "manual/ has the six current pages, and handbook/legacy/ has the older pages",
   120: "Each relative link of the README, the docs, AGENTS.md, and the clients leads to its file and its part",
   121: "The README and the docs name nothing of dev/",
   122: "No file names a page of the manual at its old place",
@@ -757,8 +757,9 @@ type Result = { ok: boolean; notes: string[]; error?: string };
 const results = new Map<number, Result>();
 // GCONTEXT_CHECKS=133-157 runs these checks only, and writes no artifact. Some checks need the ones before them.
 const [onlyFrom, onlyTo] = (process.env.GCONTEXT_CHECKS ?? "").split("-").map(Number);
+const selected = (n: number) => !onlyFrom || (n >= onlyFrom && n <= (onlyTo ?? onlyFrom));
 async function check(n: number, body: (note: (text: string) => void) => Promise<void> | void) {
-  if (onlyFrom && (n < onlyFrom || n > (onlyTo ?? onlyFrom))) return;
+  if (!selected(n)) return;
   const notes: string[] = [], started = Date.now();
   try { await body((text) => notes.push(text)); results.set(n, { ok: true, notes }); }
   catch (error) { results.set(n, { ok: false, notes, error: message(error) }); }
@@ -979,7 +980,8 @@ await check(8, async (note) => {
   h.say("f1", "Plan the refusal.");
   await h.end("f1"); await h.idle();
   ensure(h.status("f1").join() === "proposed", `f1: ${h.status("f1")}`);
-  // The Accept of this proposal is left for the next mark, as after a crash, and a person edited the file in between.
+  // Switching to automatic acceptance changes the settings saved with the proposal.
+  // The next mark must refuse it and preserve the person's edit.
   h.settings({ review: false });
   write(join(h.handbook, "index.md"), `${h.index}\nA line of a person.\n`);
   const edited = h.index, all = files(h.handbook).join();
@@ -988,7 +990,7 @@ await check(8, async (note) => {
   ensure(h.status("f1").join() === "failed" && h.row("f1") === "failed", `f1: ${h.status("f1")}, row ${h.row("f1")}`);
   ensure(!existsSync(join(h.state, "changes")) || !readdirSync(join(h.state, "changes")).length, "a refused Accept left a record");
   const log = h.must("log");
-  ensure(/failed: The handbook changed during review: index\.md/.test(log), `log: ${log}`);
+  ensure(log.includes("failed: The rules or settings changed during review. Make a new proposal before accepting."), `log: ${log}`);
   await h.start(); await h.idle();
   ensure(h.status("f1").at(-1) === "accepted" && h.index.includes("A line of a person.") && h.index.includes(ADDED), `the retry: ${h.status("f1")}`);
   note("The refused Accept changed nothing, left no record, and gave its reason in the log. The session stayed new, and the next start captured it.");
@@ -2177,7 +2179,9 @@ const tarList = spawnSync("tar", ["-tzf", tarball], { encoding: "utf8" }).stdout
 const tracked = spawnSync("git", ["ls-files"], { cwd: repo, encoding: "utf8" }).stdout.split("\n").filter(Boolean);
 const dataFiles = tracked.filter((path) => /^(src|clients|viewer\/server|templates|skills\/gcontext-seed)\//.test(path) && !path.endsWith(".ts") && !path.startsWith("clients/claude-code/plugin/"));
 const code = files(join(installed, "dist")).filter((file) => dirname(file) === join(installed, "dist") && file.endsWith(".js"));
-const buildId = /GCONTEXT_BUILD|"(0\.1\.0-[0-9a-f]{16})"/.exec(code.map(read).join("\n"))?.[1];
+const installedVersion = json(join(installed, "package.json")).version;
+const buildId = [...code.map(read).join("\n").matchAll(/"([^"\s]+-[0-9a-f]{16})"/g)]
+  .map(match => match[1]).find(id => id?.slice(0, -17) === installedVersion);
 const freePort = () => new Promise<number>((done) => { const open = netServer(); open.listen(0, "127.0.0.1", () => { const { port } = open.address() as { port: number }; open.close(() => done(port)); }); });
 // A server of gcontext with no stdin, as a service starts it.
 type Running = { url: string; out: () => string; ms: number; stop: (signal: NodeJS.Signals) => Promise<number | null>; tree: () => string[] };
@@ -2205,7 +2209,7 @@ const ask = async (url: string, method = "GET", body?: object, headers: Record<s
 
 await check(90, (note) => {
   ensure(tarList.length > 100 && tarList.every((path) => path.startsWith("node_modules/") || /^(package\.json|README\.md|LICENSE|bin\/gcontext\.js|dist\/[^/]+\.(js|json)|dist\/(src|clients|templates|skills\/gcontext(?:-seed)?|viewer\/server|viewer\/dist)\/.+)$/.test(path)), tarList.filter((path) => !/^(dist|bin)\//.test(path)).join());
-  const bad = tarList.filter(path=>!path.startsWith("node_modules/")).filter((path) => /^(dev|work|tests|docs|manual)\//.test(path) || /\.(ts|tsx|map|env)$|(^|\/)\.env|__pycache__|\.DS_Store/.test(path));
+  const bad = tarList.filter(path=>!path.startsWith("node_modules/")).filter((path) => /^(dev|work|tests|handbook|manual)\//.test(path) || /\.(ts|tsx|map|env)$|(^|\/)\.env|__pycache__|\.DS_Store/.test(path));
   ensure(!bad.length, bad.join());
   const named = files(installed).filter((file) => !file.includes("/node_modules/vite/") && !file.startsWith(join(installed, "node_modules"))).filter((file) => [repo, main, homedir()].some((path) => readFileSync(file).includes(path)));
   ensure(!named.length, named.join());
@@ -2238,7 +2242,8 @@ await check(92, async (note) => {
 });
 await check(93, (note) => {
   const texts = [join(installed, "bin/gcontext.js"), ...code].map((file) => [file, read(file)] as const);
-  const tsx = texts.filter(([, text]) => /\btsx\b/.test(text)).map(([file]) => file);
+  // The setup scan recognizes .tsx source files. A quoted command or module name would need the development runner.
+  const tsx = texts.filter(([, text]) => /["']tsx(?:\/[^"']*)?["']/.test(text)).map(([file]) => file);
   ensure(!tsx.length, tsx.join());
   const { builtinModules } = process.getBuiltinModule("node:module");
   const imports = new Set(texts.flatMap(([, text]) => [...text.matchAll(/^(?:import|export)[^"'()]*?["']([^"']+)["'];?$|\bimport\(["']([^"']+)["']\)|^\} from ["']([^"']+)["'];?$/gm)].map((match) => (match[1] ?? match[2] ?? match[3])!)));
@@ -2252,7 +2257,7 @@ await check(94, (note) => {
   ensure(JSON.stringify(own.dependencies) === JSON.stringify({ vite: json(join(repo, "viewer/package.json")).devDependencies.vite }) && !own.optionalDependencies && !own.peerDependencies, JSON.stringify(own.dependencies));
   ensure(!["preinstall", "install", "postinstall", "prepare"].some((name) => own.scripts[name]), "an install script");
   ensure(modules.includes("vite") && !modules.some((name) => ["tsx", "zod", "react", "gcontext-viewer", "@modelcontextprotocol", "@anthropic-ai", "@opentelemetry", "tailwindcss"].includes(name)), modules.join());
-  ensure(own.engines.node === ">=22" && own.private === true && own.name === "@bleak-ai/gcontext", "package.json");
+  ensure(own.engines.node === ">=22" && !own.private && own.publishConfig.access === "public" && own.name === "@bleak-ai/gcontext", "package.json");
   note(`The install holds ${modules.filter((name) => !name.startsWith(".")).join(", ")}: vite and what vite needs.`);
 });
 await check(95, (note) => {
@@ -2447,15 +2452,26 @@ await check(113, (note) => {
   const lost = [...imports].filter((name) => !has[name] && name !== "@");
   ensure(imports.size > 10 && imports.has("tsx") && imports.has("esbuild") && !lost.length, lost.join());
   ensure(JSON.stringify(lock[""].dependencies) === JSON.stringify(own.dependencies) && JSON.stringify(lock[""].devDependencies) === JSON.stringify(own.devDependencies), "package-lock.json");
-  const dry = npm(repo, {}, "install", "--dry-run", "--offline", "--ignore-scripts");
-  ensure(dry.code === 0 && !/^(add|remove|change) /m.test(dry.out), dry.out);
-  note(`${imports.size} packages, each in package.json. npm install has nothing to change. It brings the devDependencies, so a service that sets NODE_ENV=production would miss them.`);
+  // Resolve the checkout from its manifests. The maintainer's node_modules can hold
+  // links and optional packages installed for a different platform.
+  const clean = join(tmp, "checkout-dependencies");
+  for (const file of ["package.json", "package-lock.json", "viewer/package.json"]) write(join(clean, file), read(join(repo, file)));
+  const resolved = npm(clean, {}, "install", "--package-lock-only", "--prefer-offline", "--ignore-scripts");
+  ensure(resolved.code === 0, resolved.out);
+  const next = json(join(clean, "package-lock.json"));
+  ensure(next.version === own.version && json(join(repo, "package-lock.json")).version === own.version, "package version in the lockfile");
+  const keys = new Set([...Object.keys(lock), ...Object.keys(next.packages)]);
+  for (const key of keys) {
+    const before = lock[key], after = next.packages[key];
+    ensure(before && after && ["version", "resolved", "integrity", "link"].every(field => before[field] === after[field]), `npm changed the locked package ${key || own.name}`);
+  }
+  note(`${imports.size} imported packages are declared. Resolving a clean checkout kept all ${keys.size} package entries, versions and sources in the lockfile.`);
 });
 
 // M5, the documents.
 const DOCS = {
   user: ["configuration", "cost-and-privacy", "every-day", "how-it-works", "limits", "words"].map((name) => `manual/${name}.md`),
-  moved: ["agents", "configuration", "conventions", "how-it-works", "limits", "load", "load-focus", "load-status", "load-tree", "local-settings", "read-status", "server", "setup"].map((name) => `docs/legacy/${name}.md`),
+  moved: ["agents", "configuration", "conventions", "how-it-works", "limits", "load", "load-focus", "load-status", "load-tree", "local-settings", "read-status", "server", "setup"].map((name) => `handbook/legacy/${name}.md`),
 };
 const doc = (path: string) => read(join(repo, path));
 const docPages = files(join(repo, "manual")).map((file) => file.slice(repo.length + 1)).filter((path) => path.endsWith(".md"));
@@ -2502,18 +2518,18 @@ await check(118,note=>{
 await check(119, (note) => {
   const top = readdirSync(join(repo, "manual")).filter((name) => name.endsWith(".md")).map((name) => `manual/${name}`).sort();
   ensure(JSON.stringify(top) === JSON.stringify(DOCS.user), top.join());
-  const legacy = files(join(repo, "docs/legacy")).map((file) => file.slice(repo.length + 1)).filter((path) => path.endsWith(".md")).sort();
+  const legacy = files(join(repo, "handbook/legacy")).map((file) => file.slice(repo.length + 1)).filter((path) => path.endsWith(".md")).sort();
   ensure(DOCS.moved.every((path) => legacy.includes(path)), DOCS.moved.filter((path) => !legacy.includes(path)).join());
-  ensure(JSON.stringify(legacy) === JSON.stringify([...DOCS.moved, "docs/legacy/index.md"].sort()), legacy.join());
-  ensure(doc("docs/legacy/index.md").split("\n").filter(Boolean).length === 2, "legacy index");
-  note(`Six current pages in manual/ and ${DOCS.moved.length} older pages in docs/legacy/.`);
+  ensure(JSON.stringify(legacy) === JSON.stringify([...DOCS.moved, "handbook/legacy/index.md"].sort()), legacy.join());
+  ensure(doc("handbook/legacy/index.md").split("\n").filter(Boolean).length === 2, "legacy index");
+  note(`Six current pages in manual/ and ${DOCS.moved.length} older pages in handbook/legacy/.`);
 });
 // The #parts of a page, as GitHub makes them.
 const partsOf = (text: string) => { const seen = new Map<string, number>(); return text.replace(/^```[\s\S]*?^```$/gm, "").split("\n").filter((line) => /^#{1,6} /.test(line)).map((line) => { const slug = line.replace(/^#+ /, "").trim().toLowerCase().replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[^\p{L}\p{N}_\- ]/gu, "").replaceAll(" ", "-"), count = seen.get(slug) ?? 0; seen.set(slug, count + 1); return count ? `${slug}-${count}` : slug; }); };
 const linksOf = (path: string) => [...doc(path).replace(/^ *```[\s\S]*?^ *```$/gm, "").replace(/`[^`\n]*`(?!\])/g, (code) => code.includes("](") ? "" : code).matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1]!).filter((to) => !/^[a-z]+:/.test(to));
 const linkTarget = (path: string, to: string) => to.startsWith("#") ? path : join(dirname(path), to.split("#")[0]!);
 await check(120, (note) => {
-  const pages = ["README.md", "AGENTS.md", ...docPages, "docs/legacy/index.md", ...DOCS.moved];
+  const pages = ["README.md", "AGENTS.md", ...docPages, "handbook/legacy/index.md", ...DOCS.moved];
   const links = pages.flatMap((path) => linksOf(path).map((to) => ({ path, to })));
   const bad = links.filter(({ path, to }) => { const target = linkTarget(path, to), part = to.split("#")[1]; return !existsSync(join(repo, target)) || part !== undefined && target.endsWith(".md") && !partsOf(doc(target)).includes(part); });
   ensure(links.length > 100 && !bad.length, bad.map(({ path, to }) => `${path}: ${to}`).join("\n"));
@@ -2526,7 +2542,7 @@ await check(121, (note) => {
 });
 await check(122, (note) => {
   const old = new RegExp("manual/" + "advanced/");
-  const named = ["README.md", "AGENTS.md", ...docPages, ...tracked.filter((path) => path.startsWith("docs/") && path.endsWith(".md") && existsSync(join(repo, path)))];
+  const named = ["README.md", "AGENTS.md", ...docPages, ...tracked.filter((path) => path.startsWith("handbook/") && path.endsWith(".md") && existsSync(join(repo, path)))];
   const bad = named.flatMap((path) => doc(path).split("\n").map((line, index) => ({ line, at: `${path}:${index + 1}` })).filter(({ line }) => old.test(line)));
   ensure(named.length > 200 && !bad.length, bad.map(({ at, line }) => `${at} ${line.trim().slice(0, 120)}`).join("\n"));
   note(`${named.length} current documentation files: none names manual/advanced/.`);
@@ -2691,7 +2707,7 @@ await check(132, async (note) => {
   ensure(result.code === 0 && h.calls() === 2 && result.err.includes("About 2 model calls.") && h.must("log").includes("(2 calls)"), `${h.calls()} ${result.err}`);
   ensure(runIn(tmp, baseEnv, "capture", "--help").code === 2, "internal capture has public help");
   const cost = doc("manual/cost-and-privacy.md");
-  ensure(!/about 3 model calls/.test(cost) && /\b2 model calls/.test(cost), "cost page");
+  ensure(/handbook capture[^.]*\b2 model calls/i.test(cost) && /Problems check[^.]*\b3 more calls/i.test(cost), "cost page");
   const { callsOf } = await import("../../src/gateway/steps/mode.js");
   ensure((["two-calls", "filter", "steps", "shortlist"] as const).map((mode) => callsOf(mode).claude).join() === "2,2,1,1" && !callsOf("two-calls").jev && callsOf("shortlist").jev, "callsOf");
   note("A capture in the default mode, with grouped on: 2 calls. The texts say about 2.");
@@ -2781,11 +2797,11 @@ await check(138, async (note) => {
   const before = await homeOf(hm), index = hm.index, top = before.changes[0];
   // Another change came in between.
   const stale = await act("home-undo", { instance: hm.name, id: before.changes[1].id });
-  ensure(stale.code === 400 && stale.json.error === "Undo did not work. Try again." && hm.index === index, stale.text);
+  ensure(stale.code === 400 && stale.json.error.includes("Look at the newest change first") && hm.index === index, stale.text);
   write(join(hm.state, "lock"), JSON.stringify({ pid: process.pid, time: new Date().toISOString() }));
   const busy = await act("home-undo", { instance: hm.name, id: top.id });
   renameSync(join(hm.state, "lock"), join(hm.state, "lock.proof"));
-  ensure(busy.code === 400 && busy.json.error === "A capture is running. Try again in a moment." && hm.index === index, busy.text);
+  ensure(busy.code === 400 && busy.json.error.includes("Try again when it ends") && hm.index === index, busy.text);
   const copy = new Handbook("home-copy");
   for (const path of ["state", "handbook"] as const) cpSync(hm[path], copy[path], { recursive: true });
   copy.settings({ handbook: copy.handbook, reader: { name: "claude-code", project: copy.project }, rules: join(copy.handbook, "rules.md") });
@@ -2802,7 +2818,7 @@ await check(139, async (note) => {
   const top = (await homeOf(hm)).changes.find((change: any) => change.undo), path = top.files[0].path, file = join(hm.handbook, path), text = read(file);
   write(file, `${text}A manual edit.\n`);
   const refused = await act("home-undo", { instance: hm.name, id: top.id }), command = hm.cli("undo");
-  ensure(refused.code === 400 && command.err.includes(path) && refused.json.error === `Undo is not possible: ${path} changed after this capture. Change the file by hand.` && read(file) === `${text}A manual edit.\n`, `${refused.text} ${command.err}`);
+  ensure(refused.code === 400 && command.code !== 0 && refused.json.error.includes(path) && command.err.includes(refused.json.error) && read(file) === `${text}A manual edit.\n`, `${refused.text} ${command.err}`);
   write(file, text);
   note(refused.json.error);
 });
@@ -2978,7 +2994,14 @@ function capturesPage(dir: string, env: NodeJS.ProcessEnv) {
   registerShortcut(dir, env);
   return runIn(dir, env, "captures");
 }
-const viewers = () => processes().filter((line) => line.includes("gcontext") && / viewer --port /.test(line)).length;
+function viewerLaunchers(folder: string): number[] {
+  const pids = processes().filter(line => line.includes(run) && /gcontext\.js viewer --port /.test(line))
+    .map(line => Number(line.trim().split(/\s+/)[0]));
+  return pids.filter(pid => {
+    const cwd = spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8" });
+    return cwd.stdout?.split("\n").includes("n" + folder);
+  });
+}
 await check(147, async note => {
   const noViewer = bare(openDir);
   ensure(noViewer.code === 0 && noViewer.out === runIn(openDir, openEnv, "--help").out && !existsSync(join(openData, ".viewer.json")), noViewer.out);
@@ -3068,10 +3091,14 @@ await check(157, async (note) => {
   const first = (await alive(port)).pid; start({}, short); await sleep(500); ensure((await alive(port))?.pid === first, "a second one next to one that runs");
   await ended(first);
   start({ source: "compact" }); start({}, { CLAUDE_CODE_ENTRYPOINT: "sdk-cli" }); start({}, { GCONTEXT_BACKGROUND: "1" }); await sleep(1500); ensure(!await alive(port), "a compaction, claude -p, or a capture started it");
-  const before = viewers();
+  ensure(viewerLaunchers(folder).length === 0, "a launcher survived after the viewer ended");
   start(); start(); for (const end = Date.now() + 15000; Date.now() < end && !await alive(port);) await sleep(100);
   await sleep(1500);
-  const again = await alive(port); ensure(again && again.pid !== first && again.background && again.data === folder && json(join(folder, ".viewer.json")).port === port && viewers() === before + 1, JSON.stringify(again));
+  const again = await alive(port);
+  ensure(again && again.pid !== first && again.background && again.data === folder, JSON.stringify(again));
+  ensure(json(join(folder, ".viewer.json")).port === port, "the viewer registered a different port");
+  const launchers = viewerLaunchers(folder);
+  ensure(launchers.length === 1, `expected one launcher for ${folder}, found ${JSON.stringify(launchers)}`);
   ensure((await ask(`http://127.0.0.1:${port}/workspace/home`, "POST", { instance: "opened-wake" })).json.name === "opened-wake" && opened() === count, "the page or a browser");
   process.kill(again.pid, "SIGTERM"); await ended(again.pid);
   write(join(folder, ".viewer.json"), JSON.stringify({ ...json(join(folder, ".viewer.json")), background: false })); start(); await sleep(1500); ensure(!await alive(port), "after gcontext viewer");
@@ -3108,11 +3135,11 @@ await check(153, async (note) => {
   ensure(busy.includes('role="status"><i aria-hidden="true"></i>Reading your last session') && !head.includes("Reading your last"), busy);
   const empty = page({}), full = page({ older: 3, waits: 2, quiet: [{ after: "", time: "", sessions: 1 }, { after: "b", time: "", sessions: 3 }], marks: { "architecture/cache.md": "new", "architecture/": "changed" },
     changes: [entry({ undo: true, time: new Date("2026-11-25T22:18:00").toISOString() }), entry({ id: "b", undone: "x", title: "Undone one", time: new Date("2026-11-24T09:05:00").toISOString() }), entry({ id: "c", kind: "failed", title: "Broken", files: [], reason: "Not logged in.", again: "gcontext tries again at the next start of Claude Code.", dir: "/d/tides/traces/s/capture-1" }), entry({ id: "d", files: [{ path: "a.md", added: 0, removed: 2, state: "changed" }, { path: "b.md", to: "c.md", added: 0, removed: 0, state: "changed" }] })] }, { problem: { id: "20261125T100000000Z-01", text: "This file changed after." } });
-  ensure(empty.includes("The first change comes when a Claude Code session ends.") && empty.includes("<code>~/code/tides/handbook</code>") && empty.includes("in your git") && empty.includes('data-copy-path="/h/code/tides/handbook"') && page({ git: false }).includes("not in git"), empty);
+  ensure(empty.includes("Finish a session with your connected agent.") && empty.includes("<code>~/code/tides/handbook</code>") && empty.includes("in your git") && empty.includes('data-copy-path="/h/code/tides/handbook"') && page({ git: false }).includes("not in git"), empty);
   const seen = visible(full);
   for (const words of ["Changes", "Tide results local file cache", "22:18", "24 Nov, 09:05", "architecture/cache.md", "+19", "Undone", "1 session, nothing new to keep", "3 sessions, nothing new to keep", "gcontext could not read it. Not logged in. gcontext tries again at the next start of Claude Code.", "2 changes wait for your review", "Older", "-2", "This file changed after.", "Copy"]) ensure(seen.includes(words), `${words} is not in ${seen}`);
   ensure((full.match(/data-undo=""/g) ?? []).length === 1 && full.indexOf("1 session, nothing") < full.indexOf("Tide results") && full.indexOf("Undone one") < full.indexOf("3 sessions, nothing") && full.indexOf("3 sessions, nothing") < full.indexOf("Broken"), "the order");
-  ensure(/data-display-file="architecture\/cache\.md".*?data-branches-mark="new">new</.test(full) && /data-branches-folder="architecture".*?data-branches-mark="changed">changed</.test(full) && !empty.includes("data-branches-mark"), "the marks");
+  ensure(/data-display-file="architecture\/cache\.md".*?data-branches-mark="new">new</.test(full) && /data-branches-folder="architecture".*?data-branches-mark="changed">changed</.test(full) && !/data-branches-mark="(?:new|changed)"/.test(empty), "the marks");
   ensure(!/\b(captur|proposal|accept)/i.test(`${seen} ${visible(empty)} ${visible(head)} ${visible(busy)}`), (/.{30}\b(captur|proposal|accept).{10}/i.exec(`${seen} ${visible(empty)}`) ?? [""])[0]);
   const css = read(join(repo, "viewer/src/inspection.css")).split("/* The first screen of a handbook")[1]!;
   ensure(!/uppercase|border-left: [2-9]px|var\(--ring\)/.test(css) && /prefers-reduced-motion: reduce\) \{ \.home-now i \{ animation: none/.test(css) && /@media \(max-width: 900px\) \{\s+\.home-two \{ grid-template-columns: minmax\(0, 1fr\)/.test(css) && !/#[0-9a-f]{3,6}\b/.test(css), "the styles");
@@ -3173,10 +3200,11 @@ await check(159, async (note) => {
   ensure(read(join(h.handbook, "private/notes.md")) === "# Private\n" && read(join(h.handbook, "data.csv")) === "mine\n" && read(join(h.handbook, ".hidden/settings.md")) === "# Hidden\n", "proposal changed an unsafe file");
   write(join(h.handbook, "race.md"), "# Person\n");
   const before = h.index;
-  let refusedReview = false;
-  try { h.review("paths", "accept"); } catch { refusedReview = true; }
-  ensure(refusedReview && h.index === before && read(join(h.handbook, "race.md")) === "# Person\n", "review overwrote a new file");
-  note("Hidden, excluded, non-Markdown, rules, and existing real targets are refused. Accept changes nothing.");
+  h.review("paths", "accept");
+  ensure(read(join(h.handbook, "race.md")) === "# Person\n" && h.index.includes("- Safe before race."), "Accept did not preserve the new file and apply the separate line");
+  h.must("undo");
+  ensure(h.index === before && read(join(h.handbook, "race.md")) === "# Person\n", "Undo changed the person's file");
+  note("Accept remade the proposal after a person created race.md. The safe line went into index.md and Undo took back only that line.");
 });
 
 await check(160, async (note) => {
@@ -3307,6 +3335,17 @@ await check(167, async (note) => {
   ensure(!mark && settled?.state === "failed" && settled.patientTries === 20 && settled.tries <= 1, JSON.stringify({ mark, settled }));
   const missing = new Handbook("patient-missing", undefined, { GCONTEXT_RETRY_DELAY_MS: "0" }); missing.say("missing", "Missing folder."); renameSync(missing.handbook, join(missing.project, "handbook-away")); await missing.end("missing"); await missing.idle();
   const waiting = missing.waits().find((item) => item.session === "missing"); ensure(waiting?.patientTries === 1 && waiting.tries === 0, JSON.stringify(waiting));
+  const exhausted = "20 tries, not tried again until the session has new messages";
+  ensure(h.must("log", "--all").includes(exhausted), "Missing final count on the failed capture");
+  const waitingLog = missing.must("log");
+  ensure(waitingLog.includes(`try 1 of 20. Restore ${missing.handbook}, then open Claude Code in the project root (${missing.project}) at or after ${waiting.retryAfter}`), waitingLog);
+  // With the handbook missing, SessionStart cannot load it. Exercise the
+  // persisted final state without pretending that start ran another worker.
+  const { settle } = await import("../../src/gateway/auto/marks.js");
+  settle(missing.state, { ...waiting, patientTries: 20 }, { state: "failed", why: waiting.error });
+  const finalLog = missing.must("log");
+  ensure(finalLog.includes(exhausted) && !finalLog.includes("can retry"), finalLog);
+  outputs.push(["Retry after a missing handbook", waitingLog], ["Final try with a missing handbook", finalLog]);
   note("A no-answer capture settled only after 20 patient tries and did not use the three normal tries. A missing handbook used one patient try and stayed waiting. Check 7 proves other failures stop at three.");
 });
 
@@ -3418,6 +3457,14 @@ await check(175, async (note) => {
   write(h.auto(`${mark.id}.json`), JSON.stringify({ ...mark, retryAfter: new Date(Date.now() - 1).toISOString() })); await h.start("retry"); await h.idle();
   mark = h.waits().find((item) => item.session === "none");
   ensure(mark?.patientTries === 2 && mark.tries === 0 && Date.parse(mark.retryAfter) - Date.now() > 1200, JSON.stringify(mark));
+  const patientLog = h.must("log");
+  ensure(patientLog.includes(`try 2 of 20, can retry at a project start at or after ${mark.retryAfter}`), patientLog);
+  renameSync(join(h.stub, "no-answer.txt"), join(h.stub, "operations.txt"));
+  write(join(h.stub, "extract.txt"), "Invalid JSON");
+  write(h.auto(`${mark.id}.json`), JSON.stringify({ ...mark, retryAfter: new Date(0).toISOString() }));
+  await h.start("ordinary-retry"); await h.idle();
+  const mixed = h.waits().find((item) => item.session === "none"), mixedLog = h.must("log");
+  ensure(mixed?.patientTries === 2 && mixed.tries === 1 && !mixed.retryAfter && mixedLog.includes("try 1 of 3, runs again") && !mixedLog.includes("can retry"), mixedLog);
   const words = new Handbook("patient-words", undefined, { GCONTEXT_RETRY_DELAY_MS: "0" });
   write(join(words.stub, "extract.txt"), "A normal login network ENOENT sentence that is not JSON."); words.say("words", "Fail normally."); await words.end("words"); await words.idle();
   const ordinary = words.waits().find((item) => item.session === "words");
@@ -3425,6 +3472,17 @@ await check(175, async (note) => {
   const missing = new Handbook("patient-folder", undefined, { GCONTEXT_RETRY_DELAY_MS: "1000" }); missing.say("gone", "Missing folder."); renameSync(missing.handbook, join(missing.project, "handbook-away")); await missing.end("gone"); await missing.idle();
   const missingMark = missing.waits().find((item) => item.session === "gone"), missingLine = await missing.start("missing-line"); await missing.idle();
   ensure(missingMark?.patientTries === 1 && missingLine.includes("1 capture waits: The handbook folder is missing. It is tried again later"), `${JSON.stringify(missingMark)} ${missingLine}`);
+  const rules = new Handbook("patient-rules");
+  const configured = join(rules.project, "capture rules.md");
+  rules.settings({ rules: configured });
+  write(rules.auto("missing.json"), JSON.stringify({ ...missingMark, error: "The rules file is missing." }));
+  const rulesLog = rules.must("log");
+  ensure(rulesLog.includes(`Restore ${configured}, then open Claude Code in the project root (${rules.project}) at or after ${missingMark.retryAfter}`), rulesLog);
+  rules.settings({ rules: undefined });
+  const olderLog = rules.must("log");
+  ensure(olderLog.includes(`Restore ${join(rules.state, "rules.md")}, then open Claude Code`), olderLog);
+  outputs.push(["Configured rules path", rulesLog], ["Older rules path", olderLog]);
+  outputs.push(["Retry after no model answer", patientLog], ["Ordinary failure after two delayed retries", mixedLog]);
   note("A structural no-answer mark used 1 then 2 second waits and no normal try. Error words used a normal try. A missing folder got its own waiting line.");
 });
 await check(176, async (note) => {
@@ -3538,7 +3596,8 @@ await check(24, async (note) => {
 writable(prefix, true);
 // The artifact. Times, IDs, and temporary paths are made stable, so a rerun gives a small diff.
 const stable = (text: string) => text.replaceAll(run.replace(/[^a-zA-Z0-9]/g, "-"), "<run key>").replaceAll(inPackage(""), "<package>/dist").replaceAll(run, "<run>").replaceAll(repo, "<repo>").replaceAll(homedir(), "~").replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g, "<time>").replace(/\d{4}-\d{2}-\d{2}T[\d:.-]+Z?/g, "<time>").replace(/\x1b\[[0-9;]*m/g, "");
-const ids = Object.keys(TITLES).map(Number).sort((a, b) => a - b);
+const ids = Object.keys(TITLES).map(Number).filter(selected).sort((a, b) => a - b);
+ensure(ids.length > 0, "No public checks match GCONTEXT_CHECKS.");
 const failed = ids.filter((n) => !results.get(n)?.ok);
 if (!onlyFrom) write(join(repo, "tests/e2e/artifacts/public/public.md"), stable([
   "# The public local version: proof", "",

@@ -82,6 +82,9 @@ export default async function testsData(ctx: Ctx) {
   check("Keep saves the 3 tests with their kind, work and how often the work came up, and the draft counts them as kept", kept.status === 200 && kept.body?.added === 3
     && tHow?.kind === "how" && tGap?.kind === "rule" && tHow?.work === work && tHow?.workTimes === times && s2?.tests?.suggest?.draft?.kept === 3 && s2?.tests?.suggest?.draft?.open === 0,
     `${kept.body?.error ?? kept.body?.added}, ${tHow?.kind} ${tHow?.work} ${tHow?.workTimes}`);
+  const replay = await post("screen-tests-keep", { project: key, batchId: review.batchId, candidates: [candidate(how).id] });
+  check("A second review keeping an already saved question reports one skipped and zero added",
+    replay.status === 200 && replay.body?.added === 0 && replay.body?.skipped === 1);
   check("The gap test keeps your correction with its session and date, and the expected answer is your words with no file",
     tGap?.corrections?.length === 2 && tGap.corrections[0].said === said[uv1] && !!tGap.corrections[0].sessionId && /^2026-11-2/.test(tGap.corrections[0].at ?? "")
     && tGap?.reference?.mine === true && tGap?.reference?.source === null && tGap?.reference?.quote === said[uv1], JSON.stringify(tGap?.corrections));

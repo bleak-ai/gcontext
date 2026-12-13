@@ -15,7 +15,7 @@ export const resultOn = (test: Test, versionId: string | null): TestResult | nul
   const result = versionId ? test.results[versionId] : undefined;
   return result ?? null;
 };
-export const done = (result: TestResult | null): result is TestResult => !!result && (!!result.grade || result.verdict !== "waiting");
+export const done = (result: TestResult | null): result is TestResult => !!result && (!!result.grade || result.status === "needs-decision" || result.verdict !== "waiting");
 
 export type Totals = { run: number; found: number; seconds: number | null; tokens: number | null };
 // The sums over the tests that ran. Time and tokens only when every result that ran has them.
@@ -87,20 +87,31 @@ export const errorText = (failure: unknown) => failure instanceof Error ? failur
 // The button that runs the tests with no result on one version. It says the model calls, then asks once before it
 // sends. While the run goes on, a waiting line. versionId null: the files in the handbook now, which no version holds:
 // the run saves them first as a new version, and runs every test on it.
-export function RunTests({ versionId, label, primary = true, note }: { versionId: string | null; label: string; primary?: boolean; note?: string }) {
+export function RunTests({ versionId, label, primary = true, note, versionName }: { versionId: string | null; label: string; primary?: boolean; note?: string; versionName?: string }) {
   const { data, act } = useScreen();
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const n = notRunOn(data, versionId);
+  const due = dueTests(data, versionId);
+  const n = due.length;
   const job = data.job?.kind === "questions" ? data.job : null;
   if (job?.state === "running") {
     return job.id === versionId || !job.id ? <><Working>The tests run. Each answer comes in when it is ready. The page updates by itself.</Working>
       {job.traceRunId && <LiveTrace project={data.key} runId={job.traceRunId} />}</> : null;
   }
   if (!n) return null;
-  const due = dueTests(data,versionId);
+  if (data.check.folderAvailable === false) return <p>Restore the project folder at <code>{data.root}</code> to run the tests.</p>;
   const retrying = due.some(t => resultOn(t,versionId)?.reasonCode === "check-failed");
+  const hasFileCheck = due.some(test => resultOn(test, versionId)?.fileCheck);
+  let action = label;
+  if (retrying) action = n === 1 ? "Retry the failed check" : `Run ${plural(n, "test")}, including failed checks`;
+  else if (hasFileCheck) action = n === 1 ? "Check the answer" : `Check ${n} answers`;
+  if ((retrying || hasFileCheck) && versionName) action += ` on ${versionName}`;
+  const confirmAction = retrying || hasFileCheck || versionName ? action : `Run ${plural(n, "test")}`;
+  const single = n === 1 ? due[0] : null;
+  const ref = single ? resultOn(single, versionId)?.effectiveReference ?? single.reference : null;
+  const answer = ref?.answer ?? single?.expected;
+  const source = ref?.source ?? (ref?.mine ? null : single?.expectedFile);
   const calls = callsOf(due);
   const send = async () => {
     setSending(true);
@@ -113,10 +124,16 @@ export function RunTests({ versionId, label, primary = true, note }: { versionId
   };
   return <div data-run-tests={versionId ?? "handbook"}>
     {asking
-      ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-go": "" }}>{sending ? "Starting" : `Run ${plural(n, "test")}`}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
+      ? <Confirm actions={<><Btn onClick={() => void send()} disabled={sending} data={{ "data-run-go": "" }}>{sending ? "Starting" : confirmAction}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
+          {single && <>
+            <p><strong>{single.question}</strong></p>
+            {answer && <p>Expected answer: {answer}</p>}
+            {source ? <p>Expected source: <code>{source}{ref?.source && ref.line != null ? `:${ref.line}` : ""}</code></p>
+              : ref?.mine && <p>Your words{ref.quote && <>: <q>{ref.quote}</q></>}</p>}
+          </>}
           <p>A fresh agent answers {n === 1 ? "the question" : `each of the ${n} questions`} from {versionId ? "the saved files" : "the files now, saved first as a new version"}: {calls} The {placeName(data)} does not change.</p>
         </Confirm>
-      : <Act><Btn ghost={!primary} onClick={() => setAsking(true)}>{retrying ? `Run ${plural(n,"test")}, including failed checks` : label}</Btn><Cost>{calls}{note ? ` ${note}` : ""}</Cost></Act>}
+      : <Act><Btn ghost={!primary} onClick={() => setAsking(true)}>{action}</Btn><Cost>{calls}{note ? ` ${note}` : ""}</Cost></Act>}
     {job?.state === "failed" && job.error && (job.id === versionId || !job.id) && <p className="ps-error" role="alert">The last run failed: {job.error}</p>}
     {error && <p className="ps-error" role="alert">{error}</p>}
   </div>;
@@ -133,6 +150,7 @@ export function RunOne({ test, versionId, saves, primary = false, label = "Run t
   const job = data.job?.kind === "questions" ? data.job : null;
   if (job?.state === "running") return job.id === versionId || !job.id ? <><Working>A run of the tests goes on. The result comes in when it is ready.</Working>
     {job.traceRunId && <LiveTrace project={data.key} runId={job.traceRunId} />}</> : null;
+  if (data.check.folderAvailable === false) return <p>Restore the project folder at <code>{data.root}</code> to run this test.</p>;
   const again = !!resultOn(test, versionId);
   const calls = callsOf([test]);
   const send = async () => {
@@ -187,11 +205,19 @@ export function LiveTrace({ project, runId }: { project: string; runId: string }
 const traceBase = (project: string) => `/workspace/trace/${encodeURIComponent(project)}`;
 
 // The viewer script defines <agent-trace> once for the page, the first time a viewer opens.
+let failedViewerLoads = 0;
+
 function useTraceViewer(shown: boolean, base: string) {
   useEffect(() => {
     if (!shown || customElements.get("agent-trace") || document.querySelector("script[data-agent-trace]")) return;
     const script = document.createElement("script");
-    script.type = "module"; script.src = `${base}/viewer.js`; script.dataset.agentTrace = "";
+    script.type = "module";
+    script.src = `${base}/viewer.js${failedViewerLoads ? `?retry=${failedViewerLoads}` : ""}`;
+    script.dataset.agentTrace = "";
+    script.onerror = () => {
+      failedViewerLoads++;
+      script.remove();
+    };
     document.head.append(script);
   }, [shown, base]);
 }

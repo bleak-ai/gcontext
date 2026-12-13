@@ -41,6 +41,7 @@ No model call. A report, a history file, and a SQLite file of saved versions in 
 - ok: With no change in the files there is no line at the top and no mark
 - ok: With no analyzed session the map says so in one sentence, and the clean state says so too
 - ok: No report has one calm sentence, and no context analysis has the words of the Dashboard with the sentence for the agent
+- ok: Empty History and Context map name the visible route to session checks
 - ok: The history: the chart of the scored reports with their sessions
 - ok: Each move of the score says why under the chart, and a new way of scoring says that it is not the work of the person
 - ok: The reports say what changed, newest first
@@ -64,7 +65,7 @@ No model call. A report, a history file, and a SQLite file of saved versions in 
 - ok: An error has the form of the Dashboard, and a wrong project has no Try again
 - ok: The pages use no hex color in their styles
 - ok: The route answers the map and the history of a project (200 200)
-- ok: The answers are small: the page gets only what it draws (4142 characters)
+- ok: The answers are small: the page gets only what it draws (4038 characters)
 - ok: A project name that is not a report folder is refused (400)
 - ok: gcontext serve has none of these actions (404,404)
 

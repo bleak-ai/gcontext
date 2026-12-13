@@ -34,6 +34,9 @@ import { beginCheck, closeInterrupted, endCheck, finishNotes, readCheckQueue, wa
 const print = value => process.stdout.write(JSON.stringify(value) + '\n');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const day = at => at ? String(at).slice(0, 10) : null;
+const DEFAULT_CHECK_SESSIONS = 10;
+const manualCandidates = (root, home, limit) => projectSessions(root, home, limit * 3);
+const eligibleForCheck = session => !session.headless && session.users >= 2;
 
 // ---------- the state of the screen ----------
 
@@ -227,7 +230,7 @@ export function problemsNow({ root, home, outDir, state = readState(outDir), fil
   if (sessions) {
     const ok = (list) => new Set(list.filter(answer => answer?.ok).map(answer => answer.sessionId));
     const told = ok(toldAnswers), rules = ok(ruleAnswers);
-    const picked = sessions.filter(item => !item.headless && item.users >= 2).slice(0, 10);
+    const picked = sessions.filter(eligibleForCheck).slice(0, DEFAULT_CHECK_SESSIONS);
     found.unchecked = picked.filter(item => !told.has(item.id) || !rules.has(item.id)).length;
   } else found.unchecked = null;
   return found;
@@ -252,7 +255,7 @@ function holdSessions(root, home, notes, quietMs = Number(process.env.GCONTEXT_Q
   });
 }
 
-function checkView({ root, home, outDir, model }) {
+function checkView({ root, home, outDir, model, canCheck }) {
   const queue = readCheckQueue(outDir), notes = finishNotes(outDir);
   const title = id => sessionCheckTitle({ sessionId: id, file: queue.sessions[id]?.file ?? notes.find(note => note.sessionId === id)?.file });
   const successful = queue.runs.findLast(run => run.ok && (run.checked ?? run.sessions).length);
@@ -264,8 +267,11 @@ function checkView({ root, home, outDir, model }) {
   const older = Object.entries(queue.older ?? {});
   const olderCheck = older.filter(([, item]) => item.check).sort((a, b) => b[1].mtime - a[1].mtime).slice(0, 10).length;
   const olderCapture = older.filter(([, item]) => item.capture).length;
+  let folderAvailable;
+  try { folderAvailable = statSync(root).isDirectory(); }
+  catch { folderAvailable = false; }
   return {
-    on: true,
+    on: true, canCheck, folderAvailable,
     last: successful ? { at: successful.endedAt, session: checked.at(-1), sessions: checked,
       title: checked.length === 1 ? title(checked[0]) : plural(checked.length, 'session'),
       calls: { check: successful.calls?.total ?? 0, capture: 0, total: successful.calls?.total ?? 0 }, model: successful.calls?.model ?? model } : null,
@@ -285,7 +291,10 @@ export async function buildScreen({ root, home, outDir }) {
   const state = readState(outDir);
   const files = ruleFiles(root, home);
   const answers = savedRuleChecks(outDir);
-  const recent = projectSessions(root, home, 10).map(item => ({ id: item.id, ...readSession(item.file) }));
+  const candidates = manualCandidates(root, home, DEFAULT_CHECK_SESSIONS);
+  // Keep the screen's usual sample. Check now can look farther back for an eligible session.
+  const recent = candidates.slice(0, DEFAULT_CHECK_SESSIONS * 3).map(item => ({ id: item.id, ...readSession(item.file) }));
+  const canCheck = recent.some(eligibleForCheck) || candidates.slice(recent.length).some(item => eligibleForCheck(readSession(item.file)));
   const stale = await stalePointers({ root, outDir, sessions: recent });
 
   // rewritten: broken rules whose line changed after the newest break. They wait for the next session.
@@ -381,7 +390,7 @@ export async function buildScreen({ root, home, outDir }) {
   Object.assign(screen, newScreen({ root, place, found, report, summary, state, failing, shownFailing, rewritten, working: workingNow, watching, measured, checkedAt,
     traces: await analysisTraces(outDir, root, report?.score?.sessions ?? []), scoreAt: summary?.at ?? null,
     tests: testsOf({ outDir, root, place, started: new Map((report?.sessions?.list ?? []).map(s => [s.sessionId, s.startedAt ?? null])) }),
-    versions: versionViews({ dir: outDir, root }), unread: unreadSessions(root, home, report), check: checkView({ root, home, outDir, model }) }));
+    versions: versionViews({ dir: outDir, root }), unread: unreadSessions(root, home, report), check: checkView({ root, home, outDir, model, canCheck }) }));
   screen.score.recheck.model = model;
   const previous = summary?.goalMethod === goalMethod && summary.goalScore === screen.score.value && screen.score.value != null
     ? readJson(path.join(outDir, 'history.json'), []).findLast(row => row.goalMethod === goalMethod && row.at < summary.at)
@@ -680,9 +689,9 @@ async function check(args) {
       .filter(([, saved]) => saved.state === 'failed')
       .map(([sessionId, saved]) => ({ sessionId, size: saved.size, file: saved.file, reason: 'retry' })) : null;
     if (args.retry && (!args.calls || failed.length !== args.expect || !failed.length)) throw new Error('The failed session count changed. Reload the page and try again.');
-    const notes = failed ?? projectSessions(args.root, args.home, args.sessions * 3).flatMap(item => {
+    const notes = failed ?? manualCandidates(args.root, args.home, args.sessions).flatMap(item => {
       const session = readSession(item.file);
-      if (session.headless || session.users < 2) return [];
+      if (!eligibleForCheck(session)) return [];
       const stat = statSync(item.file);
       return [{ sessionId: item.id, file: item.file, reason: 'manual', finishedAt: new Date().toISOString(), size: stat.size, mtime: stat.mtimeMs }];
     }).slice(0, args.sessions);
@@ -746,7 +755,7 @@ export async function screenCommand(command, argv, { toolRoot, home }) {
   let values, positionals;
   try {
     ({ values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
-      yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: '10' }, id: { type: 'string' },
+      yes: { type: 'boolean', default: false }, sessions: { type: 'string', default: String(DEFAULT_CHECK_SESSIONS) }, id: { type: 'string' },
       file: { type: 'string', multiple: true }, undo: { type: 'boolean', default: false }, shown: { type: 'string' },
       question: { type: 'string' }, expected: { type: 'string' }, 'expected-file': { type: 'string' }, session: { type: 'string' }, goal: { type: 'string' }, expect: { type: 'string' },
       intent: { type: 'string' }, version: { type: 'string' }, 'by-map': { type: 'boolean', default: false }, 'question-id': { type: 'string' }, name: { type: 'string' }, fix: { type: 'string', multiple: true }, new: { type: 'string' }, ask: { type: 'string' }, a: { type: 'string' }, b: { type: 'string' }, at: { type: 'string' },

@@ -1,5 +1,5 @@
 import { makeTempRun } from "./tmp-run.mjs";
-// Native hook and CLI proof. Failure cases are in docs/agents/claude-code/local/index.md.
+// Native hook and CLI proof. Failure cases are in handbook/agents/claude-code/local/index.md.
 import "./on-path.js";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";

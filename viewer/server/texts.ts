@@ -2,7 +2,7 @@
 // folder, its handbook folder, and its project. gcontext-texts: the texts of gcontext, the same for every handbook, from
 // this repo. The tab How it works of the Rules page shows them by their IDs (viewer/src/how-it-works-steps.ts). Both only
 // read files: no write and no model call. Each action reads every file again, so an edit in an editor shows at the next
-// Refresh. docs/development/text-changes/index.md has the same list. Keep the two lists the same.
+// Refresh. handbook/development/text-changes/index.md has the same list. Keep the two lists the same.
 import { existsSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";

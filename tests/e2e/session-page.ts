@@ -19,6 +19,7 @@ const run = makeTempRun("gcontext-session-page-");
 const health = join(run, "health"), claude = join(run, "claude"), project = join(run, "tides");
 process.env.GCONTEXT_DATA_DIR = join(run, "data");
 process.env.CONTEXT_HEALTH_HOME = health;
+process.env.GCONTEXT_HEALTH_TOOL = join(run, "no-health-tool");
 process.env.CLAUDE_CONFIG_DIR = claude;
 const write = (path: string, value: unknown) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, typeof value === "string" ? value : JSON.stringify(value)); };
 for (const folder of [project, join(run, "data")]) mkdirSync(folder, { recursive: true });
@@ -41,9 +42,7 @@ symlinkSync(real!, join(bin, "show-context"));
 const standIn = (name: string, module: string) => {
   write(join(run, name, "tool", "bin", "show-context.mjs"), "");
   write(join(run, name, "tool", "src", "show-context.mjs"), module);
-  mkdirSync(join(run, name, "bin"), { recursive: true });
-  symlinkSync(join(run, name, "tool", "bin", "show-context.mjs"), join(run, name, "bin", "show-context"));
-  return join(run, name, "bin");
+  return join(run, name, "tool");
 };
 const other = standIn("other", "export const version = 2;\n");
 const throws = standIn("throws", "export function parseTranscript() { throw new Error('bad record at line 3'); }\n");
@@ -67,6 +66,8 @@ const text = (value: string) => ({ type: "text", text: value });
 const body = (size: number) => Array.from({ length: Math.ceil(size / 40) }, (_, index) => `${index + 1}\tline of the file with some words in it`).join("\n");
 const many = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const transcript = [
+  // Record the working directory so the start estimate uses the same instruction paths in every temporary folder.
+  { type: "attachment", cwd: project, timestamp: at(0), attachment: { type: "environment", snapshot: { workingDirectory: project } } },
   { type: "attachment", cwd: project, timestamp: at(0), attachment: { type: "instructions", files: [{ path: join(project, "CLAUDE.md"), content: "Read docs/index.md first. ".repeat(40) }, { path: join(project, "AGENTS.md"), content: "Keep answers brief. ".repeat(20) }] } },
   user("Why is the tide cache slow?\nLook at the cache and tell me."),
   assistant("m1", 10000, [text("I will read the cache."), read("t1", join(project, "src/cache.ts"))]),
@@ -154,7 +155,7 @@ check("The task, the command, and its output are in plain words, with no tags", 
 check("Pasted text keeps its words without the tags", last.text === "Thanks. Here is the log:\ncache hit 98%", JSON.stringify(last.text));
 const shell = task.reads.find((row) => row.label === "Show the cache file");
 check("A file named by a shell variable shows as its command, not as a path", !!shell && shell.path === false && shell.detail === "f=src/cache.ts; cat \"$f\"" && !view.turns.some((turn) => turn.reads.some((row) => row.path && row.label.includes("$"))), JSON.stringify(shell));
-check("The totals of the main agent: reads, tokens read, the start, the project files of the start, the context at the end", view.totals.reads === 13 && view.totals.readTokens >= 8600 && view.totals.startTokens === 10000 && view.totals.projectStart === 9289 && view.totals.lastInput === 20100, JSON.stringify(view.totals));
+check("The totals of the main agent: reads, tokens read, the start, the project files of the start, the context at the end", view.totals.reads === 13 && view.totals.readTokens >= 8600 && view.totals.startTokens === 10000 && view.totals.projectStart === 9213 && view.totals.lastInput === 20100, JSON.stringify(view.totals));
 check("The files read of the report come with the view, apart from the reads of the main agent", view.totals.files?.reads === 23 && view.totals.files?.tokens === 31000, JSON.stringify(view.totals.files));
 check("The heaviest reads come first, the heaviest is the 7,000 token file, a context file of the report", view.heaviest[0]?.label === "docs/tides.md" && view.heaviest[0]?.tokens === 7000 && view.heaviest[0]?.context === true && view.heaviest.some((item) => item.label === "src/cache.ts" && !item.context), view.heaviest.slice(0, 3).map((item) => `${item.label}:${item.tokens}:${item.context}`).join(" "));
 check("No heaviest read has a name that says nothing (\".\", \"2 files\")", view.heaviest.every((item) => item.label.trim() && item.label !== "." && !/^\d+ files?$/.test(item.label)), view.heaviest.map((item) => item.label).join(" | "));
@@ -178,7 +179,7 @@ process.env.GCONTEXT_HEALTH_TOOL = join(run, "ch-tool");
 const row = health_.healthView({ project: key }).recent.find((item) => item.id === D);
 // The page of a session takes the state of its row from the same estimate: D waits, A (in the report) keeps its word.
 const waitsView = await ok({ project: key, session: D }), leftView = await ok({ project: key, session: A });
-delete process.env.GCONTEXT_HEALTH_TOOL;
+process.env.GCONTEXT_HEALTH_TOOL = join(run, "no-health-tool");
 check("The page of a session gets the mark of its row from the estimate: waits, or the reason it is left out", JSON.stringify(waitsView.analysis) === JSON.stringify({ waits: true }) && JSON.stringify(leftView.analysis) === JSON.stringify({ reason: "one-message" }) && newer.analysis === null && waitsView.limit === 20, `${JSON.stringify(waitsView.analysis)} ${JSON.stringify(leftView.analysis)} ${JSON.stringify(newer.analysis)}`);
 check("A session whose saved chat is in the folder of the project opens, though the report does not have it yet, and its Dashboard row has the title of its page", newer.id === D && newer.title === "Not listed" && newer.totals.files === null && row?.fresh === true && row?.title === newer.title, `${newer.title} ${JSON.stringify(row)}`);
 const notOurs = await refused({ project: key, session: "ffff7777-0000-4000-8000-000000000007" });
@@ -205,19 +206,19 @@ check("A project with no report is refused: not-ours", noReport.code === "not-ou
 // The view of a saved chat is kept while the file does not change, so each read of a tool below follows a change of
 // the file (an empty line, which show-context skips).
 const touch = () => appendFileSync(fileB, "\n");
-process.env.PATH = none;
+process.env.GCONTEXT_SHOW_CONTEXT_TOOL = none;
 touch();
 check("Without show-context the action says so: no-tool", (await refused({ project: key, session: B })).code === "no-tool");
-process.env.PATH = other;
+process.env.GCONTEXT_SHOW_CONTEXT_TOOL = other;
 check("A show-context of another form: tool-form", (await refused({ project: key, session: B })).code === "tool-form");
-process.env.PATH = throws;
+process.env.GCONTEXT_SHOW_CONTEXT_TOOL = throws;
 const thrown = await refused({ project: key, session: B });
 check("A tool that throws: tool-failed, with its reason", thrown.code === "tool-failed" && thrown.error.includes("bad record at line 3"), thrown.error);
-process.env.PATH = exits;
+process.env.GCONTEXT_SHOW_CONTEXT_TOOL = exits;
 touch();
 const ended = await refused({ project: key, session: B });
 check("A tool that ends its process ends only its worker: tool-failed, and this process lives on", ended.code === "tool-failed" && process.exitCode !== 3, ended.error);
-process.env.PATH = loops;
+process.env.GCONTEXT_SHOW_CONTEXT_TOOL = loops;
 LIMITS.ms = 1500;
 touch();
 const began = Date.now();
@@ -239,7 +240,7 @@ const waitingNow = data.readsNow();
 await Promise.all([sameA, sameB, queued]);
 check("One worker reads at a time: the same chat shares its read, another chat waits, and a full queue answers at once", during.running === 1 && during.waiting === 0 && waitingNow.waiting === 1 && full.code === "tool-failed" && full.error === "The viewer reads other sessions now. Try again in a moment." && JSON.stringify(data.readsNow()) === '{"running":0,"waiting":0}', `${JSON.stringify(during)} ${JSON.stringify(waitingNow)} ${full.error}`);
 LIMITS.ms = 30000;
-process.env.PATH = bin;
+process.env.GCONTEXT_SHOW_CONTEXT_TOOL = dirname(dirname(real!));
 touch();
 check("After the tool failed, threw, ended, and hung, the next read works", (await ok({ project: key, session: B })).turns.length === 2);
 LIMITS.bytes = 1000;
@@ -252,17 +253,27 @@ const vite = await createServer({ root: join(repo, "viewer"), configFile: join(r
 try {
   const page = await vite.ssrLoadModule("/src/session-page.tsx");
   const { reportTime } = await vite.ssrLoadModule("/src/dashboard.tsx") as { reportTime: (time: string, now?: Date) => string };
-  const tool = { busy: false, problem: null, open: async () => {} };
+  const tool = page.sessionTool(key, B);
   const now = new Date("2026-12-05T12:00:00.000Z");
   const draw = (value: unknown) => renderToStaticMarkup(h(page.SessionBody, { view: value, tool, now }));
+  const repeated = draw({ ...view, handbook: "tides", handbookResults: ["newer", "older"].map(id => ({ receipt: id, change: id, time: now.toISOString(), paths: ["index.md", "guide.md"] })) });
+  check("Same-minute changes name the affected guide and distinguish both links", ["2 of 2", "1 of 2"].every(label => repeated.includes(label)) && repeated.split("guide.md + 1 more").length === 3);
   const markup = draw(view);
+  const { ProjectScreen } = await vite.ssrLoadModule("/src/project-screen.tsx");
+  const { routeHash } = await vite.ssrLoadModule("/src/common.tsx");
+  for (const id of [A, B]) {
+    const summary = { screen: "project", key, view: "session", id };
+    const transcript = renderToStaticMarkup(h(ProjectScreen, { project: key, route: { ...summary, transcript: true, message: 2 } }));
+    check("Transcript returns to its project Sessions list: " + id, transcript.includes('href="' + routeHash({ screen: "project", key, tab: "sessions" }) + '">Sessions<'));
+    check("Transcript opens the selected session summary without its message locator: " + id, transcript.includes('href="' + routeHash(summary) + '"') && transcript.includes(">Session summary"));
+  }
   check("The head: the title, the day as the Dashboard writes it, how long it lasted", markup.includes(">Tide cache speed<") && markup.includes(`>${reportTime(view.start!, now)}</time>`) && markup.includes("lasted 2 days"));
   check("The head names each number by what it counts: the main agent, and the files read of the report with subagents", /data-sess-total="main"><b>[\d,]+<\/b><span>tokens: all that the main agent read \(files, searches, tool output\), in 13 reads for 3 messages, 1 command and 1 background task</.test(markup)
     && markup.includes('data-sess-total="files"><b>31,000</b><span>tokens: files only, workers included, in 23 reads<') && markup.includes('data-sess-why=""'));
   const hooked = draw(withHook);
   check("The start: its sum is in the head of the part and is said one time more only in the panel, with the tokens of the project files in the number and the words of the project screen, and one line that says why the measure of the session can differ", /<b>[\d,]+<\/b><span>tokens load at the start\. Your project files: 647 tokens, as on the project screen/.test(hooked) && /<h2 id="sess-load">Loaded at the start<\/h2><span data-sess-start="">10,000 tokens<\/span>/.test(markup) && !markup.includes("everything Claude Code loads") && markup.includes('<small class="page-word">project file</small>')
     && /data-sess-report="" title="The measure of this session: [\d,]+">250</.test(hooked) && hooked.includes("The measure of this session splits the whole start by length, so its number for a file can differ.") && !hooked.includes("of them your project files"), hooked.match(/data-sess-total="start">.*?<\/li>/)?.[0]);
-  check("A session that ran with other start files shows the measure of the session, and says so", markup.includes("<b>10,000</b><span>tokens load at the start, 9,289 of them your project files, by the measure of this session") && !markup.includes("data-sess-start-why") && !markup.includes("as on the Dashboard"));
+  check("A session that ran with other start files shows the measure of the session, and says so", markup.includes("<b>10,000</b><span>tokens load at the start, 9,213 of them your project files, by the measure of this session") && !markup.includes("data-sess-start-why") && !markup.includes("as on the Dashboard"));
   check("The line under the title says in one calm word where the session stands in the report", markup.includes('<small class="page-word" data-sess-report-state="not-analyzed">In the report, not analyzed</small>') && draw({ ...view, report: "score" }).includes('<span class="sess-state"><i class="page-mark" aria-hidden="true"></i><small class="page-word" data-sess-report-state="score">In the score</small></span>') && !markup.includes('class="sess-state"><i') && draw({ ...view, report: "newer" }).includes(">Newer than the report<"));
   // The head says the same word as the row of the session on the Dashboard, with the same calm word of the kit.
   const waitsHead = draw({ ...view, report: "newer", analysis: { waits: true } }), leftHead = draw({ ...view, report: "not-in-report", analysis: { reason: "over-limit" }, limit: 20 }), listedLeft = draw({ ...view, analysis: { reason: "one-message" } });
@@ -292,7 +303,7 @@ try {
   check("A turn on a new day shows the day; the next turn on the same day shows only the time", markup.includes(`>${reportTime(last.at!, now)}</time>`) && page.turnTime(second.at, first.at, now) === reportTime(second.at!, now).split(", ")[1] && /^\d{2}:\d{2}$/.test(page.turnTime(second.at, first.at, now)));
   check("The day of a turn holds in this time zone: one minute later on the same day is only the clock, two days later has the day", /^\d{2}:\d{2}$/.test(page.turnTime("2026-11-28T12:01:00.000Z", "2026-11-28T12:00:00.000Z", now)) && page.turnTime("2026-11-30T12:00:00.000Z", "2026-11-28T12:00:00.000Z", now).includes(", "));
   check("Numbers are written as the Dashboard writes them (1,234)", markup.includes(">31,000<") && markup.includes(">7,000<"));
-  check("View transcript is there, quiet, and the way back is Sessions, the tab of the project screen", markup.includes("View transcript") && /class="page-quiet sess-tool"/.test(markup) && markup.includes(`href="#/project/${key}/sessions"`) && markup.includes(">Sessions</a>") && !markup.includes(">Dashboard<") && !markup.includes("page-main-act"));
+  check("View transcript is there, quiet, and the way back is Sessions, the tab of the project screen", markup.includes('href="' + tool.href + '" data-sess-tool="">View transcript</a>') && /class="page-quiet sess-tool"/.test(markup) && markup.includes(`href="#/project/${key}/sessions"`) && markup.includes(">Sessions</a>") && !markup.includes(">Dashboard<") && !markup.includes("page-main-act"));
   check("A project with a handbook goes back to the Sessions of the same project", draw({ ...view, handbook: "local-tides" }).includes(`href="#/project/${key}/sessions"`));
   const openMarkup = draw(grown);
   check("An open session says Not ended yet, the word of Review, and the context now, and only the number of the main agent", openMarkup.includes('data-sess-now=""><i aria-hidden="true"></i>Not ended yet<') && !openMarkup.includes("Open now") && openMarkup.includes("tokens in the context now") && openMarkup.includes('data-sess-open=""') && !openMarkup.includes('data-sess-total="files"') && !openMarkup.includes("data-sess-why"));

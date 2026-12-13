@@ -1,5 +1,5 @@
 // The agent files of a handbook: <state folder>/agents/<agent>.json, one for each agent that registers with the handbook
-// on a server (POST /agents/<name>, docs/agents/contract/). An agent file is the register of one agent: its client, what
+// on a server (POST /agents/<name>, handbook/agents/contract/). An agent file is the register of one agent: its client, what
 // it does (read, send, or both), and the options of its client. A handbook has many agents.
 // Schema 1 is the file of gcontext connect, as before 2026-11-12: the reader of the agent and the names of its two
 // presets. It reads as the client with registerDefault in its client file (clients/<id>/client.json), and it reads and

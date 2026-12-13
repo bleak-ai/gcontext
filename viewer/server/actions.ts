@@ -46,7 +46,7 @@ import { handbookStart } from "./start.js";
 import type { StartView } from "./contract.js";
 import { addAgent } from "./agent-add.js";
 import { handbookFiles } from "./handbook-files.js";
-import { hasHome, homeFile, homeStamp, homeUndo, homeView } from "./home.js";
+import { hasHome, homeChange, homeFile, homeStamp, homeUndo, homeView } from "./home.js";
 import { companionsMissing, healthAuto, healthCheck, healthEstimate, healthProjects, healthRoot, healthView, sessionRead } from "./health.js";
 import { healthHistory, healthMap } from "./health-context.js";
 import { sessionView } from "./session-data.js";
@@ -56,7 +56,7 @@ import { createRequest } from "./request.js";
 import { VisualGenerate, VisualsRead, generateVisual, listVisuals } from "./visuals.js";
 import type { FolderVisuals } from "./contract.js";
 import { automaticFields, pendingOf, wordsOf } from "./automatic-rows.js";
-import { setAutomatic, setChangeFiles, setCopy, setFlow } from "../../src/gateway/agents/presets.js";
+import { agentIds, setAutomatic, setChangeFiles, setCopy, setFlow } from "../../src/gateway/agents/presets.js";
 import { behindFiles, changeTexts, directChanges, editPrompt, undoChange } from "../../src/gateway/edit/changes.js";
 import type { Change, ChangeTexts, DirectChanges, HandbookChanges } from "./contract.js";
 import { pendingRow } from "./contract.js";
@@ -68,6 +68,15 @@ import { rowAgent, sendersOf, type Senders } from "./senders.js";
 const NO_HANDBOOK = "This handbook has no settings.json. Run gcontext setup in the project folder.";
 const handbookOf = (instance: string): Setup | null => (existsSync(handbookPaths(instance).setup) ? readSetup(instance) : null);
 const handbookOrThrow = (instance: string): Setup => { const setup = handbookOf(instance); if (!setup) throw new Error(NO_HANDBOOK); return setup; };
+function readerPaths(setup: Setup) {
+  try { return included(setup); }
+  catch (error) {
+    const cause = error as NodeJS.ErrnoException;
+    if (cause.path === resolve(setup.handbook)) throw new Error(`Cannot read the handbook folder at ${setup.handbook}. Check that the folder is available and try again.`);
+    throw error;
+  }
+}
+
 
 // A listing of one saved input, or with no input of every saved input of the instance (plans/sessions-any-rows.md, D5).
 const Listing = z.object({ instance: z.string().min(1), input: z.string().min(1).optional() });
@@ -242,7 +251,7 @@ async function localRows(p: Project, rows: RecordItem[], input?: string) {
       rows.push(row);
     }
     row.name = id;
-    row.localSession = receipt?.undone ? { state: "undone" } : receipt?.file
+    row.localSession = receipt?.undone ? { state: "undone" } : receipt?.change && receipt.file
       ? { state: "added", file: receipt.file, more: new Set([receipt.file, ...receipt.items.map(i => i.file)]).size - 1 }
       : receipt ? { state: "nothing" } : end?.error && (end.attempts ?? 0) >= 8 ? { state: "failed" }
       : end || start?.ended ? { state: "capturing" } : { state: "open" };
@@ -337,13 +346,16 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
       // The line of the home page: the sessions to do and the newest change. A listing that fails leaves them out.
       try {
         const item: WorkspaceInstance = { name, traces: existingInstance(name).traces, handbook: readSetup(name).handbook, inputs: await inputs(name) };
+        if (hasHome(name)) item.local = true;
         try {
-          const project = hasHome(name) && projects().find(p => p.name === name && p.phase === "active");
+          const localProject = item.local ? projects().find(p => p.name === name) : undefined;
+          if (item.local && !localProject) item.noProjectFolder = true;
+          const project = localProject?.phase === "active" ? localProject : undefined;
           const rows = await allRecords(name);
           item.todo = (project ? await localRows(project, rows) : rows).filter(pendingRow).length;
         } catch { /* the line says nothing of the sessions */ }
         try { const last = lastChange(name); if (last) item.last = last; } catch { /* no last change */ }
-        if (hasHome(name)) item.local = true;
+        if (!hasDashboard() && item.todo === 0 && readSettings(name).start === "empty" && !agentIds(name).length) item.needsAgent = true;
         instances.push(item);
       }
       catch (error) { instances.push({ name, traces: resolve(root, name, "traces"), handbook: "", inputs: [], problem: message(error) }); }
@@ -352,6 +364,7 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
   }
   // The first screen of a handbook of the local version (home.ts). Reads, but home-undo: gcontext undo of the newest change.
   if (action === "home") return homeView(body);
+  if (action === "home-change") return homeChange(body);
   if (action === "home-file") return homeFile(body);
   if (action === "home-stamp") {
     const request = Listing.extend({ sync: z.boolean().optional() }).parse(body);
@@ -778,7 +791,7 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
     }
     // Each file with its size, the day of its last change, its title, its first line, and its count of sections
     // (handbook-files.ts). The files are read at the same time.
-    const files: HandbookFile[] = await handbookFiles(setup.handbook, included(setup), pending);
+    const files: HandbookFile[] = await handbookFiles(setup.handbook, readerPaths(setup), pending);
     return { handbook: setup.handbook, files } satisfies HandbookListing;
   }
   if (action === "displays") {
@@ -808,7 +821,7 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
     // The text of one included file of the handbook. A path that the gateway does not read is refused. Read only.
     const request = z.object({ instance: z.string().min(1), path: z.string().min(1) }).parse(body);
     const setup = handbookOrThrow(request.instance);
-    if (!included(setup).includes(request.path)) throw new Error("gcontext does not read this file of the handbook.");
+    if (!readerPaths(setup).includes(request.path)) throw new Error("gcontext does not read this file of the handbook.");
     return { path: request.path, text: await readFile(resolve(setup.handbook, request.path), "utf8") } satisfies HandbookText;
   }
   if (action === "addition-review") {

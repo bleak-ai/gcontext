@@ -504,13 +504,15 @@ export function patchVersionMetadata({ dir, versionId, patch }) {
 // The context files, start files and links of the project as they are now, in the form of a saved map. Free.
 export const projectContents = ({ dir, root }) => readProjectMap({ dir, root }).contents;
 
-export function mapWorkingState({ dir, root, information = false }) {
+export function mapWorkingState({ dir, root, information = false, allowUnavailable = false }) {
   return store(dir, false, (db) => {
     const saved = state(db, information);
-    const comparison = saved.versions.length
-      ? compareWorking(db, readProjectMap({ dir, root }).contents)
-      : { current: null, working: null };
-    return { saved, ...comparison };
+    if (!saved.versions.length) return { saved, current: null, working: null };
+    try { return { saved, ...compareWorking(db, readProjectMap({ dir, root }).contents) }; }
+    catch (error) {
+      if (!allowUnavailable) throw error;
+      return { saved, current: null, working: null, comparisonUnavailable: true };
+    }
   });
 }
 

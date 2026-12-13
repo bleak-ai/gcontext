@@ -1,5 +1,5 @@
-import { hasDashboard, healthData, healthKey } from "./health-tool.js";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { hasDashboard, hasHealthTool, healthData, healthKey } from "./health-tool.js";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,9 +14,14 @@ import { shared } from "./messages.js";
 
 export function captureFolder(name: string, id: string, capture?: string) {
   const traces = existingInstance(name).traces;
-  if (capture && capture.includes("/") && existsSync(join(traces, capture))) return join(traces, capture);
+  if (capture?.includes("/")) {
+    const dir = join(traces, capture);
+    return statSync(dir, { throwIfNoEntry: false })?.isDirectory() ? dir : undefined;
+  }
   const parent = join(traces, id);
-  const leaf = existsSync(parent) && readdirSync(parent).filter(k => /^(capture|rerun)-/.test(k)).sort().at(-1);
+  if (!statSync(parent, { throwIfNoEntry: false })?.isDirectory()) return;
+  const leaf = readdirSync(parent, { withFileTypes: true }).filter(entry => entry.isDirectory() && /^(capture|rerun)-/.test(entry.name))
+    .map(entry => entry.name).sort().at(-1);
   return leaf ? join(parent, leaf) : undefined;
 }
 function destination(code: string) {
@@ -27,7 +32,10 @@ function destination(code: string) {
   ].filter(r => r.id.startsWith(code)).map(r => ({ p, r }))).sort((a,b) => b.r.time.localeCompare(a.r.time));
   const match = matches[0];
   if (!match) return "/";
-  const { p, r } = match, dir = captureFolder(p.name, r.id, r.capture);
+  const { p, r } = match;
+  if ("written" in r && r.written && r.change) return "/#/home/" + encodeURIComponent(p.name) + "?change=" + encodeURIComponent(r.change);
+  if ("written" in r && !r.error) return "/#/home/" + encodeURIComponent(p.name) + "?receipt=" + encodeURIComponent(r.id);
+  const dir = captureFolder(p.name, r.id, r.capture);
   const query = new URLSearchParams({ instance: p.name });
   query.set(dir ? "dir" : "session", dir ?? r.id);
   return "/#/" + (dir ? "capture" : "instance") + "?" + query;
@@ -37,8 +45,12 @@ export function projectDestination(segment: string) {
   try { name = decodeURIComponent(segment); } catch { return "/"; }
   // The first page of a project is its project screen (viewer/src/simple.tsx). The segment is the name of a handbook or
   // the key of a project that the health tool checked.
-  const handbook = projects().find(p => p.name === name);
-  if (handbook) return hasDashboard() ? "/#/p/" + encodeURIComponent(healthKey(handbook.project)) : "/#/instance?instance=" + encodeURIComponent(name);
+  const handbook = projects().find(p => p.name === name || healthKey(p.project) === name);
+  if (handbook) {
+    const book = encodeURIComponent(handbook.name);
+    if (!hasDashboard()) return "/#/instance?instance=" + book;
+    return hasHealthTool() ? "/#/p/" + encodeURIComponent(healthKey(handbook.project)) : "/#/home/" + book;
+  }
   const data = healthData();
   if (data && !/[/\\]/.test(name) && existsSync(join(data, name, "settings.json"))) return "/#/p/" + encodeURIComponent(name);
   return "/";

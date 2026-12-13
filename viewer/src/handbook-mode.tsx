@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DisplayList, HandbookListing, HandbookText, Job, RequestReply, SavedDisplay, WorkspaceInstance } from "../server/contract.js";
 import { History, PenLine } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "./components/ui/button.tsx";
-import { go, plural, replaceRoute, routeHash, useAsync } from "./common.tsx";
+import { go, plural, redrawRoute, replaceRoute, routeHash, useAsync, type Route } from "./common.tsx";
 import { Input } from "./components/ui/input.tsx";
 import { DEFAULT_DISPLAY, builtIn, matchFiles } from "./displays/index.ts";
 import { DisplayMenu, NewDisplay } from "./displays/menu.tsx";
@@ -14,23 +14,34 @@ import { homePath } from "./records.tsx";
 import { EscHint, SidePanel } from "./shell.tsx";
 import { FactIndexButton, FactIndexPanel, useFactIndex } from "./fact-index.tsx";
 import { workspace } from "./workspace.tsx";
-import { BehindLine, ChangesDialog, EditPromptForm, useDirectChanges } from "./direct-changes.tsx";
+import { BehindLine, ChangesDialog, type ChangesFilter, EditPromptForm, useDirectChanges } from "./direct-changes.tsx";
 
 export { HandbookTree, matchFiles } from "./displays/index.ts";
+export const emptyHandbook = <>No handbook pages to show. Add a file such as <code>guide.md</code> to this folder. Files excluded from the handbook stay hidden.</>;
 
 // The Handbook page: the frame (the title with the Display button, the path, Find a file, and the file panel) around
 // one display of the files. The displays are in displays/. The
 // display and the open file are in the address, so a link opens the same view.
 // asked: the Ask box made a request and started its capture. The page then goes to Sessions, to the row of the request.
-export function HandbookMode({ instance, traces, file, display, round, home, asked }: { instance: WorkspaceInstance; traces: string; file?: string; display?: string; round: number; home?: string; asked?: (request: RequestReply, job: Job) => void }) {
+export function HandbookMode({ instance, traces, file, display, changes = false, changeFilter = "all", round, home, asked }: { instance: WorkspaceInstance; traces: string; file?: string; display?: string; changes?: boolean; changeFilter?: ChangesFilter; round: number; home?: string; asked?: (request: RequestReply, job: Job) => void }) {
   // changed: a count that goes up after the Undo of a direct change, so the files read again.
   const [changed, setChanged] = useState(0);
-  const { data, error } = useAsync(`${round}\n${changed}\n${instance.name}`, () => workspace<HandbookListing>("handbook-files", { instance: instance.name }));
+  const retryFiles = () => setChanged(value => value + 1);
+  const revision = `${round}\n${changed}\n${instance.name}`;
+  const { data, error } = useAsync(revision, () => workspace<HandbookListing>("handbook-files", { instance: instance.name }));
   const [mine, setMine] = useState<SavedDisplay[] | null>(null);
   const [mineError, setMineError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    workspace<DisplayList>("displays", { instance: instance.name }).then((list) => live && setMine(list.displays), (failure: unknown) => { if (live) { setMine([]); setMineError(failure instanceof Error ? failure.message : String(failure)); } });
+    workspace<DisplayList>("displays", { instance: instance.name }).then((list) => {
+      if (!live) return;
+      setMine(list.displays);
+      setMineError(null);
+    }, (failure: unknown) => {
+      if (!live) return;
+      setMine([]);
+      setMineError(failure instanceof Error ? failure.message : String(failure));
+    });
     return () => { live = false; };
   }, [instance.name, round]);
   const [filter, setFilter] = useState("");
@@ -40,6 +51,17 @@ export function HandbookMode({ instance, traces, file, display, round, home, ask
   useEffect(() => { setChosen(display ?? DEFAULT_DISPLAY); }, [display]);
   const [shown, setShown] = useState<string | null>(file ?? null);
   useEffect(() => { setShown(file ?? null); }, [file]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !shown) {
+      const target = opener.current?.isConnected ? opener.current : heading.current;
+      target?.focus({ preventScroll: true });
+      opener.current = null;
+    }
+    wasOpen.current = !!shown;
+  }, [shown]);
   const [adding, setAdding] = useState(false);
   // The Fact index panel opens on a click on its button; it is closed by default, so the handbook stays the focus.
   const [indexOpen, setIndexOpen] = useState(false);
@@ -47,14 +69,18 @@ export function HandbookMode({ instance, traces, file, display, round, home, ask
   // Changes (direct-changes.tsx, item 2 of the viewer review): history: the dialog Changes is open, the one list of what
   // changed, with the Undo of each direct change. Edit with an agent opens in the Change dialog.
   const direct = useDirectChanges(instance.name, round);
-  const [history, setHistory] = useState(false);
   const files = useMemo(() => matchFiles(data?.files ?? [], filter), [data, filter]);
   const pending = data?.files.filter((item) => item.pending.length).length ?? 0;
-  const route = (next: { display: string; file: string | null }) => replaceRoute({ screen: "instance", instance: traces, mode: "handbook",
-    ...(next.display !== DEFAULT_DISPLAY ? { display: next.display } : {}), ...(next.file ? { file: next.file } : {}) });
-  const openFile = (path: string) => { setShown(path); route({ display: chosen, file: path }); };
-  const closeFile = () => { setShown(null); route({ display: chosen, file: null }); };
-  const pick = (id: string) => { setChosen(id); route({ display: id, file: shown }); };
+  const fileRoute = (next: { display: string; file: string | null; changes?: ChangesFilter }): Route => ({ screen: "instance", instance: traces, mode: "handbook",
+    ...(next.display !== DEFAULT_DISPLAY ? { display: next.display } : {}), ...(next.file ? { file: next.file } : {}), ...(next.changes && { changes: true, ...(next.changes !== "all" && { changeFilter: next.changes }) }) });
+  const showChanges = (filter?: ChangesFilter) => redrawRoute(fileRoute({ display: chosen, file: shown, changes: filter }));
+  const openFile = (path: string) => {
+    if (!shown && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) opener.current = document.activeElement;
+    setShown(path);
+    go(fileRoute({ display: chosen, file: path }));
+  };
+  const closeFile = () => { setShown(null); go(fileRoute({ display: chosen, file: null })); };
+  const pick = (id: string) => { setChosen(id); replaceRoute(fileRoute({ display: id, file: shown })); };
   // The display of the address: a built-in one, or one of the person. An id that is in neither list shows the default, Branches.
   const person = mine?.find((item) => item.id === chosen) ?? null;
   const current = builtIn(chosen) ?? (person ? null : mine === null ? null : builtIn(DEFAULT_DISPLAY)!);
@@ -78,7 +104,7 @@ export function HandbookMode({ instance, traces, file, display, round, home, ask
     <section aria-labelledby="handbook" data-handbook data-display={active} className={cn("handbook-tree-column", (active !== "tree" || indexOpen) && "handbook-wide")}>
       <header className="mb-5 flex min-w-0 flex-wrap items-end gap-x-6 gap-y-3">
         <div className="min-w-0 flex-[1_1_260px]">
-          <h2 id="handbook" className="text-[15px] font-semibold">Handbook{data && <span className="ml-2 font-normal text-faint tabular-nums">{filter.trim() ? `${files.length} of ${plural(data.files.length, "file", "files")}` : plural(data.files.length, "file", "files")}</span>}</h2>
+          <h2 ref={heading} tabIndex={-1} id="handbook" className="text-[15px] font-semibold">Handbook{data && <span className="ml-2 font-normal text-faint tabular-nums">{filter.trim() ? `${files.length} of ${plural(data.files.length, "file", "files")}` : plural(data.files.length, "file", "files")}</span>}</h2>
           <p className="mt-0.5 truncate font-mono text-[12px] text-faint" title={instance.handbook}>{homePath(instance.handbook, home)}</p>
           {pending > 0 && <p className="mt-1 text-[13px] text-muted-foreground"><span className="text-new">{plural(pending, "file", "files")}</span> with a proposal to review.</p>}
         </div>
@@ -86,7 +112,7 @@ export function HandbookMode({ instance, traces, file, display, round, home, ask
           {asked && <button type="button" className="display-button" aria-expanded={asking} onClick={() => setAsking(!asking)} data-ask-open>
             <PenLine size={14} className="text-muted-foreground" aria-hidden="true" /><span>Change</span>
           </button>}
-          <button type="button" className="display-button" aria-expanded={history} onClick={() => setHistory(true)} data-changes-open>
+          <button type="button" className="display-button" aria-expanded={changes} onClick={() => showChanges("all")} data-changes-open>
             <History size={14} className="text-muted-foreground" aria-hidden="true" /><span>Changes</span>
           </button>
           <DisplayMenu current={{ id: active, name: activeName }} mine={mine} onPick={pick} onRemove={(id) => void remove(id)} onNew={() => setAdding(true)} />
@@ -96,20 +122,20 @@ export function HandbookMode({ instance, traces, file, display, round, home, ask
       {direct.state && direct.state.behind > 0 && <BehindLine instance={instance.name} files={direct.state.behind} index={index} onDone={direct.refresh} />}
       {asked && asking && <AskBox instance={instance.name} asked={asked} onClose={() => setAsking(false)}
         edit={direct.state ? { open: direct.refresh, panel: <EditPromptForm instance={instance.name} prompt={direct.state.prompt} agents={direct.state.agents} changed={direct.refresh} /> } : undefined} />}
-      {history && <ChangesDialog instance={instance.name} traces={traces} onClose={() => setHistory(false)} onUndone={() => { setChanged((value) => value + 1); direct.refresh(); index.refresh(); }} />}
+      {changes && <ChangesDialog filter={changeFilter} onFilter={showChanges} instance={instance.name} traces={traces} onClose={() => showChanges()} onUndone={() => { setChanged((value) => value + 1); direct.refresh(); index.refresh(); }} />}
       <IndexSplit open={indexOpen} panel={<FactIndexPanel index={index} onClose={() => setIndexOpen(false)} />}>
         <Input aria-label="Find a file" placeholder="Find a file" value={filter} onChange={(event) => setFilter(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape" && filter) { event.preventDefault(); setFilter(""); } }} className="mb-3 h-9 w-full text-[13px]" data-find-file />
         <p className="mb-5 text-[13px] text-faint" data-display-about>{current?.about ?? (person ? "Your display. It is React code that you added, and it gets the same data as the others." : "")}</p>
         {mineError && <p role="alert" className="mb-3 text-bad">{mineError}</p>}
-        {error && <p role="alert" className="text-bad">{error}</p>}
+        {error && <><p role="alert" className="text-bad">{error}</p><button className="page-act" onClick={retryFiles}>Try again</button></>}
         {!data && !error && <p className="text-muted-foreground" aria-busy="true">Reading the handbook</p>}
-        {data && !files.length && <p className="text-muted-foreground" data-empty>{filter ? "No file name or title has these words." : "gcontext reads no file of this handbook."}</p>}
+        {data && !files.length && <p className="text-muted-foreground" data-empty>{data.files.length ? "No file name or title has these words." : emptyHandbook}</p>}
         {data && files.length > 0 && (Shown ? <Shown key={active} files={files} all={data.files} filter={filter} clearFilter={() => setFilter("")} shown={shown} openFile={openFile} name={instance.name} />
           : person ? <PersonDisplay key={person.id} display={person} files={files} openFile={openFile} />
           : <p className="text-muted-foreground" aria-busy="true">Reading the display</p>)}
       </IndexSplit>
       <SidePanel open={!!shown} title={shown ?? ""} onClose={closeFile} width={760} bare>
-        {shown && <FileText key={shown} instance={instance.name} path={shown} traces={traces} pending={entry?.pending ?? []} onOpen={openFile} />}
+        {shown && <FileText key={shown} retry={retryFiles} revision={revision} instance={instance.name} path={shown} traces={traces} pending={entry?.pending ?? []} onOpen={openFile} onClose={closeFile} />}
       </SidePanel>
       <NewDisplay open={adding} onClose={() => setAdding(false)} onAdd={add} />
     </section>
@@ -180,29 +206,29 @@ export function AskForm({ title, text, busy, problem, onText, onAsk, onClose, on
 }
 
 // The text of a file, as it is in the handbook now, with the proposals that change it above it. A new file starts in Read.
-function FileText({ instance, path, traces, pending, onOpen }: { instance: string; path: string; traces: string; pending: string[]; onOpen: (path: string) => void }) {
-  const { data, error } = useAsync(`${instance}\n${path}`, () => workspace<HandbookText>("handbook-file", { instance, path }));
+function FileText({ instance, path, traces, pending, onOpen, onClose, revision, retry }: { retry: () => void; revision: string; instance: string; path: string; traces: string; pending: string[]; onOpen: (path: string) => void; onClose: () => void }) {
+  const { data, error } = useAsync(`${revision}\n${path}`, () => workspace<HandbookText>("handbook-file", { instance, path }));
   const [raw, setRaw] = useState(false);
-  return <FileView path={path} text={data?.text ?? null} error={error} raw={raw} onRaw={setRaw} traces={traces} pending={pending} onOpen={onOpen} />;
+  return <FileView path={path} text={data?.text ?? null} error={error} retry={retry} raw={raw} onRaw={setRaw} traces={traces} pending={pending} onOpen={onOpen} onClose={onClose} showLineCount />;
 }
 
 // The file as a page: its path, Read and Raw, and its Markdown. A link to another .md
 // file of the handbook opens that file in this panel. Raw shows the exact text. text: null while it reads.
 // The first screen (home.tsx) also gives: added, the lines of a change (1 is the first line), word, what the text is when it
 // is not the file of now, and onClose, a Close button in place of the line about the keys.
-export function FileView({ path, text, error = null, raw, onRaw, traces, pending, onOpen, added, word, onClose }: {
-  path: string; text: string | null; error?: string | null; raw: boolean; onRaw: (raw: boolean) => void; traces: string; pending: string[]; onOpen?: (path: string) => void;
-  added?: number[]; word?: string; onClose?: () => void;
+export function FileView({ path, text, error = null, retry, raw, onRaw, traces, pending, onOpen, fileHref, added, word, onClose, showLineCount = !onClose }: {
+  path: string; text: string | null; error?: string | null; retry?: () => void; raw: boolean; onRaw: (raw: boolean) => void; traces: string; pending: string[]; onOpen?: (path: string) => void;
+  fileHref?: (path: string) => string; added?: number[]; word?: string; onClose?: () => void; showLineCount?: boolean;
 }) {
   const crumbs = path.split("/");
-  const links = { from: path, href: (file: string) => routeHash({ screen: "instance", instance: traces, mode: "handbook", file }), open: onOpen };
+  const links = { from: path, href: fileHref ?? ((file: string) => routeHash({ screen: "instance", instance: traces, mode: "handbook", file })), open: onOpen };
   return (
     <div className="flex min-h-0 flex-col" data-file-text={path}>
       <div className="file-head">
         <h2 className="file-crumbs" title={path}>{crumbs.map((part, index) => index === crumbs.length - 1 ? <b key={index}>{part}</b> : <Fragment key={index}>{part}<span aria-hidden="true"> / </span></Fragment>)}</h2>
         <span className="flex-1" />
         {word && <span className="text-[12.5px] text-faint" data-file-word="">{word}</span>}
-        {text !== null && !onClose && <span className="text-[12px] text-faint tabular-nums">{plural(text.split("\n").length, "line", "lines")}</span>}
+        {text !== null && showLineCount && <span className="text-[12px] text-faint tabular-nums">{plural(text.split("\n").length, "line", "lines")}</span>}
         <ReadRaw raw={raw} onRaw={onRaw} />
         {onClose && <button type="button" className="page-act" onClick={onClose} data-file-close="">Close</button>}
       </div>
@@ -218,7 +244,7 @@ export function FileView({ path, text, error = null, raw, onRaw, traces, pending
         </div>
       )}
       <div className="file-body">
-        {error ? <p className="text-bad">{error}</p>
+        {error ? <><p role="alert" className="text-bad">{error}</p>{retry && <button className="page-act" onClick={retry}>Try again</button>}</>
           : text === null ? <p className="text-muted-foreground" aria-busy="true">Reading the file</p>
           : raw ? <RawText text={text} added={added} /> : <Markdown text={text} links={links} added={added} />}
       </div>

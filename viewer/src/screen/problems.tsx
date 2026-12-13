@@ -10,8 +10,9 @@
 //   Groups       Fixed, waiting to see (the points come back when a later session confirms the fix); Fixed and
 //                confirmed; and the fold "Not a problem" at the end, with Put back.
 // Addresses: /problems/<id> opens the proof of that row on its tab; /problems?fix=<id> opens its fix.
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useScreen } from "./index.tsx";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { plainClick } from "./test-expected.tsx";
+import { useScreen, type Place } from "./index.tsx";
 import { CardList, CheckStatus, Compact, Detail, Icon, OpenRow, TextBtn, TraceLink, UndoBar, Working, day, modelName, plural, type IconName } from "./kit.tsx";
 import type { ProblemCost, ProblemKind, ProblemRow } from "./types.ts";
 import "./problems.css";
@@ -33,6 +34,17 @@ const num = (n: number) => String(Math.round(n * 10) / 10);
 const failureText = (failure: unknown) => failure instanceof Error ? failure.message : String(failure);
 
 export function ProblemsView() {
+  const { atHandbook, data, href, place } = useScreen();
+  if (atHandbook) return <CurrentProblems />;
+  const selected = data.problems.list.find(row => row.id === (place.fix ?? place.open));
+  return <section className="pb-score" data-score="none">
+    <h2 className="pb-sh">Problems</h2>
+    <p>This version has no session score. The problem list comes from the current files.</p>
+    <a href={href({ tab: "problems", v: undefined, open: selected?.id })}>View problems for the current files</a>
+  </section>;
+}
+
+function CurrentProblems() {
   const { data, place } = useScreen();
   const { list, dismissed } = data.problems;
   const named = list.find((row) => row.id === (place.fix ?? place.open));
@@ -41,7 +53,11 @@ export function ProblemsView() {
   const [kind, setKind] = useState<ProblemKind>(named?.kind ?? firstKind);
   const [proofs, setProofs] = useState<Set<string>>(() => new Set(place.open ? [place.open] : []));
   const [fixOpen, setFixOpen] = useState<string | null>(place.fix ?? null);
-  const [note, setNote] = useState<{ id: string; title: string } | null>(null);
+  const [dismissedId, setDismissedId] = useState<string | null>(null);
+  const note = dismissed.find(row => row.id === dismissedId);
+  useEffect(() => {
+    if (dismissedId && !note) setDismissedId(null);
+  }, [dismissedId, note]);
   // An address that names a row opens its tab, its proof, or its fix.
   useEffect(() => {
     if (named) setKind(named.kind);
@@ -55,10 +71,10 @@ export function ProblemsView() {
   const waiting = ofKind.filter((row) => row.status === "waiting");
   const held = ofKind.filter((row) => row.status === "held");
   const toggleProof = (id: string) => setProofs((now) => { const next = new Set(now); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  const rowProps = { proofs, toggleProof, fixOpen, setFixOpen, onDismissed: (row: ProblemRow) => setNote({ id: row.id, title: row.title }) };
+  const rowProps = { proofs, toggleProof, fixOpen, setFixOpen, onDismissed: (row: ProblemRow) => setDismissedId(row.id) };
 
   return <div className="pb">
-    {note && <DismissNote note={note} onDone={() => setNote(null)} />}
+    {note && <DismissNote key={note.id} note={note} />}
     <ScoreBlock />
     <KindTabs kind={kind} pick={pick} />
     <div className="pb-list" role="tabpanel" id="pb-list" aria-labelledby={`pb-tab-${kind}`} data-kind={kind}>
@@ -83,14 +99,17 @@ function ScoreBlock() {
   const { data } = useScreen();
   const score = data.problems.score;
   const shown = data.problems.list.filter((row) => row.status === "open" || row.status === "waiting");
-  if (!score || score.value == null || !score.perNeed) return <section className="pb-score" aria-label="Your score" data-score="none">
+  if (!score || score.value == null || !(score.needs > 0)) return <section className="pb-score" aria-label="Your score" data-score="none">
     <h2 className="pb-sh">Your score</h2>
-    <p className="pb-sr1">No score yet. When a session ends, gcontext checks which rules the agent broke and what you had to tell it.</p>
+    <p className="pb-sr1">No score yet.{score && score.sessions > 0 && score.needs === 0 && ` gcontext checked ${plural(score.sessions, "session")} and found no rule or fact to score.`}</p>
     <CheckStatus />
   </section>;
   const exact = 100 / score.needs;
-  const lostAll = score.lost.steppedIn + score.lost.wrong + score.lost.long;
-  const kept = Math.max(0, 100 - lostAll);
+  const segments = shown.map(row => {
+    const key = row.cost === "stepped-in" ? "steppedIn" : row.cost;
+    return { row, width: exact * score.weights[key] * row.occurrences };
+  });
+  const kept = Math.max(0, 100 - segments.reduce((sum, segment) => sum + segment.width, 0));
   const by = COSTS.filter(({ key, cost }) => cost !== "long" || score.times[key] > 0).map(({ key, name }) => {
     const per = Math.round(exact * score.weights[key] * 10) / 10;
     return { key, name, times: score.times[key], per, total: Math.round(score.times[key] * per * 10) / 10 };
@@ -103,9 +122,9 @@ function ScoreBlock() {
         <p className="pb-sr1">{score.sentence}</p>
         <div className="pb-bar" aria-hidden="true">
           <i className="ok" style={{ width: `${kept}%` }} />
-          {shown.map((row) => <i key={row.id} data-kind={row.kind} style={{ width: `${row.points}%` }} title={`${row.title}: ${num(row.points)}`} />)}
+          {segments.map(({ row, width }) => <i key={row.id} data-kind={row.kind} style={{ width: `${width}%` }} title={`${row.title}: ${num(row.points)}`} />)}
         </div>
-        <ul className="pb-by">{by.map((item) => <li key={item.key} data-cost={item.key}><b>{item.name}</b><span>{item.times} &times; {num(item.per)} = {num(item.total)} points</span></li>)}</ul>
+        <ul className="pb-by">{by.map((item) => <li key={item.key} data-cost={item.key}><b>{item.name}</b><span>{item.per === 0 ? `${plural(item.times, "time")}, ${num(score.lost[item.key])} points lost` : `${item.times} × ${num(item.per)} = ${num(item.total)} points`}</span></li>)}</ul>
         {score.waiting > 0 && <p className="pb-sp">{plural(score.waiting, "fix", "fixes")} waiting: <b>+{num(score.pending)} points</b> when a later session confirms {score.waiting === 1 ? "it" : "them"}.</p>}
         {score.returned > 0 && <p className="pb-sp">Confirmed fixes gave back <b>+{num(score.returned)} points</b>.</p>}
       </div>
@@ -148,7 +167,8 @@ type RowProps = {
 };
 
 function Problem({ row, proofs, toggleProof, fixOpen, setFixOpen, onDismissed }: RowProps) {
-  const { act, href } = useScreen();
+  const { act, href, place } = useScreen();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (work: () => Promise<void>) => {
@@ -158,6 +178,9 @@ function Problem({ row, proofs, toggleProof, fixOpen, setFixOpen, onDismissed }:
   const open = row.status === "open";
   const fixed = row.status === "waiting" || row.status === "held";
   const proof = proofs.has(row.id);
+  useEffect(() => {
+    if (place.open === row.id && proof && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+  }, [place.open, row.id, proof]);
   const showFix = fixOpen === row.id && open && !!row.fix && !row.proposed;
   const notSure = row.tags.includes("not-sure");
   const chip = row.status === "waiting" ? <span className="pb-sc pend" title="Comes back when a later session confirms the fix">+{num(row.pending ?? row.points)} pending</span>
@@ -183,7 +206,7 @@ function Problem({ row, proofs, toggleProof, fixOpen, setFixOpen, onDismissed }:
     <div className="pb-rh">
       <span className="pb-mark" data-kind={row.kind}><Icon name={fixed ? "check" : KINDS.find((item) => item.kind === row.kind)!.icon} /></span>
       <div>
-        <h3 className="pb-rt">{row.title}{notSure && <> <span className="pb-tag">Not sure</span></>}</h3>
+        <h3 className="pb-rt" ref={heading} tabIndex={-1}>{row.title}{notSure && <> <span className="pb-tag">Not sure</span></>}</h3>
         <p className="pb-rs">{row.why}{row.occurrences > 1 ? `, in ${plural(row.occurrences, "session")}` : ""}</p>
         <div className="pb-tgs">
           <button type="button" className="pb-tg" aria-expanded={proof} aria-controls={`pb-ev-${row.id}`} data-proof={row.id} onClick={() => toggleProof(row.id)}>
@@ -204,8 +227,17 @@ function Problem({ row, proofs, toggleProof, fixOpen, setFixOpen, onDismissed }:
 
 // ---------- the proof: where it is written, where it happened ----------
 
+export function EvidenceLink({ rowId, href, label, title, replace }: {
+  rowId: string; href: string; label: string; title: string; replace: (place: Place) => void;
+}) {
+  return <a className="pb-lnk" href={href} aria-label={`${label} ${title}`}
+    onClick={(event) => {
+      if (!event.defaultPrevented && plainClick(event)) replace({ tab: "problems", open: rowId });
+    }}>{label}</a>;
+}
+
 function Proof({ row }: { row: ProblemRow }) {
-  const { data, href, sessionHref } = useScreen();
+  const { data, href, sessionHref, replace } = useScreen();
   const inMap = (file: string | null) => !!file && !!data.map?.files.some((item) => item.path === file);
   const w = row.where;
   const seenNote = w.state === "stale" ? "You said this is no longer true."
@@ -226,23 +258,30 @@ function Proof({ row }: { row: ProblemRow }) {
         {w.state === "nowhere" || !w.file ? <p className="pb-none">Not written anywhere{w.at ? ` on ${day(w.at)}` : ""}.</p>
           : <div className="pb-it">
             <div className="pb-hd"><span className="pb-file">{w.file}{w.line ? <i> · line {w.line}</i> : null}</span>
-              {inMap(w.file) && <a className="pb-lnk" href={href({ tab: "lanes", mark: w.file })} aria-label={`Open the file ${w.file}`}>Open the file</a>}</div>
+              {inMap(w.file) && <EvidenceLink rowId={row.id} href={href({ tab: "lanes", mark: w.file })} label="Show on Map" title={w.file} replace={replace} />}</div>
             {w.text != null && <blockquote className="pb-qt">{w.text.replace(/^\s*([-*]|\d+\.)\s+/, "")}</blockquote>}
+            {w.excerpt && w.excerpt.lines.length > 1 && <details className="pb-excerpt">
+              <summary>Show surrounding lines</summary>
+              <p>{w.excerpt.source === "current" ? "From the file when the check ran." : "From the reconstructed file for this session."}</p>
+              <ol start={w.excerpt.first}>{w.excerpt.lines.map((text, index) => <li key={index}><code>{text}</code></li>)}</ol>
+            </details>}
             {seenNote && <p className="pb-note">{seenNote}</p>}
           </div>}
       </section>
       <section className="pb-col" data-col="happened">
         <h4>Where it happened</h4>
         {row.happened.map((item, index) => {
+          const date = day(item.at);
+          const multipleMessages = row.check === "told" && item.message != null && (row.happened[index - 1]?.session === item.session || row.happened[index + 1]?.session === item.session);
           const head = item.session !== last ? <div className="pb-hd"><span className="pb-sn">{nameOf(item.session, item.sessionTitle)}</span>
-            <a className="pb-lnk" href={sessionHref(item.session, item.message ?? undefined)} aria-label={`Open the session ${nameOf(item.session, item.sessionTitle)}`}>Open the session</a></div> : null;
+            {!multipleMessages && <EvidenceLink rowId={row.id} href={sessionHref(item.session, item.message ?? undefined)} label="Open the session" title={nameOf(item.session, item.sessionTitle)} replace={replace} />}</div> : null;
           last = item.session;
           const quotes = row.check === "rule" ? row.need.proof.filter((proofItem) => proofItem.session === item.session && proofItem.who === "agent").slice(0, 2) : [];
           return <div key={index} className="pb-happen">
             {head}
             <div className="pb-mo">
-              <div className="pb-when">{day(item.at)}{item.message ? `, message ${item.message}` : ""}
-                {item.trace && <> · <TraceLink project={data.key} runId={item.trace.runId} callId={item.trace.callId} className="pb-lnk" data={{ "data-problem-trace": item.trace.callId }} /></>}</div>
+              <div className="pb-when">{date}{multipleMessages ? <>{date && " · "}<EvidenceLink rowId={row.id} href={sessionHref(item.session, item.message!)} label={`Open message ${item.message}`} title={nameOf(item.session, item.sessionTitle)} replace={replace} /></> : item.message ? `${date ? ", message" : "Message"} ${item.message}` : ""}
+                {item.trace && <>{(date || item.message) && " · "}<TraceLink project={data.key} runId={item.trace.runId} callId={item.trace.callId} className="pb-lnk" data={{ "data-problem-trace": item.trace.callId }} /></>}</div>
               {item.what && <p className="pb-what">{row.check === "told" ? <>The agent said before: <q>{cutText(item.what, 220)}</q></> : item.what}</p>}
               {quotes.map((quote, at) => <p key={at} className="pb-what"><code>{quote.quote}</code></p>)}
               {item.you && <p className="pb-what pb-you"><b>You</b><q>{item.you}</q></p>}
@@ -350,11 +389,11 @@ function Change({ fix, value, onChange, id }: { fix: NonNullable<ProblemRow["fix
 
 // ---------- Not a problem ----------
 
-function DismissNote({ note, onDone }: { note: { id: string; title: string }; onDone: () => void }) {
+function DismissNote({ note }: { note: { id: string; title: string } }) {
   const { act } = useScreen();
   const [error, setError] = useState<string | null>(null);
   const undo = async () => {
-    try { await act("screen-dismiss", { id: note.id, undo: true }); onDone(); } catch (failure) { setError(failureText(failure)); }
+    try { await act("screen-dismiss", { id: note.id, undo: true }); } catch (failure) { setError(failureText(failure)); }
   };
   return <>
     <UndoBar onUndo={() => void undo()}>Not a problem: {note.title}. It left your score.</UndoBar>

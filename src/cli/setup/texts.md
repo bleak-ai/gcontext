@@ -1,31 +1,23 @@
 ## start
 **gcontext setup · step 1 of 5 · Start**
 
-{{installation}}
+{{installation}}I'll make a `handbook/` folder in this repo from your docs ({{docs}}, about {{words}} words). After that, each finished session adds what it learned, so the handbook stays current without work from you.
 
-gcontext keeps this project's knowledge in one place: a `handbook/` folder in this repo. I'll build it now from your existing docs. After that, gcontext adds what matters from each finished session, so you don't have to keep docs up to date by hand.
+The handbook starts with the folders of the {{preset}} preset: {{folderNames}}. A folder is made only when it gets its first page. Your docs can add other folders.
 
-To do this I'll:
-
-- **Read**: your docs, agent rules (AGENTS.md, CLAUDE.md) and this project's Claude memory. The code only to check that the docs are still true.
-- **Write**: only in `handbook/`. None of your files change.
 {{writes}}
-- **Capture**: after each finished session in this repo, the helper uses your signed-in Claude Code or Codex to add what matters to the handbook. Right after your yes, I test this once with a short call.
 
-I found {{docCount}} documents here, about {{words}} words. {{duration}} You can leave it running. If {{agent}} asks you to allow `gcontext setup` commands or new files in `handbook/`, allow them for this session.
+{{duration}} You can leave it running. If {{agent}} asks to allow `gcontext setup` commands or new files in `handbook/`, allow them for this session.
 
 Reply **yes** to start.
 ## start-connect
 **gcontext setup · Start**
 
-{{installation}}
-
-This repo already has a gcontext handbook in `handbook/`. I'll connect this Mac to it. I will not change the handbook.
+{{installation}}This repo already has a gcontext handbook in `handbook/`. I'll connect this Mac to it. I will not change the handbook.
 
 {{writes}}
-- **Capture**: after each finished session in this repo, the helper uses your signed-in Claude Code or Codex to add what matters to the handbook. Right after your yes, I test this once with a short call.
 
-This takes 5 to 20 minutes, depending on the size of the repo. If {{agent}} asks you to allow `gcontext setup` commands, allow them for this session.
+{{duration}} If {{agent}} asks to allow `gcontext setup` commands, allow them for this session.
 
 Reply **yes** to start.
 ## read-open
@@ -177,7 +169,7 @@ gcontext hit an error that it does not know.
 Reply **retry** and I do this step again. If it stops here again, the file is `{{log}}`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 ## start-next
 When the person replies yes, write this line in the chat, then run "gcontext setup yes" with a timeout of 3 minutes:
-**Step 2 of 5 · Connect.** I'm installing the helper and testing it. Setup takes 5 to 20 minutes, depending on the size of the repo.{{folderHint}}
+**Step 2 of 5 · Connect.** I'm installing the helper and testing it. {{duration}}{{folderHint}}
 If the reply is not a clear yes or no, write this line and end your turn:
 Nothing has changed. Reply **yes** when you want to start.
 If the person says no, run "gcontext setup stop".
@@ -187,8 +179,14 @@ Show the text. End your turn. When the person replies, run "gcontext setup".
 Setup did not start. Nothing was installed and nothing changed.
 ## folderHint
 macOS may ask to let "node" open your {{folder}} folder: click Allow.
-## duration
-This takes 5 to 20 minutes, depending on the size of the repo.
+## duration-connect
+This takes about 2 minutes.
+## duration-small
+This takes about 5 minutes.
+## duration-medium
+This takes about 10 minutes.
+## duration-large
+This takes 15 to 30 minutes, because the repo has many docs.
 ## test
 Test with {{name}}: {{result}}.
 ## absent
@@ -280,6 +278,8 @@ Only gcontext writes in references/. Move this file to the folder whose purpose 
 Replace the placeholder.
 ## setup-fix-none
 Take out the empty folder line.
+## setup-fix-made
+The folder {{folder}}/ exists now. Make its name in this line a link to {{folder}}/index.md and take out "(no pages yet)".
 ## setup-fix-secret
 Remove the value and say where it is stored.
 ## setup-fix-link
@@ -308,10 +308,8 @@ Check that you can create a file in `{{path}}`. If the project is on an external
 You are continuing a setup that was interrupted. Do not start again. First read handbook/references/setup-report.md: a row with a kind is done. Read only the files whose rows are empty, write their pages, fill their rows. If every row is filled, go to step 5.
 
 ## writes
-- **Install the helper:** `~/Library/LaunchAgents/ai.gcontext.capture.plist`.
-- **Set up installed agents:** `~/.claude/settings.json`, `~/.claude/commands/gcontext.md`, `~/.claude/commands/gcontext-show.md`, `~/.codex/hooks.json`, and `~/.agents/skills/gcontext/SKILL.md`. Claude Code and Codex use their own config folders if you set `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
-- **Save local data:** `~/.gcontext/.local/` holds `install.json`, `originals/`, `runner/`, `locks/`, `projects/`, `tests/`, `wake`, `worker.log`, `setup-error.txt`, `machine.lock`, and `door.json`. Project records include setup files, pending sessions and capture receipts. `~/.gcontext/local-<project>-<id>/` holds settings, session packages, the fact index, traces and changes. The viewer uses `.viewer.json` and `.viewer.lock` in the data folder. Locks can leave recovery files. Set `GCONTEXT_DATA_DIR` to use another data folder.
+- **In this repo:** I write only in `handbook/`. Your other files don't change.
+- **On this Mac:** a small helper that runs after each session, and settings in Claude Code and Codex that start it. gcontext keeps its data in `~/.gcontext`. `gcontext uninstall` removes all of it.
+- **Cost:** one short test call now. Then a few model calls after each finished session, on your own Claude Code or Codex.
 ## just-installed
 I installed gcontext with `npm install -g @bleak-ai/gcontext`.
-## already-installed
-gcontext is already installed. Its install command is `npm install -g @bleak-ai/gcontext`.

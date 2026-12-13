@@ -17,6 +17,6 @@
 - [../../../cli/load.ts](../../../cli/load.ts): product enable, check, disable, preview, and saved report commands. --off also undoes gcontext connect.
 - [../../../../clients/claude-code/cli.ts](../../../../clients/claude-code/cli.ts): gcontext connect, a command of the client claude-code: the hooks as curl calls to a server, the status line, and the MCP server gcontext.
 - [../../../gateway/server/](../../../gateway/server/): gcontext serve runs this load code for the hooks of a connected agent.
-- [../../../../docs/server/setup/](../../../../docs/server/setup/index.md): a handbook on a server.
-- [../../../../docs/agents/claude-code/local/](../../../../docs/agents/claude-code/local/index.md): user setup, installation checks, and native Read scope.
+- [../../../../handbook/server/setup/](../../../../handbook/server/setup/index.md): a handbook on a server.
+- [../../../../handbook/agents/claude-code/local/](../../../../handbook/agents/claude-code/local/index.md): user setup, installation checks, and native Read scope.
 - [../../../../bin/gcontext.js](../../../../bin/gcontext.js): `gcontext hook`, the Node entry for native hooks and status output. [../../../../bin/gcontext-load.js](../../../../bin/gcontext-load.js): the entry of earlier installations.

@@ -266,7 +266,7 @@ export function newScreen({ root, place = 'handbook', found = null, report, stat
     project: typeof recurring?.project === 'string' && recurring.project ? recurring.project : null,
     intents: { status: STATUSES.has(recurring?.status) ? recurring.status : 'not-analysed',
       list: intents.map(({ sessionIds, ...intent }) => intent) },
-    // The data of the old Problems view, which the Map, the Versions and the old Score code still read until slice 8 of
+    // The data of the old Problems view, which the Versions and the old Score code still read until slice 8 of
     // .handoff/problems-build-plan.md removes them.
     oldProblems: {
       open,

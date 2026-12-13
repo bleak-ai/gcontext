@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Plus, X } from "lucide-react";
 import type { SavedDisplay } from "../../server/contract.js";
 import { Button } from "../components/ui/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover.tsx";
 import { Input } from "../components/ui/input.tsx";
+import { useSetupCopy } from "../client-steps.tsx";
 import { SidePanel } from "../shell.tsx";
 import { exampleOf } from "./compile.ts";
 import guide from "./guide.md?raw";
@@ -54,32 +55,20 @@ export function DisplayMenu({ current, mine, onPick, onRemove, onNew }: {
   </Popover>;
 }
 
-// Copy a text. A page on a plain http address of another host has no clipboard API: the text is copied through a hidden
-// field then.
-async function copyText(text: string) {
-  try { await navigator.clipboard.writeText(text); }
-  catch {
-    const field = document.createElement("textarea");
-    field.value = text;
-    document.body.append(field);
-    field.select();
-    document.execCommand("copy");
-    field.remove();
-  }
-}
-
 // New display: the guide with a copy button, a name, the code, and Add this display. The code compiles before the save.
 // A compile error shows under the button, and nothing is saved.
 export function NewDisplay({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (name: string, code: string) => Promise<void> }) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
+  const codeInput = useRef<HTMLTextAreaElement>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { status, copy } = useSetupCopy(guide);
   const close = () => { setError(""); onClose(); };
   const add = async () => {
-    if (!name.trim()) { setError("Give the display a name."); return; }
-    if (!code.trim()) { setError("Paste the code of the display."); return; }
+    if (!name.trim()) { setError("Give the display a name."); nameInput.current?.focus(); return; }
+    if (!code.trim()) { setError("Paste the code of the display."); codeInput.current?.focus(); return; }
     setBusy(true); setError("");
     try { await compileOnce(code); await onAdd(name.trim(), code); setName(""); setCode(""); }
     catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
@@ -95,7 +84,8 @@ export function NewDisplay({ open, onClose, onAdd }: { open: boolean; onClose: (
         <div className="min-w-0">
           <h4 className="mb-1.5 text-[13px] font-semibold">1. Get the code</h4>
           <p className="mb-2.5 text-[13px] text-muted-foreground">Copy these instructions and give them to an AI with your idea, for example "a timeline of the folders" or "a map of the cities". Or write the code yourself.</p>
-          <Button variant="outline" size="sm" className="mb-2" data-copy-guide onClick={() => { void copyText(guide).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }); }}>{copied ? "Copied" : "Copy the instructions"}</Button>
+          <Button variant="outline" size="sm" className="mb-2" data-copy-guide onClick={() => void copy()}>{status === "copied" ? "Copied" : "Copy the instructions"}</Button>
+          {status === "failed" && <p role="alert">Copy failed. Select the text to copy it.</p>}
           <pre className="max-h-[460px] overflow-y-auto rounded-lg bg-card px-3.5 py-3 font-mono text-[12px] leading-[1.55] whitespace-pre-wrap" data-display-guide>{guide}</pre>
         </div>
         <div className="min-w-0">
@@ -103,8 +93,8 @@ export function NewDisplay({ open, onClose, onAdd }: { open: boolean; onClose: (
           <p className="mb-2.5 text-[13px] text-muted-foreground">One React component named Display.{" "}
             <button type="button" className="cursor-pointer text-new underline underline-offset-[3px]" onClick={() => { setCode(exampleOf(guide)); if (!name) setName("Chips"); }}>Paste the example</button>
           </p>
-          <Input autoFocus aria-label="Name of the display" placeholder="Name of the display" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} className="mb-2 h-9 text-[13px]" />
-          <textarea aria-label="Code of the display" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value)} placeholder={"function Display({ files, openFile }) {\n  return ...\n}"}
+          <Input ref={nameInput} autoFocus aria-label="Name of the display" placeholder="Name of the display" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} className="mb-2 h-9 text-[13px]" />
+          <textarea ref={codeInput} aria-label="Code of the display" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value)} placeholder={"function Display({ files, openFile }) {\n  return ...\n}"}
             className="mb-2 min-h-[380px] w-full resize-y rounded-md border border-input bg-background px-2.5 py-2 font-mono text-[12px] leading-[1.55] [tab-size:2]" />
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => void add()} disabled={busy} data-add-display>{busy ? "Adding" : "Add this display"}</Button>

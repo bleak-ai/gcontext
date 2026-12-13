@@ -104,7 +104,7 @@ actions.add("handbook-changes"); IN_PROCESS.add("handbook-changes");
 // The first screen of a handbook of the local version (home.ts): home, home-file, and home-stamp read files, in process.
 // home-undo runs gcontext undo in a worker. It takes the lock of the handbook with no wait, as the command does, and it
 // refuses while a capture runs, so it takes no gate. gcontext serve has none of them.
-const HOME = new Set(["home", "home-file", "home-stamp", "home-undo"]);
+const HOME = new Set(["home", "home-change", "home-file", "home-stamp", "home-undo"]);
 for (const action of HOME) { actions.add(action); if (action !== "home-undo") IN_PROCESS.add(action); }
 // The Dashboard of a project (health.ts): health and health-projects read the report of context-health, in process.
 for (const action of ["health", "health-projects", "health-auto", "health-map", "health-history", "session-view"]) { actions.add(action); IN_PROCESS.add(action); }

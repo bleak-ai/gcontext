@@ -49,7 +49,7 @@ export const day = (iso: string | null | undefined) => { const d = iso ? new Dat
 export const hm = (iso: string | null | undefined) => { const d = iso ? new Date(iso) : null; return d && !isNaN(+d) ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : ""; };
 export const shortPath = (path: string) => path.split("/").pop() ?? path;
 // The word for the files that the agent reads: "handbook" when the project has a handbook of gcontext, else "project".
-// Every sentence of the screen says "the handbook" or "the project" with it (docs/viewer/pages/dashboard.md).
+// Every sentence of the screen says "the handbook" or "the project" with it (handbook/viewer/pages/dashboard.md).
 export const placeName = (data: Pick<ScreenData, "handbook">) => data.handbook ? "handbook" : "project";
 // The title of a group of intents.
 export const groupTitle = (group: "knowledge" | "know-how", name: string) => group === "knowledge" ? `What ${name} is` : "How to work on it";
@@ -158,10 +158,10 @@ export function Btn({ children, onClick, href, ghost, disabled, data = {} }: Btn
     ? <a className={className} href={href} onClick={onClick} {...data}>{children}</a>
     : <button type="button" className={className} onClick={onClick} disabled={disabled} {...data}>{children}</button>;
 }
-export function TextBtn({ children, onClick, href, tight, data = {} }: Omit<BtnProps, "ghost" | "disabled"> & { tight?: boolean }) {
+export function TextBtn({ children, onClick, href, tight, disabled, data = {} }: Omit<BtnProps, "ghost"> & { tight?: boolean }) {
   const className = `ps-text-btn${tight ? " tight" : ""}`;
-  return href ? <a className={className} href={href} onClick={onClick} {...data}>{children}</a>
-    : <button type="button" className={className} onClick={onClick} {...data}>{children}</button>;
+  return href && !disabled ? <a className={className} href={href} onClick={onClick} {...data}>{children}</a>
+    : <button type="button" className={className} onClick={onClick} disabled={disabled} {...data}>{children}</button>;
 }
 export const Act = ({ children }: { children: ReactNode }) => <div className="ps-act">{children}</div>;
 export const ActEnd = ({ children }: { children: ReactNode }) => <span className="ps-act-end">{children}</span>;
@@ -192,6 +192,14 @@ export function CheckStatus() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const check = data.check;
+  const [changingAuto, setChangingAuto] = useState(false);
+  const toggleAuto = async () => {
+    setChangingAuto(true);
+    setError(null);
+    try { await act("screen-auto", { on: !check.on }); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    finally { setChangingAuto(false); }
+  };
   const failedCount = check.failed?.count ?? 1;
   const send = async (kind: "check" | "retry" | "older") => {
     setSending(true);
@@ -209,29 +217,38 @@ export function CheckStatus() {
   const running = check.running;
   const manualSessions = Math.max(data.score.recheck.sessions ?? 0, data.problems.unchecked ?? 0);
   const manualCost = manualSessions ? `About ${plural(manualSessions * 3, "model call")} (${model}).` : "It may make no model call.";
+  // Finished sessions that no check has read yet. The counts can name the same session, so the largest one counts.
+  const notChecked = Math.max(check.pending ?? 0, data.problems.unchecked ?? 0, data.score.recheck.sessions ?? 0);
+  // A session with one message has nothing to check: say so, so the Sessions count and the checked count agree.
+  const short = data.sessions.list.filter((row) => row.messages < 2).length;
+  const lastCheck = check.last && <>Last check: {day(check.last.at)}, {hm(check.last.at)}, {check.last.sessions.length === 1 ? <>the session "{check.last.title}"</> : plural(check.last.sessions.length, "session")}. {plural(check.last.calls.total, "model call")} ({model}){check.last.calls.capture ? `: ${check.last.calls.capture} for the handbook, ${check.last.calls.check} for the check.` : "."}</>;
   const status = running ? <>
       <Working>{running.sessions?.length ? <>Checking the session "{running.sessions[0]}" now, {running.done} of {running.total}. The page updates by itself.</> : "Starting the check."}</Working>
       {running.traceRunId && <div className="ps-act"><TraceLink project={data.key} runId={running.traceRunId} label="Watch it live" data={{ "data-check-trace": running.traceRunId }} /></div>}
     </> : check.failed ? <p className="ps-check-error" role="alert">The check of the session "{check.failed.title}" failed{check.failed.at ? ` on ${day(check.failed.at)}, ${hm(check.failed.at)}` : ""}, after {plural(check.failed.tries, "try", "tries")}: {check.failed.sentence}</p>
-    : check.waiting ? <p>{plural(check.waiting, "session")} {check.waiting === 1 ? "is" : "are"} still open. {check.waiting === 1 ? "It is" : "They are"} checked when {check.waiting === 1 ? "it ends" : "they end"}, or after 30 minutes with no new message.</p>
-    : check.last ? <p>gcontext checks each session when it ends. Last check: {day(check.last.at)}, {hm(check.last.at)}, after {check.last.sessions.length === 1 ? <>the session "{check.last.title}"</> : check.last.title}. {plural(check.last.calls.total, "model call")} ({model}){check.last.calls.capture ? `: ${check.last.calls.capture} for the handbook, ${check.last.calls.check} for the check.` : "."}</p>
-    : <p>No session was checked yet. The first check comes when a session ends.</p>;
+    : check.waiting ? <p>{plural(check.waiting, "session")} {check.waiting === 1 ? "is" : "are"} still open.{check.on && <> {check.waiting === 1 ? "It is" : "They are"} checked when {check.waiting === 1 ? "it ends" : "they end"}, or after 30 minutes with no new message.</>}</p>
+    : notChecked > 0 ? <p className="ps-check-headline" data-check-missing={notChecked}><b className="ps-check-missing">{plural(notChecked, "finished session")} {notChecked === 1 ? "is" : "are"} not checked yet.</b>{lastCheck && <> {lastCheck}</>}</p>
+    : check.last ? <p className="ps-check-headline" data-check-missing="0"><b className="ps-check-ok">All sessions are checked.</b> {lastCheck}</p>
+    : (data.problems.score?.sessions ?? 0) > 0 ? null : <p>No session was checked yet.{check.folderAvailable !== false && check.on && check.canCheck === false && !check.pending && !check.older.count && " Work with your agent in this project. Send at least two messages in the same session, then finish the session so gcontext can check it."}</p>;
   const confirmText = asking === "older"
     ? `Read ${plural(check.older.count, "older session")} now. About ${plural(check.older.calls, "model call")} (${model}).`
     : asking === "retry" ? `Retry ${plural(failedCount, "failed session")}. ${retryCost}`
     : `Check now reads the newest sessions and updates Problems. ${manualCost}`;
   return <section className="ps-check-status" data-check-status="">
+    {check.folderAvailable === false && <p role="alert">The project folder is unavailable at <code>{data.root}</code>. Restore the folder at this path, then reload this page.</p>}
     {status}
-    {!!check.pending && <p>{plural(check.pending, "finished session")} {check.pending === 1 ? "is" : "are"} waiting for a check.</p>}
-    <p className="ps-check-switch">Check each session when it ends: <b>{check.on ? "on" : "off"}</b>. <TextBtn tight onClick={() => void act("screen-auto", { on: !check.on })} data={{ "data-check-auto": check.on ? "off" : "on" }}>{check.on ? "Turn off" : "Turn on"}</TextBtn></p>
+    {!!check.pending && (running || check.failed || check.waiting > 0) && <p>{plural(check.pending, "finished session")} {check.pending === 1 ? "is" : "are"} waiting for a check.</p>}
+    {short > 0 && !running && <p data-check-short={short}>{plural(short, "session")} {short === 1 ? "has" : "have"} only one message, so {short === 1 ? "it is" : "they are"} not checked.</p>}
+    <p className="ps-check-switch">Check each session when it ends: <b>{check.on ? "on" : "off"}</b>. <TextBtn tight disabled={changingAuto} onClick={() => void toggleAuto()} data={{ "data-check-auto": check.on ? "off" : "on" }}>{check.on ? "Turn off" : "Turn on"}</TextBtn></p>
     {!check.on && <p>The check after each session is off for this project.</p>}
     {check.older.count > 0 && <div className="ps-check-older"><p>{plural(check.older.count, "older session")} were never read. About {plural(check.older.calls, "model call")} ({model}).</p>
       {!asking && <Btn onClick={() => setAsking("older")} data={{ "data-check-older": "" }}>Read them</Btn>}</div>}
-    {!asking && !running && <Act>
+    {!asking && !running && (check.failed || check.canCheck !== false) && <Act>
       {check.failed ? <><Btn onClick={() => setAsking("retry")} data={{ "data-check-retry": "" }}>Retry</Btn><Cost>{retryCost}</Cost></>
+        : notChecked > 0 ? <Btn onClick={() => setAsking("check")} data={{ "data-check": "" }}>Check now</Btn>
         : <TextBtn onClick={() => setAsking("check")} data={{ "data-check": "" }}>Check now</TextBtn>}
     </Act>}
-    {asking && <Confirm actions={<><Btn onClick={() => void send(asking)} disabled={sending} data={{ "data-check-go": asking }}>{sending ? "Starting" : asking === "older" ? "Read them" : asking === "retry" ? "Retry" : "Check now"}</Btn><Btn ghost onClick={() => setAsking(null)}>Cancel</Btn></>}><p>{confirmText}</p></Confirm>}
+    {asking && <Confirm actions={<><Btn onClick={() => void send(asking)} disabled={sending} data={{ "data-check-go": asking }}>{sending ? "Starting" : asking === "older" ? "Read them" : asking === "retry" ? "Retry" : "Check now"}</Btn><Btn ghost disabled={sending} onClick={() => setAsking(null)}>Cancel</Btn></>}><p>{confirmText}</p></Confirm>}
     {error && <p className="ps-error" role="alert">{error}</p>}
   </section>;
 }
@@ -277,14 +294,14 @@ export const momentLine = (moment: Moment, readText: (path: string, sessions: nu
     : { at: moment.at, quote: moment.quote ?? "", sessionId: moment.sessionId, message: moment.message };
 
 // Dated lines. A quote of a session opens the session at its message. A line with text and no session is plain.
-export function Quotes({ items }: { items: QuoteLine[] }) {
+export function Quotes({ items, onFollow }: { items: QuoteLine[]; onFollow?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
   const { sessionHref } = useScreen();
   return <ul className="ps-quotes">{items.map((item, index) => {
     const link = item.href ?? (item.sessionId ? sessionHref(item.sessionId, item.message) : undefined);
     const body = item.quote !== undefined ? <q>{item.quote}</q> : item.text;
     return <li key={index}>
-      {link ? <a className="ps-date" href={link} tabIndex={-1}>{day(item.at)}</a> : <span className="ps-date">{day(item.at)}</span>}
-      {link ? <a href={link} className={item.quote === undefined ? "ps-now" : undefined}>{body}</a> : <span className={item.quote === undefined ? "ps-now" : undefined}>{body}</span>}
+      {link ? <a className="ps-date" href={link} onClick={onFollow} tabIndex={-1}>{day(item.at)}</a> : <span className="ps-date">{day(item.at)}</span>}
+      {link ? <a href={link} onClick={onFollow} className={item.quote === undefined ? "ps-now" : undefined}>{body}</a> : <span className={item.quote === undefined ? "ps-now" : undefined}>{body}</span>}
     </li>;
   })}</ul>;
 }

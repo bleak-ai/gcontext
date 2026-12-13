@@ -14,7 +14,7 @@ A Drop line wins when the same information matches Keep and Drop. The next captu
 
 ## Settings
 
-Run `gcontext off` in the project to stop gcontext in Claude Code and Codex. The handbook and saved state stay. Run `gcontext on` to start it again. Sessions from the off period are not captured.
+Run `gcontext off` in the project to pause handbook capture and loading in Claude Code and Codex. Run `gcontext on` to resume them. The handbook and saved state stay. Sessions from the off period are not captured. The [daily guide](every-day.md) explains how to change the automatic Problems check separately.
 
 Run `gcontext doctor` to check the helper, hooks, rules, and saved state.
 

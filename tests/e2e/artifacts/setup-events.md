@@ -4,13 +4,7 @@ Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup-events`.
 
 Temporary home, fake login service and agent executables, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-amcFtT
+Fixture: /tmp/gcontext-proof-c3qIOW
 
-- Passed. Two open chats and compacting a turn create zero jobs
-- Passed. A partial final line is retriable and two ends enqueue one job
-- Passed. A restarted helper reads the exact header ID and only user text
-- Passed. A resumed session produces just one new ended range
-- Passed. The second open chat still has no capture
 
-Result: passed.
-Fixture workers stopped: 89845, 89849, 89975, 90012, 90199, 90297.
+Result: failed. AssertionError [ERR_ASSERTION]: --- show this to the person, word for word ---

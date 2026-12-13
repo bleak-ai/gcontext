@@ -238,6 +238,18 @@ nothing added
 
 added to {{path}}: “{{sentence}}”
 
+## capture-updated
+
+updated in {{path}}: “{{sentence}}”
+
+## capture-removed
+
+removed from {{path}}: “{{sentence}}”
+
+## capture-changes-header
+
+Handbook changes since your last session:
+
 ## captures-address
 
 Your project in gcontext: {{url}}
@@ -245,6 +257,10 @@ Your project in gcontext: {{url}}
 ## captures-failed
 
 Could not open the captures. Run gcontext doctor in this project.
+
+## missing-project-tool
+
+The project screen needs context-health. Set GCONTEXT_HEALTH_TOOL to the folder containing bin/context-health.mjs and open the project again.
 
 ## copy-marked
 
@@ -345,7 +361,7 @@ Added to your handbook since your last session:
 ## help-main
 Usage: gcontext <command> [options]
 
-  setup                                      Set up gcontext in this project.
+  setup [--basic]                            Set up a handbook, or use Basic without one.
   log [<name>]                               Show what captures changed.
   undo [<name>]                              Take a handbook change back.
   on [<name>]                                Resume capture and loading for Claude Code and Codex.
@@ -366,11 +382,12 @@ Server:
 gcontext <command> --help shows one command.
 
 ## help-setup
-Usage: gcontext setup [yes|check|stop]
+Usage: gcontext setup --basic
+       gcontext setup [yes|check|stop]
 
-Set up or continue gcontext in this project. The command prints the next action.
+Basic checks this project's context in Claude Code without a handbook. Setup makes the first report without a model call and turns on checks after each session. Those checks use model calls. The first score comes after the next session ends. Type /gcontext in Claude Code to open the project.
 
-No model call until setup tests the signed-in agents after yes.
+For a handbook, run gcontext setup in the project and follow the steps. After yes, setup tests the signed-in agents with short model calls. Your agent then builds the handbook or connects an existing one.
 
 ## help-log
 Usage: gcontext log [<name>]
@@ -379,15 +396,16 @@ Show the last 10 captures, or one capture by ID.
 
   --all            Show every capture.
   --capture <id>   Show one capture.
+  --diff           With --capture, show the lines this session added and removed.
 
 No model call.
 
 ## help-undo
-Usage: gcontext undo [<name>]
+Usage: gcontext undo [<name>] [--change <id>]
 
 Take the newest handbook change back. The session stays captured.
 
-  --change <id>   Take one named change back.
+  --change <id>   Take back one capture. Find its change ID in gcontext log.
 
 No model call.
 
@@ -428,7 +446,7 @@ No model call.
 ## help-viewer
 Usage: gcontext viewer [--port <n>]
 
-Start the viewer on 127.0.0.1 and open it in the browser. Ctrl-C stops it.
+Start the viewer on 127.0.0.1 and print its address. On a local desktop, the browser opens automatically unless GCONTEXT_NO_OPEN is set. Over SSH, the viewer stays in the terminal. Press Ctrl-C to stop it.
 
   --port <n>   Use this port. The default is 4320.
 
@@ -533,6 +551,22 @@ codex has no login: gcontext uses your Codex login
 
 Run codex login.
 
+## sign-in-claude
+
+Open Claude Code and sign in.
+
+## retry-after-login
+
+Then run gcontext on {{name}} to retry the saved session.
+
+## retry-login-one
+
+Queued {{n}} saved session for capture.
+
+## retry-login-many
+
+Queued {{n}} saved sessions for capture.
+
 ## codex-login-unknown
 
 codex login could not be checked
@@ -571,7 +605,7 @@ Keep a copy of the old rules. Run gcontext setup in the project folder.
 
 ## no-handbooks
 
-No handbook in {{root}} yet. Run gcontext setup in the project folder.
+No handbook in {{root}}. A handbook is optional for Basic. If you want one, run gcontext setup in the project folder.
 
 ## session-not-found
 

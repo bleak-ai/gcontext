@@ -7,7 +7,8 @@ import { askLine } from "../readers/claude-code/title.js";
 import type { End, Part } from "./events.js";
 import { when } from "./when.js";
 import type { Host } from "./install.js";
-import { captureRecords } from "../gateway/edit/changes.js";
+import { savedCaptureId } from "../gateway/state/paths.js";
+import { captureRecords, findSavedCapture, savedCaptures, type Change } from "../gateway/edit/changes.js";
 import { address, doorPort } from "./door-address.js";
 import { problemText } from "./problem.js";
 import { marked, messages } from "./messages.js";
@@ -45,31 +46,91 @@ export function localTitle(texts: string | (string | undefined)[] | undefined, t
   }
   return command ?? say("session-at", { time: when(time) });
 }
-export function queueTitle(e: End) {
-  return localTitle(userTexts(e.parts), e.time);
+export function activeParts(p: Project, end: End, parts: Part[]) {
+  // A queued capture belongs to the active period in which it ended. For an older
+  // record that predates the latest resume, its saved start is a known active time.
+  const since = Date.parse(end.since ?? (Date.parse(end.time) < Date.parse(p.since) ? end.start : p.since));
+  return parts.filter(part => !part.at || Date.parse(part.at) >= since);
+}
+export function queueTitle(p: Project, e: End) {
+  return localTitle(userTexts(activeParts(p, e, e.parts ?? [])), e.time);
 }
 export function queued(p: Project) {
   const dir = join(registration(p.project), "queue");
   return (existsSync(dir) ? readdirSync(dir) : []).filter(f => f.endsWith(".json"))
     .map(f => json<End>(join(dir, f))).filter(e => !e.done);
 }
-export function results(p: Project, waiting = queued(p)) {
+export function savedReceipt(p: Project, id: string): Receipt | undefined {
+  if (!/^[a-f0-9-]+$/.test(id)) return;
+  try {
+    const row = json<Receipt>(join(registration(p.project), "results", id + ".json"));
+    if (row.id === id && !row.probe) return row;
+  } catch { /* A session can predate saved results. */ }
+}
+
+export function receiptOfChange(p: Project, change: Change) {
+  const key = change.capture && savedCaptureId(change.capture).split("/")[0];
+  const row = key && savedReceipt(p, key);
+  return row && row.change === change.id ? row : undefined;
+}
+
+export function savedReceipts(p: Project) {
   const dir = join(registration(p.project), "results");
-  const changes = captureRecords(p.name);
-  const failed: Receipt[] = waiting.filter((e) => e.error && (e.attempts ?? 0) >= 8).map((e) => ({
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter(file => file.endsWith(".json")).flatMap(file => {
+    const row = savedReceipt(p, file.slice(0, -5));
+    return row && !row.error ? [row] : [];
+  });
+}
+export function handbookResults(p: Project, session: string) {
+  return savedReceipts(p).filter(row => row.host === "claude" && row.session === session)
+    .map(row => ({
+      receipt: row.id, change: row.change, time: row.time,
+      paths: row.change ? findSavedCapture(p.name, row.change)?.change.paths ?? [] : [],
+    })).sort((a, b) => b.time.localeCompare(a.time) || b.receipt.localeCompare(a.receipt));
+}
+
+export function latestSessionChange(p: Project) {
+  for (const change of savedCaptures(p.name)) {
+    if (change.undone || !change.paths.length) continue;
+    const row = receiptOfChange(p, change);
+    if (row) return { id: change.id, title: row.title };
+    // Older captures have saved comparisons but no result file. Keep excluded receipts excluded.
+    const key = change.capture?.split("/")[0];
+    if (change.title === "Handbook write and Undo") continue;
+    if (key && /^[a-f0-9-]+$/.test(key) && existsSync(join(registration(p.project), "results", key + ".json"))) continue;
+    return { id: change.id, title: change.title ?? "A session", legacyTime: change.done ?? change.time };
+  }
+}
+
+export function latestQuietSession(p: Project, legacyTime?: string) {
+  const receipts = savedReceipts(p).sort((a, b) => b.time.localeCompare(a.time));
+  const latest = receipts[0];
+  if (!latest || latest.change || (legacyTime && latest.time <= legacyTime)) return;
+  if (receipts.some(row => row.time === latest.time && row.change)) return;
+  return { id: latest.id, title: latest.title };
+}
+
+export function stoppedResults(p: Project, waiting: End[]): Receipt[] {
+  return waiting.filter((e) => e.error && (e.attempts ?? 0) >= 8).map((e) => ({
     id: e.id + "-failed",
     capture: e.id + "-failed",
     session: e.session,
     host: e.host,
-    title: queueTitle(e),
+    title: queueTitle(p, e),
     time: e.time,
-    error: problemText(e.code, e.host),
+    error: problemText(e.code, e.host, p.name),
     items: [],
     left: [],
   }));
+}
+
+export function results(p: Project, waiting = queued(p)) {
+  const dir = join(registration(p.project), "results");
+  const changes = captureRecords(p.name);
   return (existsSync(dir) ? readdirSync(dir) : []).filter((f) => f.endsWith(".json")).map((f) =>
     json<Receipt>(join(dir, f))
-  ).filter((r) => !r.probe).concat(failed).map(r => {
+  ).filter((r) => !r.probe).concat(stoppedResults(p, waiting)).map(r => {
     const change = changes.find(c => c.id === r.change);
     return { ...r, undone: !!change?.undone, written: !!change?.paths.length };
   }).sort((a, b) => b.time.localeCompare(a.time) || a.id.localeCompare(b.id));
@@ -96,10 +157,12 @@ function recentLine(r: ReturnType<typeof results>[number], number: number, port?
   const title = Array.from(r.title);
   const counts: string[] = [];
   const more = r.items.length - 1;
-  if (more > 0) counts.push(more === 1 ? say("recent-more-one") : say("recent-more-many", { n: more }));
+  const action = r.items.find(item => item.file === r.file && item.sentence === r.sentence)?.action;
+  const quote = action === "removed" ? "capture-removed" : action === "replaced" ? "capture-updated" : "capture-quote";
+  if (r.change && more > 0) counts.push(more === 1 ? say("recent-more-one") : say("recent-more-many", { n: more }));
   if (r.left.length) counts.push(say("recent-left", { n: r.left.length }));
   const result = r.error ? say("capture-failed", { what: r.error }) : say("left-out-recent", {
-    value: r.file ? say("capture-quote", { path: r.file, sentence: r.sentence }) : say("nothing-added"),
+    value: r.change && r.file ? say(quote, { path: r.file, sentence: r.sentence }) : say("nothing-added"),
     left: counts.length ? " (" + counts.join(", ") + ")" : "",
   });
   return say("capture-row", {
@@ -117,10 +180,11 @@ export function start(p: Project, host: Host, id: string, source?: string) {
         .filter((c) => c.status !== "released").flatMap((c) => c.ids),
     );
     const batch = all.filter((r) => !r.undone && !taken.has(r.id));
+    const applied = batch.filter(r => r.change && !r.error);
     const port = doorPort();
     const text = batch.length
       ? [
-        say("capture-header"),
+        ...(applied.length ? [say(applied.some(r => r.items.some(item => item.action)) ? "capture-changes-header" : "capture-header")] : []),
         ...batch.map((r, i) => recentLine(r, i + 1, port)),
         say("capture-footer", { command: host === "codex" ? "$gcontext" : "/gcontext" }),
       ].join("\n")

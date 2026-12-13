@@ -96,7 +96,9 @@ function labels(versions) {
 // the files now differ from every saved version.
 export function versionViews({ dir, root }) {
   let saved = { versions: [] }, working = null;
-  try { ({ saved, working } = mapWorkingState({ dir, root })); } catch { /* no store, or the files could not be read */ }
+  let comparisonUnavailable = false;
+  try { ({ saved, working, comparisonUnavailable = false } = mapWorkingState({ dir, root, allowUnavailable: true })); }
+  catch { /* The saved store could not be read. */ }
   // A discarded draft (Discard the draft of a fix from a test) leaves the list. Its row stays in the store.
   const versions = saved.versions.filter(version => version.discarded !== true).sort(byTime);
   const names = labels(versions);
@@ -115,7 +117,7 @@ export function versionViews({ dir, root }) {
       // test: the id of the test when the version is a draft of Propose changes (src/test-fix.mjs), else null.
       test: version.source === 'test-fix' && typeof version.testId === 'string' ? version.testId : null };
   }).reverse();
-  return { list, inHandbook: working?.versionId ?? null, changed: !working || working.filesChanged };
+  return { list, inHandbook: working?.versionId ?? null, changed: !comparisonUnavailable && (!working || working.filesChanged), ...(comparisonUnavailable && { comparisonUnavailable }) };
 }
 
 // ---------- a draft ----------

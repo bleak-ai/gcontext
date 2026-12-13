@@ -2,7 +2,7 @@
 
 gcontext shows how well your coding agents find and use the context of a project (your CLAUDE.md, AGENTS.md, docs and handbook), what fails, how to fix it in a few clicks, and later whether the fix held.
 
-It comes in two editions ([editions](docs/product/editions.md)):
+It comes in two editions ([editions](handbook/product/editions.md)):
 
 - **Basic** plugs into the context you already have. It changes nothing on its own.
 - **Handbook** does the same, and also keeps what each session learns in a `handbook/` folder of your repo.
@@ -46,19 +46,20 @@ Work as usual. Your status line shows the health of the context of the project:
 context 67 · 5 problems · early, 4 sessions · view and fix
 ```
 
-The score goes from 0 to 100. "early, 4 sessions" means the score comes from few sessions and can still move a lot. Click **view and fix**, or type `/gcontext`, to open the project screen. It shows what your agent has to learn again and again in this project, where the context did not help, and if a fix made it better. Opening it makes no model call. It has seven tabs:
+The score goes from 0 to 100. "early, 4 sessions" means the score comes from few sessions and can still move a lot. Click **view and fix** to open the project screen, or type `/gcontext` in Claude Code or `$gcontext` in Codex. Opening it makes no model call.
 
 - **Intents**: the things the agent had to learn again and again, each with the number of sessions where it came back.
-- **Problems**: each place where the context did not help, with the evidence and a fix. **Write the fix** writes it, **Ask an agent for a fix** lets an agent write it in a copy of the project and shows you the change first, and **Dismiss** hides it.
+- **Problems** shows the score and the sessions behind it. Open a problem to see what happened, review a fix, or choose **Not a problem**. After you apply a fix, its points stay pending until a later checked session uses the change and confirms it worked.
 - **Tests**: questions that a fresh agent answers from your context files, with the file we expect.
 - **Versions**: saved copies of your context files. Compare two, or use one again.
 - **Map**: each context file, by how many links the agent follows from the files loaded at the start.
 - **Sessions**: your sessions and the sessions of your agents, by day.
-- **Score**: the score, how many sessions it comes from, and its three parts.
 
-The handbook edition adds the tabs **Handbook** (what your sessions added to it, with undo), **Rules**, **Review** (the sessions that wait for you) and **Agents** to the top bar.
+In the handbook edition, open **Latest handbook change** on the project screen. You can see the lines a finished session added or removed, the source quote, and why gcontext saved them. If the edit is wrong, use **Undo this change** or run `gcontext undo` for the latest change. A linked problem opens its evidence and suggested fix. For an older session, choose its title under **Handbook** > **Changes**.
 
-Three buttons make model calls, and each one says its cost beside it: **Check again** reads the new sessions, **Ask an agent for a fix** runs one agent, and the buttons that run tests make one call for each test. The check after each session makes model calls too: it finds what each session needed and which rules the agent obeyed or broke.
+**Rules** holds the capture rules in `handbook/rules.md`. **Review** shows sessions waiting for a decision, and **Agents** shows the agents connected to the handbook.
+
+The check after each session makes model calls. You can turn it off in **Problems** and use **Check now** when you want to run it yourself. See [Cost and privacy](manual/cost-and-privacy.md) for what gets sent and how many calls to expect.
 
 ## Remove gcontext
 
@@ -72,7 +73,7 @@ Basic setup adds three things, which you remove by hand: the two `gcontext.js 'l
 
 ## Read more
 
-- [The two editions](docs/product/editions.md) and [the workflow](docs/product/workflow.md).
+- [The two editions](handbook/product/editions.md) and [the workflow](handbook/product/workflow.md).
 - [How it works](manual/how-it-works.md), [Cost and privacy](manual/cost-and-privacy.md), [Limits](manual/limits.md).
 
 [License](LICENSE)

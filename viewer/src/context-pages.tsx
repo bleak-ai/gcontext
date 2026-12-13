@@ -61,7 +61,7 @@ export function Waiting({ title, name, error, retry }: { title: string; name: st
 // installs it.
 function Nothing({ state, missing }: { state: "tool-missing" | "none"; missing?: Companion[] }) {
   return state === "tool-missing" ? <ToolMissing missing={missing} data-ctx-empty={state} />
-    : <Empty data-ctx-empty={state}>gcontext has not looked at this project yet. The Dashboard can do the first look.</Empty>;
+    : <Empty data-ctx-empty={state}>This project has no report yet. Open Project, then Problems to see when your sessions can be checked.</Empty>;
 }
 
 // ---------- the context map ----------
@@ -443,7 +443,7 @@ function Versions({ view }: { view: HistoryView }) {
     <div className="page-head"><h2>Tested versions of your context</h2><span>{versions.questions ? `${plural(versions.questions, "test question", "test questions")} now` : "No test question yet"}</span></div>
     <details className="page-more ctx-how-tested" open={how} onToggle={(event) => setHow(event.currentTarget.open)} data-ctx-how="">
       <summary>How a version is tested</summary>
-      <p className="ctx-lead">A version is a copy of your context files that the analysis saved and tested. Its score comes only from the sessions that ran on that copy, so it can differ from the score on the Dashboard. Each version was asked only the test questions that it was tested with, and a row counts only the answers that have a verdict, so the counts differ from row to row.</p>
+      <p className="ctx-lead">A version is a copy of your context files that the analysis saved and tested. Its score comes only from the sessions that ran on that copy, so it can differ from the report scores in Context health over time. Each version was asked only the test questions that it was tested with, and a row counts only the answers that have a verdict, so the counts differ from row to row.</p>
     </details>
     {noScore && <p className="ctx-lead"><span data-ctx-noscore={none}> {noScore}</span></p>}
     <div className="ctx-version-labels" aria-hidden="true"><span>Version</span><span>Score</span><span>Test questions</span><i /></div>

@@ -38,9 +38,9 @@ export function suggestState({ dir, root, working, files, place }) {
       open: batch.candidates.filter(c => c.status === 'available').length, kept: batch.candidates.filter(c => c.status === 'saved').length,
       stale: batch.stale || (reportKey !== null && batch.reportKey !== reportKey) };
   } catch { draft = null; }
-  const reason = !reportKey ? 'Check the sessions first. Suggest tests reads them.'
-    : !files ? `The ${place} has no context files yet.` : null;
-  return { ready: !reason, reason, draft };
+  const reason = !reportKey ? 'Suggest tests needs a project report.'
+    : files === null ? 'The current context files could not be read.' : !files ? `The ${place} has no context files yet.` : null;
+  return { ready: !reason, reason, next: !reportKey ? 'check' : !files ? 'map' : null, draft };
 }
 
 // ---------- the links of a draft ----------

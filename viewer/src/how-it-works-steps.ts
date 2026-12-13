@@ -1,7 +1,7 @@
 // The tab How it works of the Rules page: the steps of the loop, their words, the
 // texts that each step shows, and the blanks of those texts. The words come from the approved mockup. The
 // texts come from the files, through the server action gcontext-texts (viewer/server/texts.ts): a text is the ID of its
-// entry there, and file is its path in the repo. docs/development/text-changes/index.md has the same files.
+// entry there, and file is its path in the repo. handbook/development/text-changes/index.md has the same files.
 //
 // Only the texts that a call reads show here (failure 19). Read by no call today, so not here: the four files
 // addition-intro-whole.md (the calls pass facts/addition-intro.md), addition-group-answer-sentences.md,

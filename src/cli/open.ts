@@ -3,7 +3,7 @@
 // too, else a new one in the background, on 127.0.0.1 only. It stops by itself (viewer/server/local.ts). No model call.
 // The browser opens only where there is one: not with GCONTEXT_NO_OPEN, not over SSH, not on a Linux with no display.
 import { spawn } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, realpathSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +15,6 @@ import { takeLock } from "../gateway/state/lock.js";
 import { dataDirectory, rawSettings } from "../gateway/state/paths.js";
 import { askAlive, readViewerFile, type Alive } from "../gateway/state/viewer-file.js";
 import { handbooksHere } from "./handbook-here.js";
-import { hasDashboard } from "../local/health-tool.js";
 
 // Not the port of gcontext viewer and gcontext serve.
 const PORT = 4321, STARTS = 40000;
@@ -31,9 +30,7 @@ export async function openHandbook(names: string[], repo: string, screen="home")
   const door = await respondingDoor(), base = address(door ?? await viewerPort(repo));
   const name = encodeURIComponent(names[0] ?? "");
   const page = screen === "captures"
-    // With no door, the link goes to the page that the door would open (projectDestination of door.ts): the Dashboard of
-    // the handbook on a local viewer.
-    ? base + (door ? "/p/" + name : hasDashboard() ? "/#/home/" + name + "/dashboard" : "/#/instance?instance=" + name)
+    ? base + (door ? "/p/" + name : (await import("../local/door.js")).projectDestination(name))
     : base + "/#/" + (names.length === 1 ? "home/" + name : "instances");
   if (hasBrowser()) browser(page);
   if (screen === "captures" && names.length === 1) {
@@ -57,7 +54,9 @@ export async function openProject(key: string, repo: string): Promise<string> {
 export const wakeViewer = async (repo: string): Promise<void> => { await viewerPort(repo); };
 
 export async function viewerPort(repo: string): Promise<number> {
-  const data = realpathSync(dataDirectory());
+  const folder = dataDirectory();
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const data = realpathSync(folder);
   // Two commands at the same time start one viewer.
   const lock = await takeLock(join(data, ".viewer.lock"), STARTS);
   try {

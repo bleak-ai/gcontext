@@ -80,6 +80,9 @@ function move(from: string, to: string): boolean {
 // The worker takes a mark: one more try. It is in running/ until putBack or settle.
 export function takeMark(root: string, mark: AutoMark): AutoMark {
   const taken = { ...mark, tries: mark.tries + 1, tried: new Date().toISOString() };
+  delete taken.retryAfter;
+  delete taken.dir;
+  delete taken.error;
   write(inAuto(root, `${mark.id}.json`), taken);
   move(inAuto(root, `${mark.id}.json`), inAuto(root, "running", `${mark.id}.json`));
   return taken;

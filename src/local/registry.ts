@@ -90,6 +90,8 @@ export type Project = {
   mode: "full" | "connect";
   checks: number;
   rounds: number;
+  // The preset of a new handbook (templates/presets/). Missing in a setup from before presets: code-repo.
+  preset?: string;
 };
 export function projects(): Project[] {
   const dir = join(local(), "projects");

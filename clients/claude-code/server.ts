@@ -210,7 +210,7 @@ const STEPS = (JSON.parse(readFileSync(new URL("client.json", import.meta.url), 
 const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 // A code block under the list item of step 5 of start.md: its lines start with five spaces.
 const block = (lines: string[]) => `\n\n${["```sh", ...lines, "```"].map((line) => `     ${line}`).join("\n")}`;
-export function start(handbook: { name: string; server: string; reserved: readonly string[]; since: string }, tools: ClientTools): { prompt: string; plugin: boolean } {
+export function start(handbook: { name: string; server: string; reserved: readonly string[]; since: string }, tools: ClientTools): { prompt: string; plugin: boolean; kickoffHint?: string } {
   const { name, server } = handbook;
   const install = STEPS[0]?.command?.replaceAll("<server>", server).replaceAll("<name>", name) ?? "";
   const agent = `p=$(pwd -P); m=$(hostname -s 2>/dev/null | tr -cd 'A-Za-z0-9._-'); a=$(printf '%s-%s' "\${m:-agent}" "$(basename "$p")" | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9._-]+/-/g; s/^[-.]+//; s/-+$//' | cut -c1-64 | sed -E 's/[-.]+$//')`;
@@ -219,5 +219,6 @@ export function start(handbook: { name: string; server: string; reserved: readon
   const body = `jq -cn --arg id "\${a:-agent}" --arg p "$p" '{id: $id, label: $id, client: "claude-code", does: "both", project: $p}'`;
   const connect = block([`${agent}; ${body} | curl -sS -X POST ${quote(`${server}/agents/${name}`)} -H 'content-type: application/json' --data-binary @-`]);
   const reserved = handbook.reserved.map((id) => `\`${id}\``).join(", ");
-  return { prompt: START_PROMPT({ name, server, reserved, save, read, install, connect }), plugin: waitingSince(tools, handbook.since) };
+  return { prompt: START_PROMPT({ name, server, reserved, save, read, install, connect }), plugin: waitingSince(tools, handbook.since),
+    kickoffHint: "Close Claude Code and reopen it in the connected project folder to start your kickoff session." };
 }

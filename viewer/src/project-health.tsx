@@ -43,14 +43,23 @@ export const SetupLine = ({ main = false }: { main?: boolean }) => <CopyLine tex
 
 // The score of each handbook with the folder of its project, and the projects that have a report and no handbook.
 // ready: the answer is there.
-export type HealthRows = { projects: HealthProject[]; handbooks: Record<string, HealthHandbook>; ready: boolean };
+export type HealthRows = { projects: HealthProject[]; handbooks: Record<string, HealthHandbook>; ready: boolean; received?: boolean };
 export function useHealthRows(on: boolean): HealthRows {
   const [rows, setRows] = useState<HealthRows>({ projects: [], handbooks: {}, ready: false });
   // The scores are read again with the list of the home page: every 30 s and when the window gets the focus.
   useEffect(() => {
     if (!on) return;
     let live = true;
-    const read = () => workspace<Omit<HealthRows, "ready">>("health-projects").then((answer) => { if (live) setRows({ ...answer, ready: true }); }, () => { if (live) setRows((before) => ({ ...before, ready: true })); });
+    let request = 0;
+    const read = async () => {
+      const current = ++request;
+      try {
+        const answer = await workspace<Pick<HealthRows, "projects" | "handbooks">>("health-projects");
+        if (live && current === request) setRows({ ...answer, ready: true, received: true });
+      } catch {
+        if (live && current === request) setRows(before => ({ ...before, ready: true }));
+      }
+    };
     const again = () => { if (document.visibilityState !== "hidden") void read(); };
     void read();
     const timer = window.setInterval(again, 30000);

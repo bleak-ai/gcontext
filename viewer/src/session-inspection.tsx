@@ -316,7 +316,7 @@ export function SessionScreen({ row, instance, settings, preview, map, mapError,
   // The reason next to a Capture that is off. The tooltip says when the capture opens.
   const noteSpan = note && <span className="dock-note" data-dock-note="" title={waiting ? opensWhen(preview?.adapter) : undefined}>{waiting && <Clock size={16} aria-hidden="true" />}{note}</span>;
   // On a local handbook, explain what Capture and Discard do where the person chooses between them.
-  const explain = instance.local && !note && !decided && !autoFailed && !gate ? <span className="dock-note dock-explain" data-dock-explain="">{DECIDE}</span> : null;
+  const explain = instance.local && preview && !note && !decided && !autoFailed && !gate ? <span className="dock-note dock-explain" data-dock-explain="">{DECIDE}</span> : null;
   const discard = <button type="button" className="dock-button dock-ghost" disabled={working || !!edit || !preview} onClick={actions.discard}><Archive size={17} aria-hidden="true" />Discard</button>;
   const dock = gate ? <div className="dock-row" data-dock="first-index">{discard}<DockStatus status={status} error={error} /><span className="inspect-spacer" /></div>
     : phase === "capturing"
@@ -385,8 +385,11 @@ type CaptureData = { capture: CaptureView; inspection: CaptureInspection & { err
 type CaptureActions = { reload: () => void; stop: () => void; openSource: () => void; retry?: (pending: RuleChange | null) => Promise<Job> };
 
 // row: the session row of the capture, when the list holds it, for its parts.
-export function CaptureInspectionView({ dir, instance, settings, refresh, running, next = null, row = null }: { dir: string; instance: WorkspaceInstance; settings: Settings | null; refresh: () => void; running: InstanceState | null; next?: NextSession; row?: RecordItem | null }) {
+export function CaptureInspectionView({ initialCall, dir, instance, settings, refresh, running, next = null, row = null }: { initialCall?: string; dir: string; instance: WorkspaceInstance; settings: Settings | null; refresh: () => void; running: InstanceState | null; next?: NextSession; row?: RecordItem | null }) {
   const [round, setRound] = useState(0), [problem, setProblem] = useState<string | null>(null), [stopping, setStopping] = useState(false);
+  const [sourceError, setSourceError] = useState<string | null>(null);
+  const sourceLookup = useRef(0);
+  useEffect(() => () => { sourceLookup.current++; }, [dir]);
   const isRunning = running?.state === "running" && running.dir === dir;
   const reload = () => { setRound(value => value + 1); refresh(); };
   useEffect(() => { if (!isRunning) return; const timer = window.setInterval(() => setRound(value => value + 1), 2000); return () => clearInterval(timer); }, [isRunning]);
@@ -403,21 +406,31 @@ export function CaptureInspectionView({ dir, instance, settings, refresh, runnin
     return { capture, inspection, session, review, reviewError, context };
   });
   const stop = async () => { setProblem(null); setStopping(true); try { await workspace("stop", { instance: instance.name }); reload(); } catch (error) { setProblem(errorText(error)); setStopping(false); } };
-  const openSource = async () => { setProblem(null); try { const item = await workspace<{ input: string; path: string }>("resolve-editor", { instance: instance.name, capture: dir }); go({ screen: "instance", instance: instance.traces, input: item.input, path: item.path }); } catch (error) { setProblem(errorText(error)); } };
+  const openSource = async () => {
+    const request = ++sourceLookup.current;
+    setSourceError(null);
+    try {
+      const item = await workspace<{ input: string; path: string }>("resolve-editor", { instance: instance.name, capture: dir });
+      if (request === sourceLookup.current) go({ screen: "instance", instance: instance.traces, input: item.input, path: item.path });
+    } catch (error) {
+      if (request === sourceLookup.current) setSourceError(errorText(error));
+    }
+  };
   const retry = async (pending: RuleChange | null): Promise<Job> => {
     if (pending) return workspace<Job>("review-retry", { instance: instance.name, dir, changeId: pending.id, confirmed: true });
     const item = await workspace<{ input: string; path: string }>("resolve-editor", { instance: instance.name, capture: dir });
     const preview = await workspace<Preview>("preview", { instance: instance.name, input: item.input, path: item.path });
     return workspace<Job>("capture", { instance: instance.name, input: item.input, path: item.path, revision: preview.revision, confirmed: true });
   };
-  return <CaptureScreen dir={dir} instance={instance} settings={settings} data={state.data} loading={!state.data && state.loading} readError={state.error} running={isRunning ? running : null} stopping={stopping}
-    problem={problem} next={next} row={row} actions={{ reload, stop: () => void stop(), openSource: () => void openSource(), retry }} />;
+  if (!state.data && state.error) return <div className="inspect-empty-state"><h1>Capture details</h1><ReadState error={state.error} retry={reload} /></div>;
+  return <CaptureScreen initialCall={initialCall} dir={dir} instance={instance} settings={settings} data={state.data} loading={!state.data && state.loading} readError={state.error} running={isRunning ? running : null} stopping={stopping}
+    problem={problem} sourceError={sourceError} next={next} row={row} actions={{ reload, stop: () => void stop(), openSource: () => void openSource(), retry }} />;
 }
 
 // The capture page without its data reads, so that the proof can render it from saved data.
-export function CaptureScreen({ dir, instance, data, loading, readError, running, stopping = false, problem, next = null, row = null, actions }: {
-  dir: string; instance: WorkspaceInstance; settings?: Settings | null; data: CaptureData | null; loading: boolean; readError: string | null; running: InstanceState | null; stopping?: boolean;
-  problem: string | null; next?: NextSession; row?: RecordItem | null; actions: CaptureActions;
+export function CaptureScreen({ initialCall, dir, instance, data, loading, readError, running, stopping = false, problem, sourceError, next = null, row = null, actions }: {
+  initialCall?: string; dir: string; instance: WorkspaceInstance; settings?: Settings | null; data: CaptureData | null; loading: boolean; readError: string | null; running: InstanceState | null; stopping?: boolean;
+  problem: string | null; sourceError?: string | null; next?: NextSession; row?: RecordItem | null; actions: CaptureActions;
 }) {
   const part = partOf(row, dir), place = partPlace(row, dir);
   const isRunning = running?.state === "running";
@@ -447,7 +460,7 @@ export function CaptureScreen({ dir, instance, data, loading, readError, running
     ? <RerunRow instance={instance.name} dir={dir} context={context} files={data.capture.addition?.files.map(file => file.path) ?? []} /> : null;
   // The marks of the review (review-marks.tsx): open on a proposal to review, read only after the decision.
   const markable = !!data?.capture.addition && (phase === "review" || phase === "locked");
-  return <ChangeFocusContext.Provider value={focus}><MarksProvider instance={instance.name} dir={dir} changes={changes} editable={phase === "review" && !context?.superseded} enabled={markable}><InspectionLayout title={(row && sessionTitle(row)) || data?.capture.title || data?.capture.firstMessage || "Capture"} instance={instance} phase={phase} outcome={outcome} showSteps={!!data} calls={calls} callsError={data?.inspection.error}
+  return <ChangeFocusContext.Provider value={focus}><MarksProvider instance={instance.name} dir={dir} changes={changes} editable={phase === "review" && !context?.superseded} enabled={markable}><InspectionLayout initialCall={initialCall} title={(row && sessionTitle(row)) || data?.capture.title || data?.capture.firstMessage || "Capture"} instance={instance} phase={phase} outcome={outcome} showSteps={!!data} calls={calls} callsError={data?.inspection.error}
     meta={data && <><SessionMeta time={row?.started ?? data.capture.startedAt} messages={source?.paragraphs?.length} reader={data.capture.adapter ?? undefined} part={place} agent={row?.agent} traces={instance.traces} last={row ? openSince(row) : null} />
       {/* The trace of the capture in Phoenix, when the server knows its address (GCONTEXT_PHOENIX_URL). */}
       {data.inspection.trace && <a className="session-agent" href={data.inspection.trace} target="_blank" rel="noreferrer" title="The trace of this capture in Phoenix" data-open-trace="">Open trace</a>}</>}
@@ -457,7 +470,7 @@ export function CaptureScreen({ dir, instance, data, loading, readError, running
     proposalTools={<>{phase === "locked" && <span className="pane-lock" title="The decision is saved. The proposal is read only." data-pane-lock=""><Lock size={14} aria-hidden="true" />{lockWords ? <span className="pane-lock-text">{lockWords}</span> : <span className="visually-hidden">Read only</span>}</span>}
       {phase === "review" && changes.length > 0 && <SelectHint />}</>}
     proposalSub={rerun}
-    source={inspect => <><ReadState loading={loading} error={readError} retry={actions.reload} />{data && <>
+    source={inspect => <><ReadState loading={loading} error={readError} retry={actions.reload} /><ReadState error={sourceError} retry={actions.openSource} />{data && <>
       {source && <SourceDetails source={source} reader={data.capture.adapter ?? "Not saved"} settings={null} path={source.paragraphs?.[0]?.origin ?? dir} capture={dir} agent={row?.agent} />}
       <PreanalyseSection local={!!instance.local} map={data.inspection.preanalyse} inspect={inspect} missingSnapshot={!data.inspection.preanalyseSaved} />
       {source?.context?.length ? <details className="earlier-context"><summary>Earlier context</summary><Messages parts={source.context} /></details> : null}
@@ -527,20 +540,21 @@ function CaptureHistoryMenu({ session, dir, instance, row = null }: { session: S
 
 // ---------- the layout ----------
 
-export function InspectionLayout({ title, meta, instance, phase, outcome = null, showSteps = true, source, sourceTools, sourceCount, calls, callsError, proposal, proposalTools, proposalSub, actions, dock }: {
-  title: string; meta?: ReactNode; instance: WorkspaceInstance; phase: Phase; outcome?: Outcome | null; showSteps?: boolean;
+export function InspectionLayout({ initialCall, title, meta, instance, phase, outcome = null, showSteps = true, source, sourceTools, sourceCount, calls, callsError, proposal, proposalTools, proposalSub, actions, dock }: {
+  initialCall?: string; title: string; meta?: ReactNode; instance: WorkspaceInstance; phase: Phase; outcome?: Outcome | null; showSteps?: boolean;
   source: (inspect: () => void) => ReactNode; sourceTools?: ReactNode; sourceCount?: number;
   calls: InspectorCall[]; callsError?: string | null; proposal: ReactNode; proposalTools?: ReactNode; proposalSub?: ReactNode; actions?: ReactNode; dock: ReactNode;
 }) {
   // why: the Why column is closed (false), shows Ask why (why), or shows the rule change of a rerun (rule).
-  const [selected, setSelected] = useState<string | null>(null), [why, setWhy] = useState<false | WhyKind>(false), [target, setTarget] = useState<HTMLDivElement | null>(null), [head, setHead] = useState<HTMLSpanElement | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialCall ?? null), [why, setWhy] = useState<false | WhyKind>(false), [target, setTarget] = useState<HTMLDivElement | null>(null), [head, setHead] = useState<HTMLSpanElement | null>(null);
   // A pane that you open, collapse, or expand keeps its mode until the step changes.
   const [override, setOverride] = useState<{ phase: Phase; values: Partial<PaneModes> }>({ phase, values: {} });
   const [widths, setWidths] = useState(() => paneWidthsFrom(readStorage(PANES_KEY))), [dragging, setDragging] = useState(false);
   const panes = useRef<HTMLDivElement>(null);
   const values = override.phase === phase ? override.values : {};
   const narrow = useNarrow();
-  const modes = onePane(paneModes(phase, !!why, values), narrow);
+  const initialModes: Partial<PaneModes> = initialCall ? { calls: "focus", source: "rail", proposal: "rail" } : {};
+  const modes = onePane(paneModes(phase, !!why, { ...initialModes, ...values }), narrow);
   const change = (next: Partial<PaneModes>) => setOverride({ phase, values: { ...values, ...next } });
   const expand = (name: PaneName) => { const focus = PANE_ORDER.find(item => modes[item] === "focus"); change({ ...(focus && { [focus]: "side" }), [name]: "focus" }); };
   const setWidth = (name: PaneName, value: number | null) => setWidths(current => ({ ...current, [name]: value === null ? PANE_DEFAULT[name] : clampPaneWidth(value) }));

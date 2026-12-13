@@ -11,8 +11,8 @@
 // the test with Undo). The short form is drawn here: the card parts of test-page.tsx did not exist when it was built.
 // The card of Not a good test? is the one of test-page.tsx.
 // The parts that versions.tsx and the page of one test also use live in test-run.tsx.
-import { useState } from "react";
-import { testedOf, useScreen } from "./index.tsx";
+import { createContext, useContext, useState } from "react";
+import { currentFilesUnavailable, testedOf, useScreen } from "./index.tsx";
 import { Btn, CardList, Confirm, Cost, Icon, Panel, Row, StatusWord, TextBtn, UndoBar, Working, day, fmtTime, fmtTokFine, placeName, plural, shortPath, useOpenRow, type IconName } from "./kit.tsx";
 import { AgentTrace, LiveTrace, RunOne, RunTests, done, errorText, notRunOn, resultOn } from "./test-run.tsx";
 import type { Test, TestKind, TestResult } from "./types.ts";
@@ -33,6 +33,8 @@ const KINDS: Array<[TestKind, string, string]> = [
 ];
 const kindName = (kind: TestKind) => KINDS.find(([key]) => key === kind)?.[1] ?? kind;
 type Filter = TestKind | "all" | "yours";
+// Static renders can start with the selection held before a list refresh.
+export const InitialTestsFilter = createContext<Filter>("all");
 
 type GroupKey = "unchecked" | "pass" | "decide" | "missed" | "two" | "found" | "none";
 // The group of a result. An old result with no status goes by its verdict.
@@ -92,13 +94,14 @@ function yours(test: Test): string | null {
 export function TestsView() {
   const { data, viewed, href, act } = useScreen();
   const [open, toggle] = useOpenRow();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [selectedFilter, setFilter] = useState<Filter>(useContext(InitialTestsFilter));
   const [removed, setRemoved] = useState<Test | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const list = data.tests.list;
   const all = list.length;
+  const unavailable = currentFilesUnavailable(data, viewed);
   // The files now that no version holds have no results: the rows show the results of the closest tested version.
   const tested = testedOf(data, viewed);
   const shownOn = tested.id;
@@ -112,6 +115,7 @@ export function TestsView() {
   const draft = data.tests.suggest.draft;
 
   const count = (key: Filter) => key === "all" ? all : key === "yours" ? list.filter((test) => test.corrections.length).length : list.filter((test) => test.kind === key).length;
+  const filter = count(selectedFilter) ? selectedFilter : "all";
   const shown = list.filter((test) => filter === "all" || (filter === "yours" ? test.corrections.length > 0 : test.kind === filter));
   const kinds = KINDS.filter(([key]) => count(key) > 0);
   const help = filter === "all" ? null : filter === "yours" ? "Tests that come from a moment when you corrected the agent. These are the most important ones." : KINDS.find(([key]) => key === filter)?.[2];
@@ -131,7 +135,7 @@ export function TestsView() {
 
   return <div data-tests-list="">
     <p className="ps-view-intro ps-tests-summary">
-      {!all ? `No tests yet. Suggest tests: an agent writes questions from the ${placeName(data)} and your sessions.`
+      {unavailable ? `${plural(all, "saved test")}. Current files unavailable.` : !all ? `No tests yet. Suggest tests: an agent writes questions from the ${placeName(data)} and your sessions.`
         : <><strong>{plural(all, "test")}. {withResult} {withResult === 1 ? "has" : "have"} a result{tested.other && shownName ? ` on ${shownName}` : ""}.</strong>
           {tested.other && shownName && <> The {placeName(data)} changed since then, so these are the results of that version.</>}
           {draft && draft.kept > 0 && <> An agent wrote {draft.kept >= all ? "them" : `${draft.kept} of them`} on {day(draft.at)} from the {placeName(data)} and your sessions.</>}
@@ -139,11 +143,11 @@ export function TestsView() {
     </p>
     {data.tests.problem && <p className="ps-now">{data.tests.problem}</p>}
     <div className="ps-tests-tools">
-      {all > 0 && notRun > 0 && <RunTests versionId={viewed}
+      {!unavailable && all > 0 && notRun > 0 && <RunTests versionId={viewed}
         label={!viewed && data.versions.changed ? (notRun === 1 ? "Run the test on the files now" : `Run ${notRun === all ? "all " : ""}${notRun} tests on the files now`)
           : notRun === 1 ? "Run the test with no result" : `Run the ${notRun} tests with no result`}
         note={!viewed && data.versions.changed ? "Saves the files now as a new version." : undefined} />}
-      <SuggestTests onKept={(n) => setNotice(`Kept ${plural(n, "test")}. ${n === 1 ? "It is" : "They are"} not run yet.`)} />
+      <SuggestTests onKept={setNotice} />
     </div>
     {notice && <p className="ps-done" role="status">{notice}</p>}
     {removed && <UndoBar onUndo={() => void undo(removed)}>Removed test {removed.n}.</UndoBar>}
@@ -163,8 +167,8 @@ export function TestsView() {
         <div className="ps-group-head">
           <Icon name={group.icon} className={`ps-tone-${group.tone}`} />
           <div>
-            <div className="ps-group-name">{group.name}<span className="ps-group-count">{tests.length}</span></div>
-            <div className="ps-group-help">{groupHelp(group.key, tests, shownOn, shownName)}</div>
+            <div className="ps-group-name">{unavailable ? "Saved tests" : group.name}<span className="ps-group-count">{tests.length}</span></div>
+            <div className="ps-group-help">{unavailable ? "Open a test to review its expected answer." : groupHelp(group.key, tests, shownOn, shownName)}</div>
           </div>
         </div>
         <CardList>{tests.map((test) => {
@@ -173,7 +177,7 @@ export function TestsView() {
           return <Row key={test.id} id={test.id} open={open === test.id} onToggle={() => toggle(test.id)} className="ps-test-row"
             title={test.question} meta={<RowMeta test={test} />}
             side={<span className="ps-test-side" data-test-side={test.id}>
-              <StatusWord result={ran ? result : null} />
+              {!unavailable && <StatusWord result={ran ? result : null} />}
               {ran && runCost(result) && <span className={`ps-row-cost${result.heavy ? " ps-heavy" : ""}`} data-heavy={result.heavy ?? undefined}>{runCost(result)}</span>}
             </span>}>
             <ShortForm test={test} result={ran ? result : null} onRemove={(why) => remove(test, why)} />
@@ -203,6 +207,7 @@ function RowMeta({ test }: { test: Test }) {
 function ShortForm({ test, result, onRemove }: { test: Test; result: TestResult | null; onRemove: (why: string) => Promise<void> }) {
   const { data, viewed, href } = useScreen();
   const [bad, setBad] = useState(false);
+  const unavailable = currentFilesUnavailable(data, viewed);
   const ref = result?.effectiveReference ?? test.reference;
   const firstSaid = test.corrections[0];
   const conflictAt = test.conflict ? `${test.conflict.file}${test.conflict.line != null ? `:${test.conflict.line}` : ""}` : null;
@@ -226,7 +231,7 @@ function ShortForm({ test, result, onRemove }: { test: Test; result: TestResult 
       </div>
       <div className={`ps-mini-col${actualTone ? ` ${actualTone}` : ""}`} data-side="actual">
         <span className="ps-mini-k">actual</span>
-        {!result ? <p className="ps-faint">Not run yet.</p>
+        {!result ? <p className="ps-faint">{unavailable ? "Current files unavailable." : "Not run yet."}</p>
           : nothing ? <p><b className="ps-tone-bad">Nothing found.</b> {result.reads != null && result.searches != null
             ? `The agent read ${plural(result.reads, "file")}, searched ${result.searches} ${result.searches === 1 ? "time" : "times"}, and answered: not in the context.`
             : "The answer names no file."}</p>
@@ -238,7 +243,7 @@ function ShortForm({ test, result, onRemove }: { test: Test; result: TestResult 
     {reason && <p className="ps-mini-why">{reason}{next && <> Next step: {next}.</>}</p>}
     <div className="ps-short-act">
       <Btn href={href({ tab: "tests", open: test.id, full: true })} data={{ "data-open-full": test.id }}>Open the full test</Btn>
-      {!result?.grade && <RunOne test={test} versionId={viewed} saves={!viewed && !!data.versions.changed} />}
+      {!unavailable && !result?.grade && <RunOne test={test} versionId={viewed} saves={!viewed && !!data.versions.changed} />}
       <span className="ps-act-end"><TextBtn tight onClick={() => setBad((now) => !now)} data={{ "data-bad": test.id }}>Not a good test?</TextBtn></span>
     </div>
     {result?.trace && <AgentTrace project={data.key} trace={result.trace} />}
@@ -256,14 +261,16 @@ type Draft = { batchId: string; at?: string; candidates: Candidate[] };
 
 // With a draft that has tests to review, it opens the review and makes no call. Else it asks once, then runs the
 // generator (1 or 2 model calls, Opus) as a job, with the waiting line and the live run.
-function SuggestTests({ onKept }: { onKept: (n: number) => void }) {
-  const { data, act, read } = useScreen();
+function SuggestTests({ onKept }: { onKept: (message: string) => void }) {
+  const { data, act, read, href } = useScreen();
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
   const [review, setReview] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { ready, reason, draft } = data.tests.suggest;
+  const { ready, reason, next, draft } = data.tests.suggest;
   const job = data.job?.kind === "suggest" ? data.job : null;
+  const nextLink = next === "check" ? <a href={href({ tab: "problems", v: undefined })}>View check status</a>
+    : next === "map" ? <a href={href({ tab: "lanes", v: undefined })}>Open Map</a> : null;
   const toReview = draft && draft.open > 0 && !draft.stale ? draft.open : 0;
   const busy = data.job?.state === "running";
 
@@ -286,13 +293,13 @@ function SuggestTests({ onKept }: { onKept: (n: number) => void }) {
   };
 
   return <div className="ps-tool" data-suggest="">
-    {review ? <Review draft={review} onClose={() => setReview(null)} onKept={(n) => { setReview(null); onKept(n); }} />
+    {review ? <Review draft={review} onClose={() => setReview(null)} onKept={(message) => { setReview(null); onKept(message); }} />
       : asking ? <Confirm actions={<><Btn onClick={() => void start()} disabled={sending} data={{ "data-suggest-go": "" }}>{sending ? "Starting" : "Suggest tests"}</Btn><Btn ghost onClick={() => setAsking(false)}>Cancel</Btn></>}>
           <p>An agent reads the {placeName(data)} and your sessions, and writes questions for you to review: 1 or 2 model calls (Opus). The {placeName(data)} does not change.</p>
         </Confirm>
       : <div className="ps-act ps-tool-line">
         <Btn ghost disabled={!ready || busy || sending} onClick={() => toReview ? void openReview() : setAsking(true)} data={{ "data-suggest-open": "" }}>{toReview ? `Review ${plural(toReview, "suggested test")}` : "Suggest tests"}</Btn>
-        <Cost>{!ready && reason ? reason : toReview ? "No model call." : "1 or 2 model calls (Opus)."}</Cost>
+        <Cost>{!ready && reason ? <>{reason}{nextLink && <> {nextLink}</>}</> : toReview ? "No model call." : "1 or 2 model calls (Opus)."}</Cost>
       </div>}
     {job?.state === "failed" && job.error && <p className="ps-error" role="alert">Suggest tests failed: {job.error}</p>}
     {error && <p className="ps-error" role="alert">{error}</p>}
@@ -301,7 +308,7 @@ function SuggestTests({ onKept }: { onKept: (n: number) => void }) {
 
 // The review: the suggested tests by kind, each with its question, its work and "from your correction". Tick the ones
 // to keep, then Keep N tests.
-function Review({ draft, onClose, onKept }: { draft: Draft; onClose: () => void; onKept: (n: number) => void }) {
+function Review({ draft, onClose, onKept }: { draft: Draft; onClose: () => void; onKept: (message: string) => void }) {
   const { act } = useScreen();
   const open = draft.candidates.filter((item) => !item.state || item.state === "available");
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -311,7 +318,14 @@ function Review({ draft, onClose, onKept }: { draft: Draft; onClose: () => void;
   const keep = async () => {
     setSaving(true);
     setError(null);
-    try { await act("screen-tests-keep", { batchId: draft.batchId, candidates: [...picked] }); onKept(picked.size); } catch (failure) { setError(errorText(failure)); setSaving(false); }
+    try {
+      const { added, skipped } = await act<{ added: number; skipped: number }>("screen-tests-keep", {
+        batchId: draft.batchId, candidates: [...picked],
+      });
+      const kept = added ? `Kept ${plural(added, "test")}. ${added === 1 ? "It is" : "They are"} not run yet.` : "";
+      const existing = skipped ? `${plural(skipped, "test")} ${skipped === 1 ? "was" : "were"} already saved.` : "";
+      onKept([kept, existing].filter(Boolean).join(" "));
+    } catch (failure) { setError(errorText(failure)); setSaving(false); }
   };
   const groups: Array<[string, Candidate[]]> = [
     ...KINDS.map(([key, name]) => [name, open.filter((item) => item.kind === key)] as [string, Candidate[]]),
@@ -319,6 +333,7 @@ function Review({ draft, onClose, onKept }: { draft: Draft; onClose: () => void;
   ];
   return <Panel title={`Suggested tests${draft.at ? ` of ${day(draft.at)}` : ""}`}>
     <div data-review="">
+      {open.length > 0 && <p className="ps-now">Choose the questions to save in Tests. You can run them there after you keep them.</p>}
       {!open.length && <p className="ps-now">No suggested test is left to review.</p>}
       {groups.filter(([, items]) => items.length).map(([name, items]) => <div key={name} className="ps-review-group">
         <h3 className="ps-sub">{name} <span className="ps-faint">{items.length}</span></h3>

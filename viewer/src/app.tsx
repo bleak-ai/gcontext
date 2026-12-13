@@ -5,8 +5,9 @@ import { TooltipProvider } from "./components/ui/tooltip.tsx";
 import { cn } from "./lib/utils.ts";
 import { WaitNotice } from "./workspace.tsx";
 import { HandbookDashboard, ProjectScreen } from "./project-screen.tsx";
+import { SessionChangeScreen } from "./session-change.tsx";
 import { HomeScreen } from "./home.tsx";
-import { InspectionWorkspace } from "./inspection-workspace.tsx";
+import { InspectionWorkspace, INSTANCE_PAGE_TITLE } from "./inspection-workspace.tsx";
 import { usePlaceKeeper } from "./keep-place.ts";
 import { shortName } from "./page-kit.tsx";
 import { ProjectsScreen } from "./simple.tsx";
@@ -15,11 +16,13 @@ import { ProjectsScreen } from "./simple.tsx";
 // loads (the project screen sets the name of the folder of its project). The key of a project is the name of its folder and
 // a dash with 6 signs of a hash.
 const PROJECT_PAGES = { map: "Context map", history: "History", session: "Session", handbook: "Handbook", rules: "Rules", review: "Review", agents: "Agents" } as const;
-const SCREEN_PAGES = { problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Score" } as const;
+const SCREEN_PAGES = { intents: "Intents", problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Score" } as const;
 export function pageTitle(route: Route): string {
   if (route.screen === "project") return `${route.key.replace(/-[0-9a-f]{6}$/, "")} · ${route.view ? PROJECT_PAGES[route.view] : route.tab ? SCREEN_PAGES[route.tab] : "Project"}`;
+  if (route.screen === "capture") return `${shortName(instanceLabel(route.instance))} · Capture details`;
+  if (route.screen === "home" && (route.change || route.receipt)) return `${shortName(route.name)} · Handbook changes`;
   if (route.screen === "home") return `${shortName(route.name)} · ${route.tab === "rules" ? "Rules" : route.tab === "dashboard" ? "Project" : "Handbook"}`;
-  if (route.screen === "instance") return `${instanceLabel(route.instance)} · gcontext`;
+  if (route.screen === "instance") return `${instanceLabel(route.instance)} · ${INSTANCE_PAGE_TITLE[route.mode ?? "sessions"]}`;
   if (route.screen === "new") return "Start a handbook · gcontext";
   return "Your projects · gcontext";
 }
@@ -34,7 +37,8 @@ export function App() {
     <TooltipProvider delayDuration={150}>
       {route.screen === "home" ? route.tab === "dashboard"
         ? <HandbookDashboard key={route.name} name={route.name} />
-        : <HomeScreen key={route.name} name={route.name} tab={route.tab} />
+        : (route.change || route.receipt) ? <SessionChangeScreen key={route.name + "/" + (route.change ?? route.receipt)} name={route.name} id={route.change} receipt={route.receipt} />
+        : <HomeScreen key={route.name} name={route.name} tab={route.tab} opened={route.opened} />
         : route.screen === "project" ? <ProjectScreen key={route.key} route={route} project={route.key} />
         : route.screen === "instances" ? <ProjectsScreen route={route} />
         : <InspectionWorkspace route={route} />}

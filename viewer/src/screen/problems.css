@@ -23,8 +23,8 @@
 .ps .pb-sn span { margin-top: 4px; color: var(--faint); font-size: 12.5px; }
 .ps .pb-sr1 { margin: 0 0 10px; font-size: 15px; }
 .ps .pb-sr1 b { font-weight: 600; }
-.ps .pb-bar { display: flex; gap: 2px; max-width: 560px; height: 14px; overflow: hidden; border-radius: 7px; }
-.ps .pb-bar i { display: block; height: 100%; min-width: 2px; background: var(--k); }
+.ps .pb-bar { display: flex; max-width: 560px; height: 14px; overflow: hidden; border-radius: 7px; }
+.ps .pb-bar i { display: block; height: 100%; background: var(--k); }
 .ps .pb-bar i.ok { background: var(--ok); }
 .ps .pb-by { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
 .ps .pb-by b { margin-right: 6px; color: var(--fg); font-weight: 500; }
@@ -35,6 +35,9 @@
 .ps .ps-check-status .ps-act { margin-top: 10px; }
 .ps .ps-check-switch b { color: var(--fg); font-weight: 600; }
 .ps .ps-check-error { color: var(--bad); }
+.ps .ps-check-headline b { font-weight: 600; }
+.ps .ps-check-ok { color: var(--ok); }
+.ps .ps-check-missing { color: var(--warn); }
 .ps .ps-check-older { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .ps .ps-check-older p { flex: 1 1 300px; }
 
@@ -94,6 +97,7 @@
 .ps .pb-happen + .pb-happen .pb-hd { margin-top: 14px; }
 .ps .pb-file { color: var(--fg); font: 12.5px/1.55 var(--mono); overflow-wrap: anywhere; }
 .ps .pb-file i { color: var(--faint); font-style: normal; white-space: nowrap; }
+.ps .pb-excerpt code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ps .pb-qt { margin-top: 6px; padding: 8px 10px; border-radius: 7px; background: var(--surface-2); font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .ps .pb-note, .ps .pb-when { color: var(--faint); font-size: 12.5px; }
 .ps .pb-note { margin-top: 5px; }

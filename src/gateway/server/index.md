@@ -1,6 +1,6 @@
 # gcontext serve
 
-The routes of a handbook on a server, next to the viewer. [../../../docs/server/setup/](../../../docs/server/setup/index.md) says how to set it up.
+The routes of a handbook on a server, next to the viewer. [../../../handbook/server/setup/](../../../handbook/server/setup/index.md) says how to set it up.
 
 - [routes.ts](routes.ts): the addresses /agents, /text, /records, /mcp, and /packages, and the register of any agent (schema 2) or of gcontext connect (schema 1). The door takes /mcp/<name>/<agent> and /mcp/<name>. Every other address goes to the routes of the clients. Each call of an agent goes into the log of what the server saw ([../agents/seen.ts](../agents/seen.ts)).
 - [client-routes.ts](client-routes.ts): the loader of the addresses of the clients, and the tools of the contract (also `readBody` and `claudeCodeLoad`, the load of the Claude Code reader for a hook). A client that declares a `prefix` in `clients/<id>/client.json` answers every address under it with the route of its `server.ts`, from the static list [../../../clients/index.ts](../../../clients/index.ts). The core gives the route its tools (`ClientTools` of [../agents/clients.ts](../agents/clients.ts)). A client that does not load is left out with its reason, and the server goes on.
@@ -20,4 +20,4 @@ The routes of a handbook on a server, next to the viewer. [../../../docs/server/
 - [../../../tests/e2e/text-send.ts](../../../tests/e2e/text-send.ts): the proof of the register and the text send, npm run e2e:text.
 - [../../../tests/e2e/connection.ts](../../../tests/e2e/connection.ts): the proof of the log, the door with the agent, the catalogue, the Connection tab, New handbook, the Test of an agent, and Remove handbook, npm run e2e:connection.
 - [../../../clients/](../../../clients/): the clients, one folder each. A client with a prefix has its own addresses in its `server.ts`, with its prompts and its README.
-- [../../../docs/agents/contract/](../../../docs/agents/contract/index.md): the contract of the register, the read, and the send for any client.
+- [../../../handbook/agents/contract/](../../../handbook/agents/contract/index.md): the contract of the register, the read, and the send for any client.

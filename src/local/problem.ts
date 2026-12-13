@@ -9,8 +9,13 @@ export class CaptureProblem extends Error {
   }
 }
 
-export function problemText(code: ProblemCode = "other", host: Host) {
-  if (code === "sign-in") return shared("problem-sign-in", { agent: agentName(host) });
+export function problemText(code: ProblemCode = "other", host: Host, stoppedHandbook?: string) {
+  if (code === "sign-in") {
+    const cause = shared("problem-sign-in", { agent: agentName(host) });
+    if (!stoppedHandbook) return cause;
+    const login = shared(host === "codex" ? "sign-in-codex" : "sign-in-claude");
+    return [cause, login, shared("retry-after-login", { name: stoppedHandbook })].join(" ");
+  }
   if (code === "no-answer") return shared("problem-no-answer", { agent: agentName(host) });
   return shared("problem-" + code);
 }

@@ -1,4 +1,4 @@
-// DELETE /handbooks/<name>: the remove of one handbook (docs/server/handbooks/remove.md). The maintainer, 2026-11-13:
+// DELETE /handbooks/<name>: the remove of one handbook (handbook/server/handbooks/remove.md). The maintainer, 2026-11-13:
 // "Real delete". The body is { "confirm": "<name>" } with the name of the handbook. The server ends the logins of the
 // public door of each agent (oauth-store.ts), deletes the handbook folder when gcontext made it, and deletes the state
 // folder last. A handbook folder stays where it is when it is not strictly inside GCONTEXT_HANDBOOKS_DIR (for example a

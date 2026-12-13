@@ -149,7 +149,7 @@ export function questionsAndMap({ root, outDir, report, applied }) {
   let working = null, saved = { versions: [], questions: [], results: [] }, contents = null, problem = null;
   try {
     mkdirSync(outDir, { recursive: true });
-    ({ saved, working } = mapWorkingState({ dir: outDir, root, information: true }));
+    ({ saved, working } = mapWorkingState({ dir: outDir, root, information: true, allowUnavailable: true }));
     contents = projectContents({ dir: outDir, root });
   } catch (error) { problem = error.message; }
   const versions = [...saved.versions].sort(byTime);
@@ -348,7 +348,11 @@ export function savedOrder(outDir) {
 // started: the start of each session, for the test that came from a session. place: "handbook" or "project".
 export function testsOf({ outDir, root, started = new Map(), place = 'handbook' }) {
   let saved = { versions: [], questions: [], retired: [], results: [] }, working = null, problem = null;
-  try { ({ saved, working } = mapWorkingState({ dir: outDir, root, information: true })); } catch (error) { problem = error.message; }
+  try {
+    const state = mapWorkingState({ dir: outDir, root, information: true, allowUnavailable: true });
+    ({ saved, working } = state);
+    if (state.comparisonUnavailable) problem = 'The current files are unavailable. You can still open saved test results.';
+  } catch (error) { problem = error.message; }
   const result = resultsOf(saved);
   const snapshots = new Map();
   const snapshotOf = id => {
@@ -510,7 +514,7 @@ export function testsOf({ outDir, root, started = new Map(), place = 'handbook' 
       if (mid > 0 && row.tokens > 2.5 * mid) row.heavy = Math.round(row.tokens / mid);
     }
   }
-  const files = safe(() => projectContents({ dir: outDir, root }).files.length, 0);
+  const files = safe(() => projectContents({ dir: outDir, root }).files.length, null);
   return { list, problem, suggest: suggestState({ dir: outDir, root, working, files, place }) };
 }
 

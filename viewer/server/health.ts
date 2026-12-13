@@ -656,7 +656,7 @@ export function healthProjects(): { projects: HealthProject[]; handbooks: Record
   // and History. The rows have no score then: the list says one time why.
   if (!data || !healthToolRoot() || !existsSync(data)) return { projects: [], handbooks: Object.fromEntries(local.map((item): [string, HealthHandbook] => [item.name, { key: projectKey(item.project), project: basename(item.project), path: tilde(item.project), score: null, label: null, at: null, fixes: 0, waits: 0 }])) };
   const withHandbook = new Set(local.map((item) => item.project));
-  const rows = readdirSync(data, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).flatMap((entry): HealthProject[] => {
+  const rows = readdirSync(data, { withFileTypes: true }).filter((entry) => entry.isDirectory()).flatMap((entry): HealthProject[] => {
     const root = json<{ root?: string }>(join(data, entry.name, "settings.json"))?.root;
     if (!root || projectKey(root) !== entry.name || withHandbook.has(root) || !existsSync(root)) return [];
     return [{ key: entry.name, name: basename(root), path: tilde(root), ...scoreOf(join(data, entry.name)) }];
@@ -971,6 +971,11 @@ export const companionsMissing = (): Companion[] => [...(healthToolRoot() ? [] :
 // command leads to a checkout of the tool, which holds bin/show-context.mjs, so another file of the same name is never
 // taken for it (the same guard as healthToolRoot of src/local/health-tool.ts).
 export function showContext(): string | null {
+  const selected = process.env.GCONTEXT_SHOW_CONTEXT_TOOL;
+  if (selected) {
+    const file = resolve(selected, "bin", "show-context.mjs");
+    return existsSync(file) ? file : null;
+  }
   // The show-context/ folder of this repo comes first, when gcontext runs from its checkout.
   const own = fileURLToPath(new URL("../../show-context/bin/show-context.mjs", import.meta.url));
   if (existsSync(own)) return own;

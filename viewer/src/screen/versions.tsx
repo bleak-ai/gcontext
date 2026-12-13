@@ -6,9 +6,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { workspace } from "../workspace.tsx";
 import { useScreen } from "./index.tsx";
-import { Act, ActEnd, Btn, CardList, Confirm, Cost, FileLink, Icon, Panel, PlusMinus, ResultWord, Row, Sub, TextBtn, day, fmtTime, fmtTok, hm, placeName, plural, shortPath, useOpenRow } from "./kit.tsx";
+import { Act, ActEnd, Btn, CardList, Confirm, Cost, Icon, Panel, PlusMinus, ResultWord, Row, Sub, TextBtn, day, fmtTime, fmtTok, hm, placeName, plural, shortPath, useOpenRow } from "./kit.tsx";
 import { StatusWord } from "./kit.tsx";
-import { CostLine, RunTests, better, betterCost, errorText, notRunOn, passLine, resultOn, sumLine, totals } from "./test-run.tsx";
+import { CostLine, RunTests, better, betterCost, done, errorText, notRunOn, passLine, resultOn, sumLine, totals } from "./test-run.tsx";
 import type { Change, Problem, ScreenData, Test, Version } from "./types.ts";
 import "./tests.css";
 
@@ -60,15 +60,16 @@ function VersionList() {
   const [used, setUsed] = useState<{ id: string; text: string } | null>(null);
   const { list, inHandbook, changed } = data.versions;
   const versions = newestFirst(list);
-  const newestSaved = versions.find((version) => !version.draft);
+  const savedBase = versions.find((version) => version.id === inHandbook) ?? versions.find((version) => !version.draft);
   const pair = defaultPair(data);
   return <>
-    {changed && <p className="ps-view-intro">The {placeName(data)} changed since {newestSaved ? newestSaved.name : "the last saved version"}. Those changes are not saved as a version yet.</p>}
+    {data.versions.comparisonUnavailable && <p className="ps-view-intro">The current files are unavailable for comparison.</p>}
+    {changed && savedBase && <p className="ps-view-intro">The {placeName(data)} changed since {savedBase.name}. Those changes are not saved as a version yet.</p>}
     <div className="ps-toolbar">
-      <Btn href={href({ tab: "versions", sub: "new" })}>Make a new version</Btn>
+      <Btn href={href({ tab: "versions", sub: "new" })}>Make a draft from fixes</Btn>
       {pair && <Btn ghost href={href({ tab: "versions", sub: "compare", a: pair[0], b: pair[1] })}>Compare two versions</Btn>}
     </div>
-    {!versions.length ? <p className="ps-now">No saved version yet. A version is saved when a fix is written, or when you make one.</p>
+    {!versions.length ? <p className="ps-now">No saved version yet. To prepare a fix for a draft, open <a href={href({ tab: "problems" })}>Problems</a>.</p>
       : <CardList>{versions.map((version) => {
         const here = version.id === inHandbook && !changed;
         const t = totals(data.tests.list, version.id);
@@ -117,14 +118,19 @@ function VersionDetail({ version, here, used, onUsed }: { version: Version; here
   const covered = data.tests.list.some((test) => (test.expectedFile && changedFiles.has(test.expectedFile)));
   // See each test: the Tests view on this version. The version in the handbook needs no v.
   const testsHref = href({ tab: "tests", v: here ? undefined : version.id });
-  const cmp = compareWith && <TextBtn tight href={href({ tab: "versions", sub: "compare", a: compareWith.id, b: version.id })}>Compare with {compareWith.name}</TextBtn>;
+  const cmp = compareWith && <TextBtn tight href={href({ tab: "versions", sub: "compare", a: compareWith.id, b: version.id, open: version.id })}>Compare with {compareWith.name}</TextBtn>;
   return <>
     {(parent || version.parentId) && <>
       <Sub>What changed from {parent ? parent.name : "the version before"}</Sub>
       {version.fixes.length > 0 && <ul className="ps-fix-list">{version.fixes.map((fix) =>
         <li key={fix.id}>{fix.name}<a className="ps-faint" href={href({ tab: "problems", open: fix.id })}>See the problem</a></li>)}</ul>}
-      {changes.length > 0 ? <ul className="ps-changes">{(more ? changes : changes.slice(0, MORE_AFTER)).map((change) =>
-        <li key={change.path}><FileLink path={change.path} label={shown(change.path)} /><ChangeNote change={change} /><PlusMinus add={change.add} rm={change.rm} /></li>)}</ul>
+      {changes.length > 0 ? <ul className="ps-changes">{(more ? changes : changes.slice(0, MORE_AFTER)).map((change) => {
+        const source = change.kind === "removed" ? parent : version;
+        return <li key={change.path}>{source
+          ? <a className="ps-file" href={href({ tab: "lanes", mark: change.path, v: source.id })}>{shown(change.path)}</a>
+          : <span className="ps-file">{shown(change.path)}</span>}
+          <ChangeNote change={change} /><PlusMinus add={change.add} rm={change.rm} /></li>;
+      })}</ul>
         : <p className="ps-now">No file changed.</p>}
       {!more && changes.length > MORE_AFTER && <TextBtn tight onClick={() => setMore(true)}>Show {changes.length - MORE_AFTER} more</TextBtn>}
     </>}
@@ -217,20 +223,23 @@ function countDiff(diff: string) {
 }
 
 // The open problems whose fix has a known change: a rule fix that changes its line, and the prepared agent fix.
-function useReadyFixes(): ReadyFix[] | null {
+function useReadyFixes() {
   const { data, project } = useScreen();
   const [prepared, setPrepared] = useState<{ findings: string[]; files: Array<{ path: string; patch: string }> } | null | undefined>(undefined);
   const needs = data.oldProblems.open.some((problem) => problem.fix.how === "agent");
+  const [failure, setFailure] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setFailure(null);
+    setPrepared(undefined);
     if (!needs) { setPrepared(null); return; }
     let live = true;
     workspace<{ ready: boolean; files: Array<{ path: string; patch: string }>; findings?: string[] }>("screen-draft", { project })
       .then((answer) => { if (live) setPrepared(answer.ready ? { findings: answer.findings ?? [], files: answer.files ?? [] } : null); })
-      .catch(() => { if (live) setPrepared(null); });
+      .catch((error) => { if (live) { setPrepared(null); setFailure(errorText(error)); } });
     return () => { live = false; };
-  }, [needs, project]);
-  return useMemo(() => {
-    if (prepared === undefined) return null;
+  }, [needs, project, attempt]);
+  const fixes = useMemo(() => {
     const picks: ReadyFix[] = [];
     for (const problem of data.oldProblems.open as Problem[]) {
       const fix = problem.fix;
@@ -243,19 +252,20 @@ function useReadyFixes(): ReadyFix[] | null {
     }
     return picks;
   }, [data.oldProblems.open, prepared]);
+  return { fixes, loading: needs && prepared === undefined, failure, retry: () => setAttempt((n) => n + 1) };
 }
 
 const joinNames = (names: string[]) => names.map((name, index) => index ? name.charAt(0).toLowerCase() + name.slice(1) : name).join(", ");
 
 function NewVersion() {
   const { data, place, href, go, act } = useScreen();
-  const fixes = useReadyFixes();
+  const { fixes, loading, failure, retry } = useReadyFixes();
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [name, setName] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const picks = picked ?? new Set(fixes?.some((fix) => fix.id === place.fix) ? [place.fix!] : []);
-  const chosen = (fixes ?? []).filter((fix) => picks.has(fix.id));
+  const picks = picked ?? new Set(fixes.some((fix) => fix.id === place.fix) ? [place.fix!] : []);
+  const chosen = fixes.filter((fix) => picks.has(fix.id));
   const base = data.versions.changed ? null : data.versions.list.find((version) => version.id === data.versions.inHandbook);
   const byFile = new Map<string, { add: number; rm: number }>();
   for (const fix of chosen) { const now = byFile.get(fix.file) ?? { add: 0, rm: 0 }; byFile.set(fix.file, { add: now.add + fix.add, rm: now.rm + fix.rm }); }
@@ -272,15 +282,16 @@ function NewVersion() {
   };
   return <>
     <a className="ps-back" href={href({ tab: "versions" })}><Icon name="chev" />Versions</a>
-    <Panel title="Make a new version">
+    <Panel title="Make a draft from fixes">
       <p className="ps-now">It starts from {base ? `${base.name}, the version in the ${placeName(data)}` : `the files in the ${placeName(data)} now`}. Pick the fixes to include. Nothing is written in the {placeName(data)} yet.</p>
-      {fixes === null ? <p className="ps-now ps-working">Looking for the fixes that are ready.</p>
-        : fixes.length ? <div className="ps-pick-list" data-pick-list="">{fixes.map((fix) =>
+      {loading && <p className="ps-now ps-working">Looking for the fixes that are ready.</p>}
+      {failure && <><p className="ps-error" role="alert">Could not load the prepared fixes. {failure}</p><Btn ghost onClick={retry}>Try again</Btn></>}
+      {fixes.length ? <div className="ps-pick-list" data-pick-list="">{fixes.map((fix) =>
           <label key={fix.id} className="ps-pick"><input type="checkbox" checked={picks.has(fix.id)} onChange={() => toggle(fix.id)} data-pick={fix.id} />
             <span><span className="ps-pick-name">{fix.name}</span><span className="ps-row-meta"><span className="ps-file">{fix.where}</span><PlusMinus add={fix.add} rm={fix.rm} /></span></span>
           </label>)}</div>
-        : <p className="ps-now">No fix is ready. <a href={href({ tab: "problems" })}>See the problems</a></p>}
-      {fixes !== null && fixes.length > 0 && <>
+        : !loading && !failure && <p className="ps-now">No fix is ready. <a href={href({ tab: "problems" })}>See the problems</a></p>}
+      {fixes.length > 0 && <>
         <label className="ps-field"><span>Name</span>
           <input type="text" value={shownName} onChange={(event) => setName(event.target.value)} placeholder="Name of the version" autoComplete="off" maxLength={80} />
         </label>
@@ -304,11 +315,12 @@ function Compare() {
   const list = newestFirst(data.versions.list);
   const pair = defaultPair(data);
   const byId = (id: string | undefined) => list.find((version) => version.id === id);
+  const back = href({ tab: "versions", open: byId(place.open)?.id });
   const va = byId(place.a) ?? byId(pair?.[0]);
   const vb = byId(place.b) ?? byId(pair?.[1]);
-  const { diff } = useVersionDiff(va?.id ?? null, vb?.id ?? null);
+  const { diff, error: diffError } = useVersionDiff(va?.id ?? null, vb?.id ?? null);
   if (!va || !vb) return <>
-    <a className="ps-back" href={href({ tab: "versions" })}><Icon name="chev" />Versions</a>
+    <a className="ps-back" href={back}><Icon name="chev" />Versions</a>
     <p className="ps-view-intro">Two saved versions are needed to compare.</p>
   </>;
   const tests = data.tests.list;
@@ -336,34 +348,35 @@ function Compare() {
   }
   const same = va.id === vb.id;
   const verdict = same ? "Pick two different versions."
-    : !both.length ? "No test ran on both versions yet."
+    : !both.length ? (tests.some(test => done(resultOn(test, va.id)) && done(resultOn(test, vb.id))) ? null : "No test ran on both versions yet.")
     : winner ? <><strong>{winner.name} is better</strong>{bits.length ? `: ${bits.join(", ")}.` : "."}</>
     : `No real difference on the ${plural(both.length, "test")} run on both.`;
   const differs = (test: Test) => !both.includes(test) || better(resultOn(test, va.id), resultOn(test, vb.id)) !== 0;
   const rows = tests.filter((test) => differs(test) && (resultOn(test, va.id) || resultOn(test, vb.id)));
   const sameRows = both.filter((test) => !differs(test));
-  const pick = (side: "a" | "b", id: string) => replace({ tab: "versions", sub: "compare", a: side === "a" ? id : va.id, b: side === "b" ? id : vb.id });
+  const pick = (side: "a" | "b", id: string) => replace({ ...place, a: side === "a" ? id : va.id, b: side === "b" ? id : vb.id });
   const option = (version: Version) => <option key={version.id} value={version.id}>{version.draft ? `Draft: ${version.name}` : version.name}</option>;
   const cell = (test: Test, id: string, win: boolean) => {
     const result = resultOn(test, id);
     return <div className={`ps-cmp-cell${win ? " win" : ""}`}>
-      {result && (result.grade || result.verdict !== "waiting")
-        ? <>{result.grade || result.fileCheck ? <StatusWord result={result} /> : <ResultWord verdict={result.verdict} />}<span className="ps-cmp-cost"><CostLine result={result} /></span>{win && <span className="ps-better">Better</span>}</>
+      {done(result)
+        ? <>{result.grade || result.fileCheck || result.status === "needs-decision" ? <StatusWord result={result} /> : <ResultWord verdict={result.verdict} />}<span className="ps-cmp-cost"><CostLine result={result} /></span>{win && <span className="ps-better">Better</span>}</>
         : <span className="ps-faint">Not run</span>}
     </div>;
   };
-  const row = (test: Test) => { const w = better(resultOn(test, va.id), resultOn(test, vb.id)); return <div key={test.id} className="ps-cmp-row"><div className="ps-cmp-q">{test.question}{sameFilesChangedGrade(test) && <small>one run each</small>}{ran(test,va.id) && ran(test,vb.id) && resultOn(test,va.id)?.method !== resultOn(test,vb.id)?.method && <small>Run both versions with the same check.</small>}</div>{cell(test, va.id, w < 0)}{cell(test, vb.id, w > 0)}</div>; };
+  const row = (test: Test) => { const w = better(resultOn(test, va.id), resultOn(test, vb.id)); return <div key={test.id} className="ps-cmp-row"><div className="ps-cmp-q">{test.question}{sameFilesChangedGrade(test) && <small>one run each</small>}{done(resultOn(test,va.id)) && done(resultOn(test,vb.id)) && resultOn(test,va.id)?.method !== resultOn(test,vb.id)?.method && <small>Run both versions with the same check.</small>}</div>{cell(test, va.id, w < 0)}{cell(test, vb.id, w > 0)}</div>; };
   const total = (t: typeof ta, w: boolean) => <div className={`ps-cmp-cell${w ? " win" : ""}`}>
     <strong>{t.found} of {both.length} pass</strong>{sumLine(t) && <span className="ps-cmp-cost">{sumLine(t)}</span>}{w && <span className="ps-better">Better</span>}
   </div>;
   const untested = same ? [] : [va, vb].filter((version) => notRunOn(data, version.id) > 0);
   return <>
-    <a className="ps-back" href={href({ tab: "versions" })}><Icon name="chev" />Versions</a>
+    <a className="ps-back" href={back}><Icon name="chev" />Versions</a>
     <div className="ps-cmp-pick">
       <label>Compare <select value={va.id} onChange={(event) => pick("a", event.target.value)} data-cmp="a">{list.map(option)}</select></label>
       <label>with <select value={vb.id} onChange={(event) => pick("b", event.target.value)} data-cmp="b">{list.map(option)}</select></label>
     </div>
-    <p className="ps-verdict" data-verdict="">{verdict}</p>
+    {verdict && <p className="ps-verdict" data-verdict="">{verdict}</p>}
+    {!same && diffError && <p className="ps-error" role="alert">The change could not be read: {diffError}</p>}
     {!same && diff && <p className="ps-now">Between them: <ChangeLine changes={diff.changes} />{diff.changes.length > 0 && <> (<FewFiles paths={diff.changes.map((change) => change.path)} max={3} />)</>}.</p>}
     {!same && <>
       <CardList className="ps-cmp">
@@ -376,7 +389,7 @@ function Compare() {
         {both.length > 0 && <div className="ps-cmp-row ps-cmp-total"><div className="ps-cmp-q">The {plural(both.length, "test")} run on both</div>{total(ta, win < 0)}{total(tb, win > 0)}</div>}
       </CardList>
       {sameRows.length > 0 && <p className="ps-now ps-same-line">{sameRows.length === 1 ? "1 test gave" : `${sameRows.length} tests gave`} the same result in both. <TextBtn tight onClick={() => setShowSame((now) => !now)}>{showSame ? "Hide" : "Show"} {sameRows.length === 1 ? "it" : "them"}</TextBtn></p>}
-      {untested.map((version) => { const n = notRunOn(data, version.id); return <RunTests key={version.id} versionId={version.id} primary={!totals(tests, version.id).run} label={`Run the ${plural(n, "test")} not run on ${version.name}`} />; })}
+      {untested.map((version) => { const n = notRunOn(data, version.id); return <RunTests key={version.id} versionId={version.id} versionName={version.name} primary={!totals(tests, version.id).run} label={`Run the ${plural(n, "test")} not run on ${version.name}`} />; })}
     </>}
   </>;
 }

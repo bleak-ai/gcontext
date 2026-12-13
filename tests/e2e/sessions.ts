@@ -88,7 +88,15 @@ await proof("sessions", async scope => {
       else assert.equal(saved.found, true);
       const end = read(join(h.dir, "queue", saved.id + ".json"));
       assert(end.done && end.time === saved.endedAt);
-      assert.equal(read(join(h.dir, "results", saved.id + ".json")).session, id);
+      const receiptPath = join(h.dir, "results", saved.id + ".json");
+      const result = read(receiptPath);
+      assert.equal(result.session, id);
+      if (id === earlyEnd) {
+        // An identical-text update keeps its source even though acceptance writes no file.
+        assert(!result.change);
+        put(receiptPath, JSON.stringify({ ...result, file: receipt.file, sentence,
+          items: [{ file: receipt.file, sentence, quote: sentence, reason: "Keep the review date." }] }));
+      }
       assert.deepEqual(read(join(h.dir, "inputs", saved.id + ".json")).parts.map((p: { text: string }) => p.text), [sentence]);
     }
     message(old, oldText);

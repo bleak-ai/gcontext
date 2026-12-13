@@ -21,14 +21,14 @@ import { workspace } from "./workspace.tsx";
 export type LoopUi = { step: StepId; raw: boolean; review: "explain" | "propose"; open: ReadonlySet<string>; closed: ReadonlySet<string>; also: ReadonlySet<string> };
 export const LOOP_UI: LoopUi = { step: "extraction", raw: false, review: "explain", open: new Set(), closed: new Set(), also: new Set() };
 export type LoopActs = {
-  step: (id: StepId) => void; raw: (raw: boolean) => void; review: (id: "explain" | "propose") => void;
+  retryGuide?: () => void; step: (id: StepId) => void; raw: (raw: boolean) => void; review: (id: "explain" | "propose") => void;
   slot: (key: string, yours: boolean, open: boolean) => void; also: (key: string) => void; jump: (key: string) => void;
 };
 // handbook: the handbook folder as the page shows it. texts: the entries of gcontext-texts by ID. guide: the root guide,
 // null when it does not read, undefined while it reads. last: the address of the newest capture, or null.
 export type LoopData = {
   name: string; handbook: string; traces: string; reader: string; texts: Record<string, TextEntry>;
-  rules: RulesView | null; rulesError: string | null; guide?: string | null; last: string | null;
+  rules: RulesView | null; rulesError: string | null; guide?: string | null; guideError?: string | null; last: string | null;
 };
 
 const ICONS: Record<StepId, typeof Sprout> = { setup: Sprout, load: LogIn, session: SquareTerminal, preanalyse: Eye, extraction: Funnel, proposal: FilePen, review: UserCheck, index: Database };
@@ -36,10 +36,12 @@ const GCONTEXT_LINE = "A line of gcontext, the same for every handbook.";
 const toggled = (set: ReadonlySet<string>, key: string, on: boolean) => { const next = new Set(set); if (on) next.add(key); else next.delete(key); return next; };
 
 // The tab with its data and its state. reader: the reader of settings.json, null while it reads.
-export function HowItWorks({ instance, version, reader, readerError, home }: { instance: WorkspaceInstance; version: number; reader: string | null; readerError?: string | null; home?: string }) {
-  const texts = useInspectionData("gcontext-texts", version, () => workspace<TextsView>("gcontext-texts"));
+export function HowItWorks({ instance, version, reader, readerError, retryReader, home }: { instance: WorkspaceInstance; version: number; reader: string | null; readerError?: string | null; retryReader?: () => void; home?: string }) {
+  const [textAttempt, setTextAttempt] = useState(0);
+  const texts = useInspectionData("gcontext-texts", `${version}:${textAttempt}`, () => workspace<TextsView>("gcontext-texts"));
   const rules = useInspectionData(`loop-rules:${instance.name}`, version, () => workspace<RulesView>("rules-view", { instance: instance.name }));
-  const guide = useInspectionData(`root-guide:${instance.name}`, version, () => workspace<HandbookText>("handbook-file", { instance: instance.name, path: "index.md" }).then((file) => file.text, () => null));
+  const [guideAttempt, setGuideAttempt] = useState(0);
+  const guide = useInspectionData(`root-guide:${instance.name}`, `${version}:${guideAttempt}`, () => workspace<HandbookText>("handbook-file", { instance: instance.name, path: "index.md" }).then((file) => file.text));
   const [ui, setUi] = useState<LoopUi>(LOOP_UI);
   // A Reads line of your rules: after the render, the page scrolls to its blank.
   const jumpTo = useRef<string | null>(null);
@@ -48,9 +50,11 @@ export function HowItWorks({ instance, version, reader, readerError, home }: { i
     if (!key) return;
     jumpTo.current = null;
     const quoted = key.replace(/["\\]/g, "\\$&");
+    document.querySelector<HTMLButtonElement>(`button[data-slot="${quoted}"]`)?.focus({ preventScroll: true });
     document.querySelector(`[data-fill="${quoted}"], [data-slot="${quoted}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   });
   const act: LoopActs = {
+    retryGuide: () => setGuideAttempt(value => value + 1),
     step: (id) => setUi((prior) => ({ ...prior, step: id })),
     raw: (raw) => setUi((prior) => ({ ...prior, raw })),
     review: (id) => setUi((prior) => ({ ...prior, review: id })),
@@ -59,11 +63,16 @@ export function HowItWorks({ instance, version, reader, readerError, home }: { i
     jump: (key) => { jumpTo.current = key; setUi((prior) => ({ ...prior, raw: false, closed: toggled(prior.closed, key, false), ...(key.startsWith("review:propose:") && { review: "propose" as const }) })); },
   };
   const byId = useMemo(() => Object.fromEntries((texts.data?.entries ?? []).map((entry) => [entry.id, entry])), [texts.data]);
-  if (!texts.data || !reader) return <ReadState loading={!texts.error && !readerError} error={texts.error ?? readerError} />;
-  const last = rules.data?.last ? routeHash({ screen: "capture", instance: instance.traces, dir: rules.data.last, step: null, piece: null }) : null;
+  if (!texts.data || !reader) return <ReadState loading={!texts.error && !readerError} error={texts.error ?? readerError} retry={!reader && readerError ? retryReader : () => setTextAttempt(value => value + 1)} />;
+  const targets: Partial<Record<StepId, RulesView["lastExtraction"]>> = {
+    extraction: rules.data?.lastExtraction, proposal: rules.data?.lastProposal,
+    preanalyse: rules.data?.lastPreanalyse, index: rules.data?.lastIndex,
+  };
+  const target = targets[ui.step];
+  const last = target ? routeHash({ screen: "capture", instance: instance.traces, dir: target.dir, call: target.call, step: null, piece: null }) : null;
   const data: LoopData = {
     name: instance.name, handbook: homePath(instance.handbook, home), traces: instance.traces, reader, texts: byId,
-    rules: rules.data, rulesError: rules.error, guide: guide.loading && !guide.data ? undefined : guide.data, last,
+    rules: rules.data, rulesError: rules.error, guide: guide.loading && guide.data === null ? undefined : guide.data, guideError: guide.error, last,
   };
   return <HowItWorksView data={data} ui={ui} act={act} />;
 }
@@ -205,7 +214,7 @@ function SlotView({ name, slot, id, where, context }: { name: string; slot: Slot
   if (!open) return mark;
   if (slot.inline && where === "inline") return <>{mark} <span className="slot-fill slot-fill-inline" data-kind={slot.kind} data-fill={id} data-file={slot.text?.file}>
     <InlineBody slot={slot} id={id} context={context} />{slot.note && <span className="slot-note">{` ${slot.note}`}</span>}</span></>;
-  const Tag = where === "block" ? "div" : "span";
+  const Tag = where === "block" || slot.fill === "guide" ? "div" : "span";
   return <Tag className="slot-fill" data-kind={slot.kind} data-fill={id} data-file={slot.text?.file}>
     <span className="slot-fill-head">{mark}{(slot.src ?? slot.text?.file) && <span className="slot-src">{slot.src ?? slot.text?.file}</span>}</span>
     <BlockBody slot={slot} id={id} context={context} />{slot.note && <span className="slot-note">{slot.note}</span>}
@@ -233,7 +242,8 @@ function BlockBody({ slot, id, context }: { slot: Slot; id: string; context: Con
     case "keep": return rules ? <ul className="slot-lines">{lines(rules.keep)}</ul> : rulesState(context);
     case "ban": return rules && data.rules ? <ul className="slot-lines">{lines(data.rules.gcontext, true)}{lines(rules.ban)}</ul> : rulesState(context);
     case "writing": return rules ? <ul className="slot-lines">{rules.writingLines.map((line, index) => <li key={index}><MarkdownInline text={line} /></li>)}</ul> : rulesState(context);
-    case "guide": return data.guide === undefined ? <span className="slot-note">Reading the root guide</span>
+    case "guide": return data.guideError ? <ReadState error={data.guideError} retry={context.act.retryGuide} />
+      : data.guide === undefined ? <span className="slot-note">Reading the root guide</span>
       : data.guide === null ? <span className="slot-note">The handbook has no root guide yet.</span> : <Markdown text={data.guide} links={context.guideLinks} />;
     case "gcontext-rules": { const entry = slot.text && data.texts[slot.text.id]; return entry ? <Markdown text={sentencesOf(entry.text)} /> : null; }
   }

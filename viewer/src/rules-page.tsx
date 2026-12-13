@@ -52,10 +52,10 @@ export type RulesActs = {
   examples: () => void; versions: () => void; edit: () => void; file: (text: string) => void; cancelFile: () => void; saveFile: () => void; reload: () => void;
 };
 
-export function RulesTabs({ tab, onTab }: { tab: RulesTab; onTab: (tab: RulesTab) => void }) {
+export function RulesTabs({ tab, onTab, saving = false }: { tab: RulesTab; saving?: boolean; onTab: (tab: RulesTab) => void }) {
   return <div className="rules-tabs" role="group" aria-label="Rules scope">
     <button type="button" aria-pressed={tab === "handbook"} onClick={() => onTab("handbook")}>This handbook</button>
-    <button type="button" aria-pressed={tab === "loop"} onClick={() => onTab("loop")}>How it works</button>
+    <button type="button" disabled={saving} aria-pressed={tab === "loop"} onClick={() => onTab("loop")}>How it works</button>
   </div>;
 }
 const RulesHead = ({ tabs, children }: { tabs: ReactNode; children?: ReactNode }) => <header className="rules-head"><h1>Rules</h1>{tabs}<span className="inspect-spacer" />{children}</header>;
@@ -64,18 +64,18 @@ const RulesHead = ({ tabs, children }: { tabs: ReactNode; children?: ReactNode }
 // reader: the reader of settings.json, null while it reads. home: the home folder, for a path with ~.
 // start: the page of a handbook that Create just made: one line on top, with a link to the Agents tab (agents).
 // handbook: the address of the handbook of the page around it. Absent: the Handbook tab.
-export function RulesPage({ instance, version, capturing, shared, reader, readerError, home, start = false, agents, handbook }: {
-  instance: WorkspaceInstance; version: number; capturing: boolean; shared: boolean; reader: string | null; readerError?: string | null; home?: string; start?: boolean; agents?: string; handbook?: string;
+export function RulesPage({ instance, version, capturing, shared, reader, readerError, retryReader, home, start = false, agents, handbook }: {
+  instance: WorkspaceInstance; version: number; capturing: boolean; shared: boolean; reader: string | null; readerError?: string | null; retryReader?: () => void; home?: string; start?: boolean; agents?: string; handbook?: string;
 }) {
   const [tab, setTab] = useState<RulesTab>(shared ? "loop" : "handbook");
-  const tabs = <RulesTabs tab={tab} onTab={(next) => { if (next !== tab && mayLeave()) setTab(next); }} />;
-  return tab === "handbook" ? <HandbookRules instance={instance} version={version} capturing={capturing} tabs={tabs} start={start ? agents ?? "" : null} handbook={handbook} />
-    : <section className="rules-page rules-loop"><RulesHead tabs={tabs} /><HowItWorks instance={instance} version={version} reader={reader} readerError={readerError} home={home} /></section>;
+  const onTab = (next: RulesTab) => { if (next !== tab && mayLeave()) setTab(next); };
+  return tab === "handbook" ? <HandbookRules instance={instance} version={version} capturing={capturing} onTab={onTab} start={start ? agents ?? "" : null} handbook={handbook} />
+    : <section className="rules-page rules-loop"><RulesHead tabs={<RulesTabs tab={tab} onTab={onTab} />} /><HowItWorks instance={instance} version={version} reader={reader} readerError={readerError} retryReader={retryReader} home={home} /></section>;
 }
 
 // This handbook, with its state: the view of rules-view (and of the last save), the examples when the switch is on, and
 // the edits. version: the Refresh of the top bar. capturing: the lock of the handbook names a capture.
-function HandbookRules({ instance, version, capturing, tabs, start, handbook }: { instance: WorkspaceInstance; version: number; capturing: boolean; tabs: ReactNode; start: string | null; handbook?: string }) {
+function HandbookRules({ instance, version, capturing, onTab, start, handbook }: { instance: WorkspaceInstance; version: number; capturing: boolean; onTab: (tab: RulesTab) => void; start: string | null; handbook?: string }) {
   const [round, setRound] = useState(0);
   const read = useInspectionData(`rules-view:${instance.name}`, `${version}:${round}`, () => workspace<RulesView>("rules-view", { instance: instance.name }));
   const [saved, setSaved] = useState<RulesView | null>(null);
@@ -83,6 +83,7 @@ function HandbookRules({ instance, version, capturing, tabs, start, handbook }: 
   const view = saved ?? read.data;
   const [ui, setUi] = useState<RulesUi>(RULES_UI);
   const [examples, setExamples] = useState<{ data: RulesExamples | null; error: string | null }>({ data: null, error: null });
+  const tabs = <RulesTabs tab="handbook" onTab={onTab} saving={ui.saving} />;
   const builtIn = useMemo(() => new Set(view?.gcontext.map((line) => line.id) ?? []), [view]);
 
   // Examples: read when the switch goes on, and again at each Refresh while it is on.
@@ -112,7 +113,7 @@ function HandbookRules({ instance, version, capturing, tabs, start, handbook }: 
   }, [ui.versions]);
 
   const reset = (extra: Partial<RulesUi> = {}) => setUi((prior) => ({ ...RULES_UI, examples: prior.examples, ...extra }));
-  const fresh = () => !unsavedRules(ui) || window.confirm(DROP_CHANGES);
+  const fresh = () => !ui.saving && (!unsavedRules(ui) || window.confirm(DROP_CHANGES));
   const off = capturing || ui.saving;
   const save = async (text: string, base: string): Promise<RulesView | null> => {
     setUi((prior) => ({ ...prior, saving: true, problem: null }));
@@ -122,8 +123,8 @@ function HandbookRules({ instance, version, capturing, tabs, start, handbook }: 
   // The removed line (Remove has no confirm): "Removed. Undo" shows for a few seconds. Undo saves the text before the
   // remove, while rules.md is still the text after it.
   const [removed, setRemoved] = useState<{ name: string; before: string; after: string } | null>(null);
-  useEffect(() => { if (!removed) return; const timer = window.setTimeout(() => setRemoved(null), REMOVED_MS); return () => window.clearTimeout(timer); }, [removed]);
-  const undoRemove = () => { if (!removed) return; const { before, after } = removed; setRemoved(null); void save(before, after); };
+  useEffect(() => { if (!removed || ui.saving) return; const timer = window.setTimeout(() => setRemoved(null), REMOVED_MS); return () => window.clearTimeout(timer); }, [removed, ui.saving]);
+  const undoRemove = () => { if (!removed || !fresh()) return; const { before, after } = removed; setRemoved(null); void save(before, after); };
   // An edit of one line: the pure edit on the text that the edit started from. An edit that cannot act shows its words.
   const edit = (run: () => string, base: string) => {
     let text: string;
@@ -136,7 +137,7 @@ function HandbookRules({ instance, version, capturing, tabs, start, handbook }: 
   };
   const act: RulesActs = {
     open: (key) => { if (!view?.parts || (ui.open !== key && !fresh())) return; const text = textOf(view.parts, key) ?? ""; reset({ open: key, draft: text, initial: text, base: view.text }); },
-    close: () => reset(),
+    close: () => { if (fresh()) reset(); },
     draft: (text) => setUi((prior) => ({ ...prior, draft: text, problem: null })),
     save: () => {
       if (!ui.open || ui.draft === ui.initial || off) return;
@@ -167,7 +168,7 @@ function HandbookRules({ instance, version, capturing, tabs, start, handbook }: 
     versions: () => setUi((prior) => ({ ...prior, versions: !prior.versions })),
     edit: () => { if (view && fresh()) reset({ editing: true, file: view.text, base: view.text }); },
     file: (text) => setUi((prior) => ({ ...prior, file: text, problem: null })),
-    cancelFile: () => { if (ui.file === ui.base || window.confirm(DROP_CHANGES)) reset(); },
+    cancelFile: () => { if (fresh()) reset(); },
     saveFile: () => { if (ui.file !== ui.base && !saveProblem(ui.file, builtIn, ui.base) && !off) void save(ui.file, ui.base); },
     reload: () => { if (!fresh()) return; reset(); setRound((value) => value + 1); },
   };
@@ -181,35 +182,36 @@ function HandbookRules({ instance, version, capturing, tabs, start, handbook }: 
       if (event.key !== "Escape" || event.repeat) return;
       if (state.versions) acts.versions();
       else if (state.editing) acts.cancelFile();
-      else if ((state.open || state.adding) && (!unsavedRules(state) || window.confirm(DROP_CHANGES))) acts.close();
+      else if (state.open || state.adding) acts.close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  if (!view) return <section className="rules-page"><RulesHead tabs={tabs} /><ReadState loading={read.loading} error={read.error} retry={() => setRound((value) => value + 1)} /></section>;
-  return <><RulesHandbook name={instance.name} handbookHref={handbook ?? routeHash({ screen: "instance", instance: instance.traces, mode: "handbook" })} view={view}
+  const readState = <ReadState loading={!view && read.loading} error={read.error} retry={() => setRound((value) => value + 1)} />;
+  if (!view) return <section className="rules-page"><RulesHead tabs={tabs} />{readState}</section>;
+  return <><RulesHandbook name={instance.name} handbookHref={handbook ?? routeHash({ screen: "instance", instance: instance.traces, mode: "handbook" })} view={view} readState={readState}
     examples={examples.data} examplesError={ui.examples ? examples.error : null} ui={ui} act={act} capturing={capturing} tabs={tabs} start={start} />
-    {removed && <RemovedToast name={removed.name} onUndo={undoRemove} />}</>;
+    {removed && <RemovedToast name={removed.name} disabled={ui.saving} onUndo={undoRemove} />}</>;
 }
 
 // How long "Removed. Undo" stays.
 const REMOVED_MS = 6000;
-export function RemovedToast({ name, onUndo }: { name: string; onUndo: () => void }) {
-  return <div className="rules-toast" role="status" data-removed=""><span>{`Removed ${name}.`}</span><button type="button" onClick={onUndo} data-removed-undo="">Undo</button></div>;
+export function RemovedToast({ name, onUndo, disabled }: { name: string; onUndo: () => void; disabled?: boolean }) {
+  return <div className="rules-toast" role="status" data-removed=""><span>{`Removed ${name}.`}</span><button type="button" onClick={onUndo} disabled={disabled} data-removed-undo="">Undo</button></div>;
 }
 
 // ---------- This handbook, as the proof renders it ----------
 
 export type RulesHandbookProps = {
   name: string; handbookHref: string; view: RulesView; examples: RulesExamples | null; examplesError?: string | null;
-  ui: RulesUi; act: RulesActs; capturing: boolean; tabs: ReactNode;
+  ui: RulesUi; act: RulesActs; capturing: boolean; tabs: ReactNode; readState?: ReactNode;
   // start: the href of the Agents tab on the Rules page of a new handbook, for its first line. null: no line.
   start?: string | null;
 };
 type Shared = { ui: RulesUi; act: RulesActs; capturing: boolean; examples: RulesExamples | null };
 
 export const START_LINE = "These are the starting rules. Change them, then connect an agent.";
-export function RulesHandbook({ name, handbookHref, view, examples, examplesError, ui, act, capturing, tabs, start = null }: RulesHandbookProps) {
+export function RulesHandbook({ name, handbookHref, view, examples, examplesError, ui, act, capturing, tabs, readState, start = null }: RulesHandbookProps) {
   const parts = view.parts;
   const captured = view.versions.some((version) => version.captures > 0);
   const shared: Shared = { ui, act, capturing, examples: ui.examples ? examples : null };
@@ -219,15 +221,20 @@ export function RulesHandbook({ name, handbookHref, view, examples, examplesErro
       {parts && captured && <button type="button" className="rules-switch" aria-pressed={ui.examples} onClick={act.examples} data-examples=""
         title={examples ? `What each line took in the last ${plural(examples.captures, "capture", "captures")}` : "What each line took in the captures"}>Examples<span className="rules-switch-track" aria-hidden="true" /></button>}
       <Versions versions={view.versions} open={ui.versions} toggle={act.versions} />
-      {parts && <button type="button" className="rules-ghost" title="Edit the whole file" onClick={act.edit} data-edit-file=""><FileText size={15} aria-hidden="true" />Edit the file</button>}
+      {parts && <button type="button" className="rules-ghost" title="Edit the whole file" disabled={ui.saving} onClick={act.edit} data-edit-file=""><FileText size={15} aria-hidden="true" />Edit the file</button>}
     </>}</RulesHead>
-    {start !== null && <p className="rules-start" data-rules-start="">{START_LINE} <a href={start}>Go to Agents</a></p>}
+    {readState}
+    {start && parts && !captured && <p className="rules-start" data-rules-start="">{START_LINE} <a href={start}>Go to Agents</a></p>}
+    {ui.problem && !ui.open && !ui.adding && !ui.editing && <BoxNotes {...shared} />}
     {examplesError && <p className="inspect-error rules-examples-error" role="alert">{`The examples could not load: ${examplesError}`}</p>}
-    {view.none ? <div className="rules-none" role="status" data-no-rules=""><b>No rules yet</b>
+    {view.recovery ? <div className="rules-none" role="status" data-no-rules=""><b>Rules file missing</b>
+        {view.recovery.copy && <p>The latest capture that saved the rules used this copy: <code>{view.recovery.copy}</code>.</p>}
+        <p>Restore the rules file at <code>{view.path}</code>. Open Rules again to check it.</p></div>
+      : view.none ? <div className="rules-none" role="status" data-no-rules=""><b>No rules yet</b>
         <p>The agent saves the rules in the start of the handbook: see the Agents tab. No capture runs before.</p></div>
       : ui.editing ? <FileEditor view={view} ui={ui} act={act} capturing={capturing} />
       : !parts ? <div className="rules-alert" role="alert"><TriangleAlert size={18} aria-hidden="true" /><div className="rules-alert-text"><b>gcontext cannot read rules.md</b><p>{`${view.parseError} The next capture stops until you fix it.`}</p></div>
-        <button type="button" className="rules-button rules-primary" onClick={act.edit}><Pencil size={14} aria-hidden="true" />Edit</button></div>
+        <button type="button" className="rules-button rules-primary" disabled={ui.saving} onClick={act.edit}><Pencil size={14} aria-hidden="true" />Edit</button></div>
       : <>
         <Purpose name={name} parts={parts} {...shared} />
         <ol className="rules-flow" data-rules-flow="">
@@ -272,7 +279,7 @@ function Purpose({ name, parts, ...shared }: Shared & { name: string; parts: Rul
   const words = purposeWords(parts.purpose);
   return <section className="rules-purpose" aria-label="Purpose" data-rules-purpose="">
     {ui.open === "purpose:" ? <div className="rules-purpose-edit"><LineBox label="the purpose" items={[]} removable={false} {...shared} /></div>
-      : <button type="button" className="rules-purpose-text rules-purpose-button" title="Click to change the purpose" onClick={() => act.open("purpose:")} data-purpose-open="">
+      : <button type="button" className="rules-purpose-text rules-purpose-button" title="Click to change the purpose" disabled={ui.saving} onClick={() => act.open("purpose:")} data-purpose-open="">
         <span className="rules-name" title={name}>{shortName(name)}</span>{parts.purpose ? <>{words.joint}<MarkdownInline text={words.text.replace(/\.$/, "")} links={false} />.</> : ". rules.md has no Purpose line. Click to add one."}
         <Pencil className="rules-line-hint" size={14} aria-hidden="true" /></button>}
     {parts.agents && <p className="rules-purpose-for"><Users size={15} aria-hidden="true" /><span>{"For "}<MarkdownInline text={forAgents(parts.agents)} /></span></p>}
@@ -323,13 +330,13 @@ function RulesSection({ kind, parts, gcontext, ...shared }: Shared & { kind: "ke
         return ui.open === key
           ? <li className="rules-line" data-line={key} data-open="" key={key}><div className="rules-line-open"><span className="rules-line-name" title={line.id}>{lineName(line.id)}</span>
             <LineBox label={lineName(line.id)} items={examples?.lines[line.id]?.last ?? []} {...shared} /></div></li>
-          : <li className="rules-line" data-line={key} key={key}><button type="button" className="rules-line-button" title={line.id} onClick={() => act.open(key)}>
+          : <li className="rules-line" data-line={key} key={key}><button type="button" className="rules-line-button" title={line.id} disabled={ui.saving} onClick={() => act.open(key)}>
             <span className="rules-line-name">{lineName(line.id)}</span><MarkdownInline className="rules-line-text" text={line.text} links={false} /><Count examples={examples} id={line.id} /><Pencil className="rules-line-hint" size={13} aria-hidden="true" />
           </button></li>;
       })}
       {ui.adding === kind && <li className="rules-line-new"><NewLineBox kind={kind} {...shared} /></li>}
     </ul>
-    {ui.adding !== kind && <button type="button" className="rules-add" onClick={() => act.add(kind)} data-add={kind}><Plus size={15} aria-hidden="true" />Add</button>}
+    {ui.adding !== kind && <button type="button" className="rules-add" disabled={ui.saving} onClick={() => act.add(kind)} data-add={kind}><Plus size={15} aria-hidden="true" />Add</button>}
   </section>;
 }
 
@@ -349,10 +356,10 @@ function WritingList({ parts, ...shared }: Shared & { parts: RulesParts }) {
     <ul className="rules-writing-lines">{parts.writing.map((rule, index) => {
       const key = `writing:${index}`;
       return ui.open === key ? <li key={key} data-line={key} data-open=""><LineBox label="this rule" items={[]} {...shared} /></li>
-        : <li key={key} data-line={key}><button type="button" className="rules-writing-item" onClick={() => act.open(key)}><MarkdownInline text={rule} links={false} /></button></li>;
+        : <li key={key} data-line={key}><button type="button" className="rules-writing-item" disabled={ui.saving} onClick={() => act.open(key)}><MarkdownInline text={rule} links={false} /></button></li>;
     })}{ui.adding === "writing" && <li className="rules-line-new"><NewLineBox kind="writing" {...shared} /></li>}</ul>
     {!parts.writing.length && ui.adding !== "writing" && <p className="inspect-note">No Writing rule yet.</p>}
-    {ui.adding !== "writing" && <button type="button" className="rules-add" onClick={() => act.add("writing")} data-add="writing"><Plus size={15} aria-hidden="true" />Add</button>}
+    {ui.adding !== "writing" && <button type="button" className="rules-add" disabled={ui.saving} onClick={() => act.add("writing")} data-add="writing"><Plus size={15} aria-hidden="true" />Add</button>}
   </section>;
 }
 
@@ -370,11 +377,11 @@ function LineBox({ label, items, removable = true, ...shared }: Shared & { label
   const { ui, act, capturing } = shared;
   const off = capturing || ui.saving;
   return <div className="rules-box" data-line-box="">
-    <textarea className="rules-box-text" rows={2} aria-label={`The text of ${label}`} value={ui.draft} onChange={(event) => act.draft(event.target.value)} autoFocus data-line-text="" />
+    <textarea className="rules-box-text" rows={2} aria-label={`The text of ${label}`} readOnly={ui.saving} value={ui.draft} onChange={(event) => act.draft(event.target.value)} autoFocus data-line-text="" />
     {items.length > 0 && <ul className="rules-box-items" aria-label="The last items of this line">{items.map((item, index) => <li key={index}>{item}</li>)}</ul>}
     <BoxNotes {...shared} />
     <div className="rules-box-actions">{removable && <button type="button" className="rules-button rules-remove" disabled={off} onClick={() => ui.open && act.remove(ui.open)} data-remove="">Remove</button>}<span className="inspect-spacer" />
-      <button type="button" className="rules-button" onClick={act.close} data-close="">Close</button>
+      <button type="button" className="rules-button" disabled={ui.saving} onClick={act.close} data-close="">Close</button>
       <button type="button" className="rules-button rules-primary" disabled={off || ui.draft === ui.initial || !lineText(ui.draft)} onClick={act.save} data-save="">Save</button></div>
   </div>;
 }
@@ -384,11 +391,11 @@ function NewLineBox({ kind, ...shared }: Shared & { kind: "keep" | "ban" | "writ
   const { ui, act, capturing } = shared;
   return <div className="rules-box rules-box-new" data-line-box="">
     {kind !== "writing" && <input className="rules-box-name" aria-label="The name of the line" placeholder={`name, for example ${kind === "keep" ? "user-flow" : "task-steps"}`} spellCheck={false}
-      value={ui.name} onChange={(event) => act.name(event.target.value)} autoFocus data-line-name="" />}
+      readOnly={ui.saving} value={ui.name} onChange={(event) => act.name(event.target.value)} autoFocus data-line-name="" />}
     <textarea className="rules-box-text" rows={2} aria-label="The text of the line" placeholder={kind === "keep" ? "What goes in" : kind === "ban" ? "What stays out" : "How to write"}
-      value={ui.text} onChange={(event) => act.text(event.target.value)} autoFocus={kind === "writing"} data-line-text="" />
+      readOnly={ui.saving} value={ui.text} onChange={(event) => act.text(event.target.value)} autoFocus={kind === "writing"} data-line-text="" />
     <BoxNotes {...shared} />
-    <div className="rules-box-actions"><span className="inspect-spacer" /><button type="button" className="rules-button" onClick={act.close} data-close="">Cancel</button>
+    <div className="rules-box-actions"><span className="inspect-spacer" /><button type="button" className="rules-button" disabled={ui.saving} onClick={act.close} data-close="">Cancel</button>
       <button type="button" className="rules-button rules-primary" disabled={capturing || ui.saving} onClick={act.saveNew} data-save="">Save</button></div>
   </div>;
 }
@@ -425,14 +432,14 @@ function FileEditor({ view, ui, act, capturing }: { view: RulesView; ui: RulesUi
   const note = ui.problem ?? (capturing ? CAPTURE_RUNNING : problem ? "Save waits until gcontext can read every line." : "The next capture reads it.");
   return <>
     <div className="rules-editor" data-rules-editor="">
-      <div className="rules-file"><p className="rules-path">{view.path}</p><textarea aria-label="rules.md" spellCheck={false} value={ui.file} onChange={(event) => act.file(event.target.value)} autoFocus data-rules-file="" /></div>
+      <div className="rules-file"><p className="rules-path">{view.path}</p><textarea aria-label="rules.md" spellCheck={false} readOnly={ui.saving} value={ui.file} onChange={(event) => act.file(event.target.value)} autoFocus data-rules-file="" /></div>
       <aside className="rules-reads" aria-label="What gcontext reads" aria-live="polite" data-rules-reads=""><Reads text={ui.file} builtIn={builtIn} /></aside>
     </div>
     <footer className="rules-dock" data-rules-dock="">
       <span className="rules-dock-note" data-problem={ui.problem || problem ? "" : undefined} role={ui.problem ? "alert" : undefined}>{note}</span>
       {ui.problem === CHANGED_ELSEWHERE && <button type="button" className="inspect-text-button" onClick={act.reload}>Reload</button>}
       <span className="inspect-spacer" />
-      <button type="button" className="dock-button dock-ghost" aria-keyshortcuts="Escape" onClick={act.cancelFile}>Cancel <kbd aria-hidden="true">Esc</kbd></button>
+      <button type="button" className="dock-button dock-ghost" aria-keyshortcuts="Escape" disabled={ui.saving} onClick={act.cancelFile}>Cancel <kbd aria-hidden="true">Esc</kbd></button>
       <button type="button" className="dock-button dock-primary" aria-keyshortcuts="Meta+S Control+S" disabled={!changed || !!problem || capturing || ui.saving} onClick={act.saveFile}>
         <Check size={15} aria-hidden="true" />Save <kbd aria-hidden="true">{saveKeys()}</kbd></button>
     </footer>

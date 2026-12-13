@@ -19,6 +19,20 @@ export default async function (ctx: Ctx): Promise<void> {
   const row = (html: string, name: string) => html.split(`data-row="${name}"`).slice(1).map((part) => part.split(/data-row="|data-band="|<\/section>/)[0] ?? "");
   const cellsOf = (part: string) => [...part.matchAll(/data-cell="([lr])">(.*?)<\/div>(?=<div class="ps-cell|<\/div>)/g)].map((match) => ({ side: match[1], empty: match[2] === "" }));
 
+  const unavailable = { ...fixture, check: { ...fixture.check, folderAvailable: false },
+    versions: { ...fixture.versions, comparisonUnavailable: true, changed: false, inHandbook: null } };
+  const fullUnavailable = page(unavailable, OLD);
+  const expandedUnavailable = ctx.draw(unavailable, { tab: "tests", open: OLD });
+  ctx.check("An unavailable current folder preserves History and omits current-file run offers",
+    fullUnavailable.includes("Restore the project folder") && fullUnavailable.includes("History")
+    && expandedUnavailable.includes("Open the full test") && [fullUnavailable, expandedUnavailable].every(html =>
+      html.includes("Current files unavailable") && !html.includes(">Not run yet.") && !html.includes(">Run this test<")));
+
+  const unavailableSaved = ctx.draw(unavailable, { tab: "tests", open: OLD, full: "true", v: "v1" });
+  ctx.check("A saved answer remains readable but cannot be rerun without its project folder",
+    unavailableSaved.includes("Restore the project folder at") && !unavailableSaved.includes("data-run-one-open")
+    && unavailableSaved.includes("data-history") && unavailableSaved.includes("data-run-line"));
+
   const mixed = structuredClone(fixture);
   const question = mixed.tests.list.find((t:any) => t.id === OLD);
   question.results.v1.method = "context-health-map-find-v1";
@@ -77,6 +91,29 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("History of 26: the result now, the older result with its mark, and the change", /data-history-row="v2"/.test(p26) && /data-history-row="v1"[^>]*data-history-old/.test(p26)
     && count(p26, /against the old expected answer/g) === 1 && /data-history-change=/.test(p26) && ctx.text(p26).includes("the expected answer changed: edited by hand."));
   ctx.check("History of the old file test: both versions, Found and Missed", /data-history-row="v2"/.test(pOld) && /data-history-row="v1"/.test(pOld) && !/data-history-old/.test(pOld));
+
+  const traced = structuredClone(fixture);
+  const results = traced.tests.list.find((test: { id: string }) => test.id === OLD).results;
+  for (const id of ["v1", "v2"]) results[id].trace = { runId: "run-" + id, callId: "call-" + id };
+  const history = page(traced, OLD);
+  for (const id of ["v1", "v2"]) {
+    const entry = history.split('data-history-row="' + id + '"')[1]?.split("data-history-row=")[0];
+    ctx.check("History opens the recorded call for " + id, !!entry?.includes("/view/run-" + id + "?call=call-" + id));
+  }
+
+  const linkedVersion = pOld.split('data-history-row="v1"')[1]?.split("</small>")[0];
+  ctx.check("History links the other version to the same full test", !!linkedVersion && /href="[^"]*\/test\/q1\?v=v1"/.test(linkedVersion));
+
+  const undated = structuredClone(fixture);
+  const oldRuns = undated.tests.list.find((t: { id: string }) => t.id === OLD).results;
+  Object.assign(oldRuns.v1, { at: null, model: "fixture-sonnet" });
+  // Put the undated result first in the source so sorting also compares against it.
+  undated.tests.list.find((t: { id: string }) => t.id === OLD).results = { v1: oldRuns.v1, v2: oldRuns.v2 };
+  const undatedPage = page(undated, OLD);
+  const undatedRow = undatedPage.split('data-history-row="v1"')[1]?.split('</small>')[0] ?? "";
+  ctx.check("An undated run stays after the dated run and retains its model",
+    undatedPage.indexOf('data-history-row="v2"') < undatedPage.indexOf('data-history-row="v1"')
+    && undatedRow.includes("Sonnet") && !undatedRow.includes("run on"));
 
   // A test with no result: Not run yet with Run this test in the Actual cell, and no other card.
   const answer20 = row(p20, "answer")[0] ?? "";

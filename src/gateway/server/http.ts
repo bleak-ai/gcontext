@@ -47,7 +47,7 @@ export function handbookOf(name: string): Settings {
 }
 
 // The settings of a handbook and one registered agent of it, for an address that reads or sends. An agent that did not
-// register gets 404, and the message gives the register line (docs/agents/contract/). An agent file that does not read
+// register gets 404, and the message gives the register line (handbook/agents/contract/). An agent file that does not read
 // gets 500 with its reason, and an agent that does not do what the address needs gets 403.
 // need "any": any registered agent, for an address that the agent neither reads nor sends through, such as the handbook
 // copy of the Claude Code client.

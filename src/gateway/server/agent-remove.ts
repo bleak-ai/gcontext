@@ -1,4 +1,4 @@
-// DELETE /agents/<name>/<agent>: the remove of one agent (docs/agents/contract/). The maintainer, 2026-11-13: "can we add that we
+// DELETE /agents/<name>/<agent>: the remove of one agent (handbook/agents/contract/). The maintainer, 2026-11-13: "can we add that we
 // remove one also?". The server deletes the agent file agents/<agent>.json and the log seen/<agent>.json of the
 // handbook, and ends the tokens of the login of its public door (oauth-store.ts), nothing else: the sessions that the
 // agent sent (records, texts) stay in Sessions. After it, the server refuses the calls of the agent as for any agent

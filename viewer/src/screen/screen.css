@@ -1,6 +1,6 @@
 /* The project screen (viewer/src/screen/). The approved prototype project-screen-v5 (gcontext-prototypes), with each of
    its classes renamed with a ps- start. Every rule is under .ps, and so are its tokens: the amber accent and the colors of
-   this screen do not leak into the other pages (docs/viewer/design/choices/approved/project-screen.md). */
+   this screen do not leak into the other pages (handbook/viewer/design/choices/approved/project-screen.md). */
 .ps {
   --bg: #161719; --surface: #1d1f22; --surface-2: #24272b; --line: #2e3135; --line-strong: #3c4045;
   --fg: #f3f4f2; --muted: #b7bcb8; --faint: #8a908b;
@@ -248,6 +248,8 @@
 .ps .ps-file-tokens { margin-top: 3px; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .ps .ps-file-intent { margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.3; }
 .ps .ps-file-chg { margin-top: 5px; color: var(--accent); font-size: 11.5px; }
+.ps .ps-file-problems { margin: 8px 0 0; padding-left: 16px; overflow-wrap: anywhere; }
+.ps .ps-file-problems a { color: var(--bad); }
 .ps .ps-problem-mark { position: absolute; top: 9px; right: 9px; display: grid; padding: 1px; border: 0; background: none; color: var(--bad); opacity: .7; }
 .ps .ps-problem-mark .ps-icon { width: 13px; height: 13px; }
 .ps .ps-file-card:is(:hover, :focus-within, .selected) .ps-problem-mark { opacity: 1; }

@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, readlinkSync, readSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { basename, dirname, join } from "node:path";
 import { messages } from "../../local/messages.js";
 import { memory, memoryVerified } from "../../local/passages.js";
 import { info, plain, save, sha, walk } from "../../local/registry.js";
+import { fallback, preset } from "./preset.js";
 
 export type Document = { path: string; hash: string; words: number; note?: boolean; hint?: string };
 export type Files = { docs: Document[]; hashes: Record<string, string>; large: string[] };
@@ -99,16 +99,15 @@ export const starter = new URL("../../../templates/", import.meta.url);
 export const rules = (project: string) =>
   Buffer.from(readFileSync(new URL("rules-project.md", starter), "utf8").replaceAll("{{name}}", () => basename(project)));
 export const escapeCell = (s: string) => s.replaceAll("|", "\\|");
-export function startBook(root: string, files: Files) {
+// The start of a new handbook: the root guide of the preset, rules.md, and the setup report. No folder: a folder of the
+// preset is made with its first page. Each file is created only when it is missing, so a setup in flight keeps its files.
+export function startBook(root: string, files: Files, id = fallback) {
   const book = join(root, "handbook");
-  const templates = new URL("handbook/", starter);
   const create = (key: string, data: Buffer | string) => {
     const path = plain(join(book, key));
     if (!existsSync(path)) save(path, data);
   };
-  for (const key of walk(fileURLToPath(templates)).filter((p) => p.endsWith(".md"))) {
-    create(key, readFileSync(new URL(key, templates), "utf8").replaceAll("{{name}}", () => basename(root)));
-  }
+  create("index.md", preset(id).index.replaceAll("{{name}}", () => basename(root)));
   create("rules.md", rules(root));
   const rows = files.docs.map((d) => "| " + escapeCell(label(d)) + " | | | |").join("\n");
   create("references/setup-report.md", say("report", { rows }) + "\n");

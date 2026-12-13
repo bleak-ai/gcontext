@@ -204,7 +204,8 @@ import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 if (process.argv[2] === "bench") { ${benchTool}
 process.exit(0); }
-const [root, ...flags] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const [root, ...flags] = args[0] === "check" ? args.slice(1) : args;
 if (root === "ui" && flags[1] === "--no-open" && process.send) {
   const folder = flags[0];
   const key = basename(folder) + "-" + createHash("sha256").update(folder).digest("hex").slice(0, 6);
@@ -217,7 +218,7 @@ if (root === "ui" && flags[1] === "--no-open" && process.send) {
 } else {
 
 appendFileSync(${JSON.stringify(log)}, flags.join(" ") + "\\n");
-appendFileSync(${JSON.stringify(log + ".full")}, root + " " + flags.join(" ") + "\\n");
+appendFileSync(${JSON.stringify(log + ".full")}, args.join(" ") + "\\n");
 // The help text: a tool of tonight lists --read-only, an older one (the old-tool file) does not.
 if (root === "--help") { console.log(existsSync(${JSON.stringify(run + "/old-tool")}) ? "  --no-save   do not read or write the saved options" : "  --read-only   a fresh report from the saved model answers"); process.exit(0); }
 // --read-only: a fresh report in --out only, with the changes of today (since, missing) and the saved changes that went
@@ -553,6 +554,7 @@ try {
   check("No context analysis: the Context map and History have the words of the Dashboard and the sentence for the agent", mapNoTool.includes(">Context map<") && mapNoTool.includes("This page needs context-health, which is not on this Mac yet.") && mapNoTool.includes(`<code>${ONE}</code>`) && filled(mapNoTool) === 1 && historyNoTool.includes(">History<") && historyNoTool.includes(`<code>${BOTH}</code>`) && filled(historyNoTool) === 1);
   const app = await vite.ssrLoadModule("/src/app.tsx");
   check("The browser tab names the project and the page", app.pageTitle({ screen: "project", key }) === "tides · Project" && app.pageTitle({ screen: "project", key, view: "session", id: "x" }) === "tides · Session" && app.pageTitle({ screen: "project", key, view: "map" }) === "tides · Context map" && app.pageTitle({ screen: "instances" }) === "Your projects · gcontext", app.pageTitle({ screen: "project", key }));
+  check("Detail tabs identify the saved change or capture", ["change", "receipt"].every(field => app.pageTitle({ screen: "home", name: "tides", [field]: "example" }) === "tides · Handbook changes") && app.pageTitle({ screen: "capture", instance: "tides", dir: "example", piece: null, step: null }).endsWith(" · Capture details"));
   const top = await vite.ssrLoadModule("/src/home.tsx");
   const bar = (on: boolean) => renderToStaticMarkup(h(top.HomeTop, { name: "tides", traces: "/d", running: false, dashboard: on }));
   // Every local viewer has the project screen (src/local/health-tool.ts), and gcontext serve has its own bar: the Project
@@ -768,7 +770,7 @@ const withTool = projectDestination("local-tides");
 process.env.GCONTEXT_HEALTH_TOOL = join(run, "no-tool");
 const withoutTool = projectDestination("local-tides");
 process.env.GCONTEXT_HEALTH_TOOL = tool;
-check("The link of a project opens its Dashboard, also with no context analysis on the machine, and nothing for a name that is not registered", withTool === "/#/home/local-tides/dashboard" && withoutTool === "/#/home/local-tides/dashboard" && projectDestination("other") === "/", `${withTool} ${withoutTool}`);
+check("The registered project opens its project screen with context-health and its handbook without it", withTool === "/#/p/" + encodeURIComponent(key) && withoutTool === "/#/home/local-tides" && projectDestination("other") === "/", `${withTool} ${withoutTool}`);
 check("A project with a handbook reads its report by the name of the handbook, and the home page has its score by that name", healthView({ instance: "local-tides" }).score === 62 && healthView({ instance: "local-tides" }).handbook === "local-tides" && healthProjects().handbooks["local-tides"]?.score === 62 && !healthProjects().projects.some((row) => row.name === "tides"));
 check("The home page gets the folder of the project of a handbook, for the name of its row and the ways to its context pages", healthProjects().handbooks["local-tides"]?.project === "tides" && healthProjects().handbooks["local-tides"]?.key === key && healthView({ instance: "local-tides" }).key === key, JSON.stringify(healthProjects().handbooks["local-tides"]));
 // The update by itself. The first analysis of that project had its choice checked (auto: true), so it is on. At the end of a
@@ -777,14 +779,17 @@ check("The home page gets the folder of the project of a handbook, for the name 
   const tools = await import("../../src/local/health-tool.js");
   const wait = async (test: () => boolean) => { for (let turn = 0; turn < 60 && !test(); turn += 1) await new Promise((done) => setTimeout(done, 100)); return test(); };
   const full = () => existsSync(log + ".full") ? readFileSync(log + ".full", "utf8").trim().split("\n") : [];
-  const autoRuns = () => full().filter((line) => line.startsWith(fresh + " ") && line.includes("--yes")).length;
+  const autoRuns = (folder = fresh) => full().filter((line) => line === "check " + folder + " --yes --auto").length;
   check("The first analysis that the user starts turns on the update by itself when its choice is checked, and the page says so", healthView({ project: freshKey }).auto.on === true && healthView({ project: key }).auto.on === null);
   const before = autoRuns();
   mkdirSync(join(fresh, "src"), { recursive: true });
   await tools.requestCheck(join(fresh, "src"));
-  check("At the end of a session the analysis of the project starts by itself", await wait(() => autoRuns() === before + 1) && healthView({ project: freshKey }).auto.last !== null, String(autoRuns()));
+  check("At the end of a session the analysis of the project starts by itself", await wait(() => autoRuns() === before + 1), String(autoRuns()));
+  check("The automatic check records when it started", healthView({ project: freshKey }).auto.last !== null);
+  const defaultRuns = autoRuns(project);
   await tools.requestCheck(project);
-  check("A project that is not on starts nothing", full().filter((line) => line.startsWith(project + " ") && line.includes("--yes")).length === 0);
+  check("A project with a report starts a check when no switch choice was saved", await wait(() => autoRuns(project) === defaultRuns + 1));
+  await post("health-stop", { project: key });
   // The run above still goes on (the stand-in is slow). Stop ends it, also a run that started by itself.
   const stopAuto = await post("health-stop", { project: freshKey });
   await wait(() => !existsSync(markFile));
@@ -865,12 +870,18 @@ check("The home page gets the folder of the project of a handbook, for the name 
 }
 // show-context counts only when its command leads to a checkout of the tool, as the context-health command does.
 {
-  const { showContext } = await import("../../viewer/server/health.js");
+  const { cpSync, symlinkSync } = await import("node:fs");
+  const standalone = join(run, "standalone");
+  for (const path of ["src", "viewer/server", "package.json"]) {
+    cpSync(join(repo, path), join(standalone, path), { recursive: true });
+  }
+  symlinkSync(join(repo, "node_modules"), join(standalone, "node_modules"), "dir");
+  const { showContext } = await import(join(standalone, "viewer/server/health.ts"));
+  const { healthToolRoot } = await import(join(standalone, "src/local/health-tool.ts"));
   const fake = join(run, "fake-bin"), toolBin = join(run, "sc-bin"), saved = process.env.PATH;
   write(join(fake, "show-context"), "#!/bin/sh\necho hello\n");
   write(join(run, "sc-tool", "bin", "show-context.mjs"), "");
   mkdirSync(toolBin, { recursive: true });
-  const { symlinkSync } = await import("node:fs");
   symlinkSync(join(run, "sc-tool", "bin", "show-context.mjs"), join(toolBin, "show-context"));
   process.env.PATH = fake;
   const none = showContext();
@@ -879,13 +890,16 @@ check("The home page gets the folder of the project of a handbook, for the name 
   process.env.PATH = saved;
   check("A file named show-context that is not the tool is not taken, and the tool behind a link is", none === null && found === join(realpathSync(join(run, "sc-tool")), "bin", "show-context.mjs"), `${none} ${found}`);
   // A relative folder of PATH resolves against the folder where the viewer started: it is never taken.
-  const { healthToolRoot } = await import("../../src/local/health-tool.js");
   const named = process.env.GCONTEXT_HEALTH_TOOL, cwd = process.cwd();
   delete process.env.GCONTEXT_HEALTH_TOOL;
   mkdirSync(join(run, "rel", "context-health-bin"), { recursive: true });
   symlinkSync(join(tool, "bin", "context-health.mjs"), join(run, "rel", "context-health-bin", "context-health"));
   process.chdir(run);
   process.env.PATH = "sc-bin:rel/context-health-bin";
+  const checkout = await import("../../viewer/server/health.js");
+  const checkoutHealth = await import("../../src/local/health-tool.js");
+  check("The checkout finds its bundled companions even without absolute PATH entries",
+    checkout.showContext() === join(repo, "show-context/bin/show-context.mjs") && checkoutHealth.healthToolRoot() === join(repo, "health"));
   const relative = [showContext(), healthToolRoot()];
   const absolute = (process.env.PATH = `${toolBin}:${join(run, "rel", "context-health-bin")}`, [showContext(), healthToolRoot()]);
   process.chdir(cwd);
@@ -897,40 +911,43 @@ check("The home page gets the folder of the project of a handbook, for the name 
   const readBin = join(run, "sc-read-bin");
   mkdirSync(readBin, { recursive: true });
   symlinkSync(join(run, "sc-read", "bin", "show-context.mjs"), join(readBin, "show-context"));
-  process.env.PATH = `${readBin}:${saved}`;
-  let address = "";
-  try { address = (await sessionRead({ project: key, session: "11111111-aaaa" })).url; } catch (error) { address = (error as Error).message; }
-  process.env.PATH = saved;
-  check("Open in show-context asks the page of the tool for its dark look, and keeps the query and the hash", address === "http://127.0.0.1:5999/s/abc?view=turns&theme=dark#top", address);
+  const savedShow = process.env.GCONTEXT_SHOW_CONTEXT_TOOL;
+  process.env.GCONTEXT_SHOW_CONTEXT_TOOL = join(run, "sc-read");
+  try {
+    const reply = await post("session-read", { project: key, session: MEASURED });
+    check("Open in show-context asks the page of the tool for its dark look, and keeps the query and the hash", reply.status === 200 && reply.body?.url === "http://127.0.0.1:5999/s/abc?view=turns&theme=dark#top", JSON.stringify(reply));
+  } finally {
+    if (savedShow === undefined) delete process.env.GCONTEXT_SHOW_CONTEXT_TOOL;
+    else process.env.GCONTEXT_SHOW_CONTEXT_TOOL = savedShow;
+  }
 }
-// No context analysis on the machine, through the real route: the Dashboard pages exist with no numbers, and a tool
-// that the agent installs later is seen on the next read, with no restart. PATH is one folder that stays the same, as
-// npm install -g adds its link in a folder that is already on PATH. The report folder of CONTEXT_HEALTH_HOME stays: with
-// no tool it is not read.
+// Use fixed install locations so the checkout and PATH cannot supply either companion.
 {
   const { symlinkSync } = await import("node:fs");
   const { hasDashboard, hasHealthTool } = await import("../../src/local/health-tool.js");
-  const bin = join(run, "global-bin"), savedPath = process.env.PATH;
-  mkdirSync(bin, { recursive: true });
-  delete process.env.GCONTEXT_HEALTH_TOOL;
-  process.env.PATH = bin;
-  const catalog = await post("catalog", {});
-  const dash = await post("health", { instance: "local-tides" }), byKey = await post("health", { project: key });
-  const map = await post("health-map", { project: key }), history = await post("health-history", { project: key }), rows = await post("health-projects", {});
-  check("No context analysis: the catalog says that the Dashboard pages exist, that they have no numbers, and which tools are missing", catalog.status === 200 && catalog.body?.dashboard === true && catalog.body?.health === undefined && JSON.stringify(catalog.body?.missing) === '["context-health","show-context"]' && hasDashboard() && !hasHealthTool(), JSON.stringify({ dashboard: catalog.body?.dashboard, health: catalog.body?.health, missing: catalog.body?.missing }));
-  check("No context analysis: the Dashboard of a handbook and of a project key answers the calm state with the missing tools, and reads no report", dash.status === 200 && dash.body?.state === "tool-missing" && dash.body?.handbook === "local-tides" && dash.body?.key === key && dash.body?.score === null && JSON.stringify(dash.body?.missing) === '["context-health","show-context"]' && byKey.status === 200 && byKey.body?.state === "tool-missing", `${dash.status} ${dash.body?.state ?? dash.body?.error} ${byKey.body?.state}`);
-  check("No context analysis: the Context map and History answer the calm state with the missing tools", map.status === 200 && map.body?.state === "tool-missing" && JSON.stringify(map.body?.missing) === '["context-health","show-context"]' && history.status === 200 && history.body?.state === "tool-missing" && history.body?.missing?.length === 2, `${map.body?.state ?? map.body?.error} ${history.body?.state ?? history.body?.error}`);
-  check("No context analysis: the rows give a handbook its key for the tabs Context map and History, with no score and no project of a report", rows.status === 200 && rows.body?.handbooks?.["local-tides"]?.key === key && rows.body?.handbooks?.["local-tides"]?.score === null && rows.body?.projects?.length === 0, JSON.stringify(rows.body?.handbooks?.["local-tides"]));
-  write(join(run, "sc-only", "bin", "show-context.mjs"), "");
-  symlinkSync(join(run, "sc-only", "bin", "show-context.mjs"), join(bin, "show-context"));
-  const one = await post("health", { instance: "local-tides" });
-  check("With show-context on the machine, the sentence names only context-health", JSON.stringify(one.body?.missing) === '["context-health"]', JSON.stringify(one.body?.missing));
-  // The agent installs context-health: its link appears in the folder of PATH. The same process reads again.
-  symlinkSync(join(tool, "bin", "context-health.mjs"), join(bin, "context-health"));
-  const later = await post("catalog", {}), laterDash = await post("health", { project: key }), laterMap = await post("health-map", { project: key });
-  check("A tool that appears later is seen on the next read, with no restart: the catalog has numbers, and the Dashboard and the map read the report", later.body?.health === true && JSON.stringify(later.body?.missing) === "[]" && laterDash.body?.state === "score" && laterDash.body?.score === 62 && laterDash.body?.missing === undefined && laterMap.body?.state === "ready" && hasHealthTool(), `${later.body?.health} ${laterDash.body?.state} ${laterMap.body?.state}`);
-  process.env.PATH = savedPath;
-  process.env.GCONTEXT_HEALTH_TOOL = tool;
+  const healthRoot = join(run, "later-health"), showRoot = join(run, "later-show");
+  const savedShow = process.env.GCONTEXT_SHOW_CONTEXT_TOOL;
+  process.env.GCONTEXT_HEALTH_TOOL = healthRoot;
+  process.env.GCONTEXT_SHOW_CONTEXT_TOOL = showRoot;
+  try {
+    const catalog = await post("catalog", {});
+    const dash = await post("health", { instance: "local-tides" }), byKey = await post("health", { project: key });
+    const map = await post("health-map", { project: key }), history = await post("health-history", { project: key }), rows = await post("health-projects", {});
+    check("No context analysis: the catalog says that the Dashboard pages exist, that they have no numbers, and which tools are missing", catalog.status === 200 && catalog.body?.dashboard === true && catalog.body?.health === undefined && JSON.stringify(catalog.body?.missing) === '["context-health","show-context"]' && hasDashboard() && !hasHealthTool(), JSON.stringify({ dashboard: catalog.body?.dashboard, health: catalog.body?.health, missing: catalog.body?.missing }));
+    check("No context analysis: the Dashboard of a handbook and of a project key answers the calm state with the missing tools, and reads no report", dash.status === 200 && dash.body?.state === "tool-missing" && dash.body?.handbook === "local-tides" && dash.body?.key === key && dash.body?.score === null && JSON.stringify(dash.body?.missing) === '["context-health","show-context"]' && byKey.status === 200 && byKey.body?.state === "tool-missing", `${dash.status} ${dash.body?.state ?? dash.body?.error} ${byKey.body?.state}`);
+    check("No context analysis: the Context map and History answer the calm state with the missing tools", map.status === 200 && map.body?.state === "tool-missing" && JSON.stringify(map.body?.missing) === '["context-health","show-context"]' && history.status === 200 && history.body?.state === "tool-missing" && history.body?.missing?.length === 2, `${map.body?.state ?? map.body?.error} ${history.body?.state ?? history.body?.error}`);
+    check("No context analysis: the rows give a handbook its key for the tabs Context map and History, with no score and no project of a report", rows.status === 200 && rows.body?.handbooks?.["local-tides"]?.key === key && rows.body?.handbooks?.["local-tides"]?.score === null && rows.body?.projects?.length === 0, JSON.stringify(rows.body?.handbooks?.["local-tides"]));
+    write(join(showRoot, "bin", "show-context.mjs"), "");
+    const one = await post("health", { instance: "local-tides" });
+    check("With show-context on the machine, the sentence names only context-health", JSON.stringify(one.body?.missing) === '["context-health"]', JSON.stringify(one.body?.missing));
+    symlinkSync(tool, healthRoot, "dir");
+    const later = await post("catalog", {}), laterDash = await post("health", { project: key }), laterMap = await post("health-map", { project: key });
+    check("A tool that appears later is seen on the next read, with no restart: the catalog has numbers, and the Dashboard and the map read the report", later.body?.health === true && JSON.stringify(later.body?.missing) === "[]" && laterDash.body?.state === "score" && laterDash.body?.score === 62 && laterDash.body?.missing === undefined && laterMap.body?.state === "ready" && hasHealthTool(), `${later.body?.health} ${laterDash.body?.state} ${laterMap.body?.state}`);
+  } finally {
+    process.env.GCONTEXT_HEALTH_TOOL = tool;
+    if (savedShow === undefined) delete process.env.GCONTEXT_SHOW_CONTEXT_TOOL;
+    else process.env.GCONTEXT_SHOW_CONTEXT_TOOL = savedShow;
+  }
 }
 // The price of a first run: a project with no past price gets the range of the other projects of this Mac, from their
 // reports (here tides: $0.01 to $0.05). A project with its own price gets none.
@@ -1172,21 +1189,21 @@ const poll = async <T>(read: () => T | Promise<T>, ready: (value: T) => boolean)
     if (expected.path === "docs/configuration.md" && expected.i === 4) return { path: expected.path, toolUseId: "fixture-read" };
     return null;
   }\n`);
-  const savedPath = process.env.PATH;
-  const showBin = join(run, "sc-read-bin"), toolCalls = join(run, "exact-read-calls.json");
+  const savedTool = process.env.GCONTEXT_SHOW_CONTEXT_TOOL;
+  const showTool = join(run, "sc-read"), toolCalls = join(run, "exact-read-calls.json");
   write(join(run, "sc-read", "bin", "show-context.mjs"), `import { writeFileSync } from "node:fs";
     writeFileSync(${JSON.stringify(toolCalls)}, JSON.stringify(process.argv.slice(2)));
     console.log("Session page: http://127.0.0.1:5999/s/abc?view=turns#top");\n`);
-  process.env.PATH = showBin;
+  process.env.GCONTEXT_SHOW_CONTEXT_TOOL = showTool;
   try {
     const routed = await post("health", { project: evidenceKey });
     const rows = routed.body?.errors?.flatMap((group: { items: { paths: string[] }[] }) => group.items) ?? [];
     const far = routed.body?.errors?.find(({ kind }: { kind: string }) => kind === "far")?.items?.[0];
     const links = routed.body?.errors?.find(({ kind }: { kind: string }) => kind === "links")?.items?.[0];
     check("Findings group needs by file, preserve counts, and put a file read without a route under links only", routed.status === 200 && far?.count === 3 && far?.evidence?.length === 2 && far?.evidence.every(({ read }: { read: boolean }) => read) && links?.count === 2 && links?.evidence?.some(({ read }: { read: boolean }) => read) && rows.filter(({ paths }: { paths: string[] }) => paths.includes(limits)).length === 1, JSON.stringify(routed.body?.errors ?? routed.body));
-    process.env.PATH = join(run, "missing-show-context-bin");
+    process.env.GCONTEXT_SHOW_CONTEXT_TOOL = join(run, "missing-show-context");
     const unavailable = await post("health", { project: evidenceKey });
-    process.env.PATH = showBin;
+    process.env.GCONTEXT_SHOW_CONTEXT_TOOL = showTool;
     const evidenceUI = await createServer({ root: join(repo, "viewer"), configFile: join(repo, "viewer/vite.config.ts"), server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
     try {
       const page = await evidenceUI.ssrLoadModule("/src/dashboard.tsx");
@@ -1215,7 +1232,10 @@ const poll = async <T>(read: () => T | Promise<T>, ready: (value: T) => boolean)
     const locator = JSON.parse(opened.searchParams.get("read") ?? "null");
     check("Open in show-context accepts an exact read through the local route, uses the verified transcript, and refuses the identifier in another session", !!readId && accepted.status === 200 && args.includes(transcript) && args.includes("--no-open") && locator?.toolUseId === "fixture-read" && opened.searchParams.get("theme") === "dark" && refused.status === 400 && /no longer|not.*record/i.test(refused.body?.error ?? ""), JSON.stringify({ accepted, refused, args }));
     check("A read that no longer matches the saved transcript fails instead of opening the whole session", stale.status === 400 && typeof stale.body?.error === "string" && !stale.body?.url, JSON.stringify(stale.body));
-  } finally { process.env.PATH = savedPath; }
+  } finally {
+    if (savedTool === undefined) delete process.env.GCONTEXT_SHOW_CONTEXT_TOOL;
+    else process.env.GCONTEXT_SHOW_CONTEXT_TOOL = savedTool;
+  }
 }
 
 const [projectLink, handbookLink, missingLink, foreignLink] = await Promise.all([
@@ -1224,10 +1244,16 @@ const [projectLink, handbookLink, missingLink, foreignLink] = await Promise.all(
   post("dashboard-open", { instance: "unregistered" }),
   post("dashboard-open", { project: key }, { host: "remote.example" }),
 ]);
-check("The two local Dashboard entry points open the same Context Health project, and reject unknown projects and remote hosts",
-  projectLink.status === 200 && handbookLink.status === 200 && projectLink.body?.url === handbookLink.body?.url &&
-  new URL(projectLink.body.url).hash === "#/p/" + key && projectLink.body.back === "#/home/local-tides" &&
-  handbookLink.body.back === projectLink.body.back && missingLink.status === 404 && foreignLink.status === 403);
+check("Open Dashboard from a project key", projectLink.status === 200, JSON.stringify(projectLink));
+check("Open Dashboard from a handbook name", handbookLink.status === 200, JSON.stringify(handbookLink));
+if (projectLink.status === 200 && handbookLink.status === 200) {
+  check("Both entries open the registered project and return to its handbook",
+    projectLink.body?.url === handbookLink.body?.url &&
+    new URL(projectLink.body.url).hash === "#/p/" + key &&
+    projectLink.body.back === "#/home/local-tides" && handbookLink.body.back === projectLink.body.back);
+}
+check("Dashboard rejects an unknown handbook", missingLink.status === 404);
+check("Dashboard rejects a remote host", foreignLink.status === 403);
 const ownerOrigin = "http://localhost:7788";
 const ownerHeaders = { host: "localhost:7788", origin: ownerOrigin };
 const [registeredContent, reportContent, foreignContent] = await Promise.all([

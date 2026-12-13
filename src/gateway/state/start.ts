@@ -10,7 +10,7 @@ import { hasRules, instancePaths } from "./paths.js";
 import { readSettings } from "./settings.js";
 
 // The IDs that a line of rules.md must not use: the lines of gcontext, which the parser refuses, and the words that
-// docs/handbook/start/index.md asks an agent to avoid: the kinds of a piece, and plan.
+// handbook/handbook/start/index.md asks an agent to avoid: the kinds of a piece, and plan.
 export const RESERVED_IDS: readonly string[] = [...GCONTEXT_IDS, ...PieceType.options, "plan"];
 
 // true: the handbook was made by Start a handbook.

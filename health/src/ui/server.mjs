@@ -111,7 +111,7 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
 
   const withRun = item => ({ ...item, run: runs.get(item.key), activity: latest.get(item.key) ?? null });
   const project = key => {
-    const item = /^[^/\\]+$/.test(key) && !key.startsWith('.') ? readProject({ dataRoot, key, claudeSettingsHome }) : null;
+    const item = /^[^/\\]+$/.test(key) && key !== '.' && key !== '..' ? readProject({ dataRoot, key, claudeSettingsHome }) : null;
     if (!item) throw new HttpError(404, 'There is no such project.');
     return item;
   };
@@ -673,7 +673,7 @@ export async function startUi({ dataRoot, binPath, home, claudeSettingsHome, cus
       if (parent !== undefined && !workspaceOrigin(parent)) throw new HttpError(400, 'Choose a local workspace origin.');
       const why = refuse({ root, dataRoot });
       if (why) throw new HttpError(400, why);
-      if (path.basename(root).startsWith('.') || /[\\\0]/.test(path.basename(root)) || path.resolve(root) !== root) {
+      if (/[\\\0]/.test(path.basename(root)) || path.resolve(root) !== root) {
         throw new HttpError(400, 'Choose the absolute folder of one project.');
       }
       const realWhy = refuse({ root: realpathSync(root), dataRoot: realpathSync(dataRoot) });

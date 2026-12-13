@@ -25,6 +25,7 @@ import { reset, restore } from "../../local/reset.js";
 import { check, type Log, pagesOf, pathList } from "./check.js";
 import { connect, host, logPath, say } from "./connect.js";
 import { counts, fileList, type Files, number, scan, startBook } from "./files.js";
+import { pick, preset } from "./preset.js";
 import { measure } from "./usage.js";
 import { address, doorPort, firstPort } from "../../local/door-address.js";
 
@@ -69,15 +70,23 @@ function folder(root: string) {
 function start(root: string, files: Files, mode: Project["mode"]) {
   const { docCount } = counts(files);
   const size = files.docs.reduce((n, d) => n + (d.note ? 0 : d.words), 0);
-  const duration = say("duration"), writes = say("writes");
-  const installation = say(process.env.GCONTEXT_JUST_INSTALLED === "1" ? "just-installed" : "already-installed");
+  // The time follows the size of the docs that the agent reads and rewrites. Connecting an existing handbook only tests.
+  const duration = say(mode === "connect" ? "duration-connect" : size < 3000 ? "duration-small" : size < 30000 ? "duration-medium" : "duration-large");
+  const writes = say("writes");
+  // A new install says so. An existing install says nothing: the person does not need its install command here.
+  const installation = process.env.GCONTEXT_JUST_INSTALLED === "1" ? say("just-installed") + "\n\n" : "";
+  const docs = `${docCount} ${docCount === "1" ? "document" : "documents"}`;
   const agent = agentName(host());
   const hint = ["Documents", "Desktop", "Downloads"].includes(folder(root))
     ? " " + say("folderHint", { folder: folder(root) })
     : "";
+  const { name, folders } = preset(pick(root, files));
+  const folderNames = folders.map((f) => f.name).join(", ");
   return output(
-    mode === "connect" ? say("start-connect", { agent, installation, writes }) : say("start", { agent, installation, writes, docCount, words: number(size), duration }),
-    say("start-next", { folderHint: hint }),
+    mode === "connect"
+      ? say("start-connect", { agent, installation, writes, duration })
+      : say("start", { agent, installation, writes, docs, words: number(size), duration, preset: name, folderNames }),
+    say("start-next", { folderHint: hint, duration }),
   );
 }
 function register(project: string, mode: Project["mode"], files: Files) {
@@ -93,6 +102,7 @@ function register(project: string, mode: Project["mode"], files: Files) {
     rounds: 0,
     host: host(),
     session: process.env.CODEX_THREAD_ID || process.env.CLAUDE_CODE_SESSION_ID || "",
+    preset: pick(project, files),
   };
   record(join(dir, "files.json"), files);
   record(join(dataDirectory(), p.name, "settings.json"), {
@@ -108,6 +118,11 @@ function register(project: string, mode: Project["mode"], files: Files) {
   });
   record(join(dir, "project.json"), p);
   return p;
+}
+// The blanks of the brief that name the preset and its folders, one indented list line for each folder.
+function presetBrief(p: Project) {
+  const { name, folders } = preset(p.preset);
+  return { preset: name, folders: folders.map((f) => "  - " + f.name + "/: " + f.purpose).join("\n") };
 }
 function clearStop(p: Project) {
   const path = join(registration(p.project), "stop.json");
@@ -131,7 +146,7 @@ async function resume(p: Project, sub: string) {
   }
   const files = json<Files>(join(dir, "files.json"));
   if (p.phase === "connecting" || p.phase === "active" || p.phase === "off") {
-    if (p.phase === "connecting" && p.mode === "full") startBook(p.project, files);
+    if (p.phase === "connecting" && p.mode === "full") startBook(p.project, files, p.preset);
     const log = await connect(p);
     clearStop(p);
     if (p.phase !== "connecting") {
@@ -146,11 +161,11 @@ async function resume(p: Project, sub: string) {
     }
     p.phase = "organizing";
     record(join(dir, "project.json"), p);
-    return output(say("read-open", { ...counts(files), tests: log.tests }), brief({ fileList: fileList(p.project, files) }), false);
+    return output(say("read-open", { ...counts(files), tests: log.tests }), brief({ fileList: fileList(p.project, files), ...presetBrief(p) }), false);
   }
   const stop = join(dir, "stop.json");
   if (sub !== "check" && !(sub === "" && existsSync(stop) && json<{ step?: number }>(stop).step === 5)) {
-    const instructions = say("resume") + "\n\n" + brief({ fileList: fileList(p.project, files) }) + "\n\nPages already written:\n";
+    const instructions = say("resume") + "\n\n" + brief({ fileList: fileList(p.project, files), ...presetBrief(p) }) + "\n\nPages already written:\n";
     return output("", instructions + pathList(pagesOf(book), 29900 - instructions.length), false);
   }
   const log = json<Log>(join(dir, "log.json"));

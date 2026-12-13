@@ -180,6 +180,17 @@ function readRecord(name: string, id: string): { change: Change; dir: string } |
   try { return { change: JSON.parse(readFileSync(join(dir, "change.json"), "utf8")) as Change, dir }; } catch { return undefined; }
 }
 
+export function findSavedCapture(name: string, id: string) {
+  const found = readRecord(name, id);
+  return found?.change.done && found.change.kind === "capture" && found.change.id === id ? found : undefined;
+}
+
+export function savedCapture(name: string, id: string) {
+  const found = findSavedCapture(name, id);
+  if (!found) throw new Error("No saved session change with this ID.");
+  return found;
+}
+
 // The kind of what is at a path of the handbook now: a file, something else, or nothing. A link on the way is not a file.
 function state(root: string, path: string): "file" | "other" | "none" {
   let real = root;
@@ -357,12 +368,19 @@ function factsBack(name: string, dir: string, touched: string[]): void {
 }
 
 // The records of the accepted captures, newest first: for gcontext log and the start line.
-export function captureRecords(name: string): Change[] {
-  if (!existsSync(folder(name))) return [];
-  return readdirSync(folder(name)).sort().reverse().flatMap((id) => {
+export function* savedCaptures(name: string): Generator<Change> {
+  const dir = folder(name);
+  if (!existsSync(dir)) return;
+  for (const id of readdirSync(dir).sort().reverse()) {
     const change = readRecord(name, id)?.change;
-    return change?.kind === "capture" && change.done ? [{ ...change, ...(change.capture && { capture: savedCaptureId(change.capture) }) }] : [];
-  });
+    if (change?.kind === "capture" && change.done) {
+      yield { ...change, ...(change.capture && { capture: savedCaptureId(change.capture) }) };
+    }
+  }
+}
+
+export function captureRecords(name: string): Change[] {
+  return [...savedCaptures(name)];
 }
 
 // Every change that is done, newest first, also the captures and the rules: for the first screen of the viewer

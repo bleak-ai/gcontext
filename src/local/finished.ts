@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { hostStore, transcript } from "../cli/setup/usage.js";
 import { waitingNotes, withQueueLock } from "../../health/src/check-queue.mjs";
 import { takeLock } from "../gateway/state/lock.js";
 import { QUIET_MS } from "../readers/claude-code/cuts.js";
 import { configRoot, type Host } from "./install.js";
-import { autoOf, healthData, healthKey, requestCheck } from "./health-tool.js";
+import { autoOf, healthData, healthKey, healthToolRoot, requestCheck } from "./health-tool.js";
 import { endSession } from "./events.js";
 import { json, local, plain, projects, record, registered, registration, safe, sha, type Project } from "./registry.js";
 
@@ -78,9 +79,11 @@ function sessionFiles(root: string): Array<{ session: string; file: string; size
 }
 
 async function sessionKind(file: string): Promise<{ capture: boolean; check: boolean }> {
+  const tool = healthToolRoot();
+  if (!tool) return { capture: false, check: false };
+  const modulePath = pathToFileURL(join(tool, "src", "rule-check.mjs")).href;
+  const { readSession } = await import(modulePath) as { readSession: (path: string) => { headless: boolean; users: number } };
   try {
-    const modulePath = new URL("../../health/src/rule-check.mjs", import.meta.url).href;
-    const { readSession } = await import(modulePath) as { readSession: (path: string) => { headless: boolean; users: number } };
     const session = readSession(file);
     return { capture: !session.headless && session.users >= 1, check: !session.headless && session.users >= 2 };
   } catch { return { capture: false, check: false }; }

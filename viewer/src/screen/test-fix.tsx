@@ -11,6 +11,7 @@
 // The pick "What the handbook says" offers the handbook line as the expected answer (the editor of the Expected column,
 // opened with the line filled in, then screen-test-expected-set with way context-line) and Remove this test.
 import { useState, type ReactNode } from "react";
+import { useSetupCopy } from "../client-steps.tsx";
 import { testedOf, useScreen } from "./index.tsx";
 import { Act, ActEnd, Btn, Confirm, Cost, Diff, Icon, StatusWord, TextBtn, Working, day, fmtTime, fmtTokFine, placeName, plural, shortPath } from "./kit.tsx";
 import { Band, Cells, ReportCard, fileAt as at } from "./test-page.tsx";
@@ -42,7 +43,7 @@ export function ActionCard({ test }: { test: Test }): ReactNode {
   const [pick, setPick] = useState<TestPick | null>(test.decision?.pick ?? null);
   const [error, setError] = useState<string | null>(null);
   if (raw?.grade && versionId) return <InformationCard key={raw.logId} test={test} result={raw} versionId={versionId} older={tested.other} />;
-  if (raw?.fileCheck && versionId) return <ReportCard><Cells wide left={<><p>The earlier run checked the file and quote.</p><RunOne test={test} versionId={versionId} saves={false} label="Run with the new check" /></>} /></ReportCard>;
+  if (raw?.fileCheck && versionId) return <ReportCard><Cells wide left={<><p>The earlier run checked the file and quote.</p><RunOne test={test} versionId={versionId} saves={false} label="Check the answer" /></>} /></ReportCard>;
   if (raw?.legacyGrading && versionId && !raw.grade) return <ReportCard><Cells wide left={<>{raw.reason} {raw.verdict === "missed" && <a className="ps-text-btn" href="#test-answer">Review the answer</a>}</>} /></ReportCard>;
   if (!done(raw) || !versionId) return null;
   const result = raw;
@@ -234,7 +235,7 @@ function FixPaths({ test, versionId, older, asked, logId, label="Propose changes
   const [showing, setShowing] = useState(false);
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { status, copying, copy } = useSetupCopy(prompt ?? "");
   const [error, setError] = useState<{ where: "prompt" | "propose"; text: string } | null>(null);
   const job = data.job?.kind === "test-fix" && data.job.id === test.id ? data.job : null;
   const busy = data.job?.state === "running";
@@ -254,10 +255,6 @@ function FixPaths({ test, versionId, older, asked, logId, label="Propose changes
     setError(null);
     try { await act("screen-test-fix", { id: test.id, versionId, logId, confirmed: true }); setAsking(false); } catch (failure) { setError({ where: "propose", text: errorText(failure) }); }
     setSending(false);
-  };
-  const copy = async () => {
-    if (!prompt) return;
-    try { await navigator.clipboard.writeText(prompt); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } catch { setCopied(false); }
   };
   const taken = !!fix && (fix.status === "ready" || fix.status === "used");
 
@@ -293,7 +290,8 @@ function FixPaths({ test, versionId, older, asked, logId, label="Propose changes
 
     {showing && <>
       <Band label={`prompt for a Claude Code session in ${data.name}`} data={{ "data-band": "prompt" }}
-        note={prompt ? <button type="button" className="ps-btn ghost ps-fx-band-btn" onClick={() => void copy()} data-copy-prompt=""><Icon name="copy" />{copied ? "Copied" : "Copy"}</button> : undefined} />
+        note={prompt ? <button type="button" className="ps-btn ghost ps-fx-band-btn" disabled={copying} onClick={() => void copy()} data-copy-prompt=""><Icon name="copy" />{status === "copied" ? "Copied" : "Copy"}</button> : undefined} />
+      {status === "failed" && <p className="ps-error" role="alert">Copy failed. Select the text to copy it.</p>}
       {prompt === null ? <Cells wide left={<Working>Writing the prompt.</Working>} /> : <pre className="ps-fx-pre" data-prompt="">{prompt}</pre>}
     </>}
 

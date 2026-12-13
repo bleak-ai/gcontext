@@ -36,9 +36,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { runInNewContext } from "node:vm";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
-import { createElement as h } from "react";
+import assert from "node:assert/strict";
+import { act, createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import type { Ctx, Part } from "./project-screen-parts/context.js";
@@ -156,10 +158,10 @@ const post = (action: string, body: unknown) => new Promise<{ status: number; bo
   void handler(req, res);
 });
 // A GET through the same route, for the recorded runs of a project (viewer/server/trace.ts).
-const get = (path: string, host = "127.0.0.1") => new Promise<{ status: number; type: string; text: string }>((done) => {
+const get = (path: string, host = "127.0.0.1", origin?: string) => new Promise<{ status: number; type: string; text: string }>((done) => {
   const chunks: string[] = [];
   const headers: Record<string, string> = {};
-  const req = { method: "GET", url: path, headers: { host }, on() { return req; } };
+  const req = { method: "GET", url: path, headers: { host, origin }, on() { return req; } };
   const res = { statusCode: 0, setHeader(name: string, value: string) { headers[name.toLowerCase()] = String(value); },
     writeHead(status: number, head: Record<string, string> = {}) { this.statusCode = status; for (const [name, value] of Object.entries(head)) headers[name.toLowerCase()] = String(value); return this; },
     write(text: string) { chunks.push(String(text)); return true; }, end(text?: string) { if (text) chunks.push(String(text)); done({ status: this.statusCode, type: headers["content-type"] ?? "", text: chunks.join("") }); } };
@@ -226,7 +228,8 @@ try {
     failed: { title: "Test", sentence: "The check stopped.", tries: 3, count: 2 } } }, { tab: "problems" }));
   check("Review 4: Retry names the calls for both failed sessions", retryText.includes("About 6 model calls"));
   for (const state of checkStates) {
-    const html = draw({ ...viaRoute.body, check: state.check }, { tab: "problems" });
+    const report = state.name === "never" || state.name === "off" ? emptyScore : viaRoute.body;
+    const html = draw({ ...report, check: state.check }, { tab: "problems" });
     rendered.push({ name: `check status, ${state.name}`, html });
     const shown = text(html);
     check(`The Problems view draws the check status ${state.name}`, state.words.every((word) => shown.includes(word)), state.words.filter((word) => !shown.includes(word)).join(", "));
@@ -284,7 +287,16 @@ try {
   const same = await post("screen-version-diff", { project: key, a: "handbook", b: made?.id });
   check("A version against the files it holds has no change", same.status === 200 && Array.isArray(same.body?.changes) && same.body.changes.length === 0, JSON.stringify(same.body?.changes ?? same.body));
   const s2 = await post("screen", { project: key });
+  const firstVersions = draw({ ...s2.body, versions: { list: [], inHandbook: null, changed: true } }, { tab: "versions" });
+  check("Before the first version, the page offers to make one without claiming an earlier change", firstVersions.includes("No saved version yet") && firstVersions.includes("Make a draft from fixes") && firstVersions.includes(">Problems</a>") && !firstVersions.includes("changed since"));
   const versionsPage = draw(s2.body, { tab: "versions" });
+  const draftRow = draw(s2.body, { tab: "versions", open: draft.body.versionId });
+  check("The changed file in the draft opens the draft Map",
+    draftRow.includes(`href="#/project/${encodeURIComponent(key)}/lanes?file=CLAUDE.md&amp;v=${draft.body.versionId}"`));
+  const changedPage = draw({ ...s2.body, versions: { ...s2.body.versions, changed: true,
+    list: s2.body.versions.list.map((version: { id: string }) => version.id === s2.body.versions.inHandbook ? { ...version, name: "Working base" } : version),
+  } }, { tab: "versions" });
+  check("With unsaved changes, Versions names the working base", text(changedPage).includes("changed since Working base. Those changes are not saved as a version yet."));
   rendered.push({ name: "versions with the draft", html: versionsPage });
   check("The Versions view lists the draft", versionsPage.includes("Draft with the uv rule"));
 
@@ -331,8 +343,35 @@ try {
   const page = await get(tab);
   check("The page of that run answers through the viewer route: HTML with only the viewer of agent-trace", page.status === 200 && page.type.startsWith("text/html") && page.text.includes("createElement('agent-trace')") && page.text.includes(`${base}/viewer.js`),
     `${page.status} ${page.type}`);
+  const bundle = await get(base + "/viewer.js");
+  check("The trace page loads the installed viewer module", bundle.status === 200 && bundle.type.includes("javascript") && bundle.text.includes("customElements.define"));
+  const retryBundle = await get(base + "/viewer.js?retry=1");
+  check("Reopening the live trace can request the viewer again", retryBundle.status === 200 && retryBundle.type.includes("javascript") && retryBundle.text === bundle.text);
+  // Execute the returned page against the call rows from the recorded run, without a browser.
+  let selected = "", scrolled = "", onRender = () => {};
+  const root = { getElementById(id: string) {
+    const call = recordedRun?.items.find((item: { kind: string; id: string }) => item.kind === "call" && "call-" + item.id === id);
+    if (!call) return null;
+    return { querySelector: () => ({ getAttribute: () => "false", click: () => { selected = call.id; } }),
+      scrollIntoView: () => { scrolled = call.id; } };
+  } };
+  const element = { src: "", run: "", shadowRoot: root };
+  const script = page.text.match(/<script type="module">\s*import "[^"]+\/viewer\.js";([\s\S]*?)<\/script>/)?.[1];
+  if (script) runInNewContext(script, {
+    location: new URL(tab, "http://localhost"), URLSearchParams,
+    document: { createElement: () => element, body: { append: () => onRender() } },
+    MutationObserver: class {
+      constructor(readonly callback: () => void) {}
+      observe() { onRender = this.callback; }
+      disconnect() {}
+    },
+  });
+  check("The page opens the saved run and expands and scrolls to the saved call", !!trace && element.src === base &&
+    element.run === trace.runId && selected === trace.callId && scrolled === trace.callId);
   const far = await get(tab, "example.com");
   check("The route of the recorded runs refuses a Host that is not this machine", far.status === 403, String(far.status));
+  const crossOrigin = await get(tab, "127.0.0.1", "https://example.com");
+  check("The trace page refuses a foreign Origin", crossOrigin.status === 403, String(crossOrigin.status));
   const otherOpen = draw(s4.body, { tab: "tests", open: other?.id ?? "" });
   const untraced = structuredClone(s4.body);
   for (const test of untraced?.tests?.list ?? []) for (const result of Object.values(test.results ?? {}) as Array<{ trace: unknown }>) result.trace = null;
@@ -485,6 +524,74 @@ try {
       await part(ctx);
     } catch (error) {
       check(`The part "${name}" runs to its end`, false, error instanceof Error ? error.stack ?? error.message : String(error));
+    }
+  }
+  // Supply an external Happy DOM entry point to exercise native links and history without a browser.
+  const domModule = process.env.GCONTEXT_TEST_DOM;
+  if (domModule) {
+    const { Window } = await import(domModule);
+    const win = new Window({ url: "http://localhost/" });
+    const globals = {
+      window: win, document: win.document, Event: win.Event, CSS: win.CSS, ResizeObserver: win.ResizeObserver,
+      requestAnimationFrame: win.requestAnimationFrame.bind(win), cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
+      getComputedStyle: win.getComputedStyle.bind(win), IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const previous = Object.keys(globals).map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+    try {
+      Object.assign(globalThis, globals);
+      const { createRoot } = await import("react-dom/client");
+      const { routeHash, useRoute } = await vite.ssrLoadModule("/src/common.tsx");
+      const projectRoute = { screen: "project", key };
+      const plain = routeHash(projectRoute);
+      const saved = routeHash({ ...projectRoute, open: intent.id });
+      function Project() {
+        const route = useRoute();
+        return route.view === "session" ? null : h(screenModule.ProjectScreenView, { project: key, route, initial: viaRoute.body });
+      }
+      for (const selector of [".ps-date", "a:has(q)"]) {
+        win.history.replaceState(null, "", plain);
+        const host = document.body.appendChild(document.createElement("div"));
+        const root = createRoot(host);
+        try {
+          await act(async () => root.render(h(Project)));
+          const row = () => host.querySelector<HTMLButtonElement>("[data-open-id]");
+          assert.equal(row()?.dataset.openId, intent.id);
+          assert.equal(row()?.getAttribute("aria-expanded"), "false");
+          await act(async () => row()!.click());
+          assert.equal(win.location.hash, plain);
+          const quote = "always use uv run for Python, never pip";
+          const line = Array.from(host.querySelectorAll(".ps-quotes li")).find(item => item.querySelector("q")?.textContent === quote);
+          const link = line?.querySelector<HTMLAnchorElement>(selector);
+          assert.ok(link);
+          const destination = routeHash({ ...projectRoute, view: "session", id: U1, transcript: true, message: 2 });
+          assert.equal(link.hash, destination);
+          for (const change of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }, { shiftKey: true }, { button: 1 }, { cancelled: true }]) {
+            if (change.cancelled) link.addEventListener("click", event => event.preventDefault(), { once: true });
+            // Suppress default navigation after React has seen the click.
+            document.addEventListener("click", event => event.preventDefault(), { once: true });
+            await act(async () => { link.dispatchEvent(new win.MouseEvent("click", { bubbles: true, cancelable: true, ...change })); });
+            assert.equal(win.location.hash, plain);
+          }
+          let origin = "";
+          document.addEventListener("click", () => { origin = win.location.hash; }, { once: true });
+          await act(async () => { link.click(); await win.happyDOM.waitUntilComplete(); });
+          assert.equal(origin, saved);
+          assert.equal(win.location.hash, destination);
+          assert.equal(row(), null);
+          await act(async () => { win.history.back(); await win.happyDOM.waitUntilComplete(); });
+          assert.equal(win.location.hash, saved);
+          assert.equal(row()?.dataset.openId, intent.id);
+          assert.equal(row()?.getAttribute("aria-expanded"), "true");
+          assert.ok(Array.from(host.querySelectorAll(".ps-quotes q")).some(item => item.textContent === quote));
+          check(`Back from the intent ${selector === ".ps-date" ? "date" : "quote"} restores the evidence`, true);
+        } finally { await act(async () => root.unmount()); host.remove(); }
+      }
+    } finally {
+      await win.close();
+      for (const [name, descriptor] of previous) {
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else Reflect.deleteProperty(globalThis, name);
+      }
     }
   }
 } finally { await vite.close(); }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import type { AgentSwitches, Change, ChangeRow, ChangeTexts, ChangedFile, DirectChanges, HandbookChange, HandbookChanges, IndexCost } from "../server/contract.js";
+import type { AgentSwitches, Change, ChangeRow, ChangeTexts, ChangeWho, ChangedFile, DirectChanges, HandbookChange, HandbookChanges, IndexCost } from "../server/contract.js";
 import { SWITCH_TEXT, SwitchRow, list } from "./agent-card.tsx";
 import { plural, routeHash } from "./common.tsx";
 import { Button } from "./components/ui/button.tsx";
@@ -145,7 +145,7 @@ function ChangeView({ instance, change, onBack }: { instance: string; change: Ch
 // Who made a change, in the words of the mock. A save of the rules by an agent (PUT /rules/<name>) says so.
 export const whoWords = (row: Pick<HandbookChange, "who" | "agent" | "change">) => row.who === "you" ? "you accepted" : row.who === "automatic" ? "gcontext, automatic"
   : row.who === "asked" ? "you asked" : row.change?.kind === "rules" ? `rules changed, by ${row.agent ?? "an agent"}` : `${row.agent ?? "an agent"}, direct`;
-export type ChangesFilter = "all" | "you" | "automatic" | "direct" | "asked";
+export type ChangesFilter = "all" | ChangeWho;
 const FILTERS: Array<{ value: ChangesFilter; label: string }> = [
   { value: "all", label: "All" }, { value: "you", label: "You" }, { value: "automatic", label: "Automatic" }, { value: "direct", label: "Direct" }, { value: "asked", label: "Requests" },
 ];
@@ -193,10 +193,9 @@ export function HandbookChangeList({ rows, traces, busy, now, filter = "all", on
 }
 
 // The dialog Changes: the filter, the list, the file before and after of a direct change, and Close.
-export function ChangesDialog({ instance, traces, onClose, onUndone }: { instance: string; traces: string; onClose: () => void; onUndone: (change: Change) => void }) {
+export function ChangesDialog({ instance, traces, filter, onFilter, onClose, onUndone }: { filter: ChangesFilter; onFilter: (filter: ChangesFilter) => void; instance: string; traces: string; onClose: () => void; onUndone: (change: Change) => void }) {
   const [rows, setRows] = useState<HandbookChange[] | null>(null);
   const [tick, setTick] = useState(0);
-  const [filter, setFilter] = useState<ChangesFilter>("all");
   const [open, setOpen] = useState<HandbookChange | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -221,7 +220,7 @@ export function ChangesDialog({ instance, traces, onClose, onUndone }: { instanc
       <HandbookChangeList rows={[open]} traces={traces} busy={busy} onOpen={() => setOpen(null)} onUndo={(row) => void undo(row)} />
       <ChangeView instance={instance} change={open.change} onBack={() => setOpen(null)} />
     </> : <>
-      <div className="changes-filter" role="group" aria-label="Filter the changes">{FILTERS.map((item) => <button type="button" key={item.value} aria-pressed={filter === item.value} onClick={() => setFilter(item.value)} data-changes-filter={item.value}>{item.label}</button>)}</div>
+      <div className="changes-filter" role="group" aria-label="Filter the changes">{FILTERS.map((item) => <button type="button" key={item.value} aria-pressed={filter === item.value} onClick={() => onFilter(item.value)} data-changes-filter={item.value}>{item.label}</button>)}</div>
       {rows === null && !problem ? <p className="text-[13px] text-muted-foreground" aria-busy="true">Reading the changes</p>
         : rows && <HandbookChangeList rows={rows} traces={traces} busy={busy} filter={filter} onOpen={setOpen} onUndo={(row) => void undo(row)} />}
     </>}

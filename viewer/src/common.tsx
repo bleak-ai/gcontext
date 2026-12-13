@@ -1,3 +1,4 @@
+import type { ChangeWho } from "../server/contract.js";
 import { ITEM_ID_LIMIT } from "./screen/types.ts";
 import { createContext, useContext, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ScrollArea } from "./components/ui/scroll-area.tsx";
@@ -21,10 +22,10 @@ const MODES: InstanceMode[] = ["sessions", "handbook", "history", "rules", "gcon
 export type Route =
   | { screen: "instances"; classic?: boolean }
   | { screen: "new" }
-  | { screen: "home"; name: string; tab?: "rules" | "dashboard" }
+  | { screen: "home"; name: string; opened?: { path: string; change?: string }; change?: string; receipt?: string; tab?: "rules" | "dashboard" }
   | ({ screen: "project"; key: string; view?: ProjectPart; id?: string; transcript?: boolean; invalidLocator?: boolean; readId?: string; message?: number; version?: string; file?: string; files?: boolean; mapSession?: string; fullReport?: boolean } & ScreenPlace)
-  | { screen: "instance"; instance: string; mode?: InstanceMode; session?: string; display?: string; file?: string; editCapture?: string; input?: string; path?: string; agent?: string; start?: boolean }
-  | { screen: "capture"; instance: string; dir: string; piece: string | null; step: string | null; filter?: string };
+  | { screen: "instance"; instance: string; mode?: InstanceMode; session?: string; display?: string; file?: string; changes?: boolean; changeFilter?: ChangeWho; editCapture?: string; input?: string; path?: string; agent?: string; start?: boolean }
+  | { screen: "capture"; instance: string; dir: string; piece: string | null; step: string | null; call?: string; filter?: string };
 
 // The parts of a project that are not its project screen. handbook, rules, review, agents: the tabs of the handbook, by
 // the project. The page shows the real tab when the project has a handbook, and says how to set one up when it has none.
@@ -39,7 +40,7 @@ export type NeedsHandbook = "handbook" | "rules" | "review" | "agents";
 // ?v=<version id> on any of them: the version the person looks at. No v: the version in the handbook.
 // open: the row to open (an intent on /i/, else the item of the tab), encoded as one part of the address.
 // full: the item has its own page instead of a row opened in place (only a test, at /test/<id>).
-export type ScreenTab = "problems" | "tests" | "versions" | "lanes" | "sessions" | "score";
+export type ScreenTab = "intents" | "problems" | "tests" | "versions" | "lanes" | "sessions" | "score";
 export type ScreenPlace = { tab?: ScreenTab; part?: string; session?: string; goal?: string; open?: string; sub?: "new" | "compare"; a?: string; b?: string; fix?: string; intent?: string; mark?: string; v?: string; full?: boolean };
 
 export function parseRoute(hash: string): Route {
@@ -58,7 +59,9 @@ export function parseRoute(hash: string): Route {
     if (mode === "handbook") {
       const file = params.get("file");
       const display = params.get("display");
-      return { screen: "instance", instance, mode, ...(display ? { display } : {}), ...(file ? { file } : {}) };
+      const kind = params.get("kind");
+      const changeFilter = kind === "you" || kind === "automatic" || kind === "direct" || kind === "asked" ? kind : undefined;
+      return { screen: "instance", instance, mode, ...(display ? { display } : {}), ...(file ? { file } : {}), ...(params.get("changes") === "1" && { changes: true, ...(changeFilter && { changeFilter }) }) };
     }
     return { screen: "instance", instance, mode, ...(params.get("session") && { session: params.get("session")! }), ...(params.get("capture") ? { editCapture: params.get("capture")! } : {}), ...(params.get("input") && params.get("path") ? { input: params.get("input")!, path: params.get("path")! } : {}) };
   }
@@ -66,7 +69,7 @@ export function parseRoute(hash: string): Route {
     const open = (params.get("open") ?? "").split(",").map((item) => item.trim()).filter((item) => item.startsWith("step-"));
     const step = params.get("step") || (open.length ? open[open.length - 1]!.slice("step-".length) : null);
     if (step === "dropped") return { screen: "capture", instance, dir, piece: params.get("piece"), step: "kept", filter: "discarded" };
-    return { screen: "capture", instance, dir, piece: params.get("piece"), step };
+    return { screen: "capture", instance, dir, piece: params.get("piece"), step, ...(params.get("call") && { call: params.get("call")! }) };
   }
   if (path === "/new") return { screen: "new" };
   // The older list of handbooks, under Details of a handbook project.
@@ -78,7 +81,13 @@ export function parseRoute(hash: string): Route {
   const recent = /^\/captures\/([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(path);
   if (recent) return { screen: "instance", instance: recent[1]! };
   const home = /^\/home\/([A-Za-z0-9][A-Za-z0-9._-]*)(?:\/(rules|dashboard))?$/.exec(path);
-  if (home) return { screen: "home", name: home[1]!, ...(home[2] && { tab: home[2] as "rules" | "dashboard" }) };
+  if (home) {
+    if (home[2]) return { screen: "home", name: home[1]!, tab: home[2] as "rules" | "dashboard" };
+    const change = params.get("change"), receipt = params.get("receipt");
+    const path = params.get("file"), from = params.get("from");
+    if (path && !change && !receipt) return { screen: "home", name: home[1]!, opened: { path, ...(from && { change: from }) } };
+    return { screen: "home", name: home[1]!, ...(change ? { change } : receipt ? { receipt } : {}) };
+  }
   // The page of one test.
   const page = /^\/project\/([^/]+)\/test\/([^/]+)$/.exec(path);
   const pageKey = page ? decoded(page[1]!) : null, pageId = page ? decodedId(page[2]!) : null;
@@ -91,13 +100,19 @@ export function parseRoute(hash: string): Route {
     // An item id can hold a slash (a problem id names its file), so it is decoded with no rule on its signs.
     const one = first ? decodedId(first) : null, two = second ? decoded(second) : null, three = third ? decoded(third) : null;
     const place: ScreenPlace = screenParams(params);
-    if (part === "i") { if (one) place.open = one; }
+    if (part === "i") { place.tab = "intents"; if (one) place.open = one; }
     else {
       // The old Score tab is part of Problems now: /score and its old parameters open Problems.
       place.tab = part === "score" ? "problems" : part as ScreenTab;
       if (part === "problems") { const fix = params.get("fix"); if (fix && fix.length <= ITEM_ID_LIMIT) place.fix = fix; }
       if (part === "versions" && one === "new") { place.sub = "new"; const fix = params.get("fix"); if (fix && fix.length <= ITEM_ID_LIMIT) place.fix = fix; }
-      else if (part === "versions" && one === "compare") { place.sub = "compare"; if (two && safeId(two)) place.a = two; if (three && safeId(three)) place.b = three; }
+      else if (part === "versions" && one === "compare") {
+        place.sub = "compare";
+        if (two && safeId(two)) place.a = two;
+        if (three && safeId(three)) place.b = three;
+        const from = params.get("from");
+        if (from && safeId(from)) place.open = from;
+      }
       else if (one && (part === "problems" || part === "tests" || part === "versions")) place.open = one;
       if (part === "lanes") {
         const intent = params.get("intent"), file = params.get("file");
@@ -141,10 +156,14 @@ const screenParams = (params: URLSearchParams): ScreenPlace => { const v = param
 function screenPath(route: ScreenPlace, scope: URLSearchParams): string {
   const part = (value: string) => `/${encodeURIComponent(value)}`;
   let path = "";
-  if (!route.tab) path = route.open ? `/i${part(route.open)}` : "";
+  // Problems is the home of a project: no tab. Intents is /i, and an intent without a tab (an older link) opens there too.
+  if (!route.tab || route.tab === "intents") path = route.open ? `/i${part(route.open)}` : route.tab === "intents" ? "/i" : "";
   else if (route.tab === "versions" && route.sub === "new") { path = "/versions/new"; if (route.fix) scope.set("fix", route.fix); }
   else if (route.tab === "tests" && route.full && route.open) path = `/test${part(route.open)}`;
-  else if (route.tab === "versions" && route.sub === "compare") path = `/versions/compare${route.a ? part(route.a) : ""}${route.a && route.b ? part(route.b) : ""}`;
+  else if (route.tab === "versions" && route.sub === "compare") {
+    path = `/versions/compare${route.a ? part(route.a) : ""}${route.a && route.b ? part(route.b) : ""}`;
+    if (route.open) scope.set("from", route.open);
+  }
   else {
     const opens = route.tab === "problems" || route.tab === "tests" || route.tab === "versions";
     path = `/${route.tab}${opens && route.open ? part(route.open) : ""}`;
@@ -174,7 +193,18 @@ function decoded(part: string): string | null {
 export function routeHash(route: Route): string {
   if (route.screen === "instances") return route.classic ? "#/handbooks" : "#/instances";
   if (route.screen === "new") return "#/new";
-  if (route.screen === "home") return `#/home/${route.name}${route.tab ? `/${route.tab}` : ""}`;
+  if (route.screen === "home") {
+    const base = `#/home/${route.name}`;
+    if (route.tab) return base + "/" + route.tab;
+    if (route.change) return base + "?change=" + encodeURIComponent(route.change);
+    if (route.receipt) return base + "?receipt=" + encodeURIComponent(route.receipt);
+    if (route.opened) {
+      const params = new URLSearchParams({ file: route.opened.path });
+      if (route.opened.change) params.set("from", route.opened.change);
+      return base + "?" + params;
+    }
+    return base;
+  }
   if (route.screen === "project") {
     const scope = new URLSearchParams();
     if (route.view === "session" && route.transcript) {
@@ -197,6 +227,10 @@ export function routeHash(route: Route): string {
     const mode = route.mode ?? "sessions";
     if (mode === "sessions" && route.session) params.set("session", route.session);
     if (mode !== "sessions") params.set("mode", mode);
+    if (mode === "handbook" && route.changes) {
+      params.set("changes", "1");
+      if (route.changeFilter) params.set("kind", route.changeFilter);
+    }
     if (mode === "handbook" && route.display) params.set("display", route.display);
     if (mode === "connection" && route.agent) params.set("agent", route.agent);
     if (mode === "rules" && route.start) params.set("start", "1");
@@ -206,6 +240,7 @@ export function routeHash(route: Route): string {
     return `#/instance?${params}`;
   }
   params.set("dir", route.dir);
+  if (route.call) params.set("call", route.call);
   if (route.step) params.set("step", route.step);
   if (route.piece) params.set("piece", route.piece);
   return `#/${route.screen}?${params.toString().replace(/%2C/g, ",")}`;
@@ -243,8 +278,7 @@ export function useRoute(): Route {
 }
 
 export const go = (route: Route) => { window.location.hash = routeHash(route); };
-// Writes the route into the address with no new history entry and no hashchange: the Handbook mode keeps its open file
-// in the URL this way, so the clicks do not fill the history.
+// Writes a preference such as the handbook display into the current address without adding a history entry.
 export const replaceRoute = (route: Route) => { window.history.replaceState(null, "", routeHash(route)); };
 // The same, and the page draws the new route: a pick on the project screen (an intent on the map, the two sides of
 // Compare) changes what shows with no new history entry, and the page keeps its scroll (no hashchange).

@@ -9,6 +9,7 @@ import { splitPassages } from "../../local/passages.js";
 import { info, json, type Project, record, registration, safe, save, sha, walk } from "../../local/registry.js";
 import { counts, escapeCell, type Document, type Files, label, number, rules, scan, source, words } from "./files.js";
 import { say } from "./connect.js";
+import { unmade } from "./preset.js";
 
 type Row = { doc: Document; kind: string; pages: string[]; note: string };
 const report = "references/setup-report.md";
@@ -103,6 +104,11 @@ function inspect(book: string, files: Files, upper: string, owned: string[], gon
     if (text.includes("{{")) problems.push(key + ": " + say("setup-fix-placeholder"));
     if (basename(key) === "index.md" && /^- \(none yet\)$/m.test(text) && pages.some((p) => dirname(p) === dirname(key))) {
       problems.push(key + ": " + say("setup-fix-none"));
+    }
+    if (key === "index.md") {
+      for (const { name } of unmade(text)) {
+        if (info(join(book, name))?.isDirectory()) problems.push(key + ": " + say("setup-fix-made", { folder: name }));
+      }
     }
     if (SECRET.test(text)) problems.push(key + ": " + say("setup-fix-secret"));
     targets.set(file, links(file, text));

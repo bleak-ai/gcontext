@@ -2,7 +2,7 @@
 import { strict as assert } from "node:assert";
 import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { agents, fixture, proof, repo } from "./setup-fixture.js";
+import { agents, fixture, proof, repo, rootGuide } from "./setup-fixture.js";
 import { tree } from "../../src/local/registry.js";
 const read = (p: string) => readFileSync(p, "utf8");
 await proof("flow", (scope) => {
@@ -54,19 +54,13 @@ await proof("flow", (scope) => {
   } finally { chmodSync(join(project, "README.md"), before["README.md"]![0] as number); }
   const start = run("setup");
   assert(start.includes("Reply **yes**"));
-  check("Start distinguishes an existing install from one the agent just made", start.includes("already installed") && scope.run("setup", { env: { GCONTEXT_JUST_INSTALLED: "1" } }).includes("I installed gcontext with `npm install -g @bleak-ai/gcontext`."));
-  check("Start names the install command and every path written outside the repo",
-    [
-      "npm install -g @bleak-ai/gcontext",
-      "~/Library/LaunchAgents/ai.gcontext.capture.plist",
-      "~/.claude/settings.json",
-      "~/.claude/commands/gcontext.md",
-      "~/.claude/commands/gcontext-show.md",
-      "~/.codex/hooks.json",
-      "~/.agents/skills/gcontext/SKILL.md",
-      "~/.gcontext/.local/",
-      "~/.gcontext/local-<project>-<id>/",
-    ].every((text) => start.includes(text)));
+  const installed = "I installed gcontext with `npm install -g @bleak-ai/gcontext`.";
+  check("Start names the install only when the agent just made it",
+    !start.includes(installed) && scope.run("setup", { env: { GCONTEXT_JUST_INSTALLED: "1" } }).includes(installed));
+  check("Start says where it writes, where gcontext keeps its data, and how to remove it",
+    ["I write only in `handbook/`.", "`~/.gcontext`", "`gcontext uninstall`"].every((text) => start.includes(text)));
+  check("Start names the preset and its four folders",
+    start.includes("The handbook starts with the folders of the code repo preset: product, architecture, connections, plans."));
   const setupGuide = read(join(repo, "src/cli/setup/guide.md"));
   check("The guide shows marked person text and answers questions without a secrecy rule",
     setupGuide.includes("Show each marked text") && setupGuide.includes("answer plainly") && !/never show/i.test(setupGuide));
@@ -81,6 +75,9 @@ await proof("flow", (scope) => {
   const accepted = tree(project, (k) => k === ".git");
   const yes = run("setup yes");
   scope.output("gcontext setup yes", yes);
+  check("After yes the handbook holds only index.md, rules.md and references/. The brief lists the folders of the preset",
+    readdirSync(join(project, "handbook")).sort().join() === "index.md,references,rules.md" &&
+    yes.includes("The folders of the code repo preset:\n  - product/: ") && yes.includes("  - plans/: future plans."));
   check("Allowing setup between Start and yes passes. Only code hints at documents in a document-only folder",
     yes.includes("Step 3 of 5") && !/docs\/guide\.md +mentioned|src\/index\.md +mentioned/.test(yes));
   check("The memory folder appears once above the list", yes.split(join(records, "memory")).length === 2 &&
@@ -113,7 +110,7 @@ await proof("flow", (scope) => {
         stays: "The application reads this file.",
       }[kind]) + " |";
   }) + "None.\n";
-  put(join(book, "index.md"), read(join(book, "index.md")).replace(/\{\{.*?\}\}/g, "Campaign review"));
+  put(join(book, "index.md"), rootGuide(book, "Campaign review"));
   const guide = "[Overview](overview.md): Campaign review.\n[Retention](retention.md): Receipt lifetime.\n";
   put(join(product, "index.md"), guide);
   const overviewText = "# Campaign review\n\n" + [...new Set(current)].join("\n") +
@@ -135,8 +132,13 @@ await proof("flow", (scope) => {
   put(report, table.replace(/^\| README.md.*\n/m, "").replace("| AGENTS.md | current", "| AGENTS.md | banana"));
   put(join(product, "index.md"), "[Missing](absent.md)");
   put(overview, "{{missing}} " + "ghp_" + "123456789abcdef");
+  const linked = read(join(book, "index.md"));
+  put(join(book, "index.md"), linked.replace("- [product/](product/index.md):", "- product/ (no pages yet):"));
   const broken = run("setup check");
   scope.output("Structure findings", broken);
+  put(join(book, "index.md"), linked);
+  check("A folder that exists while its root line keeps the mark (no pages yet) is a finding",
+    broken.includes("index.md: The folder product/ exists now. Make its name in this line a link to product/index.md"));
   check(
     "The structure response names each fix and restores the original rules automatically",
     !broken.includes("--- show") &&
@@ -203,6 +205,10 @@ await proof("flow", (scope) => {
     "Every expected document has an exact copy and all files outside the handbook have their original bytes",
     JSON.stringify(accepted) === JSON.stringify(tree(project, (k) => k === ".git" || k === "handbook")),
   );
+  const guideAfter = read(join(book, "index.md"));
+  check("After Ready the folders without pages do not exist and the root guide keeps their plain lines",
+    ["architecture", "connections", "plans"].every((name) =>
+      !existsSync(join(book, name)) && guideAfter.includes("- " + name + "/ (no pages yet): ")));
   check("Checking after the finish tests again and shows status", run("setup check").includes("Capture is on."));
   check("Stopping after Ready keeps capture on", run("setup stop").includes("Capture is on."));
   // An independent first setup compares the same documents against an incomplete set of pages.

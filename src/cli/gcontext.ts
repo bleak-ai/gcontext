@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { BUILD } from "../built.js";
 import { captureLog } from "../gateway/auto/log.js";
 import { acceptByItself, acceptsByItself, additionLink, captureId, captureSession, failStopped, SECRET_WAIT } from "../gateway/capture-flow.js";
-import { changeTitle, undoLast } from "../gateway/edit/changes.js";
+import { changeTitle, undoLast, undoTarget } from "../gateway/edit/changes.js";
 import { callsOf, captureMode } from "../gateway/steps/mode.js";
 import { USER_STOP } from "../gateway/extraction/trace.js";
 import { build } from "../gateway/facts/build.js";
@@ -36,7 +36,7 @@ const VIEWER_PORT = 4320;
 class UsageError extends Error {}
 
 // The words of the command line: the positional words, and the flags. A flag of BOOLEAN takes no value.
-const BOOLEAN = new Set(["dry", "help", "all", "status-line", "before-since", "guide"]);
+const BOOLEAN = new Set(["dry", "help", "all", "status-line", "before-since", "guide", "diff"]);
 function parse(argv: string[]) {
   const positional: string[] = [];
   const flags: Record<string, string | true> = {};
@@ -162,20 +162,21 @@ const acceptedText = (name: string, written: string[], removed: string[]) => wri
   ? [...(written.length ? [`Written into the handbook: ${written.join(", ")}`] : []), ...(removed.length ? [`Removed from the handbook: ${removed.join(", ")}`] : []), `Take it back: gcontext undo ${name}`].join("\n")
   : "No file changed.";
 
-// gcontext undo <name>: the newest change that is not undone goes back, and the files as they were before it come back.
-async function undo(name: string): Promise<number> {
-  const change = await undoLast(name);
+async function undo(name: string, id?: string): Promise<number> {
+  const change = id === undefined ? await undoLast(name) : await undoTarget(name, id);
   if (!change) { out(`Nothing to undo in ${name}.`); return 0; }
   const { before, after } = { before: change.before ?? [], after: change.after ?? [] };
   const rows = change.kind !== "capture" ? change.paths.map((path) => `  ${path}`)
     : [...new Set([...before, ...after])].sort().map((path) => `  ${path}${before.includes(path) ? "" : " (removed, the capture made it)"}`);
-  out([`Undone: ${changeTitle(change)}`, ...rows, ...(change.kind === "capture" ? ["The files are as they were before the capture. The session stays captured."] : ["The files are as they were before the change."])].join("\n"));
+  const title = changeTitle(change);
+  const label = id !== undefined && id !== title ? `${id} (${title})` : title;
+  out([`Undone: ${label}`, ...rows, ...(change.kind === "capture" ? ["The files are as they were before the capture. The session stays captured."] : ["The files are as they were before the change."])].join("\n"));
   return 0;
 }
 
 // gcontext viewer [--port <n>]: the viewer with the same environment, GCONTEXT_DATA_DIR included.
 // gcontext serve [--port <n>]: the same viewer with the routes of the connected agents (src/gateway/server/routes.ts),
-// on 127.0.0.1 only. tailscale serve gives it an address on the tailnet (docs/server/setup/).
+// on 127.0.0.1 only. tailscale serve gives it an address on the tailnet (handbook/server/setup/).
 // gcontext viewer runs the Vite dev server. gcontext serve builds the viewer once, then runs the Vite preview server of
 // the built files: a slow server sends a few bundled files instead of many modules that it transforms on demand.
 // The package holds the built files and the built config (scripts/build-package.mjs), so there both run the preview
@@ -259,14 +260,18 @@ async function main(): Promise<number> {
       }
       if (!["active", "off"].includes(p.phase)) throw Error("Finish setup before switching capture.");
       const { withLock } = await import("../gateway/state/lock.js");
-      await withLock(projectLock(p.project, "worker"), async () => {
-        const state = registered(p.project);
-        if (!state) throw Error("Project was reset.");
-        if (selected === "on" && state.phase === "off") state.since = new Date().toISOString();
-        state.phase = selected === "on" ? "active" : "off";
-        record(join(registration(p.project), "project.json"), state);
+      const retried = await withLock(projectLock(p.project, "worker"), async () => {
+        await withLock(projectLock(p.project, "events"), async () => {
+          const state = registered(p.project);
+          if (!state) throw Error("Project was reset.");
+          if (selected === "on" && state.phase === "off") state.since = new Date().toISOString();
+          state.phase = selected === "on" ? "active" : "off";
+          record(join(registration(p.project), "project.json"), state);
+        });
+        return selected === "on" ? (await import("../local/events.js")).retryAfterLogin(p) : 0;
       });
       out(shared("project-switch", { state: selected, project: p.project }));
+      if (retried) out(shared(retried === 1 ? "retry-login-one" : "retry-login-many", { n: retried }));
       return 0;
     }
   }
@@ -283,7 +288,12 @@ async function main(): Promise<number> {
       const { existsSync } = await import("node:fs");
       const { dirname, join, resolve } = await import("node:path");
       let root: string;
-      try { root = current().project; } catch {
+      let handbook: string | undefined;
+      try {
+        const project = current();
+        root = project.project;
+        handbook = project.name;
+      } catch {
         // The git root of the folder: a report of a parent folder would check every project below it.
         const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: process.cwd(), encoding: "utf8" });
         root = top.status === 0 && top.stdout.trim() ? top.stdout.trim() : resolve(process.cwd());
@@ -294,7 +304,15 @@ async function main(): Promise<number> {
         }
       }
       const data = healthData(), tool = healthCommand();
-      if (data && tool && !existsSync(join(data, healthKey(root), "settings.json"))) {
+      if (!tool) {
+        if (handbook) {
+          out(await openHandbook([handbook], REPO, "captures"));
+          return 0;
+        }
+        out(marked(say("missing-project-tool")));
+        return 1;
+      }
+      if (data && !existsSync(join(data, healthKey(root), "settings.json"))) {
         const run = spawnSync(process.execPath, [tool, root, "--no-calls", "--no-open"], { encoding: "utf8", timeout: 120000 });
         const output = `${run.stdout ?? ""}\n${run.stderr ?? ""}`;
         // The command can refuse and still end well (for example a data folder inside the project): it says why.
@@ -339,18 +357,18 @@ async function main(): Promise<number> {
     await sweepFinished(process.argv[3]);
     return 0;
   }
-  // Basic gcontext: health and show context, no handbook (basic-setup.ts).
-  if (process.argv[2] === "setup" && process.argv[3] === "--basic") {
-    const { basicSetup } = await import("./basic-setup.js");
-    out(await basicSetup(process.cwd()));
-    return 0;
-  }
   if (["setup", "restore", "reset", "uninstall"].includes(process.argv[2] ?? "")) {
-    const { setup, setupCLI } = await import("./setup/setup.js");
     if (process.argv.slice(3).some((word) => word === "--help" || word === "-h")) {
       out(commandHelp(selected!)!);
       return 0;
     }
+    if (selected === "setup" && process.argv.slice(3).includes("--basic")) {
+      if (process.argv.length !== 4) throw new UsageError("Use gcontext setup --basic on its own. See gcontext setup --help.");
+      const { basicSetup } = await import("./basic-setup.js");
+      out(await basicSetup(process.cwd()));
+      return 0;
+    }
+    const { setup, setupCLI } = await import("./setup/setup.js");
     if (selected === "setup") {
       const result = await setup(process.argv.slice(3));
       out(result.text);
@@ -417,9 +435,7 @@ async function main(): Promise<number> {
     case "undo": {
       if (typeof flags.change === "string") {
         const [name] = handbookWords(command, words, flags, 0, ["change"]);
-        const { undoTarget } = await import("../gateway/edit/changes.js");
-        out("Undone: " + (await undoTarget(name, flags.change)).id);
-        return 0;
+        return undo(name, flags.change);
       }
       const [name] = handbookWords(command, words, flags, 0, []);
       existingInstance(name);
@@ -435,13 +451,18 @@ async function main(): Promise<number> {
       return 0;
     }
     case "log":
+      if (flags.diff && typeof flags.capture !== "string") throw new UsageError("--diff needs --capture <id>.");
       if (typeof flags.capture === "string") {
-        const [name] = handbookWords(command, words, flags, 0, ["capture"]);
+        const [name] = handbookWords(command, words, flags, 0, ["capture", "diff"]);
         const { registeredName, results } = await import("../local/recent.js");
         const item = results(registeredName(name)).find(r => r.capture === flags.capture || r.id === flags.capture || r.id === flags.capture + "-failed");
         if (!item) throw Error("Unknown capture.");
         const { receiptLog } = await import("../local/result-log.js");
-        out(receiptLog(item));
+        if (flags.diff && item.change && item.written) {
+          const { sessionChange } = await import("../local/session-change.js");
+          const { files } = await sessionChange(name, item.change);
+          out(files.map(file => [file.kind + " " + file.path, file.issue ?? file.patch].filter(Boolean).join("\n")).join("\n\n"));
+        } else out(flags.diff ? "No saved file changes." : receiptLog(name, item));
         return 0;
       }
       out(captureLog(handbookWords(command, words, flags, 0, ["all"])[0], !!flags.all));

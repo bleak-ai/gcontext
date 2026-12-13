@@ -1066,7 +1066,7 @@ try {
     }
     const NO_CALL = ["src/gateway/proposal/addition-intro-whole.md", "src/gateway/proposal/addition-group-answer-sentences.md", "src/gateway/proposal/addition-verdicts.md", "src/gateway/proposal/addition-sentences.md", "src/readers/claude-code/load/focus.md"];
     // The texts of the door of gcontext serve: the start text of the load preset and the MCP tool descriptions. The agent
-    // on another machine reads them, not a model call of gcontext. How it works does not show the door yet (docs/agents/door/index.md).
+    // on another machine reads them, not a model call of gcontext. How it works does not show the door yet (handbook/agents/door/index.md).
     const DOOR = ["clients/claude-code/prompts/index-at-start.md", "src/gateway/server/mcp-list.md", "src/gateway/server/mcp-read.md", "src/gateway/server/mcp-search.md"];
     const shownAll = new Set([...shown.values()].flatMap(files => [...files]));
     const uncovered = [...loaders.keys()].filter(file => !shownAll.has(file) && !NO_CALL.includes(file) && !DOOR.includes(file));

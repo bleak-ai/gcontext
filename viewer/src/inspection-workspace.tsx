@@ -1,5 +1,5 @@
 import { ProjectRows, RowScore, SetupLine, useHealthRows } from "./project-health.tsx";
-import { PageError, ToolMissing, count, plural, reportDay, reportTime, shortName } from "./page-kit.tsx";
+import { PageError, ToolMissing, count, plural, reportDay, reportTime } from "./page-kit.tsx";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactElement } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, Ban, BookOpen, Check, CircleDashed, History, Menu, Minus, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Settings2, X } from "lucide-react";
@@ -7,7 +7,7 @@ import type { Companion, CreateReply, HandbookRemoveReply, Job, RequestReply, Wo
 import { pendingRow } from "../server/contract.ts";
 import type { RecordMap } from "../../src/gateway/preanalyse/contract.ts";
 import type { Settings } from "../../src/gateway/state/settings.ts";
-import { go, parseRoute, routeHash, type Route } from "./common.tsx";
+import { go, parseRoute, redrawRoute, routeHash, type InstanceMode, type Route } from "./common.tsx";
 import { workspace } from "./workspace.tsx";
 import { useLive } from "./lib/live.ts";
 import { useInspectionData } from "./inspection-data.ts";
@@ -30,28 +30,36 @@ function localStatus(session: NonNullable<RecordItem["localSession"]>) {
 }
 type HandbookRoute = Exclude<Route, { screen: "instances" } | { screen: "new" } | { screen: "home" } | { screen: "project" }>;
 export const sessionTitle = (row: RecordItem) => row.title || row.first || row.name;
+function captureInProgress(row: RecordItem, running?: InstanceState | null) {
+  return (running?.state === "running" && running.session === row.name) || ["running", "waiting"].includes(row.addition?.status ?? "");
+}
 // The state word of a session row. running: the capture lock of the handbook, when a capture runs on this session.
 export const sessionStatus = (row: RecordItem, running?: InstanceState | null) => row.status === "discarded" ? "Discarded" : row.error ? "Could not load"
   : row.localSession ? localStatus(row.localSession)
-  : (running?.state === "running" && running.session === row.name) || ["running", "waiting"].includes(row.addition?.status ?? "") ? "Capturing"
+  : captureInProgress(row, running) ? "Capturing"
   : row.state === "open" ? "Open" : row.status === "new" ? "Ready"
   : row.addition?.nothing ? "Nothing to change"
   : ({ proposed: "To review", accepted: "Accepted", rejected: "Rejected", "no-change": "No change", failed: "Failed", superseded: "Previous proposal" }[row.addition?.status ?? ""] ?? (row.status === "failed" ? "Failed" : "Captured"));
 // A session to do: new, failed, open, or with a proposal that waits for a decision.
 export const pendingSession = (row: RecordItem) => pendingRow(row);
 export type SessionFilter = "todo" | "all";
-// The row of the page: the session of a session page, or the session whose last capture the capture page shows.
-export const isCurrentSession = (route: HandbookRoute, row: RecordItem) => route.screen === "capture" ? row.previous?.dir === route.dir : route.session ? row.name === route.session : !!route.path && row.input === route.input && row.path === route.path;
+// The row of the page: the session of a session page, or the session whose capture the capture page shows.
+export const isCurrentSession = (route: HandbookRoute, row: RecordItem) => route.screen === "capture" ? !!partOf(row, route.dir) || row.previous?.dir === route.dir : route.session ? row.name === route.session : !!route.path && row.input === route.input && row.path === route.path;
 // The rows of the list. The current session always shows, so the list never hides it.
-// A search with no match: no row of the filter has the words. The current row does not count, as it always shows.
-export const noMatch = (rows: RecordItem[], filter: SessionFilter, query: string, current: (row: RecordItem) => boolean) =>
-  !!query.trim() && shownSessions(rows, filter, query, current).every(current);
+function matchesSession(row: RecordItem, filter: SessionFilter, words: string) {
+  return (filter === "all" || pendingSession(row)) && `${sessionTitle(row)} ${row.name} ${row.origin ?? ""}`.toLocaleLowerCase().includes(words);
+}
+export function noMatch(rows: RecordItem[], filter: SessionFilter, query: string) {
+  const words = query.trim().toLocaleLowerCase();
+  return !!words && !rows.some(row => matchesSession(row, filter, words));
+}
 export function shownSessions(rows: RecordItem[], filter: SessionFilter, query: string, current: (row: RecordItem) => boolean) {
-  const words = query.toLocaleLowerCase();
-  return rows.filter(row => current(row) || ((filter === "all" || pendingSession(row)) && `${sessionTitle(row)} ${row.name} ${row.origin ?? ""}`.toLocaleLowerCase().includes(words)));
+  const words = query.trim().toLocaleLowerCase();
+  return rows.filter(row => current(row) || matchesSession(row, filter, words));
 }
 // The next session to do after a decision: the first session to do that is not the current one and that can be captured or reviewed.
-export const nextSessionRow = (rows: RecordItem[], current: (row: RecordItem) => boolean) => rows.find(row => pendingSession(row) && row.state !== "open" && !current(row)) ?? null;
+export const nextSessionRow = (rows: RecordItem[], current: (row: RecordItem) => boolean, running?: InstanceState | null) =>
+  rows.find(row => pendingSession(row) && row.state !== "open" && !captureInProgress(row, running) && !current(row)) ?? null;
 const dateLabel = (date: string) => date && !Number.isNaN(Date.parse(date)) ? new Date(date).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "Date not saved";
 // The day of a group and the time of a row of a local handbook, in the form of every page of a project (reportDay of
 // page-kit.tsx): "Today", "30 Nov", and 21:03. gcontext serve keeps its own form.
@@ -148,10 +156,12 @@ export function HomePage({ instances, dashboard = false, health = false, missing
     {scores && rows.ready && listed > 0 && <p className="dash-list-head" aria-hidden="true">Context health</p>}
     {listed > 0 ? <div className="inspect-handbooks">{instances.map(item => {
       const work = !!item.todo, calm = item.todo === 0 && !item.problem, mine = dashboard && item.local ? rows.handbooks[item.name] : undefined;
-      return <button type="button" key={item.name} data-home-row={item.name} data-opens={item.local ? "home" : calm ? "handbook" : "sessions"} title={mine?.path}
-        onClick={() => go(item.local ? { screen: "home", name: item.name, ...(dashboard && { tab: "dashboard" as const }) } : { screen: "instance", instance: item.traces, ...(calm ? { mode: "handbook" as const } : {}) })}>
+      const resume = !dashboard && calm && item.needsAgent;
+      const mode = resume ? "connection" : calm ? "handbook" : "sessions";
+      return <button type="button" key={item.name} data-home-row={item.name} data-opens={item.local ? "home" : mode} title={mine?.path}
+        onClick={() => go(item.local ? { screen: "home", name: item.name, ...(dashboard && { tab: "dashboard" as const }) } : { screen: "instance", instance: item.traces, mode })}>
         <span className="home-dot" data-work={work ? "" : undefined} aria-hidden="true" />
-        <span><strong>{mine?.project ?? item.name}</strong><small data-home-line="" data-do={dashboard && work ? "" : undefined}>{item.problem || lineOf(item)}</small></span>{scores && item.local && rows.ready && <RowScore score={mine} />}<ArrowUpRight size={17} aria-hidden="true" /></button>;
+        <span><strong>{mine?.project ?? item.name}</strong><small data-home-line="" data-do={dashboard && work ? "" : undefined}>{resume ? "Connect an agent" : item.problem || lineOf(item)}</small></span>{scores && item.local && rows.ready && <RowScore score={mine} />}<ArrowUpRight size={17} aria-hidden="true" /></button>;
     })}
       {dashboard && <ProjectRows rows={rows.projects} />}
       {/* A local viewer has no bare Start a handbook: it makes a handbook with no project folder. The agent sets one up
@@ -185,7 +195,7 @@ export function homeLine(item: Pick<WorkspaceInstance, "todo" | "last">, now = n
 export function sessionScreen({ route, row, instance, settings, version, refresh, running, next, rows = [] }: { route: HandbookRoute; row: RecordItem | null | undefined; instance: WorkspaceInstance; settings: Settings | null; version: number; refresh: () => void; running: InstanceState | null; next: NextSession; rows?: RecordItem[] }): ReactElement | null {
   if (route.screen === "capture") {
     const owner = rows.find(item => !!partOf(item, route.dir)) ?? rows.find(item => isCurrentSession(route, item)) ?? null;
-    return <CaptureInspectionView key={route.dir} dir={route.dir} instance={instance} settings={settings} refresh={refresh} running={running} next={next} row={owner} />;
+    return <CaptureInspectionView key={JSON.stringify([route.dir, route.call])} initialCall={route.call} dir={route.dir} instance={instance} settings={settings} refresh={refresh} running={running} next={next} row={owner} />;
   }
   if (row) return <SessionInspection key={`${row.input}:${row.path}`} row={row} instance={instance} settings={settings} version={version} refresh={refresh} running={running} next={next} />;
   return null;
@@ -198,7 +208,7 @@ export const reviewFilter = (chosen: SessionFilter | null, rows: RecordItem[] | 
 export const firstSession = (rows: RecordItem[], local: boolean) => rows.find(pendingSession) ?? (local ? rows[0] : undefined);
 // The line under the title Review of a local handbook. The sessions to do are the ones that gcontext could not capture
 // (Not captured), and their dock offers Capture and Discard.
-export const reviewLine = (todo: number) => todo ? `${todo === 1 ? "1 session was" : `${count(todo)} sessions were`} not added to the handbook. Open ${todo === 1 ? "it" : "one"}, then choose Capture or Discard.` : "Nothing to do: gcontext captured each session that ended.";
+export const reviewLine = (todo: number) => todo ? `${todo === 1 ? "1 session was" : `${count(todo)} sessions were`} not added to the handbook. Open ${todo === 1 ? "it" : "one"}, then choose Capture or Discard.` : "Nothing to do.";
 
 function HandbookWorkspace({ route, catalog, instance, removed }: { route: HandbookRoute; catalog: Workspace; instance: WorkspaceInstance; removed: (reply: HandbookRemoveReply) => void }) {
   const [round, setRound] = useState(0), [mobile, setMobile] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
@@ -239,10 +249,16 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
   const current = (item: RecordItem) => isCurrentSession(route, item);
   const shown = shownSessions(list, filter, query, current);
   const todo = list.filter(pendingSession).length;
-  const open = (item: RecordItem) => {
+  const showAllSessions = () => {
+    if (sidebar.collapsed) toggleSidebar();
+    setFilter("all");
+    setQuery("");
+    setMobile(true);
+  };
+  const open = (item: RecordItem, navigate = go) => {
     setMobile(false);
-    if (item.previous && item.status === "captured") go({ screen: "capture", instance: instance.traces, dir: item.previous.dir, step: null, piece: null });
-    else if (session !== item.name) go({ screen: "instance", instance: instance.traces, input: item.input, path: item.path });
+    if (item.previous && item.status === "captured") navigate({ screen: "capture", instance: instance.traces, dir: item.previous.dir, step: null, piece: null });
+    else if (session !== item.name) navigate({ screen: "instance", instance: instance.traces, input: item.input, path: item.path });
   };
   // Ask on the Handbook tab: the request row and its capture job. Sessions opens the row once the list holds it, and the
   // session page takes the job, so it shows the progress and then opens the proposal.
@@ -251,11 +267,11 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
   useEffect(() => {
     if (asked && rows.data?.some(item => item.input === asked.input && item.path === asked.path)) { setAsked(null); go({ screen: "instance", instance: instance.traces, input: asked.input, path: asked.path }); }
   }, [asked, rows.data, instance.traces]);
-  const nextRow = nextSessionRow(list, current);
+  const nextRow = nextSessionRow(list, current, running);
   const next: NextSession = nextRow ? { title: sessionTitle(nextRow), open: () => open(nextRow) } : null;
   useEffect(() => {
     const first = firstSession(rows.data ?? [], !!instance.local);
-    if (route.screen === "instance" && mode === "sessions" && !session && !route.path && !route.editCapture && first) open(first);
+    if (route.screen === "instance" && mode === "sessions" && !session && !route.path && !route.editCapture && first) open(first, redrawRoute);
   }, [route, rows.data, mode]);
   useEffect(() => {
     const update = () => { if (document.visibilityState !== "hidden") refresh(); };
@@ -281,6 +297,7 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
       event.preventDefault();
       const nextButton = action === "next-session" ? document.querySelector<HTMLButtonElement>("[data-next-session]:not(:disabled)") : null;
       if (nextButton) { nextButton.click(); return; }
+      if (action === "next-session" && document.querySelector('[data-dock="locked"]')) return;
       const { shown: items, current: isCurrent, open: openRow } = keys.current;
       if (!items.length) return;
       const at = items.findIndex(isCurrent);
@@ -293,13 +310,11 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
   // A handbook of the local version is one project: the review pages have the top bar of its other pages (home.tsx), with
   // its folder name and its tabs. A handbook of gcontext serve keeps its own bar. The button that folds the list of
   // sessions is in that list on a local handbook, so the brand and the tabs keep their place from page to page.
-  const project = useHealthRows(!!catalog.dashboard && !!instance.local).handbooks[instance.name];
-  // The browser tab of a local handbook says the project and the page. app.tsx sets its title in a layout effect, so
-  // this effect comes after it.
-  useEffect(() => { if (instance.local) document.title = `${shortName(instance.name)} · ${PAGE_TITLE[mode] ?? "Review"}`; }, [instance.local, instance.name, mode, route]);
+  const registry = useHealthRows(!!catalog.dashboard && !!instance.local);
+  const project = registry.handbooks[instance.name];
   const workspaceView = mode === "sessions" && <div className={`inspect-workspace${mobile ? " sessions-visible" : ""}${sidebar.collapsed ? " sidebar-collapsed" : ""}${resizing ? " sidebar-resizing" : ""}`} style={{ "--session-rail-width": `${sidebar.width}px` } as CSSProperties}>
       <aside className="session-rail" id="session-sidebar" aria-label="Sessions">{running?.state === "running" && <a className="active-capture" title="Capture is running" aria-label="Capture is running" href={routeHash({ screen: "capture", instance: instance.traces, dir: running.dir, step: null, piece: null })}><span className="session-glyph" data-glyph="run" aria-hidden="true"><span className="glyph-dot" /></span><span className="rail-text">Capture is running</span><ArrowUpRight size={13} className="rail-text" aria-hidden="true" /></a>}
-        <SessionList local={!!instance.local} noMatch={noMatch(list, filter, query, current)} fold={instance.local ? <SidebarToggle collapsed={sidebar.collapsed} toggle={toggleSidebar} /> : undefined} rows={shown} total={list.length} todo={todo} filter={filter} onFilter={setFilter} query={query} onQuery={setQuery} maps={maps.data ?? []} route={route} open={open} loading={rows.loading && !rows.data} error={rows.error} retry={refresh} running={running} />
+        <SessionList local={!!instance.local} noMatch={noMatch(list, filter, query)} fold={instance.local ? <SidebarToggle collapsed={sidebar.collapsed} toggle={toggleSidebar} /> : undefined} rows={shown} total={list.length} todo={todo} filter={filter} onFilter={setFilter} query={query} onQuery={setQuery} maps={maps.data ?? []} route={route} open={open} loading={rows.loading && !rows.data} error={rows.error} retry={refresh} running={running} />
         {!sidebar.collapsed && <div className="sidebar-resize" role="separator" tabIndex={0} aria-label="Resize sidebar" aria-orientation="vertical" aria-controls="session-sidebar" aria-valuemin={SIDEBAR_MIN} aria-valuemax={SIDEBAR_MAX} aria-valuenow={sidebar.width}
           onPointerDown={event => { if (event.button !== 0) return; event.preventDefault(); event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); drag.current = { id: event.pointerId, x: event.clientX, width: event.currentTarget.parentElement!.getBoundingClientRect().width }; setResizing(true); }}
           onPointerMove={event => { if (drag.current?.id === event.pointerId) resizeSidebar(drag.current.width + event.clientX - drag.current.x); }}
@@ -309,35 +324,35 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
       </aside>
       <main className="inspection-main"><div className="mobile-session-control"><button type="button" onClick={() => setMobile(!mobile)} aria-expanded={mobile} aria-controls="session-sidebar"><Menu size={16} />{instance.local ? "Sessions to review" : "Sessions"}</button></div>
         {sessionScreen({ route, row, instance, settings: settings.data, version: round, refresh, running, next, rows: list })
-          ?? (rows.data ? <SessionsEmpty rows={rows.data} missing={route.screen === "instance" && !!route.input} history={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })} showAll={() => setFilter("all")} /> : <ReadState loading error={rows.error} retry={refresh} />)}
+          ?? (rows.data ? <SessionsEmpty rows={rows.data} missing={route.screen === "instance" && !!(route.input || route.session)} history={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })} showAll={showAllSessions} /> : <ReadState loading error={rows.error} retry={refresh} />)}
       </main>
     </div>;
   // A local handbook: Review is a page of the project, with its title and the count of sessions to do over the list. Only
   // the sessions that gcontext could not capture are to do there.
   const reviewView = instance.local ? <div className="review-page" data-local-review="">
-    <header className="page-main review-band"><h1>Review</h1>{rows.data && <p data-review-todo="">{reviewLine(todo)}</p>}</header>
+    <header className="page-main review-band"><h1>Review</h1>{list.length > 0 && <p data-review-todo="">{reviewLine(todo)}</p>}</header>
     {workspaceView}
   </div> : workspaceView;
   return <>
-    {instance.local ? <HomeTop name={instance.name} title={project?.project} project={project?.key} traces={instance.traces} dashboard={!!catalog.dashboard} tab={projectTab(mode)}
+    {instance.local ? <HomeTop noProjectFolder={registry.received ? !project : instance.noProjectFolder} pageTitle={route.screen === "capture" ? "Capture details" : mode === "sessions" ? "Review" : INSTANCE_PAGE_TITLE[mode]} name={instance.name} title={project?.project} project={project?.key} traces={instance.traces} dashboard={!!catalog.dashboard} tab={projectTab(mode)}
       todo={rows.data ? todo : null} running={running?.state === "running"} />
     : <HandbookTopBar mode={mode} collapsed={sidebar.collapsed} toggle={toggleSidebar} catalog={catalog} instance={instance} todo={rows.data ? todo : null} refresh={refresh}
       settings={settings} settingsOpen={settingsOpen} setSettingsOpen={setSettingsOpen} />}
     {mode === "sessions" ? reviewView : <main className="inspect-secondary">
-      {mode === "handbook" && <HandbookMode instance={instance} traces={instance.traces} file={route.screen === "instance" ? route.file : undefined} display={route.screen === "instance" ? route.display : undefined} round={round} home={catalog.home} asked={onAsked} />}
-      {mode === "history" && <CaptureHistory instance={instance} version={round} rows={list} />}
+      {mode === "handbook" && <HandbookMode changeFilter={route.screen === "instance" ? route.changeFilter : undefined} changes={route.screen === "instance" && route.changes} instance={instance} traces={instance.traces} file={route.screen === "instance" ? route.file : undefined} display={route.screen === "instance" ? route.display : undefined} round={round} home={catalog.home} asked={onAsked} />}
+      {mode === "history" && <CaptureHistory instance={instance} version={round} rows={list} retry={refresh} />}
       {mode === "connection" && <SessionsName.Provider value={instance.local ? "Review" : "Sessions"}><ConnectionPage instance={instance.name} version={round} removed={removed} sessions={routeHash({ screen: "instance", instance: instance.traces, mode: "sessions" })} agent={route.screen === "instance" ? route.agent : undefined} folder={instance.local ? instance.handbook : undefined} inbox={instance.local ? instance.inputs.find(input => input.adapter.startsWith("package"))?.location : undefined} /></SessionsName.Provider>}
       {(mode === "rules" || mode === "gcontext") && <RulesPage key={mode} instance={instance} version={round} capturing={running?.state === "running" || running?.state === "starting"} shared={mode === "gcontext"}
         start={route.screen === "instance" && !!route.start} agents={routeHash({ screen: "instance", instance: instance.traces, mode: "connection" })}
-        reader={settings.data?.reader.name ?? null} readerError={settings.error} home={catalog.home} />}
+        reader={settings.data?.reader.name ?? null} readerError={settings.error} retryReader={refresh} home={catalog.home} />}
     </main>}
   </>;
 }
 
 // The settings.json of a handbook on the server: next to its traces folder, in its state folder.
 const settingsFile = (traces: string) => `${traces.replace(/\/+$/, "").replace(/\/traces$/, "")}/settings.json`;
-// The page name in the browser tab of a local handbook.
-const PAGE_TITLE: Record<string, string> = { sessions: "Review", history: "Capture history", rules: "Rules", gcontext: "Rules", connection: "Agents", handbook: "Handbook" };
+// Page names in the handbook shell. The local session list is called Review.
+export const INSTANCE_PAGE_TITLE = { sessions: "Sessions", history: "Capture history", rules: "Rules", gcontext: "Rules", connection: "Agents", handbook: "Handbook" };
 // The value of the last option of the handbook switch: it opens Start a handbook. A traces folder is an absolute path, so
 // it is never this value.
 const NEW_OPTION = "new";
@@ -351,13 +366,20 @@ function SidebarToggle({ collapsed, toggle }: { collapsed: boolean; toggle: () =
   return <button className="inspect-icon sidebar-toggle" type="button" title={`${label} ([)`} aria-label={label} aria-keyshortcuts="[" aria-expanded={!collapsed} aria-controls="session-sidebar" onClick={toggle}>{collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>;
 }
 export function HandbookTopBar({ mode, collapsed, toggle, catalog, instance, todo, refresh, settings, settingsOpen, setSettingsOpen }: {
-  mode: string; collapsed: boolean; toggle: () => void; catalog: Workspace; instance: WorkspaceInstance; todo: number | null; refresh: () => void;
+  mode: InstanceMode; collapsed: boolean; toggle: () => void; catalog: Workspace; instance: WorkspaceInstance; todo: number | null; refresh: () => void;
   settings: { data: Settings | null; loading: boolean; error: string | null }; settingsOpen: boolean; setSettingsOpen: (value: boolean) => void;
 }) {
+  const switchHandbook = (value: string) => {
+    if (value === NEW_OPTION) return go({ screen: "new" });
+    const next = catalog.instances.find(item => item.traces === value);
+    if (!next) return;
+    if (next.local) return go({ screen: "home", name: next.name, ...(catalog.dashboard && !next.noProjectFolder && { tab: "dashboard" as const }) });
+    go({ screen: "instance", instance: next.traces, mode });
+  };
   return <header className="inspect-top">
     {mode === "sessions" && <SidebarToggle collapsed={collapsed} toggle={toggle} />}
-    <a className="inspect-brand" href="#/instances">gcontext</a>
-    <select className="handbook-switch" aria-label="Handbook" value={instance.traces} onChange={event => { const next = catalog.instances.find(item => item.traces === event.target.value); go(event.target.value === NEW_OPTION ? { screen: "new" } : next?.local ? { screen: "home", name: next.name, ...(catalog.dashboard && { tab: "dashboard" as const }) } : { screen: "instance", instance: event.target.value }); }}>{catalog.instances.map(item => <option key={item.name} value={item.traces}>{item.name}</option>)}<option value={NEW_OPTION}>+ Start a handbook</option></select>
+    <a className="inspect-brand" href="#/instances">{catalog.dashboard ? "All projects" : "All handbooks"}</a>
+    <select className="handbook-switch" aria-label="Handbook" value={instance.traces} onChange={event => switchHandbook(event.target.value)}>{catalog.instances.map(item => <option key={item.name} value={item.traces}>{item.name}</option>)}{!catalog.dashboard && <option value={NEW_OPTION}>+ Start a handbook</option>}</select>
     <nav aria-label="Main navigation">{(["sessions", "handbook", "rules", "connection"] as const).map(item => <a key={item} aria-current={(mode === item || (item === "sessions" && mode === "history") || (item === "rules" && mode === "gcontext")) ? "page" : undefined} href={routeHash({ screen: "instance", instance: instance.traces, mode: item })}>{item === "sessions" ? <>Sessions{todo !== null && todo > 0 && <span className="inspect-count" data-todo-count><span className="visually-hidden">, </span>{todo}<span className="visually-hidden"> to do</span></span>}</> : item === "handbook" ? "Handbook" : item === "rules" ? "Rules" : "Agents"}</a>)}</nav>
     <span className="inspect-spacer" />
     <button className="inspect-icon" type="button" title="Refresh" aria-label="Refresh" onClick={refresh}><RefreshCw size={16} /></button>
@@ -395,7 +417,7 @@ export function SessionList({ rows, total, todo, filter, onFilter, query, onQuer
   rows: RecordItem[]; total: number; todo: number; filter: SessionFilter; onFilter: (value: SessionFilter) => void; query: string; onQuery: (value: string) => void;
   maps: RecordMap[]; route: HandbookRoute; open: (row: RecordItem) => void; loading: boolean; error: string | null; retry: () => void; running?: InstanceState | null; fold?: ReactElement; noMatch?: boolean; local?: boolean;
 }) {
-  const repeated = local && filter === "all" ? repeatedRows(rows) : new Set<RecordItem>();
+  const repeated = local && filter === "all" && !query.trim() ? repeatedRows(rows) : new Set<RecordItem>();
   const folded = rows.filter(row => repeated.has(row) && !pendingSession(row) && !isCurrentSession(route, row));
   const [unfolded, setUnfolded] = useState(false);
   const byDay = (items: RecordItem[]) => {
@@ -414,7 +436,7 @@ export function SessionList({ rows, total, todo, filter, onFilter, query, onQuer
     return <button type="button" className="session-item" key={`${row.input}:${row.path}`} data-todo={pendingSession(row) ? "" : undefined} data-status={status} aria-current={selected ? "true" : undefined}
       aria-label={`${row.request ? "Request: " : ""}${title}, ${status}${auto ? ", automatic" : ""}${row.automatic ? `, automatic capture failed: ${row.automatic.error}` : ""}`} title={`${title}: ${status}${auto ? ", automatic" : ""}`} onClick={() => open(row)}>
       <SessionGlyph status={row.automatic && status === "Ready" ? "Failed" : status} /><span className="session-item-title">{row.request && <span className="request-mark" data-request-mark="">Request</span>}{title}</span><time>{time}{auto && <span className="auto-mark" data-auto-mark="">auto</span>}</time>
-      {row.localSession && <span className="session-item-note local-session-state">{status}</span>}
+      {(row.localSession || status === "To review") && <span className="session-item-note local-session-state">{status}</span>}
       {row.automatic && <span className="session-item-note" data-automatic-failed="" title={row.automatic.error}>{`Automatic capture failed. ${row.automatic.error}`}</span>}
       {row.request && (status === "Capturing" || status === "Ready") && <span className="session-item-note request-note" data-request-note="">Your request. The proposal comes here.</span>}
     </button>;
@@ -437,7 +459,7 @@ export function SessionList({ rows, total, todo, filter, onFilter, query, onQuer
         <p className="inspect-note rail-text">An agent that starts other agents sends them the same first message each time.</p>
         {unfolded && byDay(folded).map(([date, items]) => <section key={date}><h2>{date}</h2>{items.map(item)}</section>)}
       </div>}
-      {none && <p className="inspect-note rail-text" data-no-match="">{`No session has "${query.trim()}" in its title.`}</p>}{!loading && !error && !rows.length && <p className="inspect-note rail-text">{filter === "todo" && !query ? "No sessions to do." : total ? "No matching sessions." : "No sessions found."}</p>}</div>
+      {!loading && !error && none && <p className="inspect-note rail-text" data-no-match="">{filter === "todo" ? `No session in To do matches "${query.trim()}". Choose All to search every session.` : `No session matches "${query.trim()}".`}</p>}{!loading && !error && !none && !rows.length && <p className="inspect-note rail-text">{filter === "todo" && !query ? "No sessions to do." : total ? "No matching sessions." : "No sessions found."}</p>}</div>
     <a className="rail-history" title="Capture history" aria-label="Capture history" href={routeHash({ screen: "instance", instance: route.instance, mode: "history" })}><History size={15} aria-hidden="true" /><span className="rail-text">Capture history</span></a>
   </>;
 }
@@ -452,9 +474,35 @@ export function rowTitleOf(rows: RecordItem[]): (dir: string) => string | undefi
   for (const row of rows) for (const dir of [row.previous?.dir, ...(row.captures ?? []).map(part => part.dir)]) if (dir) titles.set(dir, sessionTitle(row));
   return dir => titles.get(dir);
 }
-function CaptureHistory({ instance, version, rows }: { instance: WorkspaceInstance; version: number; rows: RecordItem[] }) {
+function CaptureHistory({ instance, version, rows, retry }: { instance: WorkspaceInstance; version: number; rows: RecordItem[]; retry: () => void }) {
   const state = useInspectionData(`history:${instance.name}`, version, () => loadInstance(browserReader, instance.traces));
   const titleOf = rowTitleOf(rows);
   const captures = state.data?.sessions.flatMap(session => session.captures).sort((a, b) => (b.startedAt ?? b.time ?? "").localeCompare(a.startedAt ?? a.time ?? "")) ?? [];
-  return <section className="inspect-history"><h1>Capture history</h1><ReadState loading={state.loading && !state.data} error={state.error} />{captures.map(capture => <a key={capture.dir} href={routeHash({ screen: "capture", instance: instance.traces, dir: capture.dir, piece: null, step: null })}><span><strong>{titleOf(capture.dir) || capture.title || capture.name}</strong><small>{capture.startedAt ? reportTime(capture.startedAt) : capture.time}</small></span><span>{resultWords(capture).word}{capture.automatic && <span className="auto-mark" data-auto-mark="" title={`Automatic capture of ${capture.automatic.agent}`}>auto</span>}</span><ArrowUpRight size={16} /></a>)}{state.data && !captures.length && <p className="inspect-note">No captures yet.</p>}</section>;
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const saved = window.history.state;
+    if (!state.data || !saved?.captureHistoryLink) return;
+    const { captureHistoryLink, ...rest } = saved;
+    window.history.replaceState(rest, "");
+    if (document.activeElement !== document.body) return;
+    const link = Array.from(section.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [])
+      .find(anchor => anchor.getAttribute("href") === captureHistoryLink);
+    link?.focus({ preventScroll: true });
+  }, [state.data]);
+
+  return <section ref={section} className="inspect-history">
+    <h1>Capture history</h1>
+    {captures.length > 0 && <p className="inspect-note">Open a capture to see its details.</p>}
+    <ReadState loading={state.loading && !state.data} error={state.error} retry={retry} />
+    {captures.map(capture => <a key={capture.dir} href={routeHash({ screen: "capture", instance: instance.traces, dir: capture.dir, piece: null, step: null })}
+      onClick={event => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        window.history.replaceState({ ...window.history.state, captureHistoryLink: event.currentTarget.getAttribute("href") }, "");
+      }}>
+      <span><strong>{titleOf(capture.dir) || capture.title || capture.name}</strong><small>{capture.startedAt ? reportTime(capture.startedAt) : capture.time}</small></span>
+      <span>{resultWords(capture).word}{capture.automatic && <span className="auto-mark" data-auto-mark="" title={`Automatic capture of ${capture.automatic.agent}`}>auto</span>}</span>
+      <ArrowUpRight size={16} />
+    </a>)}
+    {state.data && !state.error && !captures.length && <p className="inspect-note">No captures yet.</p>}
+  </section>;
 }

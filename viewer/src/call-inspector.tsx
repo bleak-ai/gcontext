@@ -19,13 +19,13 @@ export function CopyText({ text, label = "Copy text" }: { text: string; label?: 
   }}>{state === "copied" ? <Check size={15} /> : <Copy size={15} />}</button>{state === "failed" && <span role="alert">Copy failed. Select the text to copy it.</span>}</span>;
 }
 export function CallInspector({ calls, selected, onSelect }: { calls: InspectorCall[]; selected: string | null; onSelect: (id: string) => void }) {
-  const call = calls.find(item => item.id === selected) ?? calls[0];
+  const call = selected ? calls.find(item => item.id === selected) : calls[0];
   return <div className="call-inspector">
     {!calls.length ? <p className="inspect-empty">No saved AI calls.</p> : <>
       <nav className="call-list" aria-label="AI calls">{calls.map((item, index) => <button type="button" key={item.id} aria-current={item.id === call?.id ? "true" : undefined} onClick={() => onSelect(item.id)}>
         <span className="call-order">{String(index + 1).padStart(2, "0")}</span><span>{callName(item.label)}</span><span className={item.state === "failed" ? "inspect-error" : "call-time"}>{item.state === "running" ? "Pending" : item.state === "failed" ? "Failed" : shortDuration(item.durationMs)}</span>
       </button>)}</nav>
-      {call && <CallBody key={call.id} call={call} />}
+      {call ? <CallBody key={call.id} call={call} /> : <p className="inspect-empty">This saved call is unavailable.</p>}
     </>}
   </div>;
 }
@@ -44,6 +44,7 @@ function CallBody({ call }: { call: InspectorCall }) {
   let answer = call.answer;
   if (json && answer) { try { answer = JSON.stringify(JSON.parse(answer.replace(/^```(?:json)?\s*|\s*```$/g, "")), null, 2); } catch { /* Keep the raw answer visible. */ } }
   const text = tab === "input" ? system ? call.system : call.input : answer;
+  const copyView = tab === "answer" ? (json ? "formatted-answer" : "raw-answer") : (system ? "system" : "input");
   return <div className="call-body">
     <dl className="inspect-meta">
       <dt>Where it ran</dt><dd>{where}</dd>
@@ -57,7 +58,7 @@ function CallBody({ call }: { call: InspectorCall }) {
     </dl><details><summary>Full record</summary><pre>{JSON.stringify(call.details, null, 2)}</pre></details></details>
     <div className="inspect-tabs" role="group" aria-label="Call content"><button type="button" aria-pressed={tab === "input" && !system} onClick={() => { setTab("input"); setSystem(false); }}>{inputLabel}</button>
       {call.system && <button type="button" aria-pressed={tab === "input" && system} onClick={() => { setTab("input"); setSystem(true); }}>{systemLabel}</button>}
-      <button type="button" aria-pressed={tab === "answer"} onClick={() => setTab("answer")}>Answer</button><span className="inspect-spacer" />{text && <CopyText text={text} label={tab === "answer" ? "Copy answer" : system ? `Copy ${systemLabel.toLowerCase()}` : `Copy ${inputLabel.toLowerCase()}`} />}</div>
+      <button type="button" aria-pressed={tab === "answer"} onClick={() => setTab("answer")}>Answer</button><span className="inspect-spacer" />{text && <CopyText key={copyView} text={text} label={tab === "answer" ? "Copy answer" : system ? `Copy ${systemLabel.toLowerCase()}` : `Copy ${inputLabel.toLowerCase()}`} />}</div>
     {call.error && <p className="inspect-error" role="alert">{call.error}</p>}
     {tab === "input" && call.inputKind === "parts" && <p className="inspect-note">Saved prompt parts. This older record has no exact runner input.</p>}
     {tab === "answer" && call.answerKind === "processed" && <p className="inspect-note">Saved result. This older record has no raw answer.</p>}

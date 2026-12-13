@@ -163,10 +163,10 @@ export function problemsOf({ ruleAnswers = [], toldAnswers = [], files = [], sta
       rows.push({ id: `told:${answer.sessionId.slice(0, 8)}:${problem.factId}`, kind: problem.kind, check: 'told',
         title: shortTitle(problem.fact), why: 'You had to tell it',
         need: { text: problem.fact, proof: (problem.messages ?? []).map(message => ({ who: 'you', quote: message.text, session: answer.sessionId, message: message.n, at: message.at })) },
-        where: line ? { state: problem.kind === 'out-of-date' ? 'stale' : line.seen ? 'seen' : 'file', file: line.path, line: line.line, text: line.text, seen: line.seen, at: first.at ?? null }
+        where: line ? { state: problem.kind === 'out-of-date' ? 'stale' : line.seen ? 'seen' : 'file', file: line.path, line: line.line, text: line.text, excerpt: line.excerpt, seen: line.seen, at: first.at ?? null }
           : { state: 'nowhere', file: null, line: null, text: null, seen: null, at: first.at ?? null },
-        happened: [{ session: answer.sessionId, sessionTitle: answer.opening || null, at: first.at ?? null, message: first.n ?? null,
-          what: first.agentBefore?.text ?? null, you: first.text ?? null }],
+        happened: (problem.messages?.length ? problem.messages : [first]).map(message => ({ session: answer.sessionId, sessionTitle: answer.opening || null,
+          at: message.at ?? null, message: message.n ?? null, what: message.agentBefore?.text ?? null, you: message.text ?? null })),
         ended: 'you-stepped-in', cost: 'stepped-in', occurrences: 1, tags: problem.flags?.length ? ['not-sure'] : [],
         fix: toldFix(problem, startFile, exists), sessionId: answer.sessionId, startedAt: answer.startedAt ?? null });
     }
@@ -250,6 +250,7 @@ export function problemsOf({ ruleAnswers = [], toldAnswers = [], files = [], sta
   const outsideNeeds = counted.filter(row => row.outsideWindow).reduce((sum, row) => sum + row.occurrences, 0);
   const needs = judged - dismissedRuleMoments + toldNeeds + outsideNeeds;
   const perNeed = needs > 0 ? 100 / needs : null;
+  const unitText = perNeed > 0 && round1(perNeed) === 0 ? 'less than 0.1' : number(round1(perNeed));
   const lost = { steppedIn: 0, wrong: 0, long: 0 };
   let pending = 0, returned = 0;
   for (const row of live) {
@@ -278,8 +279,8 @@ export function problemsOf({ ruleAnswers = [], toldAnswers = [], files = [], sta
     pending: round1(pending), waiting: shown.filter(row => row.status === 'waiting').length,
     returned: round1(returned), sessions, checkedAt, weights: { ...WEIGHTS },
     sentence: perNeed == null ? 'No checked session yet. Check again reads your sessions.'
-      : outsideNeeds ? `Your score counts ${plural(needs, 'need')}: the newest ${plural(sessions, 'checked session')}, plus ${plural(outsideNeeds, 'applied fix', 'applied fixes')} from earlier sessions. Each need is worth ${number(round1(perNeed))} points. A problem takes away what it cost you.`
-        : `Your agent had a rule or needed a fact ${plural(needs, 'time')} in ${plural(sessions, 'session')}. Each time is worth ${number(round1(perNeed))} points. A problem takes away what it cost you.`,
+      : outsideNeeds ? `Your score counts ${plural(needs, 'need')}: the newest ${plural(sessions, 'checked session')}, plus ${plural(outsideNeeds, 'applied fix', 'applied fixes')} from earlier sessions. Each need is worth ${unitText} points. A problem takes away what it cost you.`
+        : `Your agent had a rule or needed a fact ${plural(needs, 'time')} in ${plural(sessions, 'session')}. Each time is worth ${unitText} points. A problem takes away what it cost you.`,
   };
   const order = (a, b) => b.points - a.points || (a.id < b.id ? -1 : 1);
   const list = shown.sort(order);

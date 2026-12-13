@@ -20,9 +20,13 @@ export const INSTALL = BUILD ? "Install it with npm install -g" : "Install it (n
 
 // own: this gcontext. other: another checkout or install of gcontext (kind). program: another program with the same name.
 export type OnPath = { state: "own" | "other" | "program" | "missing"; path?: string; folder?: string; kind?: "checkout" | "install" };
+export function ownCliPath(): string {
+  // The package puts compiled sources under dist/ and keeps bin/ at the package root.
+  return realpathSync(fileURLToPath(new URL(BUILD ? "../../../bin/gcontext.js" : "../../bin/gcontext.js", import.meta.url)));
+}
+
 export function gcontextOnPath(): OnPath {
-  // In the package, this file is at dist/src/cli/ (src/built.ts), and bin/ is next to dist/.
-  const own = realpathSync(fileURLToPath(new URL(BUILD ? "../../../bin/gcontext.js" : "../../bin/gcontext.js", import.meta.url)));
+  const own = ownCliPath();
   const path = firstOnPath("gcontext");
   if (!path) return { state: "missing" };
   const real = realpathSync(path);

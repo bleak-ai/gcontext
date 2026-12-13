@@ -1,5 +1,5 @@
 // The catalogue of clients: one folder for each client in clients/ of the repo, clients/<id>/ with its client.json
-// (docs/agents/write-a-client/, "A client file"). A client is a way to connect that
+// (handbook/agents/write-a-client/, "A client file"). A client is a way to connect that
 // follows the conventions. Its file gives the template that the Connection tab and New handbook of the viewer show: a
 // name and an icon, a short reads and sends line for its card, one or two sentences, the HTTP calls that it makes, and
 // the command to copy, and optional steps for a person. Each call names the kind of the log of what the server saw (seen.ts), so the tab shows when the
@@ -321,7 +321,7 @@ export type ClientRoute = (request: IncomingMessage, response: ServerResponse, t
 // handbook: the name, the server address that the Agents tab uses in its commands, the IDs that a line of rules.md must
 // not use, and the time the handbook was made. It gives the prompt for the agent with every blank filled, and plugin:
 // true when the client saw its agent ask from a project folder that is not connected yet, after since.
-export type ClientStart = (handbook: { name: string; server: string; reserved: readonly string[]; since: string }, tools: ClientTools) => { prompt: string; plugin: boolean };
+export type ClientStart = (handbook: { name: string; server: string; reserved: readonly string[]; since: string }, tools: ClientTools) => { prompt: string; plugin: boolean; kickoffHint?: string };
 export type ClientServer = { route: ClientRoute; start?: ClientStart };
 
 // The contract of the cli.ts of a client: run(command, words, options, tools) runs one of the commands of its client

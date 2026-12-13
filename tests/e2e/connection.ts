@@ -89,7 +89,7 @@ import { makeTempRun } from "./tmp-run.mjs";
 // 51. Connect from a page of another site registers the agent, or Connect of a folder that another handbook has
 //     registers it a second time.
 // 52. Ignore from a page of another site works, or an ignored folder comes back on the list.
-// The ways Remove handbook (docs/server/handbooks/remove.md) can fail, written before the code:
+// The ways Remove handbook (handbook/server/handbooks/remove.md) can fail, written before the code:
 // 53. A page of another site removes a handbook through the browser of the person.
 // 54. A missing or wrong confirm, an unknown handbook, or a name with ".." reaches a delete.
 // 55. Remove runs while a capture runs (the lock file), and the capture writes into a folder that is gone.
@@ -1028,6 +1028,7 @@ try {
       markup = renderToStaticMarkup(h(steps.StepsView, { ...props, server: CONNECT_ADDRESS, pageAddress: false, waiting: empty }));
       local = renderToStaticMarkup(h(steps.StepsView, { ...props, server: "http://127.0.0.1:4320", pageAddress: true, waiting: empty }));
       listed = renderToStaticMarkup(h(steps.StepsView, { ...props, server: CONNECT_ADDRESS, pageAddress: false, waiting: { items: [item], error: null, again: () => undefined } }));
+      ensure(steps.ago(item.last, Date.parse(item.last) + 8000) === "8 seconds ago", "the waiting time with a fixed clock");
       ensure(steps.agentOf("MacBook Air") === "macbook-air" && steps.agentOf("  ") === "" && steps.proposedAgent(item) === "macbook-notes", `agentOf: ${steps.agentOf("MacBook Air")}`);
     } finally { await vite.close(); }
     const plainText = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&quot;/g, "\"").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim();
@@ -1037,12 +1038,12 @@ try {
     ensure(!markup.includes("data-page-address") && local.includes("This is the address of this page. Claude Code may reach the server at another address."), "the line about the page address");
     const shown = plainText(listed);
     ensure(!/class="done"|✓/.test(listed) && !shown.includes("Done on") && (listed.match(/>Copy</g) ?? []).length === 1 && shown.includes("~/Documents/projects/notes")
-      && shown.includes("Claude Code on macbook · opened 8 seconds ago · not connected") && shown.includes("Connect to gtasks") && shown.includes("Ignore")
+      && /Claude Code on macbook · opened \d+ (?:seconds?|minutes?) ago · not connected/.test(shown) && shown.includes("Connect to gtasks") && shown.includes("Ignore")
       && listed.includes("value=\"macbook-notes\"") && !shown.includes("Waiting for Claude Code"), `the steps with an item: ${shown}`);
     ensure(isDeepStrictEqual(files(agentsDir), agentsBefore), "the card wrote an agent file");
     const assets = join(repo, "viewer/dist/assets");
     const script = files(assets).filter(file => file.endsWith(".js")).map(file => read(join(assets, file))).join("\n");
-    for (const part of ["Other way, with gcontext installed on this machine:", "data-steps", "data-found", "Connect to ", " in your project. Open a new conversation there.", "other folder has the plugin", "The session is in Sessions.", "Connected. Open a new ", "This is the address of this page. "]) ensure(script.includes(part), `the built page has no ${part}`);
+    for (const part of ["Other way, with gcontext installed on this machine:", "data-steps", "data-found", "Connect to ", " in your project. Open a new conversation there.", "other folder has the plugin", "Connected. Open a new ", "This is the address of this page. "]) ensure(script.includes(part), `the built page has no ${part}`);
     note(`The steps of the card with no item, and GCONTEXT_CONNECT_ADDRESS:\n${[...markup.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map(match => plainText(match[1]!).replace(/ Copy /g, " [Copy] ")).join("\n")}`);
     note(`With one item (the folder /Users/me/Documents/projects/notes on macbook, 8 seconds ago):\n${[...listed.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map(match => plainText(match[1]!)).join("\n")}\nThe agent name field has macbook-notes.`);
     note(`With no GCONTEXT_CONNECT_ADDRESS the steps end with: "This is the address of this page. Claude Code may reach the server at another address." The built page has the other way line, the list, and the banner. No agent file changed.`);
@@ -1064,6 +1065,29 @@ try {
     ensure(block?.where === notes && block.client.id === "claude-code" && !(await listed()).includes(notes), `after Connect: ${JSON.stringify(block)?.slice(0, 300)} ${JSON.stringify(await listed())}`);
     const found = await where(join(notes, "src"));
     ensure(found.status === 200 && isDeepStrictEqual(found.json, { name, agent: "macbook-notes" }), `where of a subfolder: ${found.status} ${found.body}`);
+    const otherNotes = "/Users/me/Documents/archive/notes";
+    await where(otherNotes);
+    const waiting = (await call("GET", "/hooks/waiting")).json.waiting;
+    const item = waiting.find((entry: any) => entry.project === otherNotes);
+    ensure(item, "the second notes folder did not reach the waiting list");
+    const before = await view(name);
+    const taken = before.blocks.filter((entry: any) => entry.state === "agent").map((entry: any) => entry.key.slice("agent:".length));
+    const client = before.clients.find((entry: any) => entry.id === "claude-code");
+    const vite = await viteServer({ root: join(repo, "viewer"), configFile: join(repo, "viewer/vite.config.ts"), server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
+    try {
+      const { StepsView } = await vite.ssrLoadModule("/src/client-steps.tsx");
+      const olderRow = (ids: string[]) => renderToStaticMarkup(h(StepsView, {
+        client: client.id, name: client.name, steps: client.steps, handbook: name, server: base, records: true, taken: ids,
+        waiting: { items: [item], opened: new Date(Date.parse(item.last) + 61_000).toISOString(), error: null, again: () => undefined },
+      }));
+      const markup = olderRow(taken);
+      ensure(markup.includes("data-older-list") && markup.includes("data-connect") && markup.includes("data-found-agent") && markup.includes('value="macbook-notes"'), "the older folder with a taken name needs an editable Agent name beside Connect");
+      ensure(!olderRow([]).includes("data-found-agent"), "the older folder with an available name should keep its quiet Connect");
+    } finally { await vite.close(); }
+    const renamed = await call("POST", `/agents/${name}`, JSON.stringify({ id: "archive-notes", label: "archive-notes", client: client.id, does: "both", project: otherNotes }), page);
+    const after = await view(name);
+    ensure(renamed.status === 200 && blockOf(after, "agent:archive-notes")?.where === otherNotes && blockOf(after, "agent:macbook-notes")?.where === notes && !(await listed()).includes(otherNotes), "renaming the older folder should connect it and preserve the original agent");
+    note("The older notes folder offers its Agent name field when macbook-notes is taken. Registering archive-notes removes that folder from the waiting list and keeps both agents.");
     const renamedBefore = files(join(data, "renamed", "agents"));
     const twice = await call("POST", "/agents/renamed", JSON.stringify({ id: "second", client: "claude-code", does: "both", project: macProject }), page);
     ensure(twice.status === 409 && /connected to the handbook gtasks already \(agent macbook\)/.test(twice.json?.error ?? "") && isDeepStrictEqual(files(join(data, "renamed", "agents")), renamedBefore),
@@ -1349,7 +1373,9 @@ try {
     const out = await rendered((cards, page) => ({
       clock: cards.clock as (iso: string) => string,
       waiting: cardOf(cards, blockOf(waitingView, "agent:script"), { testing: true, initial: { check: started } }),
-      came: cardOf(cards, blockOf(cameView, "agent:script"), { testing: true, initial: { check: started } }),
+      unavailable: renderToStaticMarkup(h(cards.TestPanel, { block: blockOf(waitingView, "agent:script"), server: CONNECT_ADDRESS, close: () => undefined,
+        test: { check: started, live: blockOf(waitingView, "agent:script"), failure: null, late: true, statusUnavailable: true } })),
+      came: cardOf(cards, blockOf(cameView, "agent:script"), { testing: true, connected: join(run, "projects", "cards"), sessions: "#/sessions/cards", initial: { check: started } }),
       // The copy of chatgpt came in check 34, before the start of this test: it must wait.
       chat: cardOf(cards, blockOf(cameView, "agent:chatgpt"), { testing: true, initial: { check: chatStarted } }),
       addChat: renderToStaticMarkup(h(page.AddAgent, { instance: cardsName, view: cameView, server: CONNECT_ADDRESS, added: () => undefined, connect: () => undefined, cancel: () => undefined, picked: "chat-copy" })),
@@ -1358,9 +1384,11 @@ try {
     }));
     const marks = (html: string) => [...html.matchAll(/data-test-row="([a-z]+)" data-mark="([a-z]+)"/g)].map(match => `${match[1]}:${match[2]}`);
     ensure(isDeepStrictEqual(marks(out.waiting), ["write:wait"]) && plainOf(out.waiting).includes("waiting") && plainOf(out.waiting).includes("Do each step. A line turns green when the server sees the call."), `the test before the send: ${plainOf(out.waiting)}`);
+    ensure(isDeepStrictEqual(marks(out.unavailable), ["write:wait"]) && out.unavailable.includes("Could not read the latest calls. Retrying.")
+      && !out.unavailable.includes("nothing after 1 min"), "an unreadable status should retry without blaming the agent");
     const seen = blockOf(cameView, "agent:script").rows.write.seen;
     ensure(Date.parse(seen.last) > Date.parse(started.now) && isDeepStrictEqual(marks(out.came), ["write:done"]) && plainOf(out.came).includes(`✓ came ${out.clock(seen.last)}`)
-      && plainOf(out.came).includes("It came. The connection works now. The test text did not go into Sessions.") && out.came.includes(">Close<"), `the test after the send: ${plainOf(out.came)}`);
+      && plainOf(out.came).includes("It came. The connection works now. The test text did not go into Sessions.") && !out.came.includes('href="#/sessions/cards"') && out.came.includes(">Close<"), `the test after the send: ${plainOf(out.came)}`);
     ensure(isDeepStrictEqual(marks(out.chat), ["read:wait", "write:wait"]) && plainOf(out.chat).includes("Click Copy the handbook.") && out.chat.includes(">Stop<"), `the test of chatgpt: ${plainOf(out.chat)}`);
     // Add agent.
     const kinds = [...out.addNone.matchAll(/data-card="([a-z-]+)"/g)].map(match => match[1]);
@@ -1599,7 +1627,7 @@ try {
     ensure(readOffText.includes(`← Read Off: ${code.read.off.text} ${code.read.off.more} →`) && !/data-last|data-never/.test(readRow(out.readOff!)) && /data-read-switch="off"/.test(out.readOff!)
       && /data-write-switch="on"/.test(out.readOff!) && readOffText.includes(`→ Write ${code.write.text} ${code.write.via}`), `the card with Read off: ${readOffText}`);
     ensure(readOffText.includes("Change files directly on Turn on Read to use this.") && readOffText.includes("Copy in the project folder off Turn on Read to use this.")
-      && readOffText.includes("Capture and accept by itself on gcontext captures") && /data-change-files-switch="on" disabled=""|disabled=""[^>]*data-change-files-switch="on"/.test(out.readOff!)
+      && readOffText.includes("Capture and accept by itself on gcontext reads new messages") && /data-change-files-switch="on" disabled=""|disabled=""[^>]*data-change-files-switch="on"/.test(out.readOff!)
       && !/data-row="automatic"[^>]*data-blocked/.test(out.readOff!) && !out.readOff!.includes("data-paused"), `the switches with Read off: ${readOffText.slice(readOffText.indexOf("You allow"))}`);
     ensure(noneText.includes(`mac-cards Paused`) && out.none!.includes('data-paused=""') && noneText.includes(`→ Write Off: ${code.write.off.text} ${code.write.off.more}`)
       && noneText.includes("Capture and accept by itself on Turn on Write to use this.") && (out.none!.match(/data-blocked=""/g) ?? []).length === 3, `the card with both off: ${noneText}`);
@@ -1676,7 +1704,7 @@ const artifact = [
   "",
   "The Claude Code plugin (checks 30 and 31): the steps field of a client file and the card of Claude Code, rendered with the viewer component through Vite. The plugin itself is `npm run e2e:plugin`.",
   "",
-  "Remove handbook (docs/server/handbooks/remove.md, check 33): `DELETE /handbooks/<name>` on `gcontext serve` and `gcontext viewer`, its refusals, what it deletes and what it leaves, and the block and the dialog of the Connection tab, rendered with the viewer component through Vite. Every delete is inside the temporary folder.",
+  "Remove handbook (handbook/server/handbooks/remove.md, check 33): `DELETE /handbooks/<name>` on `gcontext serve` and `gcontext viewer`, its refusals, what it deletes and what it leaves, and the block and the dialog of the Connection tab, rendered with the viewer component through Vite. Every delete is inside the temporary folder.",
   "",
   "The cards of the Connection tab (checks 34 to 37): a new handbook `cards` with one agent of each kind, the Read and Write rows of the Connection view, and the card, its menu, its Test, and Add agent, rendered with the viewer components (viewer/src/agent-card.tsx, viewer/src/connection-page.tsx) through Vite. The calls are real calls to the server: a copy of the handbook of chat-copy, a text send of curl, and a test send with `?test=1`.",
   "",

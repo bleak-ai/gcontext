@@ -95,7 +95,7 @@ async function handbook(name: string): Promise<Check[]> {
   else if (!existsSync(join(folder, "index.md"))) checks.push(fail(`handbook folder ${folder} has no index.md`, `Write ${join(folder, "index.md")}: the root guide of the handbook.`));
   else checks.push(pass(`handbook folder ${folder} with its index.md`));
   const reader = settings.reader;
-  // A handbook on a server: the agents that registered (docs/agents/contract/). A file that does not read fails here, and
+  // A handbook on a server: the agents that registered (handbook/agents/contract/). A file that does not read fails here, and
   // the other agents go on. The reader of a Claude Code agent reads the records that the agent sends; its project
   // folder is on the machine of the agent.
   const { agents, broken } = handbookAgents(name);

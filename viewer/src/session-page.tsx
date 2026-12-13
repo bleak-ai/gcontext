@@ -4,11 +4,12 @@
 // View transcript opens the full conversation inside the project navigation.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { RelatedProblems } from "./session-change.tsx";
 import type { SessionCode, SessionHeavy, SessionHow, SessionInReport, SessionLoad, SessionSource, SessionTurn, SessionView } from "../server/session-data.js";
-import { go, routeHash } from "./common.tsx";
+import { routeHash } from "./common.tsx";
 import { markWord } from "./project-health.tsx";
 import { usePlaceState } from "./keep-place.ts";
-import { CopyLine, Empty, Fold, NOT_ENDED, PageError, PageLoading, Word, count, installLine, message, plural, reportTime, usePhone } from "./page-kit.tsx";
+import { CopyLine, Empty, Fold, NOT_ENDED, PageError, PageLoading, Word, count, distinctResultLabels, installLine, message, plural, reportTime, usePhone } from "./page-kit.tsx";
 import { workspace } from "./workspace.tsx";
 import "./session-page.css";
 
@@ -63,6 +64,7 @@ function useSession(project: string, session: string) {
   const load = useCallback(async () => {
     const mine = ++turn.current;
     loading.current = true;
+    setState(before => before.error ? { ...before, error: null } : before);
     try { const view = await fetchView(project, session); if (mine === turn.current) setState({ view, error: null }); }
     // A failed poll keeps the page that was there. Only a first load shows the error.
     catch (failure) { if (mine === turn.current) setState((before) => before.view ? before : { view: null, error: failure instanceof SessionError ? failure : new SessionError(message(failure), null) }); }
@@ -84,13 +86,13 @@ function useSession(project: string, session: string) {
 }
 
 export function sessionTool(project: string, session: string, readId?: string) {
-  return { open: () => go({ screen: "project", key: project, view: "session", id: session, transcript: true, readId }) };
+  return { href: routeHash({ screen: "project", key: project, view: "session", id: session, transcript: true, readId }) };
 }
 export type SessionTool = ReturnType<typeof sessionTool>;
 // The way to the page of the tool. Quiet beside the data. On a page that could not open, it is the one action.
 export function ToolButton({ tool, main = false }: { tool: SessionTool; main?: boolean }) {
-  return <button type="button" className={main ? "page-act sess-tool" : "page-quiet sess-tool"} onClick={tool.open} data-sess-tool="">
-    View transcript</button>;
+  return <a className={main ? "page-act sess-tool" : "page-quiet sess-tool"} href={tool.href} data-sess-tool="">
+    View transcript</a>;
 }
 
 // ---------- the parts of the page ----------
@@ -203,6 +205,25 @@ export function stateOf(view: Pick<SessionView, "report" | "analysis" | "limit">
   if (mark && OUTSIDE.has(view.report)) return { key: "left-out", word: markWord(mark, view.limit)! };
   return { key: view.report, word: IN_REPORT[view.report] };
 }
+function handbookResultLinks(view: SessionView, now: Date) {
+  if (!view.handbook) return null;
+  const results = view.handbookResults ?? [];
+  const labels = results.map(result => {
+    const title = result.change ? "Handbook changes" : "Handbook result";
+    if (results.length === 1) return title;
+    const paths = result.paths ?? [];
+    const file = paths.find(path => !/(^|\/)index\.md$/.test(path)) ?? paths[0];
+    const target = file ? `, ${file}${paths.length > 1 ? ` + ${paths.length - 1} more` : ""}` : "";
+    return `${title}${target}, ${reportTime(result.time, now)}`;
+  });
+  const distinct = distinctResultLabels(labels);
+  return results.map((result, index) => {
+    return <a key={result.receipt} href={routeHash({ screen: "home", name: view.handbook!,
+      ...(result.change ? { change: result.change } : { receipt: result.receipt }) })}>
+      {distinct[index]}</a>;
+  });
+}
+
 export function SessionBody({ view, tool, now = new Date() }: { view: SessionView; tool: SessionTool; now?: Date }) {
   const back = routeHash({ screen: "project", key: view.project, tab: "sessions" });
   const t = view.totals, state = stateOf(view);
@@ -219,9 +240,11 @@ export function SessionBody({ view, tool, now = new Date() }: { view: SessionVie
       {lasted(view.start, view.end) && <span>{view.open ? "for " : "lasted "}{lasted(view.start, view.end)}</span>}
       <code title={view.id}>{view.id.slice(0, 8)}</code>
       {view.report && <span className="sess-state">{view.report === "score" && <i className="page-mark" aria-hidden="true" />}<Word data-sess-report-state={state.key}>{state.word}</Word></span>}
+      {handbookResultLinks(view, now)}
       <span className="inspect-spacer" />
       <ToolButton tool={tool} />
     </div>
+    {view.related && <RelatedProblems project={view.project} related={view.related} />}
     <section className="page-panel sess-hero" aria-label="Totals">
       <ul className="page-facts">
         <li data-sess-total="main"><b>{count(t.readTokens)}</b><span>tokens: all that the main agent read (files, searches, tool output), in {plural(t.reads, "read", "reads")} for {answers}</span></li>

@@ -1,4 +1,4 @@
-// The recorded model calls of one project, with the viewer of agent-trace (its handler, its viewer.js, and its page
+// The recorded model calls of one project, with the viewer of agent-trace (its handler and viewer.js, with a local page
 // for one run), for the Tests tab of the project screen (src/screen/test-run.tsx):
 //   GET /workspace/trace/<project key>/runs, /runs/<id>, /runs/<id>/live, /viewer.js, /view/<id>?call=<call id>
 // The traces are the ones context-health writes in <its data folder>/<project key>/traces (src/request-inspection.mjs).
@@ -46,12 +46,42 @@ export async function traceRoute(req: IncomingMessage, res: ServerResponse, send
   // Only a project of this machine: rootOf checks that the key is the key of its folder, so the key never leaves the
   // data folder.
   try { rootOf(asked.data); } catch { return send(404, { error: "No recorded runs of this project." }); }
+  const base = TRACE_PREFIX + encodeURIComponent(key);
   let handler = handlers.get(key);
   if (!handler) {
     let library: AgentTrace;
     try { library = await agentTrace(); } catch { return send(503, { error: "The viewer of recorded runs could not load. Check that context-health is installed." }); }
-    handler = library.traceHandler({ store: library.fileStore(join(data, key, "traces")), basePath: TRACE_PREFIX + encodeURIComponent(key) });
+    handler = library.traceHandler({ store: library.fileStore(join(data, key, "traces")), basePath: base });
     handlers.set(key, handler);
+  }
+  const view = base + "/view/";
+  if (path.startsWith(view) && /^[^/]+$/.test(path.slice(view.length))) {
+    // The installed handler serves the component and run API. Some versions have no standalone page.
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    res.end(`<!doctype html><meta charset="utf-8"><title>Trace</title><body>
+<script type="module">
+import "${base}/viewer.js";
+const viewer = document.createElement('agent-trace');
+viewer.src = "${base}";
+viewer.theme = "dark";
+viewer.run = decodeURIComponent(location.pathname.split('/').pop());
+const call = new URLSearchParams(location.search).get('call');
+if (call) {
+  // This viewer renders the call rows asynchronously and replaces them when a row opens.
+  const root = viewer.shadowRoot;
+  const id = 'call-' + call;
+  const observer = new MutationObserver(() => {
+    const row = root.getElementById(id)?.querySelector('button[aria-expanded]');
+    if (!row) return;
+    observer.disconnect();
+    if (row.getAttribute('aria-expanded') === 'false') row.click();
+    root.getElementById(id)?.scrollIntoView();
+  });
+  observer.observe(root, { childList: true, subtree: true });
+}
+document.body.append(viewer);
+</script>`);
+    return;
   }
   if (!handler(req, res)) send(404, { error: "Not found" });
 }

@@ -223,15 +223,22 @@ export function notesReplay({ root, home }) {
   // The line of a file at that minute that holds the quote: the given line, a line up to 3 away, or any line.
   function line(iso, file, number, quote) {
     if (!quote) return { ok: false, why: 'no quote' };
-    const text = at(iso).files[file];
+    const snapshot = at(iso);
+    const text = snapshot.files[file];
     if (text == null) return { ok: false, why: `no file ${file} at ${iso}` };
     const lines = text.split('\n');
+    if (text.endsWith("\n")) lines.pop();
     const n = Number(number) || 0;
+    function matched(k) {
+      const first = Math.max(1, k - 1);
+      const excerpt = { first, lines: lines.slice(first - 1, k + 1), source: snapshot.base === 'files now' ? 'current' : 'replay' };
+      return { ok: true, path: file, line: k, text: lines[k - 1], corrected: k !== n, excerpt };
+    }
     for (let d = 0; d <= 3; d += 1) for (const k of [n - d, n + d]) {
-      if (k >= 1 && k <= lines.length && quoteIn(quote, lines[k - 1])) return { ok: true, path: file, line: k, text: lines[k - 1], corrected: k !== n };
+      if (k >= 1 && k <= lines.length && quoteIn(quote, lines[k - 1])) return matched(k);
     }
     const k = lines.findIndex(value => quoteIn(quote, value));
-    return k >= 0 ? { ok: true, path: file, line: k + 1, text: lines[k], corrected: true } : { ok: false, why: `the quote is not in ${file} at ${iso}` };
+    return k >= 0 ? matched(k + 1) : { ok: false, why: `the quote is not in ${file} at ${iso}` };
   }
 
   return { at, grep, line };

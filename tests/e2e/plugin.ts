@@ -317,7 +317,7 @@ async function door(folder: string | undefined, tool: string, args: object, path
 }
 // The texts that tell a person how to add the plugin: the card, the README of the client, the manual, and the guides of the docs.
 // A file is read when it is in the repo.
-const INSTALL_TEXTS = (): (readonly [string, string])[] => ["clients/claude-code/client.json", "clients/claude-code/README.md", "manual/advanced/server.md", "manual/advanced/setup.md", "docs/agents/claude-code/plugin/install.md", "docs/handbook/start/viewer.md"]
+const INSTALL_TEXTS = (): (readonly [string, string])[] => ["clients/claude-code/client.json", "clients/claude-code/README.md", "manual/advanced/server.md", "manual/advanced/setup.md", "handbook/agents/claude-code/plugin/install.md", "handbook/handbook/start/viewer.md"]
   .filter(file => existsSync(join(repo, file))).map(file => [file, read(join(repo, file))] as const);
 const READ_OFF = "Reading is off for this agent. Turn on Read on its card in gcontext, Agents tab.";
 const NOT_CONNECTED = (server: string) => `gcontext: this project is not connected to a handbook. Connect it on the Agents tab of a handbook: ${server}`;

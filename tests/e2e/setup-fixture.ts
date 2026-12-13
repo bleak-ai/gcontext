@@ -187,10 +187,12 @@ export function agents(scope: ReturnType<typeof fixture>, absent: string[] = [])
    const until=Date.now()+20000;
    while(!fs.existsSync(process.env.HOME+(setupExit?"/release-setup-capture":"/setup-finished")) && Date.now()<until) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50);
  }
- if(mode==="broken")process.exit(12);
+ if(mode==="broken"||mode==="out")process.exit(12);
  const file="product/decisions"+(sample.startsWith("The second campaign")?"-second":"")+".md";
  const drop=mode==="drop" || mode==="wait-and-drop";
- const answer=prompt.includes("discards")?(drop?{pieces:[],discards:[{what:sample,line:"one-task",reason:"One task only."}]}:{pieces:[{id:"decision",text:sample,type:"decision",line:"project-decision",from:[quote]}],discards:[]}):{operations:[{op:"new_file",file,text:"# Decision\\n\\n"+sentence+"\\n",pieces:["decision"]}],pieces:{decision:"Saved the decision."},summary:"Saved the decision."};
+ const operation=mode==="edit-line" ? JSON.parse(fs.readFileSync(process.env.HOME+"/edit-line.json","utf8"))
+   : {op:"new_file",file,text:"# Decision\\n\\n"+sentence+"\\n",pieces:["decision"]};
+ const answer=prompt.includes("discards")?(drop?{pieces:[],discards:[{what:sample,line:"one-task",reason:"One task only."}]}:{pieces:[{id:"decision",text:sample,type:"decision",line:"project-decision",from:[quote]}],discards:[]}):{operations:[operation],pieces:{decision:"Saved the decision."},summary:"Saved the decision."};
  if(host==="claude")console.log(JSON.stringify({result:JSON.stringify(answer),usage:{input_tokens:10,output_tokens:4}}));
  else {console.log(JSON.stringify({type:"item.completed",item:{type:"agent_message",text:JSON.stringify(answer)}}));console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:10,output_tokens:4}}));}`,
     );
@@ -201,6 +203,12 @@ export function agents(scope: ReturnType<typeof fixture>, absent: string[] = [])
   if (!env.CODEX_THREAD_ID) env.CLAUDE_CODE_SESSION_ID ??= "organizer";
 }
 
+// The root guide of a setup handbook with its placeholder filled and the product line made a link, as the agent does
+// when it writes the first page of product/.
+export function rootGuide(book: string, sentence: string) {
+  return readFileSync(join(book, "index.md"), "utf8").replace(/\{\{.*?\}\}/g, sentence)
+    .replace("- product/ (no pages yet):", "- [product/](product/index.md):");
+}
 export function dailyProject(scope: ReturnType<typeof fixture>, active = true) {
   const { root, env, project, put, run } = scope;
   const book = join(project, "handbook");
@@ -217,7 +225,7 @@ export function dailyProject(scope: ReturnType<typeof fixture>, active = true) {
       "| README.md | current | product/overview.md | Project overview. |",
     ) + "None.\n",
   );
-  put(join(book, "index.md"), readFileSync(join(book, "index.md"), "utf8").replace(/\{\{.*?\}\}/g, "Delivery"));
+  put(join(book, "index.md"), rootGuide(book, "Delivery"));
   put(join(book, "product/index.md"), "[Overview](overview.md): The delivery rules.");
   put(join(book, "product/overview.md"), readFileSync(join(project, "README.md"), "utf8"));
   if (active) {

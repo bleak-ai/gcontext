@@ -12,6 +12,7 @@
 //   7. The fix panel misses the file and its line, Now, the editable New line, the hint, "Ask the AI to rewrite it" with
 //      its cost, or "Review the change"; the waiting row misses its strip with Undo, its pending points or its status.
 //   8. A model call is made.
+//   9. A hand-written addition is written a second time or offered as a draft.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { B } from "./problems-fixture.js";
@@ -91,10 +92,79 @@ export default async function (ctx: Ctx): Promise<void> {
   ctx.check("Apply refuses an empty line and a line with a line break", empty.status !== 200 && broken.status !== 200 && JSON.stringify(files()) === JSON.stringify(before),
     `${empty.body?.error} | ${broken.body?.error}`);
 
+  const fix = rowOf(s0, F3).fix;
+  const manual = original.replace(fix.now, fix.new) + fix.now + "\n";
+  writeFileSync(testing, manual);
+  const manualFiles = files();
+  const stateFile = join(p.dir, "screen-state.json");
+  const stateBefore = readFileSync(stateFile, "utf8");
+  const versionIds = async () => (await screen()).versions.list.map((version: { id: string }) => version.id).sort().join(",");
+  const savedIds = await versionIds();
+  for (const id of [F4, `told:${S}:f2`]) {
+    const addition = rowOf(s0, id).fix;
+    const path = join(p.root, addition.file), previous = readFileSync(path, "utf8");
+    const rows = previous.trimEnd().split("\n");
+    const position = addition.how === "append" ? rows.length : addition.line;
+    rows.splice(position, 0, addition.new);
+    const byHand = rows.join("\n") + "\n";
+    writeFileSync(path, byHand);
+    for (const action of ["propose", "apply"]) {
+      const reply = await ctx.post(`screen-problem-${action}`, { project: p.key, id, new: addition.new });
+      ctx.check(`${action} finds the existing ${addition.how} instruction without duplicating it or saving a version`,
+        reply.status !== 200 && reply.body?.error?.includes(`${addition.file} at line ${position + 1}`) &&
+        readFileSync(path, "utf8") === byHand && readFileSync(stateFile, "utf8") === stateBefore && await versionIds() === savedIds,
+        reply.body?.error ?? String(reply.status));
+    }
+    writeFileSync(path, previous);
+  }
+  for (const action of ["apply", "propose"]) {
+    const result = await ctx.post(`screen-problem-${action}`, { project: p.key, id: F3, new: fix.new });
+    ctx.check(`${action} reports the manual fix at line 3 and leaves the other copy, versions and problem state alone`,
+      result.status !== 200 && /already applied/i.test(result.body?.error ?? "")
+      && JSON.stringify(files()) === JSON.stringify(manualFiles) && readFileSync(stateFile, "utf8") === stateBefore
+      && await versionIds() === savedIds, result.body?.error ?? String(result.status));
+  }
+  const shifted = "# Project guide\n" + original;
+  writeFileSync(testing, shifted);
+  const proposed = await ctx.post("screen-problem-propose", { project: p.key, id: F3, new: fix.new });
+  ctx.check("Send as a proposal finds the unique old sentence on line 4 and leaves the file alone",
+    proposed.status === 200 && proposed.body?.proposed?.line === 4 && readFileSync(testing, "utf8") === shifted, proposed.body?.error ?? "");
+  const relocated = await ctx.post("screen-problem-apply", { project: p.key, id: F3, new: fix.new });
+  ctx.check("Apply replaces the unique old sentence on line 4",
+    relocated.status === 200 && relocated.body?.applied?.line === 4 && readFileSync(testing, "utf8") === shifted.replace(fix.now, fix.new),
+    relocated.body?.error ?? "");
+
   // 6. Undo refuses after a later change
   const added = "- We never commit the data folder, also not a sample of it.";
-  const appended = await ctx.post("screen-problem-apply", { project: p.key, id: F4, new: added });
   const claude = join(p.root, "CLAUDE.md");
+  for (const sample of [
+    { name: "no final newline", start: "# Marée" },
+    { name: "a final newline", start: "# Marée\n" },
+    { name: "an empty file", start: "" },
+    { name: "later edits above and below the fix", start: "# Tides", edited: "# Oceans", tail: "Another line.\n" },
+    { name: "an older record", start: "# Tides", legacy: true },
+  ]) {
+    writeFileSync(claude, sample.start);
+    const apply = await ctx.post("screen-problem-apply", { project: p.key, id: F4, new: added });
+    const separator = sample.start.length && !sample.start.endsWith("\n") ? "\n" : "";
+    const expectedApply = sample.start + separator + added + "\n";
+    const appliedBytes = readFileSync(claude);
+    if (sample.edited && sample.tail) {
+      writeFileSync(claude, appliedBytes.toString().replace(sample.start, sample.edited) + sample.tail);
+    }
+    if (sample.legacy && apply.status === 200) {
+      const state = JSON.parse(readFileSync(stateFile, "utf8"));
+      delete state.applied.find((entry: { id: string }) => entry.id === F4).addedSeparator;
+      writeFileSync(stateFile, JSON.stringify(state));
+    }
+    const undo = await ctx.post("screen-problem-undo", { project: p.key, id: F4 });
+    const expectedUndo = sample.edited ? sample.edited + "\n" + sample.tail : sample.start + (sample.legacy ? "\n" : "");
+    ctx.check(`Append and Undo preserve the expected bytes for ${sample.name}`,
+      apply.status === 200 && appliedBytes.equals(Buffer.from(expectedApply))
+      && undo.status === 200 && readFileSync(claude).equals(Buffer.from(expectedUndo)), apply.body?.error ?? undo.body?.error ?? "");
+  }
+  writeFileSync(claude, before["CLAUDE.md"]!);
+  const appended = await ctx.post("screen-problem-apply", { project: p.key, id: F4, new: added });
   const withFix = readFileSync(claude, "utf8");
   ctx.check("You explained adds the typed line at the end of the start file", appended.status === 200 && withFix === `${before["CLAUDE.md"]}${added}\n`, appended.body?.error ?? "");
   writeFileSync(claude, withFix.replace(added, "- We never commit the data folder."));

@@ -11,6 +11,7 @@ import { z } from "zod";
 import { mkdirSync, unlinkSync } from "node:fs";
 import { autoOf, healthCommand, healthMark, liveRun, markHealthRun, startOnce, setAuto } from "../../src/local/health-tool.js";
 import { olderCount, readOlder, sweepFinished } from "../../src/local/finished.js";
+import { latestQuietSession, latestSessionChange } from "../../src/local/recent.js";
 import { projects, registered, registration } from "../../src/local/registry.js";
 import { dataRoot, json, projectKey, rootOf, HealthRequest } from "./health.js";
 
@@ -62,12 +63,14 @@ export function startJob(key: string, root: string, kind: Job["kind"], args: str
   let errorText = "";
   const child = spawn(process.execPath, [tool, ...args], { stdio: ["ignore", "pipe", "pipe"] });
   child.stderr?.on("data", (part) => { errorText = (errorText + part).slice(-2000); });
-  child.on("exit", (code) => {
+  child.on("close", (code) => {
+    if (job.state === "failed") return;
     job.state = code === 0 ? "done" : "failed";
-    if (code !== 0) job.error = errorText.trim().split("\n").filter(Boolean).at(-1) ?? "The job stopped.";
+    if (code !== 0) job.error = errorText.trim().split("\n").map(line => line.trim()).filter(line =>
+      line && !/^\(node:\d+\) \w*Warning:|^\(Use .*--trace-warnings/.test(line)).at(-1) ?? "The job stopped.";
     job.child = undefined;
   });
-  child.on("error", (error) => { job.state = "failed"; job.error = error.message; });
+  child.on("error", (error) => { job.state = "failed"; job.error = error.message; job.child = undefined; });
   job.child = child;
   if (mark) { try { mkdirSync(dirname(mark), { recursive: true }); markHealthRun(mark, child.pid, true); } catch { /* the run goes on without its file */ } }
   child.on("exit", () => { if (mark && json<{pid: number}>(mark)?.pid === child.pid) { try { unlinkSync(mark); } catch { /* gone */ } } });
@@ -125,7 +128,10 @@ export async function screenView(body: unknown) {
     check.running.traceRunId = liveTraceRun(key, "check");
   } else if (check) check.running = undefined;
   if (check) (check as { on?: boolean }).on = auto.on !== false;
-  return { ...screen, edition: handbook ? "handbook" : "basic", handbook, auto: auto.on !== false, path: tilde(root), job: jobView(key, jobs.get(key)) };
+  const project = handbook && registered(root);
+  const latestChange = project ? latestSessionChange(project) : undefined;
+  const latestQuiet = project ? latestQuietSession(project, latestChange?.legacyTime) : undefined;
+  return { ...screen, latestQuiet, latestChange, edition: handbook ? "handbook" : "basic", handbook, auto: auto.on !== false, path: tilde(root), job: jobView(key, jobs.get(key)) };
 }
 
 // The projects screen: one row per project that has a report, with the numbers of its last screen.
@@ -133,7 +139,7 @@ export function screenProjects() {
   const data = dataRoot();
   if (!data || !existsSync(data)) return { projects: [] };
   const handbooks = new Map(projects().map((item) => [item.project, item.name]));
-  const rows = readdirSync(data, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).flatMap((entry) => {
+  const rows = readdirSync(data, { withFileTypes: true }).filter((entry) => entry.isDirectory()).flatMap((entry) => {
     const root = json<{ root?: string }>(join(data, entry.name, "settings.json"))?.root;
     if (!root || projectKey(root) !== entry.name || !existsSync(root)) return [];
     const summary = json<{ at?: string; score?: number | null; label?: string | null; fixes?: number; analysed?: number; shown?: string }>(join(data, entry.name, "summary.json"));

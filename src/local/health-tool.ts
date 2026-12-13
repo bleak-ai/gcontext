@@ -42,7 +42,7 @@ export function openHealthDashboard(root: string, parent?: string): Promise<stri
     return Promise.reject(new Error("Update context-health to open the Dashboard from gcontext."));
   }
   if (Number(process.versions.node.split(".")[0]) < 24) {
-    return Promise.reject(new Error("Context Health needs Node.js 24 or later."));
+    return Promise.reject(new Error("Restart the gcontext viewer with Node.js 24 or later, then open Context map again."));
   }
   const key = JSON.stringify([tool, healthData(), process.env.CLAUDE_CONFIG_DIR, root, parent]);
   const pending = dashboardOpens.get(key);

@@ -8,23 +8,28 @@
 // accepted before there were records), and the marks of the local automatic capture (a failure with no capture folder).
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { sessionProblems } from "./session-problems.js";
+import { problemText } from "../../src/local/problem.js";
+import { queued, receiptOfChange, savedReceipt, savedReceipts, stoppedResults } from "../../src/local/recent.js";
+import { sessionChange } from "../../src/local/session-change.js";
+import { savedCaptureId } from "../../src/gateway/state/paths.js";
 import { z } from "zod";
 import { MAX_TRIES, running as runningMarks, settled, waiting, workerRuns, type AutoMark } from "../../src/gateway/auto/marks.js";
 import { proposalLooksSecret } from "../../src/gateway/proposal/secret.js";
 import { additionLink, captureDir, captureId, titleOfCapture } from "../../src/gateway/capture-flow.js";
-import { changedFileTexts, doneChanges, REMEMBER, undoable, undoLast, UNDO_BUSY, type DoneChange } from "../../src/gateway/edit/changes.js";
+import { changedFileTexts, doneChanges, findSavedCapture, REMEMBER, savedCapture, undoable, undoLast, undoTarget, UndoError, UNDO_BUSY, type DoneChange } from "../../src/gateway/edit/changes.js";
 import { lineCounts } from "../../src/gateway/edit/line-counts.js";
 import { included } from "../../src/gateway/state/handbook.js";
-import { hasDashboard, hasHealthTool } from "../../src/local/health-tool.js";
-import { projects, registration } from "../../src/local/registry.js";
+import { hasDashboard, hasHealthTool, healthKey } from "../../src/local/health-tool.js";
+import { projects, registration, type Project } from "../../src/local/registry.js";
 import { localCapture } from "../../src/gateway/state/local.js";
 import { lockHolder } from "../../src/gateway/state/lock.js";
 import { existingInstance, rawSettings, sessionKey } from "../../src/gateway/state/paths.js";
 import { readSettings } from "../../src/gateway/state/settings.js";
-import type { HomeChange, HomeFile, HomeText, HomeView } from "./contract.js";
+import type { HomeChange, HomeFile, HomeQuietResult, HomeText, HomeView } from "./contract.js";
 import { captureFolders } from "./handbook-changes.js";
 import { handbookFiles } from "./handbook-files.js";
 
@@ -42,7 +47,7 @@ const isGuide = (path: string) => basename(path) === "index.md";
 
 // A capture runs: the worker has a mark (it waits 2 seconds after a session ends), or a command made a capture folder.
 function reads(instance: string, root: string): boolean {
-  if (workerRuns(root) && (runningMarks(root).length > 0 || waiting(root).some((mark) => !mark.tries))) return true;
+  if (workerRuns(root) && (runningMarks(root).length > 0 || waiting(root).some((mark) => !mark.tries && !mark.patientTries))) return true;
   return !!lockHolder(existingInstance(instance).lock)?.trace;
 }
 
@@ -50,7 +55,13 @@ function reads(instance: string, root: string): boolean {
 
 // The words that this screen does not use, in the reason of a failure.
 const plainReason = (error: string) => oneLine(error.replace(/\bcaptures\b/gi, "sessions").replace(/\bcapture\b/gi, "session").replace(/\bproposals?\b/gi, "change").replace(/\baccept(ed)?\b/gi, "saved"), 160);
-const again = (tries: number) => tries < MAX_TRIES ? "gcontext tries again at the next start of Claude Code." : "gcontext tries again when the session has new messages.";
+const newMessages = "Continue this session with new messages so gcontext can try again.";
+function again(mark: AutoMark): string {
+  if (mark.patientTries && mark.retryAfter && (!mark.tried || mark.retryAfter >= mark.tried)) {
+    return `gcontext can try again at a project start at or after ${mark.retryAfter}.`;
+  }
+  return mark.tries < MAX_TRIES ? "gcontext tries again at the next start of Claude Code." : newMessages;
+}
 
 function recordFiles({ change, before, after }: DoneChange, dir: string): HomeFile[] {
   const side = (name: string, path: string) => text(join(dir, name, ...path.split("/")));
@@ -76,10 +87,10 @@ function sessionTitle(dir: string): string {
 }
 
 type Status = { status?: string; changed?: string[]; written?: string[]; removed?: string[]; accepted_at?: string };
-type Empty = { time: string; session: string };
-type Read = { changes: HomeChange[]; empty: Empty[]; waits: number; secretWait: boolean };
+type Empty = { time: string; session: string; result?: HomeQuietResult };
+type Read = { retryReason?: string; sessionQueued: boolean; changes: HomeChange[]; empty: Empty[]; waits: number; waitingCapture?: string; secretWait: boolean };
 
-function readChanges(instance: string, root: string): Read {
+function readChanges(instance: string, root: string, project: Project | undefined): Read {
   const records = doneChanges(instance).filter(({ change }) => change.title !== "Handbook write and Undo");
   const holder = lockHolder(existingInstance(instance).lock), worker = workerRuns(root);
   const newest = records.find(({ change }) => undoable(change))?.change.id;
@@ -89,46 +100,92 @@ function readChanges(instance: string, root: string): Read {
       files: recordFiles(item, dir), ...(change.undone && { undone: change.undone }), ...(change.id === newest && { undo: true as const }) };
   });
   const recorded = new Set(records.flatMap(({ change }) => change.capture ? [change.capture] : []));
-  const empty: Empty[] = [], marks = waiting(root);
+  const empty: Empty[] = [];
+  const folders = captureFolders(instance).map(dir => ({ dir, id: captureId(instance, dir) }));
+  const localSessions = new Map<string, string>();
+  const quietResults = new Map<string, HomeQuietResult>();
+  const captured = new Set(folders.map(folder => folder.id));
+  let retryReason: string | undefined;
+  let sessionQueued = false;
+  if (project) {
+    const pending = queued(project);
+    if (project.phase === "active") {
+      const unfinished = pending.filter(end => !end.background && !existsSync(join(registration(project.project), "results", end.id + ".json")));
+      sessionQueued = unfinished.some(end => !end.error && !end.code && !end.attempts);
+      const retry = unfinished.find(end => end.error && (end.attempts ?? 0) < 8);
+      if (retry) retryReason = problemText(retry.code, retry.host);
+    }
+    const changeIds = new Set(records.map(({ change }) => change.id));
+    for (const receipt of savedReceipts(project)) {
+      const key = JSON.stringify([receipt.host, receipt.session]);
+      localSessions.set(receipt.id, key);
+      if (!receipt.change) {
+        const result = { receipt: receipt.id, title: receipt.title, time: receipt.time };
+        quietResults.set(receipt.capture, result);
+        if (!captured.has(receipt.capture) && !recorded.has(receipt.capture)) empty.push({ time: receipt.time, session: key, result });
+        continue;
+      }
+      if (changeIds.has(receipt.change) || recorded.has(receipt.capture)) continue;
+      changes.push({ id: receipt.change, receipt: receipt.id, kind: "session", title: receipt.title, time: receipt.time, files: [] });
+      recorded.add(receipt.capture);
+      changeIds.add(receipt.change);
+    }
+    for (const result of stoppedResults(project, pending)) {
+      changes.push({ id: result.id, kind: "failed", title: result.title, time: result.time, files: [], reason: result.error });
+    }
+  }
+  const byCapture = new Map<string, { reason?: string; again: string }>();
   // Each session with its tries: the newest failure shows, and only while nothing later took the session.
   const failed: Array<HomeChange & { session: string }> = [], later = new Map<string, string>();
   const took = (session: string, time: string) => { if (time > (later.get(session) ?? "")) later.set(session, time); };
+  function retry(mark: AutoMark, time: string, reason: string | undefined, next: string) {
+    if (mark.dir) byCapture.set(mark.dir, { reason, again: next });
+    else {
+      const key = sessionKey(mark.session);
+      const title = key === mark.session ? `Session ID: ${mark.session}` : "A session";
+      failed.push({ id: `failed:${mark.id}`, kind: "failed", title, time, files: [], session: key, reason: plainReason(reason ?? ""), again: next });
+    }
+  }
+  for (const mark of waiting(root)) if ((mark.tries || mark.patientTries) && mark.error) retry(mark, mark.tried ?? mark.at, mark.error, again(mark));
+  for (const mark of settled(root)) if (mark.state === "failed") retry(mark, mark.ended, mark.why,
+    project && !mark.dir ? newMessages + " In the project folder, run gcontext log --all to see how many times it tried." : newMessages);
+  let waitingCapture: string | undefined;
   let waits = 0, secretWait = false;
-  for (const dir of captureFolders(instance)) {
-    const id = captureId(instance, dir), session = basename(dirname(dir));
+  for (const { id, dir } of folders) {
+    const session = basename(dirname(dir));
     const trace = json<{ startedAt?: string; status?: string; error?: string; stoppedAfter?: string }>(join(dir, "trace.json")), link = additionLink(dir);
     const open = ["waiting", "running"].includes(link?.status ?? "");
     const time = trace?.startedAt ?? (() => { try { return statSync(dir).mtime.toISOString(); } catch { return ""; } })();
     if (holder?.trace === id || open && (!!holder || worker)) { took(session, "9"); continue; }
     if (!trace && !link || trace?.stoppedAfter === "user") continue;
     if (recorded.has(id)) { took(session, time); continue; }
+    const detail = byCapture.get(id);
+    if (detail || link?.status === "failed" || open || !link && trace) {
+      const error = detail?.reason ?? link?.error ?? trace?.error ?? (open ? "The session was not read to its end." : "");
+      failed.push({ id: `failed:${id}`, kind: "failed", title: sessionTitle(dir), time, files: [], session, dir,
+        reason: plainReason(error), ...(detail && { again: detail.again }) });
+      continue;
+    }
     if (link?.status === "accepted") {
       const status = json<Status>(join(dir, "addition", "status.json")) ?? {}, gone = new Set(status.removed ?? []);
       const paths = [...new Set([...status.written ?? status.changed ?? [], ...gone])].sort();
       const side = (name: string, path: string) => text(join(dir, "addition", name, path));
       const files = paths.map((path): HomeFile => ({ path, ...lineCounts(side("before", path), side("after", path)), state: gone.has(path) ? "removed" : side("before", path) === null ? "new" : "changed" }));
-      if (files.length) changes.push({ id: `accepted:${id}`, kind: "session", title: titleOfCapture(dir) ?? "A session", time: status.accepted_at ?? time, files });
-      else empty.push({ time, session });
+      if (files.length) changes.push({ id: `accepted:${id}`, kind: "session", title: titleOfCapture(dir) ?? "A session", time: status.accepted_at ?? time, files, dir });
+      else empty.push({ time, session: localSessions.get(session) ?? session, result: quietResults.get(id) });
       took(session, time);
     } else if (link?.status === "no-change") {
       // An automated session, or one with no prompt, is no news for a person (worker.ts).
-      if (link.stopReason !== "automated run" && link.stopReason !== "no prompt of the person") empty.push({ time, session });
+      if (link.stopReason !== "automated run" && link.stopReason !== "no prompt of the person") empty.push({ time, session: localSessions.get(session) ?? session, result: quietResults.get(id) });
       took(session, time);
     } else if (link?.status === "proposed") {
       waits += 1;
+      waitingCapture = waits === 1 ? dir : undefined;
       try { secretWait ||= proposalLooksSecret(join(dir, "addition")); } catch { /* One unreadable capture does not hide the others. */ }
       took(session, time);
     }
-    else if (link?.status === "failed" || open || !link && trace) {
-      const error = link?.error ?? trace?.error ?? (open ? "The session was not read to its end." : "");
-      const mark = marks.find((item) => item.dir === id);
-      failed.push({ id: `failed:${id}`, kind: "failed", title: sessionTitle(dir), time, files: [], session, dir,
-        reason: plainReason(error), ...(mark && { again: again(mark.tries) }) });
-    } else took(session, time);
+    else took(session, time);
   }
-  const lost = (mark: AutoMark, time: string, why: string | undefined) => failed.push({ id: `failed:${mark.id}`, kind: "failed", title: "A session", time, files: [], session: sessionKey(mark.session), reason: plainReason(why ?? ""), again: again(mark.tries) });
-  for (const mark of settled(root)) if (mark.state === "failed" && !mark.dir) lost(mark, mark.ended, mark.why);
-  for (const mark of marks) if (mark.tries && mark.error && !mark.dir) lost(mark, mark.tried ?? mark.at, mark.error);
   const seen = new Set<string>();
   for (const { session, ...item } of failed.sort((a, b) => b.time.localeCompare(a.time))) {
     if (seen.has(session) || (later.get(session) ?? "") > item.time) continue;
@@ -138,7 +195,7 @@ function readChanges(instance: string, root: string): Read {
   // A record ID is its time, so two records of one moment stay in their order.
   const order = new Map(records.map(({ change }, index) => [change.id, index]));
   changes.sort((a, b) => b.time.localeCompare(a.time) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-  return { changes, empty, waits, secretWait };
+  return { retryReason, sessionQueued, changes, empty, waits, waitingCapture, secretWait };
 }
 
 // The marks of the map: what the newest accepted capture that is not undone made and changed. A guide marks its folder:
@@ -165,21 +222,53 @@ async function inGit(folder: string): Promise<boolean> {
 
 // ---------- the actions ----------
 
+export async function homeChange(body: unknown) {
+  const target = z.union([
+    z.object({ instance: z.string().min(1), id: z.string().min(1) }).strict(),
+    z.object({ instance: z.string().min(1), receipt: z.string().min(1) }).strict(),
+  ]).parse(body);
+  const { instance } = target;
+  homeRoot(instance);
+  const project = projects().find(p => p.name === instance);
+  let receipt = "receipt" in target && project ? savedReceipt(project, target.receipt) : undefined;
+  if ("receipt" in target && (!receipt || receipt.error)) throw new Error("No saved session result with this ID.");
+  const id = "id" in target ? target.id : receipt?.change;
+  const record = id ? findSavedCapture(instance, id) : undefined;
+  if (id && !record && !receipt && project) receipt = savedReceipts(project).find(row => row.change === id);
+  if (!record && !receipt) throw new Error("No saved session change with this ID.");
+  const saved = id && record ? await sessionChange(instance, id, record) : undefined;
+  const change = saved?.change;
+  if (change && project) receipt = receiptOfChange(project, change);
+  const capture = change?.capture ? savedCaptureId(change.capture) : receipt?.capture;
+  const related = project && receipt?.host === "claude" ? await sessionProblems(project.project, receipt.session) : { problems: [] };
+  const traces = existingInstance(instance).traces;
+  let source: string | undefined;
+  if (capture?.includes("/")) {
+    try { source = captureDir(instance, join(traces, capture)); } catch { /* The saved change outlives its capture folder. */ }
+  }
+  return { id, missingRecord: !!id && !record, name: instance, project: project && healthKey(project.project), traces, title: receipt?.title ?? change?.title ?? "Session changes",
+    time: change?.done ?? receipt!.time, undone: change?.undone, files: saved?.files ?? [], items: receipt?.items ?? [], left: receipt?.left ?? [],
+    ...related, captureDir: source };
+}
+export type HomeChangeDetail = Awaited<ReturnType<typeof homeChange>>;
+
 export const PAGE = 10;
 const HomeRequest = z.object({ instance: z.string().min(1), limit: z.number().int().min(1).max(1000).optional() });
 export async function homeView(body: unknown): Promise<HomeView> {
   const { instance, limit = PAGE } = HomeRequest.parse(body), root = homeRoot(instance), settings = readSettings(instance);
   // First the stamp: a change that comes while this reads gives an event.
   const stamp = homeStamp({ instance });
-  const { changes, empty, waits, secretWait } = readChanges(instance, root);
+  const project = projects().find(p => p.name === instance);
+  const { retryReason, sessionQueued, changes, empty, waits, waitingCapture, secretWait } = readChanges(instance, root, project);
   const shown = changes.slice(0, limit), last = changes.length > shown.length ? shown.at(-1)!.time : "";
   // The sessions that kept nothing: one line for each gap between two changes.
-  const quiet = new Map<string, { after: string; time: string; sessions: Set<string> }>();
+  const quiet = new Map<string, { after: string; time: string; sessions: Set<string>; results: HomeQuietResult[] }>();
   for (const item of empty) {
     if (item.time < last) continue;
     const after = shown.findLast((change) => change.time > item.time)?.id ?? "";
-    const line = quiet.get(after) ?? { after, time: item.time, sessions: new Set<string>() };
+    const line = quiet.get(after) ?? { after, time: item.time, sessions: new Set<string>(), results: [] };
     line.sessions.add(item.session);
+    if (item.result) line.results.push(item.result);
     if (item.time > line.time) line.time = item.time;
     quiet.set(after, line);
   }
@@ -187,8 +276,8 @@ export async function homeView(body: unknown): Promise<HomeView> {
   try { files = await handbookFiles(settings.handbook, included(settings), new Map()); } catch { problem = "gcontext cannot read this folder."; }
   return {
     name: instance, traces: existingInstance(instance).traces, handbook: settings.handbook, path: homePath(settings.handbook), home: homedir(), git: await inGit(settings.handbook),
-    running: reads(instance, root), reader: settings.reader.name, files, marks: marksOf(instance), changes: shown, older: changes.length - shown.length,
-    quiet: [...quiet.values()].map(({ after, time, sessions }) => ({ after, time, sessions: sessions.size })), waits, ...(secretWait && { secretWait: true as const }), stamp: stamp.stamp, ...(hasDashboard() && { dashboard: true as const }), ...(hasHealthTool() && { health: true as const }), ...(problem && { problem }),
+    projectPhase: project?.phase, retryReason, sessionQueued, running: reads(instance, root), reader: settings.reader.name, files, marks: marksOf(instance), changes: shown, older: changes.length - shown.length,
+    quiet: [...quiet.values()].map(({ after, time, sessions, results }) => ({ after, time, sessions: sessions.size, ...(results.length && { results: results.sort((a, b) => b.time.localeCompare(a.time) || b.receipt.localeCompare(a.receipt)) }) })), waits, waitingCapture, ...(secretWait && { secretWait: true as const }), stamp: stamp.stamp, ...(hasDashboard() && { dashboard: true as const }), ...(hasHealthTool() && { health: true as const }), ...(problem && { problem }),
   };
 }
 
@@ -249,12 +338,28 @@ export function addedLines(before: string | null, after: string): number[] {
 
 // Undo of the newest change: the code of gcontext undo, with its lock and its refusals. id: the change that the person
 // sees as the newest one.
-const UndoRequest = z.object({ instance: z.string().min(1), id: z.string().min(1).max(200) });
-export async function homeUndo(body: unknown): Promise<{ undone: string }> {
-  const { instance, id } = UndoRequest.parse(body);
+const UndoRequest = z.object({ instance: z.string().min(1), id: z.string().min(1).max(200), scope: z.literal("selected").optional() });
+export async function homeUndo(body: unknown): Promise<{ undone: string; time?: string }> {
+  const { instance, id, scope } = UndoRequest.parse(body);
   homeRoot(instance);
-  try { return { undone: (await undoLast(instance, id))!.id }; }
-  catch (error) { throw error instanceof Error && error.message === UNDO_BUSY ? new Error("gcontext reads a session now. Try again when it ends.") : error; }
+  try {
+    if (scope === "selected") {
+      const change = await undoTarget(instance, id);
+      return { undone: change.id, time: change.undone };
+    }
+    return { undone: (await undoLast(instance, id))!.id };
+  }
+  catch (error) {
+    // A repeat of the same request after a lost reply can report the completed Undo.
+    if (scope === "selected") {
+      const completed = savedCapture(instance, id).change.undone;
+      if (completed) return { undone: id, time: completed };
+      if (error instanceof UndoError && (error.code === "changed" || error.code === "later")) {
+        throw new Error(`${error.message}. Choose Cancel, then compare the saved change above with the current file${error.files.length === 1 ? "" : "s"} before editing.`);
+      }
+    }
+    throw error instanceof Error && error.message === UNDO_BUSY ? new Error("gcontext reads a session now. Try again when it ends.") : error;
+  }
 }
 
 // What the screen shows, as one short text: another text means that the screen must read again. folders: the folders to
@@ -265,7 +370,7 @@ export function homeStamp(body: unknown): { stamp: string; folders: string[] } {
   const look = (file: string) => { try { const { mtimeMs, ctimeMs, size } = statSync(file); return [mtimeMs, ctimeMs, size]; } catch { return null; } };
   const names = (folder: string) => { try { return readdirSync(folder).sort(); } catch { return null; } };
   for (const folder of ["auto", "auto/running", "auto/settled"]) parts.push((names(join(root, folder)) ?? []).filter((name) => name.endsWith(".json")));
-  for (const mark of waiting(root)) parts.push([mark.id, mark.tries, mark.error, mark.dir]);
+  for (const mark of waiting(root)) parts.push([mark.id, mark.tries, mark.patientTries, mark.retryAfter, mark.tried, mark.error, mark.dir]);
   parts.push(names(join(root, "changes"))?.map((name) => [name, look(join(root, "changes", name, "change.json"))?.[0]]), look(join(root, "lock.released")), look(join(root, "settings.json")));
   let folder = "";
   try {
@@ -273,8 +378,9 @@ export function homeStamp(body: unknown): { stamp: string; folders: string[] } {
     folder = settings.handbook;
     parts.push(included(settings).map((path) => [path, look(join(folder, path))?.filter((_, index) => index !== 1)]));
   } catch { parts.push("not read"); }
-  const project = projects().find(p => p.name === instance && p.phase === "active");
-  const localFolders = project ? ["starts", "queue", "results"].map(key => join(registration(project.project), key)) : [];
+  const project = projects().find(p => p.name === instance);
+  parts.push(project?.phase);
+  const localFolders = project?.phase === "active" ? ["starts", "queue", "results"].map(key => join(registration(project.project), key)) : [];
   for (const dir of localFolders) parts.push((names(dir) ?? []).filter(f => f.endsWith(".json")).map(f => [f, look(join(dir, f))]));
   return { stamp: createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 24), folders: [folder, join(root, "auto"), join(root, "changes"), ...localFolders].filter(Boolean) };
 }

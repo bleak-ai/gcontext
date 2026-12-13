@@ -2,11 +2,22 @@
 
 No model call, no server. Static renders of the top bar, the list of projects, Review of a local handbook, and reads of the source.
 
+- ok: The empty package handbook leads from a finished package to Sessions
+- ok: The first project session instruction follows capture setup and activity
+- ok: A queued first session shows where to find its result
+- ok: A first session awaiting retry shows its cause and next step
+- ok: During the first capture Changes explains where the result will appear
+- ok: A session that added nothing opens its saved result from Changes
+- ok: Only a handbook without session outcomes or pending reviews shows the first-session instruction
+- ok: Returning to standalone Changes restores the dialog, file and display from its address
+- ok: Returning to Changes keeps each selected kind and ignores unknown or closed-dialog filters
 - ok: One form of a time: today, 21:03 and 30 Nov, 09:05, with the year only when it is not this one
 - ok: The day alone has the same form
 - ok: The changes of the first screen of a handbook use it
 - ok: The line of a handbook on the list of a local viewer has the comma of every page, and gcontext serve keeps its own words (2 to do. Last change today, 21:03, automatic. | 2 to do. Last change today 21:03, automatic.)
 - ok: A row of the list of projects says the sessions to review and the time in that form
+- ok: A handbook name without a project key opens its home while Project keeps its lookup
+- ok: Review opens the handbook by name while its change details are unavailable
 - ok: Every bar of a project with a handbook has Projects before the name, as a link to the list of projects
 - ok: Projects is not one of the tabs: the tabs stay Project, Handbook, Rules, Review, Agents (dashboard,handbook,rules,review,agents)
 - ok: With nothing to review the bar keeps Review and Agents in their place, with no count (dashboard,handbook,rules,review,agents)
@@ -14,6 +25,21 @@ No model call, no server. Static renders of the top bar, the list of projects, R
 - ok: A project with no handbook has the five tabs, in the same order (dashboard,handbook,rules,review,agents)
 - ok: Its tabs of the handbook lead to the pages of the project that say there is no handbook (#/project/faithmap-0a1b2c/handbook #/project/faithmap-0a1b2c/rules #/project/faithmap-0a1b2c/review #/project/faithmap-0a1b2c/agents)
 - ok: The addresses of those pages come back from routeHash, and mark their tab
+- ok: Opening Agents while Rules loads reaches the connection page of local-tides-0123456789ab
+- ok: Opening Agents while Rules loads reaches the connection page of local-harbor-fedcba987654
+- ok: Server tab titles identify the handbook and the selected page for rules-empty
+- ok: The handbook names its return destination for rules-empty
+- ok: Only the server selector offers standalone handbook creation for rules-empty
+- ok: Server Handbook, Rules and Agents keep the selected handbook rules-empty
+- ok: Missing rules show the Agents instruction and that handbook's start prompt
+- ok: An old start link with missing rules offers no starting rules to edit
+- ok: Server tab titles identify the handbook and the selected page for rules-coding
+- ok: The handbook names its return destination for rules-coding
+- ok: Only the server selector offers standalone handbook creation for rules-coding
+- ok: Server Handbook, Rules and Agents keep the selected handbook rules-coding
+- ok: Before the first capture the starting rules link reaches the same Agents tab
+- ok: Reopening the start link after the first capture shows the current rules
+- ok: A refused Rules Undo shows the conflict and Reload after the editor closes
 - ok: On the Rules page of a project with no handbook the bar has the five tabs and marks Rules (dashboard,handbook,rules,review,agents)
 - ok: A project with a handbook has the same five tabs, and they lead to the handbook pages (#/home/local-tides-0123456789ab/rules #/instance?instance=local-tides-0123456789ab&amp;mode=connection)
 - ok: While the Rules page of a project loads, the bar already has the five tabs and the page waits (dashboard,handbook,rules,review,agents)
@@ -25,25 +51,82 @@ No model call, no server. Static renders of the top bar, the list of projects, R
 - ok: The bar of a project with no handbook is the same bar: Projects before its name, and the fade of its tabs
 - ok: On a phone the tabs fade at each side that has more tabs, from the first view on: the page marks the sides, so no browser needs a scroll timeline
 - ok: At 400 wide the name of the project can shorten, and Projects keeps its place
+- ok: A dot-prefixed project opens from its list row
+- ok: The health-projects action also lists the dot-prefixed project
+- ok: Standalone handbook with 0 pending sessions opens handbook
+- ok: Standalone handbook with 1 pending sessions opens sessions
+- ok: An unscored project names the project destination and its score status
+- ok: The first report updates the same project list row from Handbook to Project
 - ok: The list of projects has the look of the project screen: the title, the lede, and one card list
 - ok: A project row says its score and its problems, or No problem
-- ok: A handbook that no project row names has its own row: its folder name, No score yet, the sessions to review, and it opens the first screen of the handbook
+- ok: A handbook that no project row names has its own row: its folder name, its destination, the sessions to review, and it opens the first screen of the handbook
+- ok: A populated local list offers the setup sentence under Add a project
 - ok: An empty list gives the real setup sentence with Copy for your agent
+- ok: The server list offers the first connection and keeps pending sessions first
 - ok: gcontext serve has no projects: its first page is the list of handbooks (<div class="inspection-app"><header class="inspect-top"><a class="inspect-brand" href="#/instances">gcontext</a></header><main class="inspect-startup"><div class="inspect-loading" role="status" aria-l)
+- ok: Handbook review link opens the sole waiting capture
+- ok: Handbook review link opens the list for multiple proposals
+- ok: Extraction has no Last call until a prompt is saved
+- ok: A newer source-only capture leaves the earlier Extraction prompt reachable
+- ok: Fact index opens its saved build input and skips an answer without a prompt
+- ok: Proposal opens its saved full-file retry even when a newer capture only extracted pieces
+- ok: An answer without recorded input has no Preanalyse Last call
+- ok: Preanalyse selects its last saved attempt across newer answer-only captures
+- ok: Missing Rules identifies the newest saved copy
+- ok: Rules names the unreadable file and opens it after repair
+- ok: The catalog identifies a local handbook without a registered project folder
+- ok: Read handbook files opens readable files from the missing-folder screen for local-alone
+- ok: All projects offers another local folder from local-alone
+- ok: Read handbook files opens readable files from the missing-folder screen for rules-coding
+- ok: All projects offers another local folder from rules-coding
+- ok: A missing named capture returns to its session instead of opening a different attempt
+- ok: A surviving named capture takes precedence over a later rerun
+- ok: The home file address restores the current file
+- ok: The home file address restores the saved change
+- ok: A stopped session without a capture names its log entry and gives the next step
+- ok: The latest change can open a saved edit from before receipts existed
+- ok: A receipt with verified evidence and no change reports that nothing was added
+- ok: The next session describes a zero-write receipt without counting its evidence as added
+- ok: A probe does not become the latest change through the older-capture fallback
+- ok: A mismatched receipt does not identify a different saved change
+- ok: The next session names the file and sentence of an applied change
+- ok: The latest change uses the session title when its receipt exists
+- ok: The latest quiet session opens its reason while the preceding edit remains available
+- ok: A legacy change at the same time leaves the latest session uncertain
+- ok: The session title on Handbook opens the saved source and reason
+- ok: After a later edit, Undo names the file and directs the owner back to the saved comparison
+- ok: With the saved comparison, the sentence appears once in the patch
+- ok: With the saved snapshot missing, the file shows the comparison issue, receipt sentence and source quote
+- ok: A receipt outlives its comparison and shows the original evidence without Undo
+- ok: The receipt identifies retired words when the comparison is missing
+- ok: An old file link announces the read error and the renamed handbook file opens
+- ok: Handbook home refreshes the open file after removal and restoration
+- ok: handbook-files names the unavailable handbook folder
+- ok: handbook-file names the unavailable handbook folder
 - ok: A page of a project that did not open offers what can help: the Handbook for a handbook with no project folder, and no Try again where a new try can not help
 - ok: The page error of a project has a frame and a title
-- ok: The copy button of the path of a handbook says what it copies
+- ok: An empty handbook explains where to add a Markdown file and why a file can stay hidden
+- ok: Copy path on Handbook uses the absolute handbook folder
 - ok: Review opens on To do while a session is to do, on All when none is, and keeps the choice of the person
 - ok: With no session in the address, Review selects the first session to do, else the newest on a local handbook
 - ok: The line under the title says what to do with the words of the dock
 - ok: Review uses these: the filter, the first session, and the line
+- ok: Only the waiting proposal shows To review beneath its title
+- ok: The sidebar marks the owner of an earlier capture as current
+- ok: Next skips captures already in progress and selects a session with an available action
+- ok: Review finds the selected session by its title with surrounding spaces
+- ok: Review points to All when a matching session is outside To do
+- ok: Review keeps the selected session visible when the search misses
+- ok: An empty search result gives one message
 - ok: The days of a local list have the form of every page: no year this year (1 Dec|30 Nov|29 Nov)
 - ok: A local row has the time in 24 hours
 - ok: All says in one calm line what the list holds (data-list-says="">6 sessions that your agents sent from this project, also the 4 that have not ended yet.)
+- ok: A title search shows every matching session without expanding a group
 - ok: The sessions that start with the same message as three or more others fold at the end, closed, with one line that says why (3)
 - ok: A session to do never folds, nor the session that is open on the page
 - ok: To do has no fold and no line: only the sessions to do
 - ok: gcontext serve keeps its list: its own days, no line, and no fold (Nov 30, 2026)
+- ok: Without a preview the session offers Capture history and omits the Capture and Discard instructions
 - ok: The dock of a local handbook says in one line what Capture and Discard do, in the words of the product
 - ok: The line explains the actions without naming model calls or prices
 - ok: Sessions on this Mac says where the sessions are, with the folder in mono, and its time has a label

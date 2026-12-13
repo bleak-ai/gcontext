@@ -44,22 +44,34 @@ function projectPath(root, rel) {
 }
 
 // The line of Now in the text: the line of the fix when it still holds Now, else the one line that holds it.
-function lineOfNow(lines, fix) {
+function lineOfNow(lines, fix, newLine) {
+  if (fix.how === 'replace' && lines[fix.line - 1] === newLine) {
+    throw new Error(`This fix is already applied in ${fix.file} at line ${fix.line}.`);
+  }
   if (lines[fix.line - 1] === fix.now) return fix.line;
   const at = lines.map((line, k) => (line === fix.now ? k + 1 : 0)).filter(Boolean);
   if (at.length === 1) return at[0];
   throw new Error(`${fix.file} changed: line ${fix.line} no longer says what the page shows. Check again first.`);
 }
 
+// Apply and Send as a proposal check the same place in the current file.
+function fixPosition(lines, fix, newLine) {
+  const at = fix.how === 'append' ? null : lineOfNow(lines, fix, newLine);
+  const existing = at === null ? lines.indexOf(newLine)
+    : fix.how === 'after' && lines[at] === newLine ? at : -1;
+  if (existing >= 0) throw new Error(`This instruction is already in ${fix.file} at line ${existing + 1}.`);
+  return at;
+}
+
 // The text after the fix, the line where the new text is, and the line it replaced.
 export function editedText(text, fix, neu) {
   const lines = text.split('\n');
-  if (fix.how === 'append') {
+  const at = fixPosition(lines, fix, neu);
+  if (at === null) {
     if (lines.at(-1) === '') lines.pop();
     lines.push(neu, '');
     return { text: lines.join('\n'), line: lines.length - 1, before: null };
   }
-  const at = lineOfNow(lines, fix);
   if (fix.how === 'replace') { lines[at - 1] = neu; return { text: lines.join('\n'), line: at, before: fix.now }; }
   lines.splice(at, 0, neu);
   return { text: lines.join('\n'), line: at + 1, before: null };
@@ -80,7 +92,8 @@ export async function applyProblem({ root, outDir, row, neu, store }) {
   openRow(row);
   const line = checkedLine(neu);
   const abs = projectPath(root, row.fix.file);
-  const edited = editedText(readText(abs), row.fix, line);
+  const original = readText(abs);
+  const edited = editedText(original, row.fix, line);
   const { createVersion, mapWorkingState, patchVersionMetadata } = await import('./ui/map-versions.mjs');
   const { uniqueName } = await import('./screen-questions.mjs');
   // The files from before the fix are a saved version (the parent), so the version of the fix holds only the fix.
@@ -102,6 +115,7 @@ export async function applyProblem({ root, outDir, row, neu, store }) {
   } else versionId = createVersion({ dir: outDir, root, name: uniqueName(after.saved.versions), parentId, metadata: { fixes: [fix] } }).createdVersionId;
   const record = { id: row.id, kind: 'problem', check: row.check, title: row.title, at: new Date().toISOString(), versionId, parentId,
     file: row.fix.file, files: [row.fix.file], line: edited.line, how: row.fix.how, before: edited.before, after: line };
+  if (row.fix.how === 'append' && original.length && !original.endsWith('\n')) record.addedSeparator = true;
   const state = store.read();
   state.applied = [...(state.applied ?? []).filter(entry => entry.id !== row.id), record];
   state.proposed = (state.proposed ?? []).filter(entry => entry.id !== row.id);
@@ -117,7 +131,11 @@ export function undoProblem({ root, id, store }) {
   const lines = readText(abs).split('\n');
   if (lines[record.line - 1] !== record.after) throw new Error('Changed again later. Undo the newer change first.');
   if (record.how === 'replace') lines[record.line - 1] = record.before;
-  else lines.splice(record.line - 1, 1);
+  else {
+    lines.splice(record.line - 1, 1);
+    // Keep the separator if later text still needs its own line.
+    if (record.addedSeparator === true && lines.length === record.line && lines.at(-1) === '') lines.pop();
+  }
   writeFileSync(abs, lines.join('\n'));
   state.applied = state.applied.filter(entry => entry !== record);
   store.write(state);
@@ -131,7 +149,7 @@ export async function proposeProblem({ root, outDir, row, neu, store }) {
   const line = checkedLine(neu);
   const abs = projectPath(root, row.fix.file);
   const lines = readText(abs).split('\n');
-  const at = row.fix.how === 'append' ? null : lineOfNow(lines, row.fix);
+  const at = fixPosition(lines, row.fix, line);
   const edits = at === null ? [{ kind: 'append', lines: [line] }]
     : [{ kind: 'replace', line: at, old: row.fix.now, new: row.fix.how === 'replace' ? line : `${row.fix.now}\n${line}` }];
   const { createDraftVersion } = await import('./screen-versions.mjs');

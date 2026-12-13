@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, X } from "lucide-react";
 import type { AgentAddReply, Client, ConnectionBlock, ConnectionView, CreateReply, HandbookRemoveReply, StartView } from "../server/contract.ts";
+import { routeHash } from "./common.tsx";
 import { AgentCard, KindMark, PlainCard, Rows, Seen, short } from "./agent-card.tsx";
 import { ClientActions } from "./client-actions.tsx";
-import { ClientSteps, copyText, NamedCommand, NO_PUBLIC } from "./client-steps.tsx";
+import { ClientSteps, useSetupCopy, NamedCommand, NO_PUBLIC } from "./client-steps.tsx";
 import { useInspectionData } from "./inspection-data.ts";
 import { answerJson, workspace } from "./workspace.tsx";
 
@@ -48,7 +49,7 @@ function AddByName({ instance, client, added }: { instance: string; client: Clie
   </form>;
 }
 
-// Remove handbook, at the bottom of the tab (docs/server/handbooks/remove.md). DELETE /handbooks/<name> with
+// Remove handbook, at the bottom of the tab (handbook/server/handbooks/remove.md). DELETE /handbooks/<name> with
 // the typed name as confirm deletes the state folder, and the handbook folder when gcontext made it. There is no way
 // back, so the dialog says it, and Remove turns on only when the typed name matches.
 export function removedLine(reply: HandbookRemoveReply): string {
@@ -120,14 +121,14 @@ function SetupFor({ instance, client, view, server, added, connect, taken }: {
   instance: string; client: Client; view: ConnectionView; server: string; added: (reply: AgentAddReply) => void; connect: (agent: string, project: string) => void; taken: string[];
 }) {
   if (addsByName(client)) return <>
-    <AddByName key={client.id} instance={instance} client={client} added={added} />
+    <AddByName instance={instance} client={client} added={added} />
     {client.public && !view.public && <p className="conn-line" data-no-public="">{NO_PUBLIC}</p>}
   </>;
   return <>
-    {!!client.steps?.length && <ClientSteps key={client.id} client={client.id} name={client.name} steps={client.steps} handbook={instance} server={server}
+    {!!client.steps?.length && <ClientSteps client={client.id} name={client.name} steps={client.steps} handbook={instance} server={server}
       pageAddress={view.address === null && view.serve} records={client.sessionType === "claude-code-record"} taken={taken} connected={connect} />}
     {client.command && client.steps?.length ? <p className="conn-line" data-command-note="">{client.commandNote ?? OTHER_WAY}</p> : null}
-    {client.command && <NamedCommand key={client.id} command={client.command} server={server} />}
+    {client.command && <NamedCommand command={client.command} server={server} />}
   </>;
 }
 
@@ -148,7 +149,7 @@ export function AddAgent({ instance, view, server, added, connect, cancel, picke
         <KindMark mark={item.mark} /><b>{item.name}</b><span>{item.line ?? item.sentences}</span>
       </button>)}
     </div>
-    {client && <div data-client={client.id}>
+    {client && <div key={client.id} data-client={client.id}>
       <h4>2. How it works</h4>
       <Rows read={client.read} write={client.write} seen={false} />
       <h4>{addsByName(client) ? "3. Name" : "3. Set it up"}</h4>
@@ -209,8 +210,8 @@ export function ConnectionPage({ instance, version, removed, sessions, agent, fo
   return <section className="inspect-connection" data-connection={instance}>
     <div className="conn-agents-head"><h1>Agents</h1>
       {view && <button type="button" className="conn-act main" aria-expanded={adding} data-add-open="" onClick={() => setAdding(!adding)}>Add agent</button>}</div>
-    {state.error ? <div role="alert" className="inspect-error-block"><p>{state.error}</p></div>
-      : !view ? <div className="inspect-loading" role="status" aria-label="Loading"><span className="inspect-spinner" aria-hidden="true" /></div>
+    {state.error && <div role="alert" className="inspect-error-block"><p>{state.error}</p><button type="button" onClick={again}>Try again</button></div>}
+    {!view ? !state.error && <div className="inspect-loading" role="status" aria-label="Loading"><span className="inspect-spinner" aria-hidden="true" /></div>
       : <>
         <StartBox instance={instance} server={server} changed={again} />
         {adding && <AddAgent instance={instance} view={view} server={server} added={added} connect={connect} cancel={() => setAdding(false)} />}
@@ -262,7 +263,7 @@ export function StartHandbookPage({ created }: { created: (reply: CreateReply) =
   return <main className="inspect-secondary inspect-new" data-new-handbook>
     <h1>Start a handbook</h1>
     <form className="conn-form" onSubmit={(event) => { event.preventDefault(); if (name.trim() && !busy) void create(); }}>
-      <input value={name} onChange={(event) => setName(event.target.value)} placeholder="myproject" aria-label="Name" spellCheck={false} />
+      <input value={name} disabled={busy} onChange={(event) => { setName(event.target.value); setError(null); }} placeholder="myproject" aria-label="Name" spellCheck={false} />
       <button type="submit" className="conn-create" disabled={busy || !name.trim()}>Create</button>
     </form>
     <p className="conn-new-note" data-new-note="">Makes an empty handbook on this server. No model call. Then you connect your first agent.</p>
@@ -283,6 +284,7 @@ export function StartBox({ instance, server, changed }: { instance: string; serv
   useEffect(() => {
     let live = true, timer = 0;
     setView(null);
+    setError(null);
     done.current = null;
     const ask = async () => {
       let next: StartView | null = null;
@@ -297,26 +299,35 @@ export function StartBox({ instance, server, changed }: { instance: string; serv
     void ask();
     return () => { live = false; window.clearTimeout(timer); };
   }, [instance, server]);
-  if (error && !view) return <div role="alert" className="inspect-error-block" data-start-error=""><p>{error}</p></div>;
-  return startOpen(view) ? <StartBoxView view={view!} /> : null;
+  return <>
+    {error && <div role="alert" className="inspect-error-block" data-start-error=""><p>{error}</p></div>}
+    {view && startOpen(view) && <StartBoxView view={view} />}
+  </>;
 }
 
 // The box as it is now, for the page and for the proof that renders it on the server.
 export function StartBoxView({ view }: { view: StartView }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => { await copyText(view.prompt ?? ""); setCopied(true); window.setTimeout(() => setCopied(false), 1200); };
+  const { status, copying, copy } = useSetupCopy(view.prompt ?? "");
+  const step = view.firstContentStep;
   return <section className="conn-start" data-start-box="">
     <h2>Start</h2>
     <div className="conn-start-cols">
       <div>
-        <div className="conn-start-head"><h3>For your agent</h3><button type="button" className="conn-create" onClick={() => void copy()} data-start-copy="">{copied ? "Copied" : "Copy"}</button></div>
+        <div className="conn-start-head"><h3>For your agent</h3><button type="button" className="conn-create" disabled={copying} onClick={() => void copy()} data-start-copy="">{status === "copied" ? "Copied" : "Copy"}</button></div>
         <pre data-start-prompt="">{view.prompt}</pre>
+        {status === "failed" && <p role="alert">Copy failed. Select the text to copy it.</p>}
       </div>
       <div>
         <div className="conn-start-head"><h3>Checks</h3></div>
         <ol className="conn-start-checks">{view.checks.map((check) => <li key={check.label} className={check.done ? "done" : "wait"} data-check={check.label} data-done={check.done ? "" : undefined}>
           <span className="conn-start-dot" aria-hidden="true">{check.done && <Check size={12} strokeWidth={3} />}</span>{check.label}
           <span className="visually-hidden">{check.done ? ", done" : ", waiting"}</span></li>)}</ol>
+        {step && <p className="inspect-note">{step.capture
+          ? <a href={routeHash({ screen: "capture", instance: step.traces, dir: step.capture, piece: null, step: null })}>Review the proposal</a>
+          : step.proposals > 0
+            ? <a href={routeHash({ screen: "instance", instance: step.traces, mode: "sessions" })}>Review proposals in Sessions</a>
+            : "In your kickoff chat, ask your agent to write the first handbook file or propose it for review."}</p>}
+        {view.kickoffHint && <p className="inspect-note">{view.kickoffHint}</p>}
       </div>
     </div>
   </section>;

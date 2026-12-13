@@ -10,10 +10,10 @@ const cut = (text: string) => text.length > 120 ? `${text.slice(0, 120)}...` : t
 type Line = { one: SessionRow } | { group: SessionRow[] };
 
 export function SessionsView() {
-  const { data } = useScreen();
+  const { data, href } = useScreen();
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const list = data.sessions.list.slice().sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
-  if (!list.length) return <p className="ps-view-intro">No sessions yet. They show here after the first check.</p>;
+  if (!list.length) return <p className="ps-view-intro">No sessions in the project report yet. <a href={href({ tab: "problems", v: undefined })}>View check status</a></p>;
   const days: Array<{ day: string; lines: Line[] }> = [];
   for (const session of list) {
     const name = day(session.at) || "No date";

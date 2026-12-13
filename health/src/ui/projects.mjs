@@ -154,7 +154,7 @@ export function readProject({ dataRoot, key, claudeSettingsHome }) {
 
 export function listProjects({ dataRoot, claudeSettingsHome }) {
   const rank = item => (item.fix ? 0 : !item.summary || item.summary.score == null ? 1 : item.newSessions ? 2 : 3);
-  return list(dataRoot).filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
+  return list(dataRoot).filter(entry => entry.isDirectory())
     .map(entry => readProject({ dataRoot, key: entry.name, claudeSettingsHome })).filter(Boolean)
     .sort((a, b) => rank(a) - rank(b) || (a.summary?.score ?? 0) - (b.summary?.score ?? 0) || (a.name < b.name ? -1 : 1));
 }

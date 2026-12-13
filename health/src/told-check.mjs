@@ -157,7 +157,7 @@ function kindOf(fact, answer, facts, replay) {
       if (!checked.ok) flags.push(checked.why);
       else {
         if (checked.line !== Number(number)) flags.push(`line ${number} corrected to ${checked.line}`);
-        line = { path: checked.path, line: checked.line, quote: String(answer.quote), text: checked.text, start: !!hit.start,
+        line = { path: checked.path, line: checked.line, quote: String(answer.quote), text: checked.text, excerpt: checked.excerpt, start: !!hit.start,
           seen: seenBefore(facts, first.at).get(checked.path) ?? null };
       }
     }

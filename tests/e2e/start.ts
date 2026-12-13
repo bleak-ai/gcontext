@@ -1,6 +1,6 @@
 import { makeTempRun } from "./tmp-run.mjs";
 // The proof of Start a handbook: the empty Create, a handbook
-// with no rules, PUT /rules/<name>, the commands of the prompt of the Start box, the five checks, the kickoff text, and
+// with no rules, PUT /rules/<name>, the commands of the prompt of the Start box, the four checks, the kickoff text, and
 // the refusal of a capture before the rules. Since the rules can change at any time, also GET
 // /rules/<name>, the later saves with the version, their records in the Changes list, and their Undo.
 //
@@ -140,16 +140,16 @@ async function startServe(): Promise<void> {
 
 type Result = { ok: boolean; notes: string[]; error?: string };
 const TITLES: Record<number, string> = {
-  1: "The empty Create of Start a handbook, with no client in the request: one index.md with no blank, no rules.md, start \"empty\" and the client that declares start (claude-code) in settings.json; the viewer lists it; the Rules page says no rules yet; the Agents tab and the Sessions listing answer; the Start box has the prompt and five open checks (way 1)",
+  1: "The empty Create of Start a handbook, with no client in the request: one index.md with no blank, no rules.md, start \"empty\" and the client that declares start (claude-code) in settings.json; the viewer lists it; the Rules page says no rules yet; the Agents tab and the Sessions listing answer; the Start box has the prompt and four open checks (way 1)",
   2: "Before the rules: the preview of a session works, the capture and the capture queue are refused with \"No rules yet.\", no capture folder opens, and the Rules page refuses a save (way 2)",
   3: "PUT /rules/<name>: GET answers no text and no version; an empty text, a text with no keep line, and a text with the ID secret of gcontext give 400; another site gives 403 (PUT and GET); the save command of the prompt (if-match: none) gives 200 with the version and writes the text; GET answers the text and its version; a second save with no version gives 428, and a second first save (if-match: none) gives 409, and both change nothing; only Rules saved turns done (ways 3, 4, 6, 11)",
-  4: "The plugin asks from the project folder (POST /hooks/where): Plugin in the project folder turns done, Project connected stays open (way 6)",
+  4: "The plugin asks from the project folder (POST /hooks/where): the folder appears in the shared waiting list and neither handbook is connected (way 6)",
   5: "The connect command of the prompt, run with sh in the project folder: it registers the agent that Connect of the waiting list proposes (the machine and the folder name), with the client claude-code, does both, and the project of pwd -P; the folder leaves the waiting list; a second run changes nothing; Project connected turns done (ways 4, 5, 6)",
   6: "The kickoff text at the session start: kickoff-at-start.md with the name and the rules filled, no blank, not the index text (way 7)",
   7: "A session record of the agent arrives: Kickoff session arrived turns done, First content in the handbook stays open (way 6)",
   8: "A capture with files is accepted: every check is done, the box goes, and the next session start gets the index text again (ways 6, 7, 9)",
   9: "A handbook of today (start coding): no prompt and no check, its agent gets the index text, never the kickoff (way 8)",
-  10: "The page, rendered with the viewer components through Vite: Start a handbook has one name field and Create, no select and no client card; the box has Start, For your agent with Copy and the prompt, Checks with five rows in order (done rows filled, waiting rows muted), and no other text; the box is hidden when every check is done or there is no prompt (ways 9)",
+  10: "The page, rendered with the viewer components through Vite: Start a handbook has one name field and Create, no select and no client card; the box has Start, For your agent with Copy and the prompt, Checks with four rows in order (done rows filled, waiting rows muted), and no other text; the box is hidden when every check is done or there is no prompt (ways 9)",
   11: "The prompt for the handbook demo on the server http://localhost:4330 (printed below) keeps no blank, names demo and the server in every command (way 4)",
   12: "The rules change at any time: the read command of the prompt prints the version and the text; the save command with that version gives 200 and a new version; an old version and none give 409, no version 428, a bad text 400, a held lock 409 with the capture message, and none of them changes rules.md; the same text keeps no record; each replace has a record of the kind rules with its agent (or an agent), the text before and after, in the Changes list as rules changed, by ...; Undo over a newer change and Undo during a capture are refused; Undo brings back the old text and its version; the fact index counts no rules change (ways 11, 12, 13)",
   13: "The proof stays in its temporary folders: ~/.gcontext and ~/gcontext-handbooks did not change, the model runner is the stub, and the fake claude command got no call (way 10)",
@@ -187,8 +187,8 @@ try {
     const records = await action("records", { instance: name });
     ensure(records.status === 200 && Array.isArray(records.json), `the Sessions listing: ${records.body}`);
     const view = await startView();
-    ensure(view.prompt && view.checks.length === 5 && doneOf(view) === "00000", `the box: ${JSON.stringify(view)}`);
-    ensure(checksOf(view) === "- Rules saved | - Plugin in the project folder | - Project connected | - Kickoff session arrived | - First content in the handbook", `the checks: ${checksOf(view)}`);
+    ensure(view.prompt && view.checks.length === 4 && doneOf(view) === "0000", `the box: ${JSON.stringify(view)}`);
+    ensure(checksOf(view) === "- Rules saved | - Project connected | - Kickoff session arrived | - First content in the handbook", `the checks: ${checksOf(view)}`);
     note(`Create answered ${JSON.stringify(created.json.files)}. The state folder holds ${tree(state).join(", ")}. settings.json: start ${settings.start}, clients ${settings.clients.join(",")}. The Rules page: none. The checks: ${checksOf(view)}.`);
   });
 
@@ -238,7 +238,7 @@ try {
       && first.status === 409 && first.json.error === `The rules changed since you read them. Read them again (GET /rules/${name}), then save the whole text with the header if-match: <version>.`
       && read(join(state, "rules.md")) === RULES, `the second save: ${again.status} ${again.body} | ${first.status} ${first.body}`);
     const view = await startView();
-    ensure(doneOf(view) === "10000", `the checks: ${checksOf(view)}`);
+    ensure(doneOf(view) === "1000", `the checks: ${checksOf(view)}`);
     const rules = (await action("rules-view", { instance: name })).json;
     ensure(!rules.none && rules.parts?.keep.length === 2, `rules-view after the save: ${JSON.stringify(rules).slice(0, 300)}`);
     note(`Refused: empty ${empty.status} "${empty.json.error}"; no keep line ${noKeep.status} "${noKeep.json.error}"; ID secret ${builtIn.status} "${builtIn.json.error}"; another site ${other.status}.`);
@@ -247,10 +247,15 @@ try {
   });
 
   await check(4, async note => {
+    const other = await action("handbook-create", { name: "harbor", start: "empty" });
+    ensure(other.status === 200, other.body);
     const where = await call("POST", "/hooks/where", JSON.stringify({ project, machine: "testmac" }), asJson);
     ensure(where.status === 404, `the plugin call: ${where.status} ${where.body}`);
+    const waiting = (await call("GET", "/hooks/waiting")).json.waiting;
+    ensure(waiting.some((item: { project: string }) => item.project === project), JSON.stringify(waiting));
+    ensure(doneOf(await startView("harbor")) === "0000", "the waiting folder appeared connected to harbor");
     const view = await startView();
-    ensure(doneOf(view) === "11000", `the checks: ${checksOf(view)}`);
+    ensure(doneOf(view) === "1000", `the checks: ${checksOf(view)}`);
     note(`POST /hooks/where answered ${where.status}: ${where.json.error} The checks: ${checksOf(view)}.`);
   });
 
@@ -276,7 +281,9 @@ try {
     const second = sh(connect, project);
     ensure(second.code === 0 && read(join(state, "agents", `${proposed}.json`)) === before, `the second connect: ${second.stdout} ${second.stderr}`);
     const view = await startView();
-    ensure(doneOf(view) === "11100", `the checks: ${checksOf(view)}`);
+    ensure(doneOf(view) === "1100", `the checks: ${checksOf(view)}`);
+    ensure(view.kickoffHint?.includes("reopen it in the connected project folder"), JSON.stringify(view));
+    ensure(doneOf(await startView("harbor")) === "0000", "connecting demo marked harbor connected");
     note(`The connect command:\n${connect}\nIn ${project.replace(run, "<run>")} on the host ${host} it registered ${agentId}, the ID that Connect proposes. The agent file: client ${file.client}, does ${file.does}, project ${file.reader.project.replace(run, "<run>")}. The checks: ${checksOf(view)}.`);
   });
 
@@ -292,7 +299,8 @@ try {
     const sent = await sendRecord(agentId);
     ensure(sent.status >= 200 && sent.status < 300, `the record: ${sent.status} ${sent.body}`);
     const view = await startView();
-    ensure(doneOf(view) === "11110", `the checks: ${checksOf(view)}`);
+    ensure(doneOf(view) === "1110", `the checks: ${checksOf(view)}`);
+    ensure(!view.kickoffHint, "the restart instruction remained after the session arrived");
     note(`POST /records/demo/${agentId} answered ${sent.status}. The checks: ${checksOf(view)}.`);
   });
 
@@ -302,7 +310,7 @@ try {
     write(join(dir, "addition", "status.json"), `${JSON.stringify({ status: "accepted", changed: ["index.md"] }, null, 2)}\n`);
     writeFileSync(join(handbook, "index.md"), `${read(join(handbook, "index.md"))}\n- One video each week, vertical format.\n`);
     const view = await startView();
-    ensure(doneOf(view) === "11111", `the checks: ${checksOf(view)}`);
+    ensure(doneOf(view) === "1111", `the checks: ${checksOf(view)}`);
     const start = await hookStart(agentId);
     const text: string = start.json?.hookSpecificOutput?.additionalContext ?? "";
     ensure(text.startsWith("This project has the gcontext handbook demo. It is on a server, not in this folder.") && !text.includes("kickoff") && text.includes("One video each week"), `the start text: ${text.slice(0, 400)}`);
@@ -328,7 +336,7 @@ try {
     const out: Record<string, string | boolean> = {};
     try {
       const page = await vite.ssrLoadModule("/src/connection-page.tsx");
-      const mid = { prompt: "Set up the gcontext handbook demo.", checks: [["Rules saved", true], ["Plugin in the project folder", true], ["Project connected", false], ["Kickoff session arrived", false], ["First content in the handbook", false]].map(([label, done]) => ({ label, done })) };
+      const mid = { prompt: "Set up the gcontext handbook demo.", checks: [["Rules saved", true], ["Project connected", false], ["Kickoff session arrived", false], ["First content in the handbook", false]].map(([label, done]) => ({ label, done })) };
       out.box = renderToStaticMarkup(h(page.StartBoxView, { view: mid }));
       out.startPage = renderToStaticMarkup(h(page.StartHandbookPage, { created: () => undefined }));
       out.openMid = page.startOpen(mid);
@@ -337,10 +345,10 @@ try {
     } finally { await vite.close(); }
     const box = out.box as string, startPage = out.startPage as string;
     const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-    ensure(plain(box) === "Start For your agent Copy Set up the gcontext handbook demo. Checks Rules saved , done Plugin in the project folder , done Project connected , waiting Kickoff session arrived , waiting First content in the handbook , waiting",
+    ensure(plain(box) === "Start For your agent Copy Set up the gcontext handbook demo. Checks Rules saved , done Project connected , waiting Kickoff session arrived , waiting First content in the handbook , waiting",
       `the box text: ${plain(box)}`);
     ensure(/<h2>Start<\/h2>/.test(box) && /<h3>For your agent<\/h3><button type="button" class="conn-create"/.test(box) && /<pre data-start-prompt="">/.test(box), `the box parts: ${box}`);
-    ensure((box.match(/<li class="done"/g) ?? []).length === 2 && (box.match(/<li class="wait"/g) ?? []).length === 3 && (box.match(/<svg/g) ?? []).length === 2, `the check rows: ${box}`);
+    ensure((box.match(/<li class="done"/g) ?? []).length === 1 && (box.match(/<li class="wait"/g) ?? []).length === 3 && (box.match(/<svg/g) ?? []).length === 1, `the check rows: ${box}`);
     ensure(out.openMid === true && out.openDone === false && out.openNone === false, `startOpen: ${JSON.stringify(out)}`);
     ensure(/<h1>Start a handbook<\/h1>/.test(startPage) && (startPage.match(/<input/g) ?? []).length === 1 && /<button type="submit" class="conn-create" disabled="">Create<\/button>/.test(startPage)
       && !startPage.includes("<select") && !startPage.includes("conn-card") && startPage.includes(">Makes an empty handbook on this server. No model call. Then you connect your first agent.</p>"), `Start a handbook: ${startPage}`);

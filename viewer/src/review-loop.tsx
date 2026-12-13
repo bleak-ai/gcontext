@@ -302,8 +302,19 @@ export function ReviewJob({ instance, dir, initial, onDone, onFailed }: { instan
     if (job.state !== "running") return;
     let active = true;
     const timer = window.setInterval(() => {
-      fetch(`/workspace/jobs/${encodeURIComponent(initial.id)}`).then((response) => answerJson<Job>(response, "Cannot read capture progress.")).then((value) => {
-        if (!active) return; setJob(value); setError(null); if (value.state !== "running") done.current();
+      fetch(`/workspace/jobs/${encodeURIComponent(initial.id)}`).then(async (response) => {
+        try {
+          return await answerJson<Job>(response, "Cannot read capture progress.");
+        } catch (problem) {
+          if (response.status !== 404) throw problem;
+          return { id: initial.id, state: "failed", result: { error: errorText(problem) } } satisfies Job;
+        }
+      }).then((value) => {
+        if (!active) return;
+        active = value.state === "running";
+        setJob(value);
+        setError(null);
+        if (value.state === "done") done.current();
       }).catch((problem) => { if (active) setError(errorText(problem)); });
     }, 1500);
     return () => { active = false; clearInterval(timer); };

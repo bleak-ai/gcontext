@@ -20,11 +20,11 @@ import {
   registration,
   sha,
 } from "./registry.js";
-import { configRoot, type Host } from "./install.js";
+import { authStatus, configRoot, type Host, type Install, receipt } from "./install.js";
 import { inboxFolder } from "../readers/package/inbox.js";
 import { writePackage } from "../readers/package/write.js";
 import { reopenIfGrew, sessionFinished, sweepFinished, type Start } from "./finished.js";
-import { localTitle, userTexts } from "./recent.js";
+import { activeParts, localTitle, userTexts } from "./recent.js";
 import { messages } from "./messages.js";
 const say = messages(new URL("./messages.md", import.meta.url));
 import { CaptureProblem, type ProblemCode, problemText } from "./problem.js";
@@ -36,6 +36,7 @@ export type End = {
   id: string;
   time: string;
   start: string;
+  since?: string;
   parts?: Part[];
   error?: string;
   code?: ProblemCode;
@@ -54,7 +55,7 @@ export function diagnostics(p: Project) {
       (r) => r.session + ": Waiting for session end",
     ),
     ...files(join(dir, "queue")).map((f) => json<End>(f)).filter((e) => !e.done && !e.background).map((e) =>
-      e.error ? problemText(e.code, e.host) : say("end-received")
+      e.error ? problemText(e.code, e.host, (e.attempts ?? 0) >= 8 ? p.name : undefined) : say("end-received")
     ),
   ];
 }
@@ -138,13 +139,13 @@ async function capture(host: Host, kind: string, e: { cwd: string; session_id: s
   } catch {
     return "";
   }
-  const p = registered(root);
-  if (!p || p.phase !== "active") return "";
+  if (registered(root)?.phase !== "active") return "";
   const session = e.session_id, hint = typeof e.transcript_path === "string" ? e.transcript_path : undefined;
   const file = startFile(root, host, session);
   if (host === "codex" && isBackground(root, hint)) return "";
   return withLock(projectLock(root, "events"), async () => {
-    if (registered(root)?.phase !== "active") return "";
+    const p = registered(root);
+    if (p?.phase !== "active") return "";
     const old = existsSync(file) ? json<Start>(file) : undefined;
     if (!old || old.ended || Date.parse(old.start) < Date.parse(p.since)) {
       record(file, { id: randomUUID(), session, host, start: new Date().toISOString(), ended: false });
@@ -153,10 +154,11 @@ async function capture(host: Host, kind: string, e: { cwd: string; session_id: s
     return start(p, host, session, e.source);
   });
 }
-export async function endSession(p: Project, host: Host, session: string, hint?: string): Promise<string | undefined> {
-  const dir = registration(p.project), file = startFile(p.project, host, session);
-  return withLock(projectLock(p.project, "events"), async () => {
-    if (registered(p.project)?.phase !== "active") return "";
+export async function endSession(project: Project, host: Host, session: string, hint?: string): Promise<string | undefined> {
+  const dir = registration(project.project), file = startFile(project.project, host, session);
+  return withLock(projectLock(project.project, "events"), async () => {
+    const p = registered(project.project);
+    if (p?.phase !== "active") return "";
     if (host === "codex" && isBackground(p.project, hint)) {
       if (!existsSync(file)) return;
       const old = json<Start>(file);
@@ -183,6 +185,7 @@ export async function endSession(p: Project, host: Host, session: string, hint?:
       id: old.id,
       time: new Date().toISOString(),
       start: old.start,
+      since: p.since,
       hint,
     };
     const dest = join(dir, "queue", old.id + ".json");
@@ -206,7 +209,7 @@ export async function endSession(p: Project, host: Host, session: string, hint?:
         end.code = err instanceof CaptureProblem ? err.code : "no-record";
         end.error = (err as Error).message;
       }
-      const parts = end.parts?.filter(part => !part.at || Date.parse(part.at) >= Date.parse(p.since));
+      const parts = end.parts && activeParts(p, end, end.parts);
       if (parts?.length) {
         try { await writePackage(inboxFolder(p.name), endedPackage(p, end, parts)); }
         catch (err) { end.error = (err as Error).message; }
@@ -279,7 +282,9 @@ export async function drain(run?: (p: Project, e: End, parts: Part[]) => Promise
           if (!e.parts) {
             const tracking = join(dir, "starts", sha(e.host + "\0" + e.session) + ".json");
             const latest = existsSync(tracking) ? json<{ id: string }>(tracking) : undefined;
-            if (latest && latest.id !== e.id && all.some((part) => !part.at)) {
+            const laterStart = latest && latest.id !== e.id;
+            const captureResumed = Date.parse(p.since) > Date.parse(e.time);
+            if ((laterStart || captureResumed) && all.some((part) => !part.at)) {
               throw new CaptureProblem("no-record", say("a-resumed-session-has-messages-without-a-time-inspect-the"));
             }
             e.parts = all;
@@ -292,7 +297,7 @@ export async function drain(run?: (p: Project, e: End, parts: Part[]) => Promise
             throw new CaptureProblem("no-record", say("earlier-messages-changed-inspect-the-session-record"));
           }
           if (!run) continue;
-          const suffix = all.slice(start).filter((a) => !a.at || Date.parse(a.at) >= Date.parse(p.since));
+          const suffix = activeParts(p, e, all.slice(start));
           if (suffix.length) await run(p, e, suffix);
           else if (!previous) {
             const { emptyReceipt } = await import("./recent.js");
@@ -312,6 +317,27 @@ export async function drain(run?: (p: Project, e: End, parts: Part[]) => Promise
       }
     }, 1000);
   }
+}
+// Called by gcontext on with the project worker lock held.
+export function retryAfterLogin(p: Project) {
+  const pending = files(join(registration(p.project), "queue")).flatMap(file => {
+    let end: End;
+    try { end = json<End>(file); } catch { return []; }
+    return !end?.done && end?.code === "sign-in" && (end.attempts ?? 0) >= 8 ? [{ file, end }] : [];
+  });
+  if (!pending.length || !existsSync(receipt())) return 0;
+  const installed = json<Install>(receipt());
+  const agents = new Set(pending.map(({ end }) => end.host));
+  let count = 0;
+  for (const host of agents) {
+    if (!installed.agents[host] || authStatus(host, installed) !== true) continue;
+    for (const { file, end } of pending.filter(item => item.end.host === host)) {
+      record(file, { ...end, attempts: 0, retry: undefined, code: undefined, error: undefined });
+      count++;
+    }
+  }
+  if (count) record(join(local(), "wake"), randomUUID());
+  return count;
 }
 export async function worker(once: boolean, run?: Parameters<typeof drain>[0]) {
   if (once) {

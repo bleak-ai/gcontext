@@ -1,6 +1,6 @@
 Setup is at step 3 of 5. Do steps 3, 4 and 5 now, in this turn. Do not wait for the person.
 
-gcontext made the start of the handbook in handbook/: index.md, rules.md, four folders with their index.md, and references/setup-report.md with one table row for each file below. Do not edit rules.md. Do not create anything in handbook/references/ except what you fill in setup-report.md: gcontext makes the copies there itself.
+gcontext made the start of the handbook in handbook/: index.md, rules.md, and references/setup-report.md with one table row for each file below. index.md lists the folders of the {{preset}} preset. None of them exists yet. Do not edit rules.md. Do not create anything in handbook/references/ except what you fill in setup-report.md: gcontext makes the copies there itself.
 
 ## The files
 
@@ -35,9 +35,11 @@ Write the pages in handbook/ with your file tools. The goal: a new person or age
 - A plan is work that is not built. Check the code: when a "plan" is built, it is product or architecture, not a plan.
 - For raw material, write the conclusions that the project uses, and link the copy for the detail: references/originals/<path of the document>.
 - Never write a password, a key or a token. Say where it is stored.
-- The folders: product/ (what the project does and the decisions with their reasons), architecture/ (how the parts work together), connections/ (one page for each outside service), plans/ (work not built). Add a folder with a plain name when the project has a body of knowledge that fits none of them, for example research/ or how-to/. No "and" in a name.
-- Every folder has an index.md: one line for each page (what it holds and when to read it), and where new information goes. A page has at most about 1,500 words: split a longer one by subject.
-- handbook/index.md: one sentence that says what the project is, and one line for each folder. Remove the placeholder texts in curly braces and the lines "(none yet)" where a folder now has pages.
+- The folders of the {{preset}} preset:
+{{folders}}
+  Make a folder only when you write its first page. Do not make an empty folder. Add a folder with a plain name when the project has a body of knowledge that fits none of them, for example research/ or how-to/. No "and" in a name.
+- Every folder that you make has an index.md: what the folder holds, one line for each page (what it holds and when to read it), and where new information goes. A page has at most about 1,500 words: split a longer one by subject.
+- handbook/index.md: replace the placeholder in curly braces with one sentence that says what the project is. For each folder that you made, turn its line into a link and take out "(no pages yet)", like this: - [product/](product/index.md): what the project is for. Leave the line of a folder that you did not make as it is. Add one line for each folder outside the list.
 - Links between pages are relative Markdown links. Do not link to a document that is current, old or raw: link to its copy in references/originals/ or to the page that replaced it.
 
 Then fill the table in handbook/references/setup-report.md: for each row the kind, "Now in" (page paths from handbook/, separated by commas) and one sentence as the note. Under "## Open points", list what you could not settle, one line each: what a document says, what the code or another document says. Write "None." when there is nothing.

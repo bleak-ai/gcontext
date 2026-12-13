@@ -1,4 +1,4 @@
-// POST /text/<name>/<agent>: the base send of the conventions (docs/agents/contract/). The body is the text of one session,
+// POST /text/<name>/<agent>: the base send of the conventions (handbook/agents/contract/). The body is the text of one session,
 // in UTF-8, from any agent that registered to send. ?title= and ?id= are optional. The server keeps the text as a session
 // package with one part, ended at once, in <state folder>/text/<session>.json. The package reader lists that folder for
 // every handbook (src/readers/inputs.ts), so the session shows as new next to the other sessions. No model call.

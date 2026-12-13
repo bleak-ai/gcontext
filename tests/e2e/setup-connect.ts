@@ -3,7 +3,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync, readdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { agents, fixture, proof, repo } from "./setup-fixture.js";
+import { agents, fixture, proof, repo, rootGuide } from "./setup-fixture.js";
 import { marked, messages } from "../../src/local/messages.js";
 import { freeRange, alive } from "./view-fixture.js";
 const say = messages(new URL("../../src/cli/setup/texts.md", import.meta.url));
@@ -163,7 +163,7 @@ await proof("connect", async (scope) => {
   other.put(join(other.env.HOME!, "codex-mode"), "out");
   assert(other.run("setup").includes("Test with Codex: failed, see the end."));
   const otherBook = join(other.project, "handbook");
-  other.put(join(otherBook, "index.md"), read(join(otherBook, "index.md")).replace(/\{\{.*?\}\}/g, "Campaign review"));
+  other.put(join(otherBook, "index.md"), rootGuide(otherBook, "Campaign review"));
   other.put(
     join(otherBook, "references/setup-report.md"),
     read(join(otherBook, "references/setup-report.md")).replace(

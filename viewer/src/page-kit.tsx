@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Companion, Workspace } from "../server/contract.js";
 import { routeHash } from "./common.tsx";
+import { copyText } from "./client-steps.tsx";
 import { usePlaceState } from "./keep-place.ts";
 import { workspace } from "./workspace.tsx";
 import agentLines from "./agent-lines.md?raw";
@@ -95,12 +96,23 @@ export function agentLine(name: string, blanks: Record<string, string> = {}): st
 export type Copying = { copied: boolean; failed: boolean; copy: () => Promise<void> };
 export function useCopy(text: string, done?: () => void): Copying {
   const [state, setState] = useState<"" | "copied" | "failed">(""), timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const attempt = useRef(0);
+  useEffect(() => {
+    setState("");
+    return () => {
+      attempt.current++;
+      window.clearTimeout(timer.current);
+    };
+  }, [text]);
   const copy = async () => {
-    let next: "copied" | "failed" = "copied";
-    try { await navigator.clipboard.writeText(text); } catch { next = "failed"; }
+    const current = ++attempt.current;
+    window.clearTimeout(timer.current);
+    setState("");
+    const next = await copyText(text) ? "copied" : "failed";
+    if (current !== attempt.current) return;
     if (next === "copied") done?.();
-    setState(next); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setState(""), next === "copied" ? 6000 : 9000);
+    setState(next);
+    timer.current = window.setTimeout(() => setState(""), next === "copied" ? 6000 : 9000);
   };
   return { copied: state === "copied", failed: state === "failed", copy };
 }
@@ -186,3 +198,16 @@ export function PageError({ children, more, actions, ...data }: { children: Reac
 
 // A page while it loads: the spinner of the viewer in the center, with no loading text.
 export const PageLoading = () => <div className="inspect-loading" role="status" aria-label="Loading"><span className="inspect-spinner" aria-hidden="true" /></div>;
+
+// Results are newest first. Number only labels that would otherwise look identical.
+export function distinctResultLabels(labels: string[]) {
+  const remaining = new Map<string, number>();
+  for (const label of labels) remaining.set(label, (remaining.get(label) ?? 0) + 1);
+  const totals = new Map(remaining);
+  return labels.map(label => {
+    const position = remaining.get(label)!;
+    remaining.set(label, position - 1);
+    const total = totals.get(label)!;
+    return total > 1 ? `${label}, ${position} of ${total}` : label;
+  });
+}

@@ -442,8 +442,9 @@ export async function loadCapture(reader: Reader, dir: string, options: { runnin
     readJson(reader, join(dir, "units.json")), reader.list(join(dir, "calls")), reader.list(join(dir, "session")), readAddition(reader, dir),
     readDescription(reader, dir),
   ]);
+  if (entries === null) throw new Error("Cannot find the capture folder.");
   for (const file of [traceFile, sourceFile, unitsFile]) if (file.problem) problems.push(file.problem);
-  const files = (entries ?? []).map((entry) => (entry.isDirectory ? `${entry.name}/` : entry.name)).sort();
+  const files = entries.map((entry) => (entry.isDirectory ? `${entry.name}/` : entry.name)).sort();
 
   // The calls, in their order.
   const callFiles = (callEntries ?? []).filter((entry) => !entry.isDirectory && entry.name.endsWith(".json")).map((entry) => entry.name).sort();

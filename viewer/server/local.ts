@@ -11,13 +11,15 @@ const IDLE_MS = 30 * 60 * 1000;
 export function localViewer(server: Pick<Server, "once" | "address"> | null, busy: () => boolean): (req: IncomingMessage) => void {
   const kind = process.env.GCONTEXT_VIEWER;
   if (!server || kind !== "background" && kind !== "foreground") return () => {};
+  const data = dataDirectory();
+  const stopWhenFolderMissing = kind === "background" || existsSync(data);
   let last = Date.now();
   server.once("listening", () => {
     void register(server.address() as AddressInfo | string | null, kind === "background");
-    const data = dataDirectory(), starter = Number(process.env.GCONTEXT_VIEWER_STARTER);
+    const starter = Number(process.env.GCONTEXT_VIEWER_STARTER);
     const given = Number(process.env.GCONTEXT_VIEWER_IDLE_MS), idle = Number.isFinite(given) && given > 0 ? given : IDLE_MS;
     setInterval(() => {
-      if (!existsSync(data)) process.exit(0);
+      if (stopWhenFolderMissing && !existsSync(data)) process.exit(0);
       if (kind === "foreground" && process.ppid !== 1 && starter !== 1 && !processGone(starter)) return;
       if (busy()) last = Date.now();
       else if (Date.now() - last >= idle) process.exit(0);

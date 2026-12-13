@@ -9,7 +9,7 @@
 //                phone. wide: one cell over the whole width.
 //   CellKey      the small label at the top of a cell ("from your words").
 import { Fragment, useState, type ReactNode } from "react";
-import { testedOf, useScreen } from "./index.tsx";
+import { currentFilesUnavailable, testedOf, useScreen } from "./index.tsx";
 import { Btn, Cost, Icon, StatusWord, TextBtn, day, fmtTime, fmtTokFine, modelName, placeName, plural } from "./kit.tsx";
 import { AgentTrace, RunOne, done, errorText, resultOn } from "./test-run.tsx";
 import { EditMenu, WAYS, ExpectedColumn, ExpectedEditProvider, ExpectedEditor, UseAgentAnswer, useExpectedEditor } from "./test-expected.tsx";
@@ -72,10 +72,10 @@ export function TestPage({ id }: { id: string }): ReactNode {
   const raw = resultOn(test, versionId);
   const result = done(raw) ? raw : null;
   const version = versionId ? data.versions.list.find((item) => item.id === versionId) ?? null : null;
-  return <ExpectedEditProvider key={test.id} test={test} result={result}><div className="ps-tp" data-test-page={test.id}>
+  return <ExpectedEditProvider key={JSON.stringify([test.id, viewed, versionId])} test={test} result={result}><div className="ps-tp" data-test-page={test.id}>
     {back}
     <div className="ps-tp-status" data-test-status={result ? statusOf(result) ?? "waiting" : raw ? "waiting" : "none"}>
-      <StatusWord result={raw} className="ps-status" /><span className="ps-tp-why">{headReason(test, raw, version)}</span>
+      {currentFilesUnavailable(data, viewed) ? <span>Current files unavailable.</span> : <><StatusWord result={raw} className="ps-status" /><span className="ps-tp-why">{headReason(test, raw, version)}</span></>}
     </div>
     <h2 className="ps-tp-q">{test.question}</h2>
     {result && <RunLine result={result} version={version} />}
@@ -89,10 +89,11 @@ export function TestPage({ id }: { id: string }): ReactNode {
 // The main card: the head row with the Edit menu, the bands of the expected answer (test-expected.tsx), then the bands
 // of the report. While the editor by hand is open, its fields take the place of the Expected cells.
 function MainCard({ test, result, version }: { test: Test; result: TestResult | null; version: Version | null }) {
+  const { data, viewed } = useScreen();
   const editing = !!useExpectedEditor()?.editing;
   return <ReportCard className="ps-tp-main" data={{ "data-test-main": "" }}>
     <Cells kind="head" left={<>Expected<small>{editing ? "you are editing it" : "what a good answer says"}</small>{!editing && <EditMenu test={test} result={result} />}</>}
-      right={<>{result?.fileCheck ? "Quoted passage" : "Actual"}<small>{result ? "what the agent answered" : "no run yet"}</small></>} />
+      right={<>{result?.fileCheck ? "Quoted passage" : "Actual"}<small>{result ? "what the agent answered" : currentFilesUnavailable(data, viewed) ? "current files unavailable" : "no run yet"}</small></>} />
     <ExpectedColumn test={test} />
     <MainBands test={test} result={result} version={version} editing={editing} />
   </ReportCard>;
@@ -143,17 +144,18 @@ function RunLine({ result, version }: { result: TestResult; version: Version | n
 // Run this test, or Run again, on the version you look at. Files that no version holds are saved first as a version.
 function RunHere({ test }: { test: Test }) {
   const { data, viewed } = useScreen();
-  return <RunOne test={test} versionId={viewed} saves={!viewed && !!data.versions.changed} />;
+  const changed = !viewed && !!data.versions.changed;
+  return <RunOne test={test} versionId={viewed} saves={changed} label={changed ? "Run this test on the files now" : undefined} />;
 }
 
 function HeadActions({ test, result, onRemoved }: { test: Test; result: TestResult | null; onRemoved: (test: Test) => void }) {
-  const { data, viewed } = useScreen();
+  const { data } = useScreen();
   const [bad, setBad] = useState(false);
   return <>
     <div className={`ps-tp-acts${result ? "" : " none"}`}>
       {result?.trace && <AgentTrace project={data.key} trace={result.trace} />}
       <span className="ps-tp-end">
-        {result?.grade && !["check-failed","incomplete-test","answer-missed"].includes(result.reasonCode ?? "") && <RunOne test={test} versionId={testedOf(data,viewed).id} saves={false} />}
+        {result?.grade && !["check-failed","incomplete-test","answer-missed"].includes(result.reasonCode ?? "") && <RunHere test={test} />}
         {result && !result.grade && !result.fileCheck && <RunHere test={test} />}
         <button type="button" className="ps-text-btn tight" onClick={() => setBad((now) => !now)} aria-expanded={bad} data-not-good={test.id}>Not a good test?</button>
       </span>
@@ -231,7 +233,7 @@ export function Md({ text }: { text: string }) {
 export const fileAt = (file: string, line: number | null) => <code>{file}{line ? `:${line}` : ""}</code>;
 
 function MainBands({ test, result, version, editing }: { test: Test; result: TestResult | null; version: Version | null; editing: boolean }) {
-  const { sessionHref,data } = useScreen();
+  const { sessionHref, data, viewed } = useScreen();
   const ref = test.reference;
   const cited = result?.citedFile ?? null;
   const status = result ? statusOf(result) : null;
@@ -262,7 +264,9 @@ function MainBands({ test, result, version, editing }: { test: Test; result: Tes
   let actualAnswer: ReactNode = null;
   let answerTone: CellTone | undefined;
   let answerNote: [string, BandTone] | null = null;
-  if (!result) {
+  if (!result && currentFilesUnavailable(data, viewed)) {
+    actualAnswer = <p>Restore the project folder to run this test on the current files.{(test.older.length > 0 || Object.values(test.results).some(done)) && " You can read saved results in History."}</p>;
+  } else if (!result) {
     const changed = test.changes.length > 0;
     actualAnswer = <div className="ps-tp-notrun">
       <span className="ps-faint">{changed ? "Not run on this expected answer yet." : version ? `Not run yet on ${version.name}.` : "Not run yet."}</span>
@@ -363,7 +367,8 @@ function MainBands({ test, result, version, editing }: { test: Test; result: Tes
 // One row for each version with a result, the results on an older expected answer with their mark, and each change of
 // the expected answer. The newest first.
 function History({ test }: { test: Test }) {
-  const { data } = useScreen();
+  const { data, viewed, href } = useScreen();
+  const displayed = testedOf(data, viewed).id;
   type Entry = { at: string; key: string; node: ReactNode };
   const entries: Entry[] = [];
   for (const event of test.sourceHistory ?? []) entries.push({at:event.at,key:event.id,node:<Cells wide left={<>{day(event.at)} · {event.undoOf ? "Source update undone" : "Source updated"}: {event.before.path ?? "Your words"} to {event.after.path ?? "Your words"}</>} />});
@@ -377,12 +382,24 @@ function History({ test }: { test: Test }) {
   });
   const row = (versionId: string, result: TestResult, old: boolean, key: string) => {
     const version = data.versions.list.find((item) => item.id === versionId);
+    const title = version && !old && versionId !== displayed
+      ? <a href={href({ tab: "tests", full: true, open: test.id, v: versionId })}>{version.name}</a>
+      : version?.name ?? versionId;
     const where = !version ? null : version.draft ? "draft" : version.id === data.versions.inHandbook && !data.versions.changed ? `in the ${placeName(data)}` : null;
-    const sub = [where,result.fileCheck ? "Checked by file" : result.grade ? "Information check" : result.legacyGrading === "source" ? "Checked by file" : result.legacyGrading ? "Checked by words" : null, `run on ${day(result.at)}${result.model ? ` with ${modelName(result.model)}` : ""}`].filter(Boolean).join(" · ");
+    const date = day(result.at);
+    const model = modelName(result.model);
+    const run = date ? `run on ${date}${model ? ` with ${model}` : ""}` : model;
+    const sub = [where,result.fileCheck ? "Checked by file" : result.grade ? "Information check" : result.legacyGrading === "source" ? "Checked by file" : result.legacyGrading ? "Checked by words" : null, run].filter(Boolean).join(" · ");
     const cost = [result.steps != null ? plural(result.steps, "step") : null, result.tokens != null ? `${fmtTokFine(result.tokens)} tokens` : null, result.seconds != null ? fmtTime(result.seconds) : null].filter(Boolean).join(" · ");
-    entries.push({ at: result.at, key, node: <div className="ps-h-row" data-history-row={versionId} {...(old ? { "data-history-old": "" } : {})}>
-      <div className="ps-cell">{version?.name ?? versionId}<small>{sub}</small>{old && <details><summary>Earlier answer</summary>{result.reference ? <p>{result.reference.answer} {result.reference.source} {result.reference.quote}</p> : <p>The earlier expectation is unknown.</p>}<p>{result.answer}</p>{result.trace && <AgentTrace project={data.key} trace={result.trace} />}</details>}</div>
-      <div className="ps-cell"><StatusWord result={result} className="ps-tp-word" />{old && <small className="ps-tp-old">{result.rev === test.reference.rev ? "earlier run" : "against the old expected answer"}</small>}<small className="ps-only-m">{cost}</small></div>
+    entries.push({ at: result.at ?? "", key, node: <div className="ps-h-row" data-history-row={versionId} {...(old ? { "data-history-old": "" } : {})}>
+      <div className="ps-cell">{title}<small>{sub}</small>{old && <details>
+        <summary>Earlier answer</summary>
+        <b>Expected answer</b>
+        {result.reference ? <p>{result.reference.answer} {result.reference.source} {result.reference.quote}</p> : <p>The earlier expectation is unknown.</p>}
+        <b>Agent’s answer</b><p>{result.answer}</p>
+        {result.trace && <AgentTrace project={data.key} trace={result.trace} />}
+      </details>}</div>
+      <div className="ps-cell"><StatusWord result={result} className="ps-tp-word" />{!old && result.trace && <AgentTrace project={data.key} trace={result.trace} />}{old && <small className="ps-tp-old">{result.rev === test.reference.rev ? "earlier run" : "against the old expected answer"}</small>}<small className="ps-only-m">{cost}</small></div>
       <div className="ps-cell r">{result.steps ?? ""}</div>
       <div className="ps-cell r">{result.tokens != null ? fmtTokFine(result.tokens) : ""}</div>
       <div className="ps-cell r">{result.seconds != null ? fmtTime(result.seconds) : ""}</div>

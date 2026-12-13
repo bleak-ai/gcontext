@@ -1,5 +1,5 @@
 // The cli.ts of the client claude-code (client.json, "commands"). gcontext connect <server> <name>: the one setup
-// on the machine of an agent for a handbook that lives on a server (gcontext serve, docs/server/setup/). It asks the server to make the agent file of this machine, adds the MCP door as the
+// on the machine of an agent for a handbook that lives on a server (gcontext serve, handbook/server/setup/). It asks the server to make the agent file of this machine, adds the MCP door as the
 // local MCP server gcontext of the project, and writes the hooks of the project as curl calls to the server, with the
 // same merge as gcontext load --on: the other hooks stay, and the prior status line is saved. After the setup no
 // gcontext code runs on this machine: the hooks need sh, curl, and jq. gcontext load <name> --off gives the prior

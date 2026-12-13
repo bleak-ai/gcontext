@@ -21,9 +21,12 @@
 //   8. The phone layout scrolls sideways: the rules of problems.css for narrow screens are missing (the row head in two
 //      columns, the actions under the text, the kinds in two columns, the proof in one column), or a fixed width.
 //   9. A rendered text has an en dash or an em dash, or names a price.
+//  10. Check now offers a check with no eligible session, or hides a session that can be checked again.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { join } from "node:path";
-import { B, C, D, NOTES_B, TELLS_B, toldProject } from "./problems-fixture.js";
+import { B, C, D, NOTES_B, TELLS_B, toldProject, writeSession } from "./problems-fixture.js";
 import type { Ctx } from "./context.js";
 
 // The project of the Problems parts: the fixture with its told answers, and the rule answers of 3 sessions.
@@ -58,6 +61,23 @@ export default async function (ctx: Ctx): Promise<void> {
 
   // 1. the score block
   const list = ctx.draw(data, { tab: "problems" });
+  const versionList = ["older", "current"].map(id => ({
+    id, name: id, at: "2026-12-01", parentId: null, draft: false, changes: [], fixes: [], test: null,
+  }));
+  const withVersions = { ...data, versions: { list: versionList, inHandbook: "current", changed: false } };
+  const oldPage = ctx.draw(withVersions, { tab: "problems", v: "older" });
+  const currentPage = ctx.draw(withVersions, { tab: "problems" });
+  ctx.check("The score chip and Problems show the score only on the current files",
+    (oldPage.match(/data-score="none"/g) ?? []).length === 2 && !oldPage.includes("of 100")
+    && (currentPage.match(/data-score="29"/g) ?? []).length === 2);
+  for (const changed of [true, false]) {
+    const versions = { ...withVersions, versions: { ...withVersions.versions, changed } };
+    const selected = ctx.draw(versions, { tab: "problems", open: F3, v: "older" });
+    const current = ctx.draw(versions, { tab: "problems", open: F3 });
+    const link = selected.match(/href="([^"]+)">View problems for the current files</)?.[1];
+    ctx.check("An older version leads to the current problem with working files changed=" + changed,
+      !!link?.endsWith("/problems/" + encodeURIComponent(F3)) && !selected.includes("Suggest a fix") && current.includes('data-ev="' + F3 + '"'));
+  }
   const words = ctx.text(list);
   const scoreHtml = list.match(/<section class="pb-score"[\s\S]*?<\/section>/)?.[0] ?? "";
   const scoreText = ctx.text(scoreHtml);
@@ -96,6 +116,83 @@ export default async function (ctx: Ctx): Promise<void> {
     && proof.includes("You said this is no longer true."), proof);
   ctx.check("Where it happened: the session, the day and message, the user's own words, and the link to that message", proof.includes("Run the pipeline for Madrid.") && proof.includes("1 Dec, message 5")
     && proof.includes("You The tests run with uv run pytest now, not npm test.") && row3.includes(`/session/${B}?transcript=1&amp;message=5`), (row3.match(/href="[^"]*session[^"]*"/g) ?? []).join(" "));
+  const reportPath = join(p.dir, "told-check", B + ".json");
+  const original = readFileSync(reportPath, "utf8");
+  const report = JSON.parse(original);
+  const messages = report.problems.find((problem: { factId: string }) => problem.factId === "f3").messages;
+  messages.push({ ...messages[0], n: 8, text: "Please run the tests with pytest." });
+  writeFileSync(reportPath, JSON.stringify(report));
+  try {
+    const repeated = (await ctx.post("screen", { project: p.key })).body;
+    const evidence = rowOf(ctx.draw(repeated, { tab: "problems", open: F3 }), F3);
+    const links = [...evidence.matchAll(/href="[^"]*transcript=1&amp;message=(\d+)"[^>]*>Open message (\d+)<\/a>/g)];
+    ctx.check("Each saved message opens in order and the score stays the same", links.map(match => match[1] + ":" + match[2]).join(",") === "5:5,8:8"
+      && evidence.includes("Please run the tests with pytest.") && repeated.problems.score.value === data.problems.score.value);
+  } finally { writeFileSync(reportPath, original); }
+  const { parseRoute, routeHash } = await ctx.load("/src/common.tsx");
+  const { EvidenceLink } = await ctx.load("/src/screen/problems.tsx");
+  const listRoute = { screen: "project", key: ctx.key, tab: "problems" };
+  const file = "docs/testing.md";
+  const mapHref = routeHash({ ...listRoute, tab: "lanes", mark: file });
+  ctx.check("The file evidence opens its marked file in Map", row3.includes(`href="${mapHref}" aria-label="Show on Map ${file}">Show on Map</a>`), row3);
+  const lanes = ctx.draw(data, parseRoute(mapHref));
+  const fileCard = lanes.split(`data-file="${file}"`)[1]?.split('class="ps-file-card')[0];
+  const mark = fileCard?.match(/class="ps-problem-mark" href="([^"]+)"/)?.[1];
+  ctx.check("Following the testing file's Map mark opens its problem proof", !!mark
+    && rowOf(ctx.draw(data, parseRoute(mark)), F3).includes(`data-ev="${F3}"`), mark);
+  const firstProblem = data.problems.list.find((problem: { id: string }) => problem.id === F3);
+  const secondProblem = { ...firstProblem, id: F3 + "-second", title: "Use the updated test command" };
+  const shared = { ...data, problems: { ...data.problems, list: [...data.problems.list, secondProblem] } };
+  const sharedMap = ctx.draw(shared, parseRoute(mapHref));
+  const links = sharedMap.split('data-file="' + file + '"')[1]?.split("</ul>")[0] ?? "";
+  ctx.check("Each problem on the same Map file opens its own proof", [firstProblem, secondProblem].every(problem => {
+    const href = routeHash({ ...listRoute, open: problem.id });
+    return links.includes('href="' + href + '"') && ctx.text(links).includes(problem.title)
+      && rowOf(ctx.draw(shared, parseRoute(href)), problem.id).includes('data-ev="' + problem.id + '"');
+  }));
+  const mixedHomes = { id: "run-tests", name: "Run tests", homes: [{ path: file }, { path: "archive/testing.md" }] };
+  const missingIntent = "This intent is missing from the current report.";
+  for (const status of ["ok", "not-needed", "failed", "not-analysed"]) {
+    const report = { ...data, intents: { status, list: [] } };
+    ctx.check("A stale intent link explains its absence only with a finished report: " + status,
+      ctx.text(ctx.draw(report, { open: "removed-intent" })).includes(missingIntent) === (status === "ok" || status === "not-needed")
+      && !ctx.text(ctx.draw(report, {})).includes(missingIntent));
+  }
+  const mixedMap = ctx.draw({ ...data, intents: { status: "ok", list: [mixedHomes] },
+    map: { ...data.map, files: data.map.files.map((entry: { path: string }) => entry.path === file ? { ...entry, steps: null } : entry) },
+  }, { tab: "lanes", intent: mixedHomes.id });
+  const intentNote = ctx.text(mixedMap.match(/<p class="ps-map-note"[^>]*>.*?<\/p>/)?.[0] ?? "");
+  ctx.check("Map distinguishes an unreachable home from an absent home of the same intent",
+    /docs\/testing\.md\s*, no link reaches it/.test(intentNote) && intentNote.includes("archive/testing.md is not in this map.") && intentNote.includes("Open this intent"), intentNote);
+  const emptyMap = ctx.draw({ ...data, map: { files: [], links: [], entries: [] }, check: { ...data.check, on: false } }, { tab: "lanes" });
+  ctx.check("Map offers to pick an intent only when its buttons are available", mixedMap.includes("Pick an intent to see where it is written.")
+    && mixedMap.includes('aria-label="Pick an intent"') && !emptyMap.includes("Pick an intent"));
+  ctx.check("An empty Map with checks off does not promise a check", emptyMap.includes("No project guides found.") && emptyMap.includes("CLAUDE.md") && emptyMap.includes("Reload Map") && !emptyMap.includes("first check"));
+  const failure = await ctx.post("screen-version-map", { project: p.key, versionId: "00000000-0000-4000-8000-000000000000" });
+  const { LaneMapResult } = await ctx.load("/src/screen/lane-map.tsx");
+  const unavailable = ctx.draw({ ...data, map: null }, { tab: "lanes" });
+  ctx.check("An unavailable Map offers a reload without claiming the project lacks guides", unavailable.includes("The project map is unavailable.") && unavailable.includes("Reload Map") && !unavailable.includes("No project guides"));
+  const missingRoot = ctx.draw({ ...data, map: null, check: { ...data.check, folderAvailable: false } }, { tab: "lanes" });
+  ctx.check("Map names the unavailable project folder and offers Reload Map", missingRoot.includes("The project folder is unavailable")
+    && missingRoot.includes(data.root) && missingRoot.includes("Reload Map") && !missingRoot.includes("No project guides found"));
+  const failed = renderToStaticMarkup(createElement(LaneMapResult, {
+    screen: { data: { ...data, map: { files: [], links: [], entries: [] } }, viewed: "missing", atHandbook: false, place: { tab: "lanes" } },
+    result: { map: null, changes: [], loading: false, error: failure.body.error },
+  }));
+  ctx.check("An empty fallback shows the version read error", failure.status !== 200 && failed.includes('role="alert"')
+    && ctx.text(failed).includes(failure.body.error) && !failed.includes("No map yet."));
+  let current = routeHash(listRoute);
+  const evidence = EvidenceLink({ rowId: F3, label: "Show on Map", title: file, href: mapHref, replace: (place: object) => {
+    current = routeHash({ ...listRoute, ...place });
+  } });
+  for (const change of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }, { defaultPrevented: true }]) {
+    evidence.props.onClick({ button: 0, ...change });
+  }
+  ctx.check("Opening evidence in another tab leaves the list address alone", current === routeHash(listRoute));
+  evidence.props.onClick({ button: 0 });
+  const returned = ctx.draw(data, parseRoute(current));
+  ctx.check("Back from evidence restores the selected row and its category", rowOf(returned, F3).includes(`data-ev="${F3}"`)
+    && returned.includes('aria-labelledby="pb-tab-out-of-date"'), current);
   const nowhere = ctx.text(rowOf(ctx.draw(data, { tab: "problems", open: F4 }), F4));
   ctx.check("A need written nowhere says \"Not written anywhere on 1 Dec\"", nowhere.includes("Not written anywhere on 1 Dec."), nowhere.slice(0, 300));
 
@@ -112,7 +209,6 @@ export default async function (ctx: Ctx): Promise<void> {
     && !ctx.draw(s3, { tab: "problems" }).includes("data-fold=\"not-a-problem\""), String(s3?.problems?.score?.value));
 
   // 6. the old Score tab
-  const { parseRoute } = await ctx.load("/src/common.tsx");
   const route = parseRoute(`#/project/${p.key}/score?part=missing&session=abc&goal=i1`);
   const scoreTab = ctx.draw(data, { tab: "score" });
   ctx.check("/score opens Problems, with no part of the old Score tab", route.tab === "problems" && route.part === undefined && route.goal === undefined
@@ -128,6 +224,71 @@ export default async function (ctx: Ctx): Promise<void> {
     && words.includes("4 sessions are still open. They are checked when they end, or after 30 minutes with no new message.")
     && /Check each session when it ends: on\s*\. Turn off/.test(words) && words.includes("Check now")
     && !words.includes("Check again") && !/Check \d+ sessions/.test(words), words.match(/4 sessions[\s\S]{0,220}/)?.[0] ?? words.slice(0, 220));
+
+  const off = { ...data.check, on: false };
+  const fresh = ctx.v6Store();
+  writeFileSync(join(fresh.dir, "settings.json"), JSON.stringify({ root: fresh.root }));
+  const canCheck = async () => {
+    const reply = await ctx.post("screen", { project: fresh.key });
+    if (reply.status !== 200) throw Error(reply.body?.error);
+    return ctx.draw(reply.body, { tab: "problems" }).includes("data-check=\"\"");
+  };
+  const one = { user: "Review the cache.", at: "2026-12-01T10:00:00Z" };
+  const noFiles = await canCheck();
+  writeSession(join(ctx.run, "home"), fresh.root, B, [one]);
+  const oneMessage = await canCheck();
+  writeSession(join(ctx.run, "home"), fresh.root, B, [one, { user: "Keep it for one hour.", at: "2026-12-01T10:05:00Z" }]);
+  ctx.check("Check now appears once a session has enough user messages for the manual check",
+    !noFiles && !oneMessage && await canCheck());
+  const beforeReport = (await ctx.post("screen", { project: fresh.key })).body;
+  const { ProjectScreenView } = await ctx.load("/src/screen/index.tsx");
+  const drawFresh = (route: object) => renderToStaticMarkup(createElement(ProjectScreenView, { project: fresh.key, initial: beforeReport, route }));
+  const sessionPage = drawFresh({ screen: "project", tab: "sessions", key: fresh.key, v: "earlier-version" });
+  const statusLink = sessionPage.match(/href="([^"]+)">View check status</)?.[1];
+  const statusRoute = statusLink && parseRoute(statusLink);
+  ctx.check("An eligible session before the first report links to its project check",
+    sessionPage.includes("No sessions in the project report yet.") && statusRoute?.key === fresh.key
+    && statusRoute.tab === "problems" && !statusRoute.v && drawFresh(statusRoute).includes('data-check=""'));
+  const waiting = ctx.text(ctx.draw({ ...data, check: off }, { tab: "problems" }));
+  ctx.check("Open sessions stay visible with Check now when automatic checks are off", waiting.includes("4 sessions are still open.")
+    && !waiting.includes("checked when") && waiting.includes("Check now") && waiting.includes("Turn on"));
+
+  const largeReport = { ...data.problems.score, needs: 2001, perNeed: 0, value: 96, times: { steppedIn: 0, wrong: 100, long: 0 }, lost: { steppedIn: 0, wrong: 3.7, long: 0 } };
+  const smallLosses = Array.from({ length: 100 }, (_, index) => ({
+    ...data.problems.list[0], id: "small-" + index, kind: "ignored", cost: "wrong", status: "open", occurrences: 1, points: 0,
+  }));
+  const largePage = ctx.draw({ ...data, problems: { ...data.problems, list: smallLosses, score: largeReport } }, { tab: "problems" });
+  const lossWidths = [...largePage.matchAll(/<i data-kind="ignored" style="width:([\d.]+)%"/g)].map(match => Number(match[1]));
+  const totalLoss = lossWidths.reduce((sum, width) => sum + width, 0);
+  ctx.check("The bar shows the combined loss of 100 problems that each round to zero points",
+    lossWidths.length === 100 && Math.abs(totalLoss - 7500 / 2001) < 0.000001);
+  ctx.check("A score stays visible when points per need round to zero", largePage.includes('data-score="96"') && ctx.text(largePage).includes("100 times, 3.7 points lost") && !largePage.includes("No score yet."));
+
+  const idle = { ...off, waiting: 0, last: null };
+  const empty = ctx.text(ctx.draw({ ...data, check: idle, problems: { ...data.problems, score: null } }, { tab: "problems" }));
+  ctx.check("A project without a score or check history makes no promise of a first check", empty.includes("No score yet.")
+    && empty.includes("No session was checked yet.") && !empty.includes("When a session ends") && !empty.includes("The first check comes"));
+
+  const firstVisit = { ...data, intents: { status: "not-analysed", list: [] }, problems: { ...data.problems, score: null },
+    check: { ...idle, on: true, canCheck: false, pending: 0, older: { ...idle.older, count: 0 } } };
+  const firstStep = "Send at least two messages in the same session";
+  ctx.check("The landing page and Problems explain how to get the first eligible session",
+    [ctx.draw(firstVisit), ctx.draw(firstVisit, { tab: "problems" })].every(page => page.includes(firstStep) && !page.includes("Check now"))
+    && !empty.includes(firstStep) && !ctx.draw({ ...firstVisit, check: { ...firstVisit.check, canCheck: true } }).includes(firstStep));
+
+  const moved = { ...firstVisit, check: { ...firstVisit.check, folderAvailable: false } };
+  ctx.check("A moved project names its missing folder on the landing page and Problems",
+    [ctx.draw(moved), ctx.draw(moved, { tab: "problems" })].every(page => page.includes("The project folder is unavailable") && page.includes(data.root) && !page.includes(firstStep)));
+
+  const checkedWithoutNeeds = ctx.text(ctx.draw({ ...data, check: idle, problems: { ...data.problems, score: { ...data.problems.score, sessions: 1, needs: 0, perNeed: null, value: null } } }, { tab: "problems" }));
+  ctx.check("Saved checks without queue history do not claim no session was checked", checkedWithoutNeeds.includes("gcontext checked 1 session and found no rule or fact to score.") && !checkedWithoutNeeds.includes("No session was checked yet."));
+
+  const several = ctx.text(ctx.draw({ ...firstVisit, problems: { ...data.problems, score: { ...data.problems.score, sessions: 3, needs: 0, value: null } } }, { tab: "problems" }));
+  ctx.check("The score explains several completed sessions without a scorable rule or fact", several.includes("checked 3 sessions and found no rule or fact to score.") && !several.includes(firstStep));
+  const last = { at: "2026-12-05T10:00:00Z", title: "Check history", sessions: [B], model: "sonnet", calls: { total: 1, capture: 0, check: 1 } };
+  const history = ctx.text(ctx.draw({ ...data, check: { ...idle, last } }, { tab: "problems" }));
+  ctx.check("The last check stays visible and can be run again with automatic checks off", history.includes("Last check:") && history.includes("Check now")
+    && history.includes("Check history") && history.includes("1 model call") && !history.includes("gcontext checks each session when it ends."));
 
   // 8. the phone
   const css = readFileSync(join(ctx.repo, "viewer/src/screen/problems.css"), "utf8");

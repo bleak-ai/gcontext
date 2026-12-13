@@ -50,7 +50,7 @@ export function waitingList(tools: ClientTools): Waiting[] {
 }
 
 // true: the plugin asked from a folder with no agent at since or later, and the folder is on the list now. A read only,
-// for the check "Plugin in the project folder" of the Start box (server.ts, start).
+// for the plugin field of the client start response.
 export function waitingSince(tools: ClientTools, since: string): boolean {
   const from = Date.parse(since), now = Date.now();
   return stateOf(tools).waiting.some((item) => fresh(item, now) && !(Date.parse(item.last) < from) && !tools.projectAgent(item.project));

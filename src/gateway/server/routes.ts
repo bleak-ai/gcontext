@@ -1,5 +1,5 @@
 // The routes of gcontext serve for the agents that connect to a handbook on this server, next to the viewer. The viewer
-// config (viewer/vite.config.ts) adds them only when gcontext serve starts it. docs/agents/contract/ is the contract of the
+// config (viewer/vite.config.ts) adds them only when gcontext serve starts it. handbook/agents/contract/ is the contract of the
 // register, the read, and the send for any client.
 //   POST /agents/<name>             the register: make or update the agent file of one agent. Many agents for a handbook
 //   DELETE /agents/<name>/<agent>   the remove of one agent: its agent file and its log go, its sessions stay (agent-remove.ts)
