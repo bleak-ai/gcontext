@@ -45,7 +45,8 @@
 .ps .pb-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 22px 0 10px; }
 .ps .pb-kind { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 13px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--faint); text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
 .ps .pb-kind:hover { background: var(--surface); border-color: var(--line-strong); }
-.ps .pb-kind[aria-selected=true] { background: color-mix(in oklab, var(--k) 11%, var(--surface)); border-color: color-mix(in oklab, var(--k) 65%, var(--line)); color: var(--muted); }
+/* The open kind: a raised neutral card with a border in its color. The color stays a line, never a filled slab. */
+.ps .pb-kind[aria-selected=true] { background: var(--surface-2); border-color: color-mix(in oklab, var(--k) 70%, var(--line)); color: var(--muted); box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 8px 20px -14px rgb(0 0 0 / .8); }
 .ps .pb-kh { display: flex; align-items: center; gap: 8px; color: var(--k); }
 .ps .pb-kl { flex: 1; font-size: 15px; font-weight: 600; }
 .ps .pb-kn { color: var(--fg); font-size: 22px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }

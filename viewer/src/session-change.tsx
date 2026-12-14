@@ -4,7 +4,7 @@ import type { SessionProblems } from "../server/session-problems.js";
 import type { HomeChangeDetail } from "../server/home.js";
 import { routeHash } from "./common.tsx";
 import { HomeTop } from "./home.tsx";
-import { message, PageLoading, reportTime } from "./page-kit.tsx";
+import { message, PageError, PageLoading, reportTime } from "./page-kit.tsx";
 import { workspace } from "./workspace.tsx";
 
 export function RelatedProblems({ project, related }: { project: string; related: SessionProblems }) {
@@ -95,7 +95,8 @@ export function SessionChangeScreen({ name, id, receipt }: { name: string; id?: 
     return () => { live = false; };
   }, [name, id, receipt, attempt]);
   return <div className="inspection-app home-app"><HomeTop noProjectFolder={!!view && !view.project} pageTitle="Handbook changes" name={name} project={view?.project} traces={view?.traces} running={false} dashboard />
-    {view ? <SessionChangePage view={view} onUndo={time => setView({ ...view, undone: time })} /> : <main className="page-main"><h1>Handbook changes</h1>{error ? <>
-      <p role="alert">{error}</p><a className="page-back" href={routeHash({ screen: "home", name })}>Open handbook changes</a> <button className="page-act" onClick={() => { setError(""); setAttempt(a => a + 1); }}>Try again</button></> : <PageLoading />}</main>}
+    {view ? <SessionChangePage view={view} onUndo={time => setView({ ...view, undone: time })} /> : <main className="page-main"><h1>Handbook changes</h1>{error
+      ? <PageError actions={<><a className="page-act page-act-link" href={routeHash({ screen: "home", name })}>Open handbook changes</a><button className="page-quiet" onClick={() => { setError(""); setAttempt(a => a + 1); }}>Try again</button></>}>{error}</PageError>
+      : <PageLoading />}</main>}
   </div>;
 }

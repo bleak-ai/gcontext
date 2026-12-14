@@ -447,7 +447,7 @@ export function SessionList({ rows, total, todo, filter, onFilter, query, onQuer
     ? `${plural(rows.length, "session", "sessions")} that your agents sent from this project${notEnded ? `, also the ${count(notEnded)} that ${notEnded === 1 ? "has" : "have"} not ended yet` : ""}.` : null;
   return <>
     <div className="session-filter" role="group" aria-label="Filter sessions">
-      <button type="button" aria-pressed={filter === "todo"} title="To do" aria-label={`To do: ${todo}`} onClick={() => onFilter("todo")}><span className="rail-text">To do</span><span className="inspect-count" data-todo-count>{todo}</span></button>
+      <button type="button" aria-pressed={filter === "todo"} title="To do" aria-label={`To do: ${todo}`} onClick={() => onFilter("todo")}><span className="rail-text">To do</span><span className="inspect-count" data-todo-count data-zero={todo === 0 ? "" : undefined}>{todo}</span></button>
       <button type="button" className="rail-text" aria-pressed={filter === "all"} onClick={() => onFilter("all")}>All</button>
       {fold}
     </div>
