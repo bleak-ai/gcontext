@@ -41,7 +41,7 @@
 .ps .ps-tp-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 30px; }
 .ps a.ps-tp-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--muted); font-size: 13.5px; text-decoration: none; }
 .ps a.ps-tp-back:hover { color: var(--fg); }
-.ps .ps-tp-back .ps-icon { width: 14px; height: 14px; transform: rotate(180deg); }
+.ps .ps-tp-back .ps-icon { width: 14px; height: 14px; }
 .ps .ps-tp-id { color: var(--faint); font: 13px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ps .ps-tp-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 18px; }
 .ps .ps-status { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 8px; border: 1px solid var(--line-strong); border-radius: 7px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }

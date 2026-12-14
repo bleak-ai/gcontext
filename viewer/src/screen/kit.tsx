@@ -69,6 +69,8 @@ const ICONS = {
   map: <path d="M6 3v12M18 9v12M6 8h6a6 6 0 0 1 6 6M3 3h6v5H3zM15 16h6v5h-6z" />,
   sessions: <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />,
   chev: <path d="m9 18 6-6-6-6" />,
+  // The way back to the page above, as page-kit draws it: a left arrow.
+  back: <path d="M19 12H5M11 18l-6-6 6-6" />,
   check: <path d="m5 12 4 4L19 6" />,
   x: <path d="m6 6 12 12M18 6 6 18" />,
   ban: <><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></>,

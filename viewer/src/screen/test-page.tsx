@@ -60,7 +60,7 @@ export function TestPage({ id }: { id: string }): ReactNode {
   const { data, viewed, href } = useScreen();
   const [removed, setRemoved] = useState<{ test: Test; error: string | null } | null>(null);
   const found = data.tests.list.find((test) => test.id === id) ?? null;
-  const back = <div className="ps-tp-top"><a className="ps-tp-back" href={href({ tab: "tests", ...(found || removed ? { open: id } : {}) })}><Icon name="chev" />All tests</a>
+  const back = <div className="ps-tp-top"><a className="ps-tp-back" href={href({ tab: "tests", ...(found || removed ? { open: id } : {}) })}><Icon name="back" />All tests</a>
     {found && <span className="ps-tp-id" data-test-id-line="">{idLine(found, data)}</span>}</div>;
   if (removed) return <>{back}<Removed test={removed.test} onBack={() => setRemoved(null)} /></>;
   if (!found) return <>{back}<ReportCard data={{ "data-test-missing": id }}><Band label="Test" /><Cells wide left="This test is not in the list. It may have been removed." /></ReportCard></>;

@@ -281,7 +281,7 @@ function NewVersion() {
     } catch (failure) { setError(errorText(failure)); setSaving(false); }
   };
   return <>
-    <a className="ps-back" href={href({ tab: "versions" })}><Icon name="chev" />Versions</a>
+    <a className="ps-back" href={href({ tab: "versions" })}><Icon name="back" />Versions</a>
     <Panel title="Make a draft from fixes">
       <p className="ps-now">It starts from {base ? `${base.name}, the version in the ${placeName(data)}` : `the files in the ${placeName(data)} now`}. Pick the fixes to include. Nothing is written in the {placeName(data)} yet.</p>
       {loading && <p className="ps-now ps-working">Looking for the fixes that are ready.</p>}
@@ -320,7 +320,7 @@ function Compare() {
   const vb = byId(place.b) ?? byId(pair?.[1]);
   const { diff, error: diffError } = useVersionDiff(va?.id ?? null, vb?.id ?? null);
   if (!va || !vb) return <>
-    <a className="ps-back" href={back}><Icon name="chev" />Versions</a>
+    <a className="ps-back" href={back}><Icon name="back" />Versions</a>
     <p className="ps-view-intro">Two saved versions are needed to compare.</p>
   </>;
   const tests = data.tests.list;
@@ -370,7 +370,7 @@ function Compare() {
   </div>;
   const untested = same ? [] : [va, vb].filter((version) => notRunOn(data, version.id) > 0);
   return <>
-    <a className="ps-back" href={back}><Icon name="chev" />Versions</a>
+    <a className="ps-back" href={back}><Icon name="back" />Versions</a>
     <div className="ps-cmp-pick">
       <label>Compare <select value={va.id} onChange={(event) => pick("a", event.target.value)} data-cmp="a">{list.map(option)}</select></label>
       <label>with <select value={vb.id} onChange={(event) => pick("b", event.target.value)} data-cmp="b">{list.map(option)}</select></label>
