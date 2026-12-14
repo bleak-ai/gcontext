@@ -1660,3 +1660,7 @@ a.home-name:hover { color: var(--foreground); }
   .home-top nav[data-more-left] { --fade-left: 40px; }
   .home-top nav[data-more-right] { --fade-right: 56px; }
 }
+/* On a touch screen a tapped row of Review or of Rules does not keep the hover highlight; the open session keeps its own. */
+@media (hover: none) {
+  .session-item:not([aria-current]):hover, .rules-line-button:hover, .rules-purpose-button:hover, .rules-writing-item:hover { background: transparent; }
+}
