@@ -169,7 +169,9 @@
 
 .project-companion > iframe { display: block; width: 100%; height: calc(100dvh - 63px); border: 0; background: var(--background); }
 .project-companion[hidden] { display: block; position: fixed; inset: 63px 0 auto; visibility: hidden; pointer-events: none; }
-.transcript-summary { display: flex; gap: 1rem; }
+.transcript-summary { display: flex; align-items: center; gap: 10px; }
+.transcript-summary .page-back { margin-bottom: 0; min-height: 20px; }
+.transcript-sep { color: var(--faint); font-size: 12.5px; }
 .transcript-summary, .project-map-summary { padding: 10px 26px; }
 /* The summary handle of the Context map starts at the left edge of the map below it (the page of the map: 1184 px and a
    gutter of clamp(16px, 4vw, 60px)), not at the edge of the window. */
