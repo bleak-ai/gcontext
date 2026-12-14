@@ -33,7 +33,7 @@ function SessionUndo({ view, onUndo }: { view: HomeChangeDetail; onUndo: (time: 
     <button className="page-act" disabled={busy} onClick={() => void undo()}>{busy ? "Restoring files…" : "Restore files"}</button>
     <button className="page-quiet" disabled={busy} onClick={() => { setConfirm(false); setError(""); }}>Cancel</button>
     {error && <p role="alert">{error}</p>}
-  </> : <button className="page-quiet" onClick={() => setConfirm(true)}>Undo this change</button>}</div>;
+  </> : <button className="page-act" onClick={() => setConfirm(true)}>Undo this change</button>}</div>;
 }
 
 function FileEvidence({ items, hasPatch }: { items: HomeChangeDetail["items"]; hasPatch: boolean }) {

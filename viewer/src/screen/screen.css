@@ -330,6 +330,8 @@
   .ps .ps-map-lines { display: none; }
   .ps .ps-lanes { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .ps .ps-lane + .ps-lane { padding-top: 18px; border-top: 1px solid var(--line); }
+  /* Stacked, the cards no longer line up across lanes, so a file at the root shows no empty folder line. */
+  .ps .ps-file-folder:empty { display: none; }
   .ps .ps-cmp-row { grid-template-columns: 1fr 1fr; }
   .ps .ps-cmp-q { grid-column: 1 / -1; padding-bottom: 4px; }
   .ps .ps-cmp-head .ps-cmp-q { display: none; }

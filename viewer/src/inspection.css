@@ -969,6 +969,9 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .handbook-change:hover > .mark-trigger, .handbook-change:focus-within > .mark-trigger, .handbook-change[aria-current=true] > .mark-trigger,
 .handbook-change > .mark-trigger[data-m], .handbook-change > .mark-trigger[aria-expanded=true] { opacity: 1; }
 .handbook-change[data-markable] > .change-seen { top: auto; bottom: 12px; }
+/* While the Mark button shows on a line, the seen check steps aside so it never sits on the word Mark. */
+.handbook-change[data-markable] > .change-seen { transition: opacity 120ms ease; }
+.handbook-change[data-markable]:is(:hover, :focus-within, [aria-current=true]) > .change-seen, .handbook-change[data-markable]:has(> .mark-trigger:is([data-m], [aria-expanded=true])) > .change-seen { opacity: 0; }
 .proposal-pane .handbook-change[data-m=bad] { background: #222322; }
 .proposal-pane .handbook-change[data-m=bad]::before { content: "\2212"; color: var(--bad); }
 .proposal-pane .handbook-change[data-hold] { box-shadow: inset 0 0 0 1.5px var(--hold); }
@@ -1182,7 +1185,11 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
   .conn-row, .conn-test-row { grid-template-columns: 60px minmax(0, 1fr); }
   .conn-row .last, .conn-test-row .state { grid-column: 2; }
   .conn-row.conn-flow { grid-template-columns: 60px minmax(0, 1fr) auto; }
-  .conn-row.conn-flow .last { display: none; }
+  /* On a phone the last time of a row goes under its words, so the card still says "last today, 01:04" or "never" and
+     the words keep their width. */
+  .conn-row.conn-flow .side { display: contents; }
+  .conn-row.conn-flow .conn-switch { grid-column: 3; grid-row: 1; align-self: center; }
+  .conn-row.conn-flow .last { grid-column: 2; grid-row: 2; margin-top: -8px; }
   .conn-calls td.what { display: none; }
 }
 /* Remove handbook, at the bottom of the Connection tab (handbook/server/handbooks/remove.md). */
