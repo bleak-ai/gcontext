@@ -57,7 +57,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .session-filter button:hover { color: var(--foreground); }
 .session-filter button[aria-pressed=true] { background: var(--secondary); color: var(--foreground); }
 .session-search { display: flex; align-items: center; gap: 9px; height: 36px; margin: 0 4px 6px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); background: #18191b; color: var(--faint); }
-.session-search:focus-within { border-color: var(--primary-line); }
+.session-search:focus-within { border-color: var(--faint); }
 .session-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--foreground); font-size: 13px; outline: none; }
 .session-search input::placeholder { color: var(--faint); }
 .session-search input:focus-visible { outline: none; }
@@ -231,7 +231,8 @@ select option { background: var(--popover); color: var(--foreground); }
 .action-dock[data-dim] .dock-primary { background: none; border: 1px solid var(--line-strong); color: var(--foreground); }
 .action-dock[data-dim] .dock-primary kbd { background: rgba(255, 255, 255, .07); color: var(--faint); }
 .dock-reason { width: 300px; height: 44px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line-strong); background: #141517; color: var(--foreground); font-size: 13.5px; }
-.dock-reason:focus-visible { outline: none; border-color: #8a5a52; }
+/* A field on focus: a lighter grey border, never a colored one (the rule of the owner for every input). */
+.dock-reason:focus-visible { outline: none; border-color: var(--faint); }
 .done-mark { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(183, 208, 166, .14); color: var(--ok); }
 .done-mark[data-outcome=rejected] { background: rgba(229, 166, 155, .13); color: var(--bad); }
 .done-mark[data-outcome=nochange] { background: var(--secondary); color: var(--muted-foreground); }
@@ -583,7 +584,7 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .why-column .why-prompt-head .inspect-icon { width: 30px; height: 30px; min-height: 0; margin-right: -6px; padding: 0; border: 0; background: transparent; }
 .why-column .why-prompt-head .inspect-icon:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
 .why-column textarea { display: block; width: 100%; min-height: 72px; margin: 0; padding: 12px 13px; border: 1px solid var(--line-strong); border-radius: 9px; background: #141517; color: var(--foreground); font: 13.5px/1.6 var(--font-sans); resize: vertical; }
-.why-column textarea:focus-visible { outline: none; border-color: var(--primary-line); }
+.why-column textarea:focus-visible { outline: none; border-color: var(--faint); }
 .why-column textarea.why-prompt { min-height: 190px; font: 12.5px/1.65 var(--font-mono); color: #d6dad7; }
 .why-column .why-comment + .why-prompt-head { margin-top: 18px; }
 .why-problem { margin: 8px 0 0 !important; font-size: 12.5px; color: var(--bad); }
@@ -728,7 +729,7 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .rules-box-text, .rules-box-name { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--rail); color: var(--foreground); outline: none; }
 .rules-box-text { min-height: 46px; resize: vertical; padding: 8px 10px; font: 14px/1.5 var(--font-sans); }
 .rules-box-name { height: 34px; margin-bottom: 8px; padding: 0 10px; font: 13px/1 var(--font-mono); }
-.rules-box-text:focus, .rules-box-name:focus { border-color: var(--primary-line); }
+.rules-box-text:focus, .rules-box-name:focus { border-color: var(--faint); }
 .inspection-app .rules-box-text:focus-visible, .inspection-app .rules-box-name:focus-visible, .inspection-app .rules-file textarea:focus-visible { outline: none; }
 .rules-box-text::placeholder, .rules-box-name::placeholder { color: var(--faint); }
 .rules-box-items { list-style: none; margin: 10px 0 0; padding: 0; }
@@ -755,7 +756,7 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .rules-file { position: sticky; top: 16px; }
 .rules-path { margin: 0 0 10px 2px; font: 12px/1.4 var(--font-mono); color: var(--faint); overflow-wrap: anywhere; }
 .rules-file textarea { width: 100%; min-height: calc(100dvh - 330px); resize: vertical; padding: 20px 22px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--rail); color: var(--foreground); font: 13px/1.75 var(--font-mono); outline: none; tab-size: 2; }
-.rules-file textarea:focus { border-color: var(--primary-line); }
+.rules-file textarea:focus { border-color: var(--faint); }
 .rules-reads { padding: 4px 2px; }
 .rules-reads h4 { margin: 18px 0 6px; font-size: 12.5px; font-weight: 500; color: var(--faint); }
 .rules-reads h4:first-child { margin-top: 0; }
@@ -1441,7 +1442,7 @@ a.home-name:hover { color: var(--foreground); }
 .home-app .display-branches button:focus-visible, .home-top ~ * .display-branches button:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
 /* The outline follows the corners of each control: no focus rule sets a radius, so a card, a pill, or a switch keeps its
    shape when it gets the keyboard. */
-.home-app .session-search:has(input:focus-visible), .home-top ~ * .session-search:has(input:focus-visible) { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+/* A text field shows focus with a lighter grey border (Find a session: .session-search:focus-within), not a second ring. */
 .page-main { --page-gap: 40px; --ok-soft: color-mix(in srgb, var(--ok) 46%, var(--card)); padding: 28px 26px 120px; max-width: 1280px; margin: 0 auto; font-size: 13.5px; line-height: 1.5; }
 .page-main h1, .inspect-welcome[data-home-list="projects"] h1, .home-top ~ * :is(.inspect-history, .rules-head, .inspect-connection) h1 { font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -.015em; }
 .page-main h1 { margin: 0; overflow-wrap: anywhere; }
