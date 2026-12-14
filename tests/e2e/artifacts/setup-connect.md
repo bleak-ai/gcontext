@@ -4,7 +4,7 @@ Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup-connect`.
 
 Temporary home, fake login service and agent executables, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-sn4FtE
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-oqZmWu
 
 - Passed. NO_UV printed its exact stop text
 - Passed. SETTINGS_BROKEN printed its exact stop text
@@ -99,12 +99,12 @@ show-context could not open this session: session not found: 5e1d0c2a-named
 ~~~~
 - Passed. When the installed show-context fails, gcontext show gives its reason and does not ask if it is installed
 
-## /gcontext-show (CLAUDE_CODE_SESSION_ID=5e1d0c2a-named, PATH=(no show-context))
+## /gcontext-show (CLAUDE_CODE_SESSION_ID=5e1d0c2a-named, GCONTEXT_SHOW_CONTEXT_TOOL=(no show-context))
 
 ~~~~text
-show-context is not installed. Install it with npm install -g show-context, then run /gcontext-show again.
+show-context is missing from this install of gcontext. Install gcontext again with npm install -g @bleak-ai/gcontext, then run /gcontext-show again.
 ~~~~
-- Passed. With no show-context on PATH, gcontext show says that it is not installed and how to install it
+- Passed. With no show-context in this install, gcontext show says so and how to install gcontext again
 - Passed. The test change was undone and its page is gone
 - Passed. The CLI log and the built viewer omit the helper's undone test change
 - Passed. SIGN_IN printed its exact stop text
@@ -117,7 +117,7 @@ show-context is not installed. Install it with npm install -g show-context, then
 
 Claude Code did not answer the helper's test call (no answer in 90 seconds).
 
-**What to do:** Wait a minute. Then reply **retry**. If it stops here again, the file is `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-u4ga50/GCONTEXT_DATA_DIR/.local/setup-error.txt`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
+**What to do:** Wait a minute. Then reply **retry**. If it stops here again, the file is `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-2XF2vX/GCONTEXT_DATA_DIR/.local/setup-error.txt`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -142,7 +142,7 @@ Then: end your turn.
 
 macOS did not let the helper open this project folder.
 
-**What to do:** Check that you can create a file in `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-qOAzJM/marketing-agent/handbook`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on "node". Then reply **retry**.
+**What to do:** Check that you can create a file in `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-vAPbNa/marketing-agent/handbook`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on "node". Then reply **retry**.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -152,6 +152,6 @@ Then: end your turn.
 ~~~~
 
 Result: passed.
-Fixture workers stopped: 70861, 70907.
-Fixture workers stopped: 71133, 71139, 71230, 71368, 71444, 71503, 71520, 71529.
-Fixture workers stopped: 71941.
+Fixture workers stopped: 72632, 72678.
+Fixture workers stopped: 72803, 72807, 72898, 72935, 72987, 73051, 73068, 73072.
+Fixture workers stopped: 73379.

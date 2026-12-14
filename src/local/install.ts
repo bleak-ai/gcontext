@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { json, local, outside, plain, record, save, sha } from "./registry.js";
 import { dataDirectory } from "../gateway/state/paths.js";
 import { DisplayError, messages } from "./messages.js";
+import { statusLineCommand } from "./health-tool.js";
 const say = messages(new URL("./messages.md", import.meta.url));
 export const hosts = ["claude", "codex"] as const;
 export type Host = typeof hosts[number];
@@ -108,6 +109,8 @@ export type Owned = {
   after: string;
   hash?: string;
   commands?: Record<string, string>;
+  // The status line that gcontext wrote in settings.json (the score of the check), so uninstall removes only its own.
+  statusLine?: string;
 };
 export type Install = {
   version: 1;
@@ -236,8 +239,17 @@ function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) 
       if (!Object.keys(baseline.hooks).length) delete baseline.hooks;
       restore = JSON.stringify(baseline, null, 2) + "\n";
     }
+    // The status line of the check, the same one that basic setup writes. Only when there is none yet, or when it is
+    // the one gcontext wrote before: a status line of the person stays.
+    let statusLine: string | undefined;
+    const line = host === "claude" ? statusLineCommand(node) : null;
+    const ownLine = owned.find((f) => f.path === path)?.statusLine;
+    if (line && (!cfg.statusLine || ownLine && cfg.statusLine.command === ownLine)) {
+      cfg.statusLine = { type: "command", command: line };
+      statusLine = line;
+    }
     const after = JSON.stringify(cfg, null, 2) + "\n";
-    files.push({ change: { path, before, after, hash: sha(after), commands }, restore });
+    files.push({ change: { path, before, after, hash: sha(after), commands, ...(statusLine && { statusLine }) }, restore });
   }
   // The shortcuts: /gcontext (and $gcontext in Codex) opens the captures, /gcontext-show opens show-context for the
   // session. A file that gcontext did not write and that does not have the form of its template stays as it is.
@@ -276,7 +288,7 @@ export function installAgentEntries(project: string, inst: Install, made: Owned[
         const index = files.findIndex((f) => f.path === next.path);
         const prior = files[index];
         if (
-          prior && (prior.after === next.after || next.commands && JSON.stringify(next.commands) === JSON.stringify(prior.commands))
+          prior && (prior.after === next.after || next.commands && JSON.stringify(next.commands) === JSON.stringify(prior.commands) && next.statusLine === prior.statusLine)
         ) {
           continue;
         }

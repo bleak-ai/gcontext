@@ -40,6 +40,8 @@ What happened:
 
 **From now on:** when a session in this repo ends, gcontext adds what matters to the handbook. Your next session starts with a short list of what was added.
 
+**Your score:** after each finished session, gcontext also checks where your notes failed the agent. The status line of Claude Code shows the score. Click view and fix, or type `{{viewer}}`.
+
 **See your sessions:** type `{{viewer}}` in any session. It opens the page with every session of this repo and what each one added to the handbook. You can undo an addition there. The page is also at {{page}}.
 
 **Your old docs** are still where they were. When you want to tidy up, give your agent one of these two messages.
@@ -309,7 +311,7 @@ You are continuing a setup that was interrupted. Do not start again. First read 
 
 ## writes
 - **In this repo:** I write only in `handbook/`. Your other files don't change.
-- **On this Mac:** a small helper that runs after each session, and settings in Claude Code and Codex that start it. gcontext keeps its data in `~/.gcontext`. `gcontext uninstall` removes all of it.
+- **On this Mac:** a small helper that runs after each session, settings in Claude Code and Codex that start it, and a status line in Claude Code with the score of your notes. gcontext keeps its data in `~/.gcontext`. `gcontext uninstall` removes all of it.
 - **Cost:** one short test call now. Then a few model calls after each finished session, on your own Claude Code or Codex.
 ## just-installed
 I installed gcontext with `npm install -g @bleak-ai/gcontext`.

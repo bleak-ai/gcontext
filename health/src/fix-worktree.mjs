@@ -10,7 +10,7 @@ import path from 'node:path';
 import { relatedFiles, selectFindings } from './fixes.mjs';
 import { isCandidate } from './context-files.mjs';
 import { readJson } from './data-folder.mjs';
-import { AgentError, runAgent } from '@bernatsampera/agent-trace';
+import { AgentError, runAgent } from '../vendor/agent-trace/index.js';
 import { modelActivity } from './intents.mjs';
 import { findingPrompt } from './prompt.mjs';
 import { modelRequestLocation } from './request-inspection.mjs';

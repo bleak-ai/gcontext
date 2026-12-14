@@ -165,7 +165,7 @@ function parseAnswer(text) {
 }
 
 async function callModel({ model, input, label }) {
-  const { AgentError, runAgent } = await import('@bernatsampera/agent-trace');
+  const { AgentError, runAgent } = await import('../vendor/agent-trace/index.js');
   let tokens = 0;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {

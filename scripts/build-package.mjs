@@ -38,6 +38,19 @@ for (const file of [...CODE, "templates", "skills/gcontext-seed", "skills/gconte
   cpSync(file, join(dist, posix(file)));
 }
 
+// The check tool (health/) and the session page (show-context/), at dist/health and dist/show-context. healthToolRoot
+// (src/local/health-tool.ts) and showContext (src/local/show-tool.ts) look there first, so a new user needs no second
+// install. Every file of their code goes, not only the data files: they run as they are, with no bundle.
+const TOOLS = { health: ["bin", "src", "vendor", "LICENSE"], "show-context": ["bin", "src", "LICENSE"] };
+const TOOL_SKIP = /(^|\/)(fixtures|test|docs|out|node_modules|e2e|hooks)(\/|$)|\.d\.ts$/;
+for (const [tool, parts] of Object.entries(TOOLS)) {
+  for (const part of parts) {
+    const path = join(root, tool, part);
+    const files = part === "LICENSE" ? [path] : filesOf(join(tool, part));
+    for (const file of files) if (!TOOL_SKIP.test(posix(file)) && !file.includes("__pycache__")) cpSync(file, join(dist, posix(file)));
+  }
+}
+
 // The version of the code, for the keys of the caches (src/readers/file-cache.ts).
 const hash = createHash("sha256").update(version);
 for (const file of CODE.flatMap(filesOf).filter((file) => extname(file) === ".ts")) hash.update(posix(file)).update(readFileSync(file));

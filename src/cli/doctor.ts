@@ -41,8 +41,9 @@ function version(command: string): string | null {
 
 function machine(): Check[] {
   const checks: Check[] = [];
-  const major = Number(process.versions.node.split(".")[0]);
-  checks.push(major >= 22 ? pass(`Node ${process.versions.node}`) : fail(`Node ${process.versions.node}: gcontext needs Node 22 or later`, "Install Node 22 or later from https://nodejs.org."));
+  // 22.13: node:sqlite works without a flag from there, and the check tool (health/) needs it.
+  const [major = 0, minor = 0] = process.versions.node.split(".").map(Number);
+  checks.push(major > 22 || major === 22 && minor >= 13 ? pass(`Node ${process.versions.node}`) : fail(`Node ${process.versions.node}: gcontext needs Node 22.13 or later`, "Install Node 22.13 or later from https://nodejs.org."));
   const uv = version("uv");
   checks.push(uv ? pass(uv) : fail("uv is not on the PATH: the fact index runs its local embedding model with uv", "Install uv: https://docs.astral.sh/uv/getting-started/installation/"));
   const claude = version("claude");

@@ -4,7 +4,9 @@
 // The traces are the ones context-health writes in <its data folder>/<project key>/traces (src/request-inspection.mjs).
 // Read only: the store of agent-trace does not create the folder when it reads. No token: like the other workspace
 // routes, these answer only on this machine (route.ts checks the Host and the Origin, and gcontext serve has none).
-// agent-trace is a dependency of context-health, not of the viewer, so it is loaded from the folder of the tool.
+// agent-trace comes with context-health, not with the viewer, so it is loaded from the folder of the tool: its vendored
+// copy (vendor/agent-trace), or for an older tool its node_modules.
+import { existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -22,6 +24,8 @@ function agentTrace(): Promise<AgentTrace> {
   loaded ??= (async () => {
     const tool = healthToolRoot();
     if (!tool) throw new Error("The health tool is not on this machine.");
+    const vendored = join(tool, "vendor", "agent-trace", "index.js");
+    if (existsSync(vendored)) return await import(pathToFileURL(vendored).href) as AgentTrace;
     // The package has only an import entry, so require.resolve cannot find it: look in node_modules from the tool up.
     for (let dir = tool; ; dir = dirname(dir)) {
       const folder = join(dir, "node_modules", "@bernatsampera", "agent-trace");

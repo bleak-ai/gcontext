@@ -16,7 +16,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { dataRootOf, projectKey, writeRunFile } from './data-folder.mjs';
-import { runMeta } from '@bernatsampera/agent-trace';
+import { runMeta } from '../vendor/agent-trace/index.js';
 import { listTraceRuns, prepareRequestPreview, traceRun, traceStore } from './request-inspection.mjs';
 import { previewBenchmarkAnswers, runBenchmark } from './ui/map-benchmark.mjs';
 import { findAnswer, informationAnswer, previewInformation, previewBenchmarkFinds } from './ui/map-find.mjs';

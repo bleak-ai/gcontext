@@ -157,6 +157,7 @@ function resetOwned(project: string | undefined, args: string[]) {
           if (!cfg.hooks[key].length) delete cfg.hooks[key];
         }
         if (cfg.hooks && !Object.keys(cfg.hooks).length) delete cfg.hooks;
+        if (f.statusLine && cfg.statusLine?.command === f.statusLine) delete cfg.statusLine;
         add(f.path, JSON.stringify(cfg, null, 2) + "\n");
       } else throw Error(say("installed-file-changed", { path: f.path }));
     }

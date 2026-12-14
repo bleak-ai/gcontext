@@ -26,6 +26,9 @@ jobs:
       - name: Type check
         run: npm run check
 
+      - name: Prove the npm package as a new user gets it
+        run: npm run e2e:package
+
       - name: Prove the setup flow
         run: npm run e2e:setup
         env:

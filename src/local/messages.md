@@ -260,7 +260,7 @@ Could not open the captures. Run gcontext doctor in this project.
 
 ## missing-project-tool
 
-The project screen needs context-health. Set GCONTEXT_HEALTH_TOOL to the folder containing bin/context-health.mjs and open the project again.
+The project screen needs the check tool that comes with gcontext, and this install does not have it. Install gcontext again with npm install -g @bleak-ai/gcontext, then open the project again.
 
 ## copy-marked
 
@@ -456,7 +456,7 @@ No model call.
 Usage: gcontext show
 
 Open show-context for the Claude Code session that runs this command: what the agent read, turn by turn.
-The command /gcontext-show in Claude Code runs it. It needs the show-context command (npm install -g show-context).
+The command /gcontext-show in Claude Code runs it. show-context comes with gcontext.
 
 No model call.
 
@@ -470,13 +470,13 @@ No browser opened. Open the context of this session here: {{url}}
 gcontext found no Claude Code session here. Run /gcontext-show in a Claude Code session.
 
 ## show-missing
-show-context is not installed. Install it with npm install -g show-context, then run /gcontext-show again.
+show-context is missing from this install of gcontext. Install gcontext again with npm install -g @bleak-ai/gcontext, then run /gcontext-show again.
 
 ## show-failed
 show-context could not open this session: {{reason}}
 
 ## show-cannot-run
-the show-context command on PATH cannot run
+the show-context tool cannot run
 
 ## show-no-answer
 it did not answer in 60 seconds

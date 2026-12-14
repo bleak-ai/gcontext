@@ -68,7 +68,8 @@ await proof("connect", async (scope) => {
       ) && inst.agents.claude === join(bin, "claude"),
   );
   // The two Claude Code commands of setup. Then gcontext show through the very line of /gcontext-show, run by /bin/sh as
-  // the Bash tool of Claude Code runs it, with a stand-in show-context in a folder of the fixture.
+  // the Bash tool of Claude Code runs it, with a stand-in show-context in a folder of the fixture, named by
+  // GCONTEXT_SHOW_CONTEXT_TOOL (the copy that ships with gcontext comes next, so the variable is always set here).
   const commands = join(env.CLAUDE_CONFIG_DIR!, "commands");
   const ownedBy = (receipt: { files: { path: string }[] }, file: string) => receipt.files.some((f) => f.path === file);
   const showLine = read(join(commands, "gcontext-show.md")).match(/`([^`]+)`/)?.[1] ?? "";
@@ -77,18 +78,17 @@ await proof("connect", async (scope) => {
       showLine.endsWith(" 'show'") && ownedBy(inst, join(commands, "gcontext.md")) && ownedBy(inst, join(commands, "gcontext-show.md")));
   const tools = join(root, "show-tools"), calls = join(root, "show-calls");
   const standIn = (body: string) => {
-    put(join(tools, "show-context"), "#!" + process.execPath + "\nrequire('node:fs').appendFileSync(" + JSON.stringify(calls) +
+    put(join(tools, "bin", "show-context.mjs"), "import { appendFileSync } from 'node:fs';\nappendFileSync(" + JSON.stringify(calls) +
       ", process.argv.slice(2).join(' ') + '\\n');\n" + body + "\n");
-    chmodSync(join(tools, "show-context"), 0o755);
   };
   const callCount = () => existsSync(calls) ? read(calls).trim().split("\n").length : 0;
   const show = (extra: Record<string, string | undefined>) => {
-    const merged: Record<string, string | undefined> = { ...env, PATH: tools + ":" + env.PATH, ...extra };
+    const merged: Record<string, string | undefined> = { ...env, GCONTEXT_SHOW_CONTEXT_TOOL: tools, ...extra };
     const r = spawnSync("/bin/sh", ["-c", showLine], {
       cwd: project, encoding: "utf8", env: Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined)) as NodeJS.ProcessEnv,
     });
     const out = (r.stdout + r.stderr).trim();
-    scope.output("/gcontext-show (" + Object.entries(extra).map(([k, v]) => k + "=" + (v === undefined ? "(none)" : k === "PATH" ? "(no show-context)" : v)).join(", ") + ")", out);
+    scope.output("/gcontext-show (" + Object.entries(extra).map(([k, v]) => k + "=" + (v === undefined ? "(none)" : k === "GCONTEXT_SHOW_CONTEXT_TOOL" ? "(no show-context)" : v)).join(", ") + ")", out);
     return { code: r.status, out };
   };
   standIn("console.log('show-context: 12 reads, 3400 tokens · ' + process.argv[2].slice(0, 8) + ' · http://127.0.0.1:4555/ · /tmp/report.html');");
@@ -123,8 +123,8 @@ await proof("connect", async (scope) => {
   check("When the installed show-context fails, gcontext show gives its reason and does not ask if it is installed",
     failed.code === 1 && failed.out === shared("show-failed", { reason: "session not found: 5e1d0c2a-named" }) && !/installed/i.test(failed.out));
   const callsBefore = callCount();
-  const missing = show({ CLAUDE_CODE_SESSION_ID: "5e1d0c2a-named", PATH: env.PATH });
-  check("With no show-context on PATH, gcontext show says that it is not installed and how to install it",
+  const missing = show({ CLAUDE_CODE_SESSION_ID: "5e1d0c2a-named", GCONTEXT_SHOW_CONTEXT_TOOL: join(root, "no-show-tool") });
+  check("With no show-context in this install, gcontext show says so and how to install gcontext again",
     missing.code === 1 && missing.out === shared("show-missing") && callCount() === callsBefore);
   const projectKey = readdirSync(join(env.GCONTEXT_DATA_DIR!, ".local/projects"))[0]!;
   const p = JSON.parse(read(join(env.GCONTEXT_DATA_DIR!, ".local/projects", projectKey, "project.json")));

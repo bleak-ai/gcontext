@@ -8,10 +8,10 @@ its name in the code.
 Set up gcontext in this repo using https://gcontext.ai/setup
 
 ## install-one
-Install {{tool}} on this Mac with npm install -g {{tool}} (context-health needs Node.js 24 or later, show-context needs Node.js 22 or later).
+Install gcontext again on this Mac with npm install -g @bleak-ai/gcontext. {{tool}} comes with it.
 
 ## install-both
-Install context-health and show-context on this Mac with npm install -g context-health show-context (context-health needs Node.js 24 or later, show-context needs Node.js 22 or later).
+Install gcontext again on this Mac with npm install -g @bleak-ai/gcontext. context-health and show-context come with it.
 
 ## reopen
 Open the gcontext viewer of this project.

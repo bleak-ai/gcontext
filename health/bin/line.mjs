@@ -86,21 +86,27 @@ async function main() {
   if (!found) return;
   const { root, key, summary } = found;
 
-  const { score, label } = readProjectScore(path.join(dataRoot, key), summary);
-  const analysed = summary.analysed ?? 0;
+  // The score and the problems of the Problems view (screen-summary.json, written by each check and each open of the
+  // project screen), the same numbers as the score chip and the list. A project with no summary of that kind yet keeps
+  // the older goal score of the report.
+  const screenSummary = readJson(path.join(dataRoot, key, 'screen-summary.json'), null);
+  const fromProblems = screenSummary?.problemMethod ? screenSummary : null;
+  const { score, label } = fromProblems ? { score: Number.isFinite(fromProblems.problemScore) ? fromProblems.problemScore : null, label: null }
+    : readProjectScore(path.join(dataRoot, key), summary);
+  const analysed = fromProblems && Number.isFinite(fromProblems.problemSessions) ? fromProblems.problemSessions : summary.analysed ?? 0;
   const toFix = summary.fixes ?? 0;
   // A small sample never hides the score: it says how small the sample is.
   const sample = summary.shown === 'score' ? `${count(analysed, 'session')}` : `early, ${count(analysed, 'session')}`;
   const parts = [score == null ? 'No score yet' : `context ${score}${label ? ` (${label})` : ''}`, count(toFix, 'problem'), sample];
 
   // A summary of the project screen counts the same problems as the screen (rules, stale pointers, the report).
-  const screenCount = readJson(path.join(dataRoot, key, 'screen-summary.json'), null)?.toFix;
+  const screenCount = fromProblems ? fromProblems.problemsOpen : screenSummary?.toFix;
   if (Number.isFinite(screenCount)) parts[1] = count(screenCount, 'problem');
   if (plain) { process.stdout.write(parts.join(' · ').slice(0, 50) + '\n'); return; }
 
   const color = { good: '32', mixed: '33', poor: '31' }[label] ?? '0';
   const dim = text => `\x1b[2m${text}\x1b[0m`;
-  let text = `\x1b[${color}m${parts[0]}\x1b[0m ${dim('·')} ${toFix ? `\x1b[33m${parts[1]}\x1b[0m` : dim(parts[1])} ${dim('· ' + parts[2])}`;
+  let text = `\x1b[${color}m${parts[0]}\x1b[0m ${dim('·')} ${(Number.isFinite(screenCount) ? screenCount : toFix) ? `\x1b[33m${parts[1]}\x1b[0m` : dim(parts[1])} ${dim('· ' + parts[2])}`;
 
   const door = Number(process.env.GCONTEXT_DOOR_PORT || 47800);
   if (await portOpen(door)) {

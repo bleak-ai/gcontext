@@ -43,6 +43,9 @@ jobs:
       - name: Type check
         run: npm run check
 
+      - name: Prove the npm package as a new user gets it
+        run: npm run e2e:package
+
       - name: Publish
         run: |
           version="$(node -p "require('./package.json').version")"

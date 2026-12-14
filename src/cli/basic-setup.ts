@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { configRoot } from "../local/install.js";
 import { dirname, join, resolve } from "node:path";
 import { ownCliPath } from "./on-path.js";
-import { healthCommand, healthData, healthKey, setAuto } from "../local/health-tool.js";
+import { healthCommand, healthData, startChecks, statusLineCommand } from "../local/health-tool.js";
 
 const q = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
 
@@ -21,7 +21,7 @@ export async function basicSetup(cwd: string): Promise<string> {
   const health = healthCommand();
   const data = healthData();
   if (!health || !data) {
-    throw new Error("Basic setup needs context-health. Set GCONTEXT_HEALTH_TOOL to the folder containing bin/context-health.mjs and run setup --basic again.");
+    throw new Error("Basic setup needs the check tool that comes with gcontext, and this install does not have it. Install gcontext again with npm install -g @bleak-ai/gcontext, then run setup --basic again.");
   }
   const root = gitRoot(cwd);
   const said: string[] = [];
@@ -60,7 +60,7 @@ export async function basicSetup(cwd: string): Promise<string> {
   said.push(changed ? "The check after each session is installed." : "The check after each session was already installed.");
 
   // 3. the status line
-  const line = [node, join(dirname(health), "line.mjs")].map(q).join(" ");
+  const line = statusLineCommand(node)!;
   if (!settings.statusLine) {
     settings.statusLine = { type: "command", command: line };
     changed = true;
@@ -87,9 +87,7 @@ export async function basicSetup(cwd: string): Promise<string> {
   else said.push("Type /gcontext in Claude Code to open the health of this project.");
 
   // 4. the first report, and the check on
-  if (!existsSync(join(data, healthKey(root), "settings.json")))
-    execFileSync(node, [health, root, "--no-calls", "--no-open"], { stdio: "ignore", timeout: 180000 });
-  await setAuto(healthKey(root), { on: true });
+  await startChecks(root, node);
   said.push(`The project ${root} is checked after each session from now on. The first score comes after the next session ends.`);
   return said.join("\n");
 }

@@ -4,7 +4,7 @@
 import { realpathSync } from 'node:fs';
 import { hostname } from 'node:os';
 import path from 'node:path';
-import { configure, fileStore, withRun } from '@bernatsampera/agent-trace';
+import { configure, fileStore, withRun } from '../vendor/agent-trace/index.js';
 
 // The library reads AGENT_TRACE_CLAUDE_BIN. CONTEXT_HEALTH_CLAUDE_BIN keeps working (the tests use a fake claude).
 if (process.env.CONTEXT_HEALTH_CLAUDE_BIN) process.env.AGENT_TRACE_CLAUDE_BIN = process.env.CONTEXT_HEALTH_CLAUDE_BIN;

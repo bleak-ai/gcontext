@@ -3,13 +3,14 @@
 // process number (sessions/<pid>.json). When Claude Code names the session in the environment, that name is taken.
 // A file of a process that ended stays, and the system gives its number to a new process later. So a file counts only
 // when its startedAt fits the start of the process with that number (Claude Code writes it in the first seconds).
-// show-context is its own tool on PATH. It prints its errors on stdout as "show-context: <reason>" and ends with 1.
+// show-context ships with gcontext (show-tool.ts finds it). It prints its errors on stdout as "show-context: <reason>" and ends with 1.
 // Each text for the user is in messages.md (show-...).
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { configRoot } from "./install.js";
 import { shared as say } from "./messages.js";
+import { showContext } from "./show-tool.js";
 
 const sessionName = /^[\w-]+$/;
 const FIT_MS = 30000;
@@ -46,9 +47,11 @@ export function showSession(): string {
   const named = process.env.CLAUDE_CODE_SESSION_ID;
   const id = named && sessionName.test(named) ? named : sessionAbove();
   if (!id) throw new Error(say("show-no-session"));
+  const command = showContext();
+  if (!command) throw new Error(say("show-missing"));
   let line: string;
   try {
-    line = lastLine(execFileSync("show-context", [id], { encoding: "utf8", timeout: 60000, stdio: ["ignore", "pipe", "pipe"] }));
+    line = lastLine(execFileSync(process.execPath, [command, id], { encoding: "utf8", timeout: 60000, stdio: ["ignore", "pipe", "pipe"] }));
   } catch (error) {
     const failure = error as NodeJS.ErrnoException & { stdout?: string; stderr?: string; signal?: string | null };
     if (failure.code === "ENOENT") throw new Error(say("show-missing"));

@@ -221,3 +221,23 @@ async function startAuto(cwd: string, waitMs: number): Promise<void> {
   }
   if (named) await setAuto(key, { last: new Date().toISOString() }, false, Math.max(100, until - Date.now()));
 }
+
+// The two last steps of a setup, for basic setup (src/cli/basic-setup.ts) and for handbook setup (src/local/install.ts
+// and src/cli/setup/connect.ts), so both deliver the same check.
+const shell = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
+// The status line of the check: health/bin/line.mjs, run by this Node. It prints the score, the problems to fix and a
+// link to view and fix them. null when the tool is missing.
+export function statusLineCommand(node = process.execPath): string | null {
+  const health = healthCommand();
+  return health ? [node, join(dirname(health), "line.mjs")].map(shell).join(" ") : null;
+}
+// The first report of the project, with no model call, and the check after each session on. false when the tool is
+// missing. A project with a report keeps it.
+export async function startChecks(root: string, node = process.execPath): Promise<boolean> {
+  const health = healthCommand(), data = healthData();
+  if (!health || !data) return false;
+  if (!existsSync(join(data, healthKey(root), "settings.json")))
+    execFileSync(node, [health, root, "--no-calls", "--no-open"], { stdio: "ignore", timeout: 180000 });
+  await setAuto(healthKey(root), { on: true });
+  return true;
+}
