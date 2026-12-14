@@ -274,6 +274,8 @@
 .display-branches-copy { display: inline-flex; align-items: center; margin-left: 4px; padding: 1px 4px; border-radius: 4px; color: var(--faint); font-size: 11px; cursor: pointer; opacity: 0; transition: opacity .12s; }
 .display-branches-node:hover .display-branches-copy, .display-branches-copy:focus-visible, .display-branches-copied { opacity: 1; }
 .display-branches-copy:hover { background: var(--muted); color: var(--foreground); }
+/* A screen with no hover (a tablet) shows the copy and guide buttons at rest: they only appeared under the pointer. */
+@media (hover: none) { .display-branches-copy { opacity: 1; padding: 4px 6px; } }
 .display-branches-unfold:hover { background: var(--muted); color: var(--foreground); }
 @media (prefers-reduced-motion: reduce) { .display-branches-node, .display-branches-wires path, .display-branches-arrow i { transition: none; } }
 /* The folder visuals of Branches: the own part of a folder in place

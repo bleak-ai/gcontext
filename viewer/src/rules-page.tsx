@@ -343,7 +343,7 @@ function RulesSection({ kind, parts, gcontext, ...shared }: Shared & { kind: "ke
 function GcontextRow({ line, examples }: { line: Line; examples: RulesExamples | null }) {
   return <li className="rules-line" data-line={`gcontext:${line.id}`} data-gcontext="">
     <div className="rules-line-static"><span className="rules-line-name"><Tooltip><TooltipTrigger asChild>
-      <span className="rules-lock" tabIndex={0} aria-label={GCONTEXT_LINE} data-lock=""><Lock size={12} aria-hidden="true" /></span>
+      <span className="rules-lock" role="img" tabIndex={0} aria-label={GCONTEXT_LINE} data-lock=""><Lock size={12} aria-hidden="true" /></span>
     </TooltipTrigger><TooltipContent side="top">{GCONTEXT_LINE}</TooltipContent></Tooltip>{lineName(line.id)}</span>
       <MarkdownInline className="rules-line-text" text={line.text} /><Count examples={examples} id={line.id} /></div>
   </li>;
