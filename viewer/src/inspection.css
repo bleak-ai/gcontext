@@ -1516,6 +1516,8 @@ a.home-name:hover { color: var(--foreground); }
 .page-related .page-list > li { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 20px; padding: 9px 0; }
 .page-related-title { min-width: 0; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
 .page-related-title:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--faint); }
+.page-related .page-related-open { color: var(--faint); }
+.page-related .page-related-open:hover { color: var(--foreground); }
 .page-panel .page-list > li:last-child { border-bottom: 0; }
 /* The marks of a row, one family of three (Word of page-kit.tsx). The green dot: in the score. A word in warn: more
    than usual (heavy, never needed). A calm word: a state or a kind. A mark has no frame and no fill. */
