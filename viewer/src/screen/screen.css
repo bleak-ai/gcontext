@@ -240,11 +240,12 @@
 .ps .ps-lanes { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 56px; }
 .ps .ps-lane-head { margin-bottom: 12px; font-size: 13.5px; font-weight: 550; }
 .ps .ps-lane-count { margin-left: 5px; color: var(--faint); font-weight: 400; }
+.ps .ps-lane-empty { margin: 0; color: var(--faint); font-size: 12.5px; }
 .ps .ps-file-card { position: relative; min-height: 80px; margin-bottom: 9px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); transition: opacity .2s, border-color .15s, background .15s; }
 .ps .ps-file-card:hover, .ps .ps-file-card:focus { border-color: var(--line-strong); }
 .ps .ps-file-card.selected { border-color: var(--accent); background: var(--accent-soft); }
-.ps .ps-map-canvas.has-focus .ps-file-card.dim { opacity: .5; }
-.ps .ps-map-canvas.has-pick:not(.has-focus) .ps-file-card:not(.selected) { opacity: .45; }
+.ps .ps-map-canvas.has-focus .ps-file-card.dim { opacity: .62; }
+.ps .ps-map-canvas.has-pick:not(.has-focus) .ps-file-card:not(.selected) { opacity: .6; }
 .ps .ps-file-folder { min-height: 18px; padding-right: 22px; color: var(--faint); font-size: 11.5px; overflow-wrap: anywhere; }
 .ps .ps-file-name { color: var(--fg); font: 12.5px var(--mono); overflow-wrap: anywhere; }
 .ps .ps-file-tokens { margin-top: 3px; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
@@ -314,7 +315,12 @@
   .ps .ps-intent-pick { padding: 6px 9px; font-size: 13.5px; }
   .ps .ps-ver-side { align-items: flex-start; }
   .ps .ps-compact-row { flex-direction: column; gap: 2px; }
-  .ps .ps-map-canvas { min-width: 1256px; }
+  /* On a phone the five lanes stack, each under its heading, so the whole map is in view with no sideways scroll (as
+     the Handbook shows an outline under 600 px). The lines between the lanes only make sense side by side. */
+  .ps .ps-map-canvas { min-width: 0; min-height: 0; }
+  .ps .ps-map-lines { display: none; }
+  .ps .ps-lanes { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .ps .ps-lane + .ps-lane { padding-top: 18px; border-top: 1px solid var(--line); }
   .ps .ps-cmp-row { grid-template-columns: 1fr 1fr; }
   .ps .ps-cmp-q { grid-column: 1 / -1; padding-bottom: 4px; }
   .ps .ps-cmp-head .ps-cmp-q { display: none; }

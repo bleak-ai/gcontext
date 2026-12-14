@@ -186,6 +186,7 @@ function Lanes({ map, intents, changes, lit, focus, setFocus, problemsOf }: {
           {files.map((file) => <FileCard key={file.path} file={file} homes={homes(file.path)} problems={problemsOf(file.path)}
             change={changes.find((item) => item.path === file.path)} selected={lit.has(file.path)} dim={Boolean(near) && !near!.has(file.path)}
             onFocus={() => setFocus(file.path)} />)}
+          {!files.length && <p className="ps-lane-empty">No file here.</p>}
         </section>;
       })}</div>
     </div>
