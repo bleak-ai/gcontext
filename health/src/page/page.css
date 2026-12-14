@@ -407,6 +407,9 @@ body.full .note { flex: none; max-height: 22vh; overflow: auto; }
   background-image:radial-gradient(circle, var(--line-strong) .8px, transparent .9px); background-size:14px 14px;
 }
 .grid .mapbox:has(svg[style*="display: none"]) { min-height:0; padding:0; }
+/* The map fills its side of the panel down to the Map key, so a long list of sessions next to it leaves no empty block. */
+.grid > section { display:flex; flex-direction:column; }
+.grid > section > .mapbox { flex:1 1 auto; }
 .grid .map-legend { border-top:1px solid var(--line); font-size:13px; }
 .grid .map-legend summary { display:flex; align-items:center; gap:8px; width:fit-content; padding:9px 16px; cursor:pointer; color:var(--muted-foreground); font-size:12.5px; font-weight:400; }
 .grid .map-legend summary:hover { color:var(--foreground); }

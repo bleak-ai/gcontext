@@ -14,7 +14,7 @@ import { fontFaces } from './fonts.mjs';
 export const EXPLORER_MARKER = '<meta name="context-health-explorer" content="folder-map-v2">';
 // The number of the look of the report (the styles in src/page/page.css and the fonts). The dashboard gives a saved
 // report the current styles only when its number is missing or lower. Raise it when the look of the report changes.
-export const LOOK = 2;
+export const LOOK = 3;
 export const LOOK_META = /<meta name="context-health-look" content="(\d+)">/;
 
 const read = name => readFileSync(new URL(`./page/${name}`, import.meta.url), 'utf8');
