@@ -30,7 +30,7 @@
 
 /* header: the project, the version you look at, the score. Then the six cards, steady on every view */
 .ps .ps-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.ps a.ps-project { flex: none; font: 500 13px var(--mono); color: var(--muted); text-decoration: none; }
+.ps a.ps-project { flex: none; display: inline-flex; align-items: center; min-height: 32px; font: 500 13px var(--mono); color: var(--muted); text-decoration: none; }
 .ps a.ps-project:hover { color: var(--fg); }
 .ps .ps-top-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ps .ps-ver-chip, .ps .ps-score-chip { display: inline-flex; align-items: center; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font: 13px var(--sans); }
