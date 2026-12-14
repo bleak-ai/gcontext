@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - The helper starts on demand: a session, the setup test, `gcontext on`, or `/gcontext` starts it, and it stops when it has nothing to do. No launchd job any more. The first session after the upgrade takes the job of 0.3.0 off and keeps its plist in `~/.gcontext/.local/originals/`.
-- Runs on Linux and Windows too. On Windows the hooks and the status line are written as `node "C:/.../gcontext.js" ...`, which Git Bash and PowerShell both run. CI proves the package on macOS, Ubuntu and Windows.
+- Runs on Linux and Windows too. On Windows the hooks and the status line are written as `node "C:/.../gcontext.js" ...`, which Git Bash and PowerShell both run. On Windows only the check is tested so far.
 
-## 0.3.0, unreleased
+## 0.3.0
 
 - New: the dashboard. `/gcontext` opens the project with its score, Problems, fixes, Intents, Tests, Versions and Map.
 - New: the check after each session. It finds where your notes failed the agent: a line out of date, a doc it never found, a rule it ignored, or something you had to explain. It is on for new projects, with a switch in Problems.
