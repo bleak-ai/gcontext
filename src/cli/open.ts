@@ -26,8 +26,8 @@ export function localHandbooksHere(): string[] {
 
 const short = (path: string) => { const home = homedir(); return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path; };
 export async function openHandbook(names: string[], repo: string, screen="home"): Promise<string> {
-  const { respondingDoor, address } = await import("../local/door-address.js");
-  const door = await respondingDoor(), base = address(door ?? await viewerPort(repo));
+  const { address } = await import("../local/door-address.js");
+  const door = await startedDoor(), base = address(door ?? await viewerPort(repo));
   const name = encodeURIComponent(names[0] ?? "");
   const page = screen === "captures"
     ? base + (door ? "/p/" + name : (await import("../local/door.js")).projectDestination(name))
@@ -42,12 +42,28 @@ export async function openHandbook(names: string[], repo: string, screen="home")
 
 // The project screen of one project (viewer/src/simple.tsx), through the door when it runs, else on the viewer.
 export async function openProject(key: string, repo: string): Promise<string> {
-  const { respondingDoor, address } = await import("../local/door-address.js");
-  const door = await respondingDoor();
+  const { address } = await import("../local/door-address.js");
+  const door = await startedDoor();
   const page = door ? address(door) + "/p/" + encodeURIComponent(key) : address(await viewerPort(repo)) + "/#/p/" + encodeURIComponent(key);
   if (hasBrowser()) browser(page);
   const say = messages(new URL("../local/messages.md", import.meta.url));
   return marked(say("captures-address", { url: page })) + "\n" + say("copy-marked");
+}
+
+// The door of the helper. With a local setup, the helper starts when it does not run, and the door gets 3 seconds to answer.
+// Without it, the address is the one of the viewer.
+async function startedDoor(): Promise<number | undefined> {
+  const { respondingDoor } = await import("../local/door-address.js");
+  const known = await respondingDoor();
+  if (known) return known;
+  const { ensureWorker } = await import("../local/worker-start.js");
+  try { if (!ensureWorker()) return undefined; } catch { return undefined; }
+  for (const end = Date.now() + 3000; Date.now() < end;) {
+    await new Promise((done) => setTimeout(done, 100));
+    const port = await respondingDoor();
+    if (port) return port;
+  }
+  return undefined;
 }
 
 // The viewer with no browser, for the start of a session (wakesViewer).

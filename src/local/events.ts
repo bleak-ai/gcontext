@@ -1,10 +1,11 @@
-import { existsSync, lstatSync, readdirSync, readFileSync, watch } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, watch } from "node:fs";
 import { spawn } from "node:child_process";
 import { parentPort, Worker, workerData } from "node:worker_threads";
 import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { processGone, withLock } from "../gateway/state/lock.js";
-import { handleTests } from "./test.js";
+import { processGone, takeLock, withLock } from "../gateway/state/lock.js";
+import { ensureWorker, workerLock, writeWorkerFile } from "./worker-start.js";
+import { handleTests, testWaitMs } from "./test.js";
 import { backgroundRollout, hostStore, rolloutHeader, transcript } from "../cli/setup/usage.js";
 import { conversationSource } from "../readers/claude-code/conversation.js";
 import {
@@ -15,6 +16,7 @@ import {
   type Project,
   projectLock,
   projectRoot,
+  projects,
   record,
   registered,
   registration,
@@ -120,6 +122,7 @@ export async function event(host: Host, kind: string) {
     env: { ...process.env, GCONTEXT_BACKGROUND: "1" },
   });
   sweep.unref();
+  try { ensureWorker(); } catch { /* never hold a session */ }
   if (kind === "SessionEnd") {
     let root: string;
     try { root = projectRoot(e.cwd); } catch { return ""; }
@@ -247,7 +250,7 @@ function setupSessionGone(p: Project): boolean {
   }
   return true;
 }
-export async function drain(run?: (p: Project, e: End, parts: Part[]) => Promise<void>) {
+export async function drain(run?: (p: Project, e: End, parts: Part[]) => Promise<void>, waitMs = 1000) {
   const projects = join(local(), "projects");
   if (!existsSync(projects)) return;
   for (const k of readdirSync(projects)) {
@@ -315,7 +318,7 @@ export async function drain(run?: (p: Project, e: End, parts: Part[]) => Promise
           record(file, e);
         }
       }
-    }, 1000);
+    }, waitMs);
   }
 }
 // Called by gcontext on with the project worker lock held.
@@ -336,13 +339,36 @@ export function retryAfterLogin(p: Project) {
       count++;
     }
   }
-  if (count) record(join(local(), "wake"), randomUUID());
+  if (count) {
+    record(join(local(), "wake"), randomUUID());
+    ensureWorker();
+  }
   return count;
+}
+// The worker stops after this time with nothing to do. A hook or a gcontext command starts it again (worker-start.ts).
+const IDLE_MS = Number(process.env.GCONTEXT_WORKER_IDLE_MS || 600000);
+// True when no work waits: no capture to try, no setup test to answer, no session still open, and no setup session to
+// watch. Only active projects count, as drain skips the others.
+function nothingToDo() {
+  for (const p of projects()) {
+    if (p.phase !== "active") continue;
+    const dir = registration(p.project);
+    if (files(join(dir, "queue")).some((f) => { const e = json<End>(f); return !e.done && (e.attempts ?? 0) < 8; })) return false;
+    if (files(join(dir, "starts")).some((f) => !json<Start>(f).ended)) return false;
+    if (setupChat(p)) return false;
+  }
+  const tests = join(local(), "tests");
+  for (const name of existsSync(tests) ? readdirSync(tests).filter((n) => /^[a-f0-9-]+\.json$/.test(n)) : []) {
+    const base = join(tests, name.slice(0, -5));
+    if (!existsSync(base + ".result.json") && Date.now() - json<{ time: number }>(base + ".json").time < testWaitMs) return false;
+  }
+  return true;
 }
 export async function worker(once: boolean, run?: Parameters<typeof drain>[0]) {
   if (once) {
     await handleTests();
-    await drain(run);
+    // A worker that runs at the same time can hold a project: wait for it.
+    await drain(run, 120000);
     return;
   }
   // Captures can block in a synchronous model runner. Keep the test watcher on its own event loop.
@@ -355,12 +381,27 @@ export async function worker(once: boolean, run?: Parameters<typeof drain>[0]) {
     await new Promise<void>((resolve) => port.once("close", resolve));
     return;
   }
-  const projects = join(local(), "projects");
-  for (const k of existsSync(projects) ? readdirSync(projects) : []) {
-    const dir = join(projects, k), p = json<Project>(join(dir, "project.json"));
+  // One worker for the data folder. A second start ends here, so two starts at the same time do no harm.
+  let lock: Awaited<ReturnType<typeof takeLock>>;
+  try {
+    mkdirSync(join(local(), "locks"), { recursive: true, mode: 0o700 });
+    lock = await takeLock(workerLock(), 0);
+  } catch {
+    return;
+  }
+  try {
+    if (existsSync(receipt())) writeWorkerFile(json<Install>(receipt()));
+    else writeWorkerFile({ cli: realpathSync(process.argv[1]!), node: process.execPath });
+    await serve(run);
+  } finally {
+    await lock.release();
+  }
+}
+async function serve(run?: Parameters<typeof drain>[0]) {
+  for (const p of projects()) {
     if (p.phase !== "active") continue;
     await withLock(projectLock(p.project, "worker"), async () => {
-      for (const file of files(join(dir, "queue"))) {
+      for (const file of files(join(registration(p.project), "queue"))) {
         const e = json<End>(file);
         if (!e.done && e.attempts === 8 && (e.code === "no-record" || e.code === "no-answer")) {
           record(file, { ...e, attempts: 7, retry: 0 });
@@ -368,10 +409,11 @@ export async function worker(once: boolean, run?: Parameters<typeof drain>[0]) {
       }
     });
   }
+  let active = Date.now();
   const { startDoor } = await import("./door.js");
-  const stopDoor = await startDoor();
+  const stopDoor = await startDoor(() => { active = Date.now(); });
   const captures = new Worker(process.argv[1]!, { argv: ["local-worker"], workerData: "capture" });
-  let testing = false, draining = false;
+  let testing = false, draining = false, stop = () => {};
   captures.on("message", () => { draining = false; });
   const tick = () => {
     void sweepFinished().catch((e) => console.error(e.message));
@@ -384,12 +426,18 @@ export async function worker(once: boolean, run?: Parameters<typeof drain>[0]) {
       captures.postMessage("drain");
     }
   };
-  const watcher = watch(local(), (_type, f) => { if (f === "wake") tick(); });
+  const watcher = watch(local(), (_type, f) => { if (f === "wake") { active = Date.now(); tick(); } });
   watcher.on("error", (error) => { console.error(error.message); watcher.close(); });
-  const timer = setInterval(tick, Number(process.env.GCONTEXT_RETRY_MS ?? 5000));
+  const timer = setInterval(() => {
+    if (!testing && !draining && Date.now() - active >= IDLE_MS) {
+      try { if (nothingToDo()) return stop(); } catch (e) { console.error((e as Error).message); }
+    }
+    tick();
+  }, Number(process.env.GCONTEXT_RETRY_MS ?? 5000));
   tick();
   try {
     await new Promise<void>((resolve, reject) => {
+      stop = resolve;
       process.once("SIGTERM", resolve);
       captures.once("error", reject);
       captures.once("exit", (code) => reject(Error("Capture worker exited: " + code)));

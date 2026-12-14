@@ -124,9 +124,6 @@ Open this folder only for history, for the exact words of an old document, or fo
 ## Exact copies of documents that are now written into the pages
 
 {{currentLines}}
-## NOT_MAC
-gcontext setup works only on macOS for now. Nothing was installed.
-There is nothing to do on this computer.
 ## NOT_GIT
 This folder is not a git repository. gcontext uses git to find your documents.
 Open the project folder, or run `git init` here. Then send the setup sentence again.
@@ -149,11 +146,14 @@ Remove that line from the file. Then reply **retry**.
 I found {{agent}} only at a temporary path (`{{path}}`). The helper cannot use it after a restart.
 Install {{agent}} the normal way (`{{install}}`). Then reply **retry**.
 ## HELPER_START
-The helper did not start. macOS did not run it.
-Open System Settings, General, Login Items & Extensions. Under "Allow in the Background", turn on "node". Then reply **retry**.
+The helper did not start.
+Reply **retry**. If it stops here again, the file is `{{log}}`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 ## FOLDER_BLOCKED
 macOS did not let the helper open this project folder.
-Open System Settings, Privacy & Security, Files and Folders. Find "node" and turn on "{{folder}} Folder". Then reply **retry**.
+Open System Settings, Privacy & Security, Files and Folders. Find the app that runs your agent, for example "Terminal", and turn on "{{folder}} Folder". Then reply **retry**.
+## FOLDER_WRITE
+The helper cannot write in `{{path}}`.
+Check that you can create a file in that folder. Then reply **retry**.
 ## SIGN_IN
 {{agent}} is not signed in for the helper.
 Run `{{program}}` in a terminal and sign in with `{{loginCommand}}`. Then reply **retry**.
@@ -180,7 +180,7 @@ Show the text. End your turn. When the person replies, run "gcontext setup".
 ## declined
 Setup did not start. Nothing was installed and nothing changed.
 ## folderHint
-macOS may ask to let "node" open your {{folder}} folder: click Allow.
+macOS may ask to let the app that runs your agent open your {{folder}} folder: click Allow.
 ## duration-connect
 This takes about 2 minutes.
 ## duration-small
@@ -305,7 +305,7 @@ Reply **retry** and I try again. If it stops here again, save this error in a fi
 Deleted while setup ran. Not copied.
 ## FOLDER_BLOCKED_OTHER
 macOS did not let the helper open this project folder.
-Check that you can create a file in `{{path}}`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on "node". Then reply **retry**.
+Check that you can create a file in `{{path}}`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on the app that runs your agent. Then reply **retry**.
 ## resume
 You are continuing a setup that was interrupted. Do not start again. First read handbook/references/setup-report.md: a row with a kind is done. Read only the files whose rows are empty, write their pages, fill their rows. If every row is filled, go to step 5.
 

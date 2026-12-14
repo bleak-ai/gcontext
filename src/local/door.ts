@@ -94,7 +94,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, port: number, p
   }
   await proxy(req, res);
 }
-export async function startDoor() {
+export async function startDoor(onRequest: () => void = () => {}) {
   let port = 0;
   let viewer: Promise<number> | undefined;
   async function proxy(req: IncomingMessage, res: ServerResponse) {
@@ -113,6 +113,7 @@ export async function startDoor() {
     }
   }
   const server = createServer((req, res) => {
+    onRequest();
     void handle(req, res, port, proxy).catch(() => {
       if (res.destroyed || res.headersSent) return;
       const lines = readFileSync(new URL("./door-failed.md", import.meta.url), "utf8").trim().split("\n\n");

@@ -19,8 +19,8 @@ Run the proof of each part that you changed. No proof makes a model call.
 
 | You change | Run |
 | --- | --- |
-| The setup flow, its step messages, the guide (`src/cli/setup/`) | `e2e:setup`, then `e2e:setup-connect` (the helper, as launchd runs it), `e2e:setup-capture`, `e2e:setup-events`, `e2e:setup-memory` |
+| The setup flow, its step messages, the guide (`src/cli/setup/`) | `e2e:setup`, then `e2e:setup-connect` (the helper started on demand, and the upgrade from the launchd job of 0.3.0), `e2e:setup-capture`, `e2e:setup-events`, `e2e:setup-memory` |
 | The Claude Code commands of setup (`src/local/commands/`, `src/local/install.ts`) and `gcontext show` (`src/local/show.ts`) | `e2e:setup-connect` (setup, the file of the person, an install from before, `gcontext show` with a stand-in show-context), `e2e:public` (reset, restore, uninstall). The setup proofs run `dist/cli.js` when it is there: run `npm run build:package` first |
 | The start list and its links to the viewer | `e2e:view`, `e2e:view-idle` |
 | The README, `manual/`, and the commands they name | `e2e:public` |
-| The setup on a real Mac with both signed-in agents | `check:setup-real-host -- --approved`. It makes up to six model calls. Its messages: `tests/e2e/setup-real-host.md` |
+| The setup on a real machine with both signed-in agents | `check:setup-real-host -- --approved`. It makes up to six model calls. Its messages: `tests/e2e/setup-real-host.md` |

@@ -2,9 +2,9 @@
 
 Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup-connect`.
 
-Temporary home, fake login service and agent executables, model runner set to stub.
+Temporary home, fake agent executables, the real helper started on demand, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-oqZmWu
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-fVrVlX
 
 - Passed. NO_UV printed its exact stop text
 - Passed. SETTINGS_BROKEN printed its exact stop text
@@ -18,9 +18,9 @@ Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof
 --- show this to the person, word for word ---
 **gcontext setup stopped at step 2 of 5 · Connect**
 
-The helper did not start. macOS did not run it.
+The helper did not start.
 
-**What to do:** Open System Settings, General, Login Items & Extensions. Under "Allow in the Background", turn on "node". Then reply **retry**.
+**What to do:** Reply **retry**. If it stops here again, the file is `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-fVrVlX/GCONTEXT_DATA_DIR/.local/worker.log`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -38,7 +38,7 @@ Then: end your turn.
 
 macOS did not let the helper open this project folder.
 
-**What to do:** Open System Settings, Privacy & Security, Files and Folders. Find "node" and turn on "Documents Folder". Then reply **retry**.
+**What to do:** Open System Settings, Privacy & Security, Files and Folders. Find the app that runs your agent, for example "Terminal", and turn on "Documents Folder". Then reply **retry**.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -47,7 +47,8 @@ Show the text. End your turn. When the person replies, run "gcontext setup".
 Then: end your turn.
 ~~~~
 - Passed. Retry from a read-only folder reaches Read with both background tests passed
-- Passed. The job ran using just the plist environment and the stable executable
+- Passed. The helper ran on demand with only the receipt environment and the stable executable
+- Passed. No service of the system is installed: no LaunchAgents folder in the home
 - Passed. Setup writes /gcontext and /gcontext-show with the command of this install, and its receipt owns both
 
 ## /gcontext-show (CLAUDE_CODE_SESSION_ID=5e1d0c2a-named)
@@ -117,7 +118,7 @@ show-context is missing from this install of gcontext. Install gcontext again wi
 
 Claude Code did not answer the helper's test call (no answer in 90 seconds).
 
-**What to do:** Wait a minute. Then reply **retry**. If it stops here again, the file is `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-2XF2vX/GCONTEXT_DATA_DIR/.local/setup-error.txt`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
+**What to do:** Wait a minute. Then reply **retry**. If it stops here again, the file is `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-GDrN2A/GCONTEXT_DATA_DIR/.local/setup-error.txt`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -129,8 +130,10 @@ Then: end your turn.
 - Passed. The other agent's failed sign-in reaches Ready with its own action
 - Passed. Setup keeps the /gcontext-show file of the person as it is and does not own it
 - Passed. An install from before gets /gcontext-show at the next setup, owned by its receipt
-- Passed. Setup adopts its shortcuts, plist and hook commands after losing the receipt
-- Passed. The live fixture helper tests a second project while a capture is waiting for its reply
+- Passed. Setup adopts its shortcuts and hook commands after losing the receipt
+- Passed. The live helper tests a second project while a capture is waiting for its reply
+- Passed. The helper finishes that capture once the call returns
+- Passed. gcontext uninstall stops the helper and removes the hooks
 - Passed. HELPER_START printed its exact stop text
 - Passed. FOLDER_BLOCKED_OTHER printed its exact stop text
 
@@ -142,7 +145,7 @@ Then: end your turn.
 
 macOS did not let the helper open this project folder.
 
-**What to do:** Check that you can create a file in `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-vAPbNa/marketing-agent/handbook`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on "node". Then reply **retry**.
+**What to do:** Check that you can create a file in `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-1p40bK/marketing-agent/handbook`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on the app that runs your agent. Then reply **retry**.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -150,8 +153,16 @@ Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 Show the text. End your turn. When the person replies, run "gcontext setup".
 Then: end your turn.
 ~~~~
+- Passed. An install of 0.3.0 moves to the on-demand helper at the first hook: receipt version 2 with no plist
+- Passed. The first hook stops the launchd job of 0.3.0 and moves its plist aside, unchanged
+
+## launchctl calls of the upgrade
+
+~~~~text
+bootout gui/501/ai.gcontext.capture.proof
+print gui/501/ai.gcontext.capture.proof
+~~~~
+- Passed. Then the helper starts on demand
 
 Result: passed.
-Fixture workers stopped: 72632, 72678.
-Fixture workers stopped: 72803, 72807, 72898, 72935, 72987, 73051, 73068, 73072.
-Fixture workers stopped: 73379.
+Fixture helpers stopped: 92188, 92967, 93004.

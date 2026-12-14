@@ -77,7 +77,7 @@ function start(root: string, files: Files, mode: Project["mode"]) {
   const installation = process.env.GCONTEXT_JUST_INSTALLED === "1" ? say("just-installed") + "\n\n" : "";
   const docs = `${docCount} ${docCount === "1" ? "document" : "documents"}`;
   const agent = agentName(host());
-  const hint = ["Documents", "Desktop", "Downloads"].includes(folder(root))
+  const hint = process.platform === "darwin" && ["Documents", "Desktop", "Downloads"].includes(folder(root))
     ? " " + say("folderHint", { folder: folder(root) })
     : "";
   const { name, folders } = preset(pick(root, files));
@@ -193,7 +193,6 @@ export async function setup(args: string[]) {
   if (args.length > 1 || !["", "yes", "check", "stop"].includes(sub)) return { text: say("help"), code: 0 };
   let root = "", p: Project | undefined;
   try {
-    if (process.platform !== "darwin") throw new Fault("NOT_MAC");
     try {
       root = realpathSync(
         execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trimEnd(),
@@ -221,7 +220,10 @@ export async function setup(args: string[]) {
       const fence = "`".repeat(1 + Math.max(0, ...[...first.matchAll(/`+/g)].map((m) => m[0].length)));
       fault = new Fault("INTERNAL_START", { error: fence + first + fence });
     }
-    if (fault.code === "FOLDER_BLOCKED" && !["Documents", "Desktop", "Downloads"].includes(folder(root))) {
+    // The steps of System Settings are for macOS. Elsewhere a blocked folder is a plain permission of the file system.
+    if (fault.code === "FOLDER_BLOCKED" && process.platform !== "darwin") {
+      fault = new Fault("FOLDER_WRITE", { path: join(root, "handbook") });
+    } else if (fault.code === "FOLDER_BLOCKED" && !["Documents", "Desktop", "Downloads"].includes(folder(root))) {
       fault = new Fault("FOLDER_BLOCKED_OTHER", { path: join(root, "handbook") });
     }
     try {

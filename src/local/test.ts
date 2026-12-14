@@ -10,10 +10,12 @@ import { json, local, type Project, record, registered, safe, save, tree } from 
 import { withLock } from "../gateway/state/lock.js";
 import { projectLock } from "./registry.js";
 import { Fault, messages } from "./messages.js";
+import { ensureWorker, workerLog } from "./worker-start.js";
 
 export type TestCall = { code: string; reason?: string; input: number; output: number };
 export type TestResult = { agents?: Record<Host, TestCall>; error?: string };
-const waitMs = 110000;
+export const testWaitMs = 110000;
+const waitMs = testWaitMs;
 const say = messages(new URL("../cli/setup/texts.md", import.meta.url));
 const prompt = promptFile(new URL("./test-call.md", import.meta.url));
 const page = "capture-test.md";
@@ -105,21 +107,23 @@ export async function requestTest(project: string, primary: Host = "claude") {
   const time = Date.now();
   record(base + ".json", { project, time });
   record(join(local(), "wake"), randomUUID());
+  ensureWorker();
+  const helperStart = () => new Fault("HELPER_START", { log: workerLog() });
   const startLimit = Number(process.env.GCONTEXT_TEST_START_MS || 20000);
   for (;;) {
     if (existsSync(base + ".result.json")) {
       const result = json<TestResult>(base + ".result.json");
-      if (result.error) throw new Fault(result.error);
+      if (result.error) throw result.error === "HELPER_START" ? helperStart() : new Fault(result.error);
       return result.agents!;
     }
     if (Date.now() - time >= startLimit && !existsSync(base + ".started")) {
       record(base + ".result.json", { error: "HELPER_START" });
-      throw new Fault("HELPER_START");
+      throw helperStart();
     }
     if (Date.now() - time >= waitMs) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  if (!existsSync(base + ".started")) throw new Fault("HELPER_START");
+  if (!existsSync(base + ".started")) throw helperStart();
   if (!existsSync(base + ".folder")) throw new Fault("FOLDER_BLOCKED");
   const log = join(local(), "setup-error.txt"), reason = say("timeout");
   save(log, ["gcontext setup", new Date().toISOString(), primary, reason].join("\n"));

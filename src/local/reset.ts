@@ -7,7 +7,8 @@ import { legacyUserSettings } from "../cli/load.js";
 import { lockHeld, withLock } from "../gateway/state/lock.js";
 import { randomUUID } from "node:crypto";
 import { dataDirectory } from "../gateway/state/paths.js";
-import { gui, type Install, label, launch, receipt, startJob } from "./install.js";
+import { type Install, legacyPlist, receipt, stopLaunchdJob } from "./install.js";
+import { ensureWorker, stopWorker } from "./worker-start.js";
 import {
   info,
   inside,
@@ -26,7 +27,9 @@ import {
 import { messages } from "./messages.js";
 const say = messages(new URL("./messages.md", import.meta.url));
 type Move = { path: string; backup: string; after: string | null; digest: string };
-type Manifest = { moves: Move[]; service?: string };
+// helper: the machine part was removed, so restore starts the helper again. service: the same in a manifest of 0.3.0
+// (the path of its launchd plist).
+type Manifest = { moves: Move[]; helper?: boolean; service?: string };
 const digest = (path: string) =>
   statSync(path).isDirectory() ? sha(JSON.stringify(tree(path))) : sha(readFileSync(path));
 const removed = () => join(dataDirectory(), ".removed");
@@ -136,10 +139,10 @@ function resetOwned(project: string | undefined, args: string[]) {
       for (const suffix of [".json",".started",".folder",".result.json"]) add(base+suffix);
     }
   }
-  let service: string | undefined;
+  let oldJob: Install | undefined;
   if (removeMachine) {
     const inst = json<Install>(receipt());
-    service = inst.plist;
+    if (inst.version !== 2) oldJob = inst;
     for (const f of inst.files) {
       if (!existsSync(f.path)) continue;
       const now = readFileSync(plain(f.path), "utf8");
@@ -162,7 +165,7 @@ function resetOwned(project: string | undefined, args: string[]) {
       } else throw Error(say("installed-file-changed", { path: f.path }));
     }
     add(receipt());
-    for (const key of ["originals", "runner", "tests", "setup-error.txt", "wake", "worker.log", "door.json"]) add(join(local(), key));
+    for (const key of ["originals", "runner", "tests", "setup-error.txt", "wake", "worker.log", "worker.json", "door.json"]) add(join(local(), key));
   }
   const plan = [
     project ? "Project: " + project : say("all-registered-projects"),
@@ -179,8 +182,11 @@ function resetOwned(project: string | undefined, args: string[]) {
     }
   }
   const manifest = join(backup, "restore.json");
-  record(manifest, { moves, service });
-  if (service) launch("bootout", gui() + "/" + label);
+  record(manifest, { moves, helper: removeMachine });
+  if (removeMachine) {
+    stopWorker();
+    if (oldJob) stopLaunchdJob(legacyPlist(oldJob));
+  }
   for (const m of moves) {
     if (digest(m.path) !== m.digest) throw Error(say("file-changed", { path: m.path }));
     renameSync(m.path, m.backup);
@@ -208,12 +214,8 @@ export function restore(file: string) {
     if (info(i.path)) renameSync(i.path, i.backup + ".later");
     renameSync(i.backup, i.path);
   }
-  if (m.service) {
-    try {
-      launch("print", gui() + "/" + label);
-    } catch {
-      startJob(m.service);
-    }
+  if (m.helper || m.service) {
+    try { ensureWorker(); } catch { /* The next session starts it. */ }
   }
   return pending.length === 1 ? say("restored-one") : say("restored-many", { count: pending.length });
 }

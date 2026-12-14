@@ -4,7 +4,7 @@
 - **rules:** The Keep, Drop, and Writing lines in `handbook/rules.md`.
 - **session:** One period of work in Claude Code or Codex.
 - **capture:** The work that keeps useful session information in the handbook.
-- **helper:** The background Mac process that waits for finished sessions and runs captures.
+- **helper:** The background process that captures finished sessions. A session starts it, and it stops when it has nothing to do.
 - **viewer:** The local page that shows the project screen, and the handbook, sessions, changes, and Undo.
 - **undo:** The action that takes back the latest capture when its files did not change later.
 - **start list:** The numbered list of new captures shown at the start of the next session.

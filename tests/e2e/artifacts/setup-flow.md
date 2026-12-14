@@ -2,9 +2,9 @@
 
 Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup`.
 
-Temporary home, fake login service and agent executables, model runner set to stub.
+Temporary home, fake agent executables, the real helper started on demand, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-UFn5pq
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-MqeG2w
 
 - Passed. An unreadable document at Start gives INTERNAL_START and writes no log
 
@@ -16,7 +16,7 @@ Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof
 
 gcontext hit an error that it does not know. Nothing was installed and nothing changed.
 
-**What to do:** Reply **retry** and I try again. If it stops here again, save this error in a file: `EACCES: permission denied, open '/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-UFn5pq/HOME/Documents/marketing-agent/README.md'` Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
+**What to do:** Reply **retry** and I try again. If it stops here again, save this error in a file: `EACCES: permission denied, open '/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-MqeG2w/HOME/Documents/marketing-agent/README.md'` Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 --- end ---
 --- for you ---
 Show the text. End your turn. When the person replies, run "gcontext setup".
@@ -47,7 +47,7 @@ Reply **yes** to start.
 --- end ---
 --- for you ---
 When the person replies yes, write this line in the chat, then run "gcontext setup yes" with a timeout of 3 minutes:
-**Step 2 of 5 · Connect.** I'm installing the helper and testing it. This takes about 5 minutes. macOS may ask to let "node" open your Documents folder: click Allow.
+**Step 2 of 5 · Connect.** I'm installing the helper and testing it. This takes about 5 minutes. macOS may ask to let the app that runs your agent open your Documents folder: click Allow.
 If the reply is not a clear yes or no, write this line and end your turn:
 Nothing has changed. Reply **yes** when you want to start.
 If the person says no, run "gcontext setup stop".
@@ -78,7 +78,7 @@ gcontext made the start of the handbook in handbook/: index.md, rules.md, and re
 
 ## The files
 
-Memory notes are in: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-UFn5pq/CLAUDE_CONFIG_DIR/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-proof-UFn5pq-HOME-Documents-marketing-agent/memory
+Memory notes are in: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-MqeG2w/CLAUDE_CONFIG_DIR/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-proof-MqeG2w-HOME-Documents-marketing-agent/memory
     8  AGENTS.md
    10  README.md
     6  docs/guide.md
@@ -217,7 +217,7 @@ None of your existing files changed. Setup took 1s. It used 10,120 input and 131
 
 **Your score:** after each finished session, gcontext also checks where your notes failed the agent. The status line of Claude Code shows the score. Click view and fix, or type `/gcontext`.
 
-**See your sessions:** type `/gcontext` in any session. It opens the page with every session of this repo and what each one added to the handbook. You can undo an addition there. The page is also at http://127.0.0.1:47800.
+**See your sessions:** type `/gcontext` in any session. It opens the page with every session of this repo and what each one added to the handbook. You can undo an addition there. The page is also at http://127.0.0.1:47801.
 
 **Your old docs** are still where they were. When you want to tidy up, give your agent one of these two messages.
 
@@ -279,7 +279,4 @@ Then: end your turn.
 - Passed. Fixed texts use the approved words. Person messages ask for no file choices
 
 Result: passed.
-Fixture workers stopped: 71556, 71560, 71752.
-Fixture workers stopped: 71838, 71842.
-Fixture workers stopped: 72001, 72005.
-Fixture workers stopped: 72125, 72134.
+Fixture helpers stopped: 84553, 84785, 84931, 85012.

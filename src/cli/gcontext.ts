@@ -348,7 +348,7 @@ async function main(): Promise<number> {
     const { worker } = await import("../local/events.js");
     const { captureEnd } = await import("../local/capture.js");
     await worker(process.argv.includes("--once"), async (p, e, parts) => {
-      await captureEnd(p, e, parts, process.env.GCONTEXT_HELPER_LABEL === "ai.gcontext.capture.check" ? 2 : Infinity);
+      await captureEnd(p, e, parts, Number(process.env.GCONTEXT_CAPTURE_LIMIT) || Infinity);
     });
     return 0;
   }

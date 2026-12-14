@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The helper starts on demand: a session, the setup test, `gcontext on`, or `/gcontext` starts it, and it stops when it has nothing to do. No launchd job any more. The first session after the upgrade takes the job of 0.3.0 off and keeps its plist in `~/.gcontext/.local/originals/`.
+
 ## 0.3.0, unreleased
 
 - New: the dashboard. `/gcontext` opens the project with its score, Problems, fixes, Intents, Tests, Versions and Map.

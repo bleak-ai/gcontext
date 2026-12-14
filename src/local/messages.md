@@ -180,10 +180,6 @@ gcontext saved this session but could not find it again. Try the capture again.
 
 Setup check would change an existing file: {{k}}
 
-## setup-needs-macos
-
-Setup needs macOS.
-
 ## the-note-differs-from
 
 The note differs from {{file}}
@@ -329,6 +325,14 @@ Page address: {{url}}
 ## door-unavailable
 
 Page address: not available (ports {{first}} to {{last}} are taken)
+
+## worker-running
+
+Helper: running (process {{pid}})
+
+## worker-idle
+
+Helper: not running now. It starts at the next session.
 
 ## session-at
 

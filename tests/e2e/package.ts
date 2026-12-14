@@ -17,11 +17,12 @@
 //   npm run e2e:package                         packs, installs and checks on the Node that runs it.
 //   GCONTEXT_PACKAGE_NODES=/a/node,/b/node npm run e2e:package    the same install, checked on each of these Node binaries.
 //   Writes tests/e2e/artifacts/package.md. Exit 0 only when every check passes.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
+import { fakeAgentSource, fakeUvSource, writeProgram } from "./fake-agents.js";
 import { exitTempRun, makeTempRun, onTempCleanup } from "./tmp-run.mjs";
 
 const repo = resolve(".");
@@ -60,6 +61,11 @@ const installed = join(prefix, "lib", "node_modules", "@bleak-ai", "gcontext");
 const line = join(installed, "dist", "health", "bin", "line.mjs");
 const fake = join(repo, "health", "test", "fake-claude.mjs");
 
+// The shells that run a hook command or the status line, as Claude Code runs them: sh on macOS and Linux.
+type Shell = { name: string; run: (command: string, cwd: string, env: NodeJS.ProcessEnv, input: string) => SpawnSyncReturns<string> };
+const shells: Shell[] = [{ name: "sh", run: (command, cwd, env, input) => spawnSync("sh", ["-c", command], { cwd, env, input, encoding: "utf8", timeout: 120000 }) }];
+const gcontextBin = join(prefix, "bin", "gcontext");
+
 const nodes = (process.env.GCONTEXT_PACKAGE_NODES ?? process.execPath).split(",").filter(Boolean);
 for (const node of nodes) {
   const nodeVersion = execFileSync(node, ["--version"], { encoding: "utf8" }).trim();
@@ -79,7 +85,7 @@ for (const node of nodes) {
     CONTEXT_HEALTH_CLAUDE_BIN: fake, CONTEXT_HEALTH_FAKE_ANSWERS: answers, CONTEXT_HEALTH_FAKE_LOG: join(base, "calls.jsonl"),
     GCONTEXT_MODEL_PROVIDER: "stub", LANG: "en_US.UTF-8",
   };
-  const gc = (...args: string[]) => spawnSync(join(prefix, "bin", "gcontext"), args, { cwd: project, env, encoding: "utf8", timeout: 240000 });
+  const gc = (...args: string[]) => spawnSync(gcontextBin, args, { cwd: project, env, encoding: "utf8", timeout: 240000 });
 
   const files: Record<string, string> = {
     "CLAUDE.md": "# Notes app\n\n- Tests: [docs/testing.md](docs/testing.md)\n",
@@ -145,22 +151,100 @@ for (const node of nodes) {
   // The intents of the session, and no duplicates between them.
   write(join(answers, `${session}.intents.json`), JSON.stringify({ result: { intents: [{ start: 1, goal: 'Fix the failing order total', corrections: [] }] } }));
   write(join(answers, 'duplicates.json'), JSON.stringify({ result: { facts: [] } }));
+  // The session ends as Claude Code ends it: the SessionEnd command of settings.json runs in a shell, with the hook input
+  // on stdin. The hook starts the check in the background, and the check calls the fake claude.
+  const hookCommand = (event: string) => (settings.hooks?.[event] ?? []).flatMap((g: { hooks?: { command?: string }[] }) => g.hooks ?? [])
+    .map((h: { command?: string }) => h.command ?? "").find((command: string) => command.includes("local-event")) ?? "";
+  const transcriptPath = realpathSync(join(home, ".claude", "projects", project.replace(/[^A-Za-z0-9]/g, "-"), `${session}.jsonl`));
+  const hookEnv = { ...env };
+  delete hookEnv.GCONTEXT_BACKGROUND;
+  const ended = shells.map((shell) => ({ shell: shell.name, run: shell.run(hookCommand("SessionEnd"), project, hookEnv,
+    JSON.stringify({ hook_event_name: "SessionEnd", cwd: project, session_id: session, transcript_path: transcriptPath, reason: "exit" })) }));
+  check(`${tag}: the SessionEnd hook of settings.json runs in ${shells.map((s) => s.name).join(" and ")} and ends with 0`,
+    ended.every((e) => e.run.status === 0), ended.map((e) => `${e.shell}: ${e.run.status} ${(e.run.stderr ?? "").slice(0, 300)}`).join(" | "));
   const health = join(installed, "dist", "health", "bin", "context-health.mjs");
-  const checked = spawnSync(node, [health, "check", project, "--yes"], { cwd: project, env, encoding: "utf8", timeout: 240000 });
+  const queueFile = join(reports, key, "check-queue.json");
+  const checkedState = () => { try { return JSON.parse(readFileSync(queueFile, "utf8")).sessions?.[session]?.state as string | undefined; } catch { return undefined; } };
+  for (const until = Date.now() + 120000; Date.now() < until && !["checked", "failed"].includes(checkedState() ?? "");) await new Promise((done) => setTimeout(done, 500));
+  check(`${tag}: the hook started the check, and the check marked the session checked`, checkedState() === "checked", `state ${checkedState()}`);
   const screen = spawnSync(node, [health, "screen", project], { cwd: project, env, encoding: "utf8", timeout: 120000 });
   let data: { problems?: { score?: { value?: number }; list?: { kind?: string }[] } } = {};
   try { data = JSON.parse(screen.stdout); } catch { /* checked below */ }
   const score = data.problems?.score?.value;
-  check(`${tag}: the installed check reads the session and gives a score with an Out of date problem`, checked.status === 0 && typeof score === "number"
-    && (data.problems?.list ?? []).some((item) => item.kind === "out-of-date"), `check ${checked.status} ${(checked.stderr || checked.stdout).slice(0, 300)} | score ${score}`);
-  const after = spawnSync(node, [line], { input: statusInput, env, encoding: "utf8", timeout: 30000 });
-  check(`${tag}: the status line shows that score`, after.status === 0 && typeof score === "number" && after.stdout.includes(`context ${score}`) && after.stdout.includes("1 problem"), after.stdout + after.stderr);
+  check(`${tag}: the check read the session and gives a score with an Out of date problem`, typeof score === "number"
+    && (data.problems?.list ?? []).some((item) => item.kind === "out-of-date"), `score ${score} ${(screen.stderr || "").slice(0, 300)}`);
+  // The status line as Claude Code runs it: the command of settings.json in a shell, with its input on stdin.
+  const lines = shells.map((shell) => ({ shell: shell.name, run: shell.run(settings.statusLine?.command ?? "", project, env, statusInput) }));
+  check(`${tag}: the status line command of settings.json shows that score in ${shells.map((s) => s.name).join(" and ")}`,
+    typeof score === "number" && lines.every((l) => l.run.status === 0 && l.run.stdout.includes(`context ${score}`) && l.run.stdout.includes("1 problem")),
+    lines.map((l) => `${l.shell}: ${l.run.stdout}${l.run.stderr}`).join(" | "));
   const calls = existsSync(env.CONTEXT_HEALTH_FAKE_LOG!) ? readFileSync(env.CONTEXT_HEALTH_FAKE_LOG!, "utf8").trim().split("\n").filter(Boolean).length : 0;
   check(`${tag}: every model call went to the fake claude`, calls > 0, `${calls} fake calls`);
 
   // 8. gcontext show
   const show = gc("show");
   check(`${tag}: gcontext show finds show-context in the package`, !/show-context is missing/.test(show.stdout + show.stderr), (show.stdout + show.stderr).slice(0, 300));
+
+  // 9. The helper of handbook setup starts on demand. A second project with a small handbook takes the connect mode, so
+  // setup only tests the helper. The setup test passes only when a helper picks the request up.
+  const second = join(base, "campaigns"), fakes = join(base, "fake-bin");
+  write(join(second, "handbook", "index.md"), "# Campaigns\n\n- [rules.md](rules.md): what to keep.\n");
+  write(join(second, "handbook", "rules.md"), "# Rules of the handbook campaigns\n\nAgents: the agents of the campaigns.\nPurpose: keep the decisions about campaigns.\n\n## Keep\n\n- campaign-decision: A decision about a campaign, with its reason.\n\n## Drop\n\n- one-task: How one task was done.\n");
+  write(join(second, "README.md"), "# Campaigns\n");
+  for (const args of [["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start"]]) execFileSync("git", ["-C", second, ...args], { env: gitEnv });
+  for (const host of ["claude", "codex"] as const) writeProgram(fakes, host, fakeAgentSource(host, { CLAUDE_CONFIG_DIR: env.CLAUDE_CONFIG_DIR, CODEX_HOME: join(home, ".codex") }));
+  writeProgram(join(base, "fake-uv"), "uv", fakeUvSource());
+  const setupEnv: NodeJS.ProcessEnv = { ...env, CODEX_HOME: join(home, ".codex"), GCONTEXT_PROOF_BIN_ROOT: run,
+    PATH: [join(base, "fake-uv"), fakes, env.PATH].join(delimiter) };
+  const sg = (...args: string[]) => spawnSync(gcontextBin, args, { cwd: second, env: setupEnv, encoding: "utf8", timeout: 240000, shell: process.platform === "win32" });
+  const offer = sg("setup"), connected = sg("setup", "yes");
+  const state = join(env.GCONTEXT_DATA_DIR!, ".local");
+  const workerInfo = () => { try { return JSON.parse(readFileSync(join(state, "worker.json"), "utf8")) as { pid: number; build: string }; } catch { return undefined; } };
+  const alive = (pid?: number) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch { return false; } };
+  check(`${tag}: handbook setup connects the project and both helper tests pass`, connected.status === 0 && /Test with Claude Code: passed/.test(connected.stdout) && /handbook is ready|connected/i.test(connected.stdout),
+    (offer.stdout + offer.stderr).slice(0, 300) + " || " + (connected.stdout + connected.stderr).slice(0, 900));
+  const helper = workerInfo();
+  check(`${tag}: the helper runs on demand and wrote its process`, alive(helper?.pid), JSON.stringify(helper));
+  const doorFile = (() => { try { return JSON.parse(readFileSync(join(state, "door.json"), "utf8")) as { port: number }; } catch { return undefined; } })();
+  const door = doorFile ? await fetch(`http://127.0.0.1:${doorFile.port}/door`).then((r) => r.json()).catch((error) => ({ error: String(error) })) : { error: "no door.json" };
+  check(`${tag}: the door of the helper answers with the package version`, door?.door === "gcontext" && String(door?.version ?? "").startsWith(version), JSON.stringify(door));
+  // A session of the second project ends through the hook. The helper takes it from the queue.
+  const done = "22222222-0000-0000-0000-000000000000", sentence = "Campaign launches need two approvals.";
+  const at = new Date().toISOString();
+  const secondChat = join(home, ".claude", "projects", realpathSync(second).replace(/[^A-Za-z0-9]/g, "-"), `${done}.jsonl`);
+  write(secondChat, [
+    { type: "user", timestamp: at, uuid: "c-1", cwd: second, sessionId: done, message: { role: "user", content: sentence } },
+    { type: "assistant", timestamp: at, uuid: "c-2", cwd: second, sessionId: done, message: { role: "assistant", content: [{ type: "text", text: "Noted." }] } },
+  ].map((r) => JSON.stringify(r)).join("\n") + "\n");
+  write(join(home, "sentence"), sentence);
+  write(join(home, "claude-mode"), "drop");
+  const secondSettings = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
+  const secondHook = (secondSettings.hooks?.SessionEnd ?? []).flatMap((g: { hooks?: { command?: string }[] }) => g.hooks ?? [])
+    .map((h: { command?: string }) => h.command ?? "").find((c: string) => c.includes("local-event")) ?? "";
+  const fired = shells[0]!.run(secondHook, second, hookEnv, JSON.stringify({ hook_event_name: "SessionEnd", cwd: second, session_id: done, transcript_path: realpathSync(secondChat) }));
+  const queueEntry = () => {
+    try {
+      const projects = join(state, "projects");
+      for (const k of readdirSync(projects)) {
+        const q = join(projects, k, "queue");
+        for (const f of existsSync(q) ? readdirSync(q) : []) {
+          const e = JSON.parse(readFileSync(join(q, f), "utf8"));
+          if (e.session === done) return e as { done?: boolean; error?: string };
+        }
+      }
+    } catch { /* not yet */ }
+    return undefined;
+  };
+  for (const until = Date.now() + 60000; Date.now() < until && !queueEntry()?.done;) await new Promise((r) => setTimeout(r, 300));
+  check(`${tag}: the helper captures the session that the hook ended (the queue entry is done)`, fired.status === 0 && queueEntry()?.done === true,
+    `hook ${fired.status} ${(fired.stderr ?? "").slice(0, 200)} | entry ${JSON.stringify(queueEntry())?.slice(0, 300)}`);
+  // 10. No path of a system service: no launchd job on macOS.
+  check(`${tag}: no system service is installed (no LaunchAgents in the home)`, !existsSync(join(home, "Library", "LaunchAgents")));
+  const removed = sg("uninstall");
+  const afterSettings = existsSync(join(home, ".claude", "settings.json")) ? readFileSync(join(home, ".claude", "settings.json"), "utf8") : "";
+  for (const until = Date.now() + 10000; Date.now() < until && alive(helper?.pid);) await new Promise((r) => setTimeout(r, 200));
+  check(`${tag}: gcontext uninstall stops the helper and removes the hooks`, removed.status === 0 && !alive(helper?.pid) && !afterSettings.includes("local-event"),
+    (removed.stdout + removed.stderr).slice(0, 300));
 }
 
 const passed = results.every((result) => result.ok);
