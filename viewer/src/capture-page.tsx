@@ -244,7 +244,7 @@ function Rail({ capture, session, route }: { capture: CaptureView; session: Sess
         <span className="col-span-3">Rules</span>
       </RailItem>
       {capture.stages.map((stage, index) => <RailStage key={stage.id} stage={stage} number={index + 1} capture={capture} route={route} />)}
-      <p className="mt-auto px-2.5 pt-5 text-[12px] text-faint">
+      <p className="mt-auto px-2.5 pt-5 text-[12px] text-faint" data-key-hint="">
         <kbd className="font-mono">J</kbd> and <kbd className="font-mono">K</kbd> move between the steps
       </p>
     </aside>

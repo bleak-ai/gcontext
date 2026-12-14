@@ -1669,7 +1669,8 @@ a.home-name:hover { color: var(--foreground); }
 @media (hover: none) {
   .session-item:not([aria-current]):hover, .rules-line-button:hover, .rules-purpose-button:hover, .rules-writing-item:hover { background: transparent; }
 }
-/* A touch screen has no keys to press, so the key hints of the dock (R, A, J) and of Send do not show there. */
+/* A touch screen has no keys to press, so the key hints do not show there: those of the dock (R, A, J) and of Send,
+   "J and K move between the steps", and "esc or click outside to close". */
 @media (hover: none) and (pointer: coarse) {
-  .dock-button kbd, .why-send kbd { display: none; }
+  .dock-button kbd, .why-send kbd, [data-key-hint], [data-esc-hint] { display: none; }
 }
