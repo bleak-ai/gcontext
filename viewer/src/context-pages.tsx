@@ -47,7 +47,7 @@ function CopyButton({ copying, name, shown, total }: { copying: ReturnType<typeo
 function Frame({ title, name, path, at, children }: { title: string; name: string; path?: string; at?: string | null; children: ReactNode }) {
   return <main className="page-main ctx-main" data-ctx-page={name}>
     <h1>{title}</h1>
-    {path && <div className="page-where"><code>{path}</code>{at && <span data-ctx-at="">Report of {reportTime(at)}</span>}</div>}
+    {path && <div className="page-where"><code className="page-path" title={path}><bdi dir="ltr">{path}</bdi></code>{at && <span data-ctx-at="">Report of {reportTime(at)}</span>}</div>}
     {children}
   </main>;
 }
