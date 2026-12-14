@@ -1281,7 +1281,8 @@ button.index-row:hover .index-path { color: var(--foreground); }
 /* Changes (item 2 of the viewer review): one list of what changed, with who, the files, and the session. */
 .changes-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .changes-filter button { padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 12px; color: var(--muted-foreground); background: transparent; }
-.changes-filter button[aria-pressed=true] { border-color: var(--foreground); color: var(--foreground); }
+/* The chosen filter of Changes: the amber edge of what is selected, as the filters of Tests. */
+.changes-filter button[aria-pressed=true] { border-color: var(--primary); color: var(--foreground); }
 .handbook-changes .handbook-change-row { display: grid; grid-template-columns: 44px 150px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .handbook-change-row .time { color: var(--faint); font-variant-numeric: tabular-nums; font-size: 12px; }
 .handbook-change-row .who { display: inline-flex; align-items: baseline; gap: 7px; color: var(--muted-foreground); }

@@ -2,7 +2,7 @@ import { ProjectRows, RowScore, SetupLine, useHealthRows } from "./project-healt
 import { PageError, ToolMissing, count, plural, reportDay, reportTime } from "./page-kit.tsx";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactElement } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowUpRight, Ban, BookOpen, Check, CircleDashed, History, Menu, Minus, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Settings2, X } from "lucide-react";
+import { ArrowUpRight, Ban, BookOpen, Check, ChevronRight, CircleDashed, History, Menu, Minus, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Settings2, X } from "lucide-react";
 import type { Companion, CreateReply, HandbookRemoveReply, Job, RequestReply, Workspace, WorkspaceInstance, RecordItem } from "../server/contract.ts";
 import { pendingRow } from "../server/contract.ts";
 import type { RecordMap } from "../../src/gateway/preanalyse/contract.ts";
@@ -501,7 +501,7 @@ function CaptureHistory({ instance, version, rows, retry }: { instance: Workspac
       }}>
       <span><strong>{titleOf(capture.dir) || capture.title || capture.name}</strong><small>{capture.startedAt ? reportTime(capture.startedAt) : capture.time}</small></span>
       <span>{resultWords(capture).word}{capture.automatic && <span className="auto-mark" data-auto-mark="" title={`Automatic capture of ${capture.automatic.agent}`}>auto</span>}</span>
-      <ArrowUpRight size={16} />
+      <ChevronRight size={16} aria-hidden="true" />
     </a>)}
     {state.data && !state.error && !captures.length && <p className="inspect-note">No captures yet.</p>}
   </section>;
