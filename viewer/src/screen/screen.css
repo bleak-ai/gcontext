@@ -22,6 +22,9 @@
 .ps :is(h1, h2, h3, h4)[tabindex="-1"]:focus { outline: none; }
 .ps code, .ps .ps-file { font: 12.5px/1.55 var(--mono); overflow-wrap: anywhere; }
 .ps .ps-faint { color: var(--faint); }
+/* Check now at the end of the switch line; on a narrow screen it takes its own line, with no dot in front. */
+.ps .ps-check-now { white-space: nowrap; }
+@media (max-width: 560px) { .ps .ps-check-now { display: block; margin-top: 7px; } .ps .ps-check-sep { display: none; } }
 .ps .ps-heavy { color: var(--warn); font-weight: 550; }
 .ps .ps-pm { font: 12.5px var(--mono); white-space: nowrap; }
 .ps .ps-plus { color: var(--ok); }

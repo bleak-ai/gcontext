@@ -246,7 +246,7 @@ export function CheckStatus() {
     {!!check.pending && (running || check.failed || check.waiting > 0) && <p>{plural(check.pending, "finished session")} {check.pending === 1 ? "is" : "are"} waiting for a check.</p>}
     {short > 0 && !running && <p data-check-short={short}>{plural(short, "session")} {short === 1 ? "has" : "have"} only one message, so {short === 1 ? "it is" : "they are"} not checked.</p>}
     <p className="ps-check-switch">Check each session when it ends: <b>{check.on ? "on" : "off"}</b>. <TextBtn tight disabled={changingAuto} onClick={() => void toggleAuto()} data={{ "data-check-auto": check.on ? "off" : "on" }}>{check.on ? "Turn off" : "Turn on"}</TextBtn>
-      {quietCheck && <> · <TextBtn tight onClick={() => setAsking("check")} data={{ "data-check": "" }}>Check now</TextBtn></>}</p>
+      {quietCheck && <span className="ps-check-now"><span className="ps-check-sep"> · </span><TextBtn tight onClick={() => setAsking("check")} data={{ "data-check": "" }}>Check now</TextBtn></span>}</p>
     {!check.on && <p>The check after each session is off for this project.</p>}
     {check.older.count > 0 && <div className="ps-check-older"><p>{plural(check.older.count, "older session")} were never read. About {plural(check.older.calls, "model call")} ({model}).</p>
       {!asking && <Btn onClick={() => setAsking("older")} data={{ "data-check-older": "" }}>Read them</Btn>}</div>}
