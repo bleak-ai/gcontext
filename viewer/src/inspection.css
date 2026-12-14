@@ -19,7 +19,7 @@ button, summary, select { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), summary, select { cursor: pointer; }
 button:disabled { cursor: default; opacity: .45; }
 /* A filled action that cannot run yet is a plain grey button, not a dim amber that reads as another color. */
-:is(.page-main-act, .conn-act.main, .conn-create, .dock-primary, .inspect-primary):disabled, .review-page .action-dock .dock-primary:disabled { background: var(--secondary); border-color: var(--line-strong); color: var(--faint); opacity: 1; }
+:is(.page-main-act, .conn-act.main, .conn-create, .dock-primary, .inspect-primary, .rules-primary, .mark-primary, .why-send):disabled, .review-page .action-dock .dock-primary:disabled { background: var(--secondary); border-color: var(--line-strong); color: var(--faint); opacity: 1; }
 [hidden] { display: none !important; }
 .inspection-app { min-height: 100dvh; }
 .inspection-app button, .inspection-app input, .inspection-app select, .inspection-app textarea { font: inherit; }
