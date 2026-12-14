@@ -105,7 +105,7 @@ export function HandbookMode({ instance, traces, file, display, changes = false,
       <header className="mb-5 flex min-w-0 flex-wrap items-end gap-x-6 gap-y-3">
         <div className="min-w-0 flex-[1_1_260px]">
           <h2 ref={heading} tabIndex={-1} id="handbook" className="text-[15px] font-semibold">Handbook{data && <span className="ml-2 font-normal text-faint tabular-nums">{filter.trim() ? `${files.length} of ${plural(data.files.length, "file", "files")}` : plural(data.files.length, "file", "files")}</span>}</h2>
-          <p className="mt-0.5 truncate font-mono text-[12px] text-faint" title={instance.handbook}>{homePath(instance.handbook, home)}</p>
+          <p className="mt-0.5 truncate font-mono text-[12px] text-faint [direction:rtl] text-left" title={instance.handbook}><bdi dir="ltr">{homePath(instance.handbook, home)}</bdi></p>
           {pending > 0 && <p className="mt-1 text-[13px] text-muted-foreground"><span className="text-new">{plural(pending, "file", "files")}</span> with a proposal to review.</p>}
         </div>
         <div className="flex items-center gap-2">

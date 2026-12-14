@@ -346,3 +346,6 @@
 @media (prefers-reduced-motion: reduce) {
   .ps *, .ps *::before, .ps *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+/* Numbers in rows and their meta lines take even digits, so they line up from row to row (the points of a problem, the
+   weights of the score, the steps, tokens and times of a row). */
+.ps :is(.pb-sc, .pb-by, .ps-row-meta, .ps-row-side, .ps-ver-meta-line, .ps-s-meta) { font-variant-numeric: tabular-nums; }
