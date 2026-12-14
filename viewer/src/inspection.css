@@ -1499,7 +1499,10 @@ a.home-name:hover { color: var(--foreground); }
 .page-empty { margin: 10px 0 0; max-width: 62ch; color: var(--muted-foreground); }
 /* A page that did not open: the sentence, then what the person can do. */
 .page-error { padding: 12px 0; }
-.page-error > p { max-width: 70ch; margin: 0 0 14px; color: var(--bad); overflow-wrap: anywhere; }
+/* The sentence of a page error reads as text, with the state as a dot of 8 px: a whole red paragraph (with the setup
+   steps in it) read as an alarm, not as what to do. */
+.page-error > p { position: relative; max-width: 70ch; margin: 0 0 16px; padding-left: 18px; color: var(--foreground); font-size: 14px; overflow-wrap: anywhere; }
+.page-error > p::before { content: ""; position: absolute; left: 0; top: .55em; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
 .page-error > div:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .page-error > .page-copy { margin: 0 0 16px; }
 /* A sentence for the agent, with its copy button. */
