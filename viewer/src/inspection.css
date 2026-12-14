@@ -1669,3 +1669,7 @@ a.home-name:hover { color: var(--foreground); }
 @media (hover: none) {
   .session-item:not([aria-current]):hover, .rules-line-button:hover, .rules-purpose-button:hover, .rules-writing-item:hover { background: transparent; }
 }
+/* A touch screen has no keys to press, so the key hints of the dock (R, A, J) and of Send do not show there. */
+@media (hover: none) and (pointer: coarse) {
+  .dock-button kbd, .why-send kbd { display: none; }
+}
