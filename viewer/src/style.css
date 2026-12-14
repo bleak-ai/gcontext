@@ -86,8 +86,9 @@
     outline: 2px solid var(--new);
     outline-offset: 1px;
   }
+  /* Selected text takes the one accent of the app, as on the project screen. */
   ::selection {
-    background-color: color-mix(in oklch, var(--new) 35%, transparent);
+    background-color: color-mix(in oklab, var(--primary) 32%, transparent);
   }
   * {
     scrollbar-color: color-mix(in oklch, var(--muted-foreground) 40%, transparent) transparent;
