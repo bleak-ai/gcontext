@@ -225,7 +225,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .dock-reject { background: #4a302c; color: #f1c6be; }
 .dock-reject:hover:not(:disabled) { background: #573833; }
 .dock-button kbd { font: 500 11px/1 var(--font-mono); padding: 3px 6px; border-radius: 4px; background: rgba(255, 255, 255, .07); color: var(--faint); }
-.dock-primary kbd { background: rgba(23, 32, 22, .12); color: #3c4a37; }
+.dock-primary kbd { background: color-mix(in srgb, var(--primary-foreground) 12%, transparent); color: color-mix(in srgb, var(--primary-foreground) 75%, transparent); }
 .action-dock[data-dim] .dock-primary { background: none; border: 1px solid var(--line-strong); color: var(--foreground); }
 .action-dock[data-dim] .dock-primary kbd { background: rgba(255, 255, 255, .07); color: var(--faint); }
 .dock-reason { width: 300px; height: 44px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line-strong); background: #141517; color: var(--foreground); font-size: 13.5px; }
@@ -237,11 +237,12 @@ select option { background: var(--popover); color: var(--foreground); }
 .dock-row .review-job { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted-foreground); }
 .inspect-details, .earlier-context { margin-bottom: 25px; font-size: 12px; color: var(--muted-foreground); }
 .inspection-app summary, .inspect-dialog summary { list-style: none; font-size: 12px; color: var(--muted-foreground); padding: 7px 0; }
-/* One disclosure for every closed part of the app: the small chevron of page-more, down when closed and up when open,
+/* One disclosure for every closed part of the app: the small chevron of page-more, pointing right when closed and down
+   when open, as the rows of the project screen,
    in place of the triangle of the browser. A summary that draws its own icon (an svg) keeps it. */
 :is(.inspection-app, .inspect-dialog) summary::-webkit-details-marker { display: none; }
-:is(.inspection-app, .inspect-dialog) summary:not(:has(svg))::before { content: ""; display: inline-block; flex: none; width: 5px; height: 5px; margin: 0 9px 3px 2px; vertical-align: middle; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(45deg); transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
-:is(.inspection-app, .inspect-dialog) details[open] > summary:not(:has(svg))::before { margin-bottom: -1px; transform: rotate(225deg); }
+:is(.inspection-app, .inspect-dialog) summary:not(:has(svg))::before { content: ""; display: inline-block; flex: none; width: 5px; height: 5px; margin: 0 9px 1px 2px; vertical-align: middle; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(-45deg); transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
+:is(.inspection-app, .inspect-dialog) details[open] > summary:not(:has(svg))::before { margin-bottom: 3px; transform: rotate(45deg); }
 :is(.inspection-app, .inspect-dialog) summary:hover { color: var(--foreground); }
 @media (prefers-reduced-motion: reduce) { :is(.inspection-app, .inspect-dialog) summary::before { transition: none; } }
 .inspection-app details[open] > summary, .inspect-dialog details[open] > summary { color: var(--foreground); margin-bottom: 12px; }
@@ -1499,14 +1500,14 @@ a.home-name:hover { color: var(--foreground); }
 /* A closed part: its words, with a small arrow that turns when it opens. */
 .inspection-app .page-more > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0; font-size: 12.5px; color: var(--muted-foreground); cursor: pointer; list-style: none; }
 .inspection-app .page-more > summary::-webkit-details-marker { display: none; }
-.inspection-app .page-more > summary::before { content: ""; flex: none; width: 5px; height: 5px; margin: 0 2px 2px 1px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(45deg); transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
-.inspection-app .page-more[open] > summary::before { margin-bottom: -3px; transform: rotate(225deg); }
+.inspection-app .page-more > summary::before { content: ""; flex: none; width: 5px; height: 5px; margin: 0 2px 0 1px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(-45deg); transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
+.inspection-app .page-more[open] > summary::before { margin-bottom: 3px; transform: rotate(45deg); }
 .inspection-app .page-more > summary:hover { color: var(--foreground); }
 /* A part that a phone shows closed at first (Fold of page-kit.tsx): its name is the handle, with the arrow of a closed
    part after it. A closed one has a hairline under its head, so it reads as a closed drawer and not as an empty part. */
 .page-fold { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; margin: -5px 0; font: inherit; letter-spacing: inherit; color: inherit; text-align: left; }
-.page-fold::after { content: ""; flex: none; width: 5px; height: 5px; margin-bottom: 3px; border-right: 1.5px solid var(--muted-foreground); border-bottom: 1.5px solid var(--muted-foreground); transform: rotate(45deg); transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
-.page-fold[aria-expanded=true]::after { margin-bottom: -3px; transform: rotate(225deg); }
+.page-fold::after { content: ""; flex: none; width: 5px; height: 5px; margin-bottom: 0; border-right: 1.5px solid var(--muted-foreground); border-bottom: 1.5px solid var(--muted-foreground); transform: rotate(-45deg); transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
+.page-fold[aria-expanded=true]::after { margin-bottom: 3px; transform: rotate(45deg); }
 .page-head[data-fold] { flex-wrap: nowrap; align-items: center; }
 .page-head[data-fold] > h2 { flex: none; }
 .page-head[data-fold] > span { min-width: 0; text-align: right; }
