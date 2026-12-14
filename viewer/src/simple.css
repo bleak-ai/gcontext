@@ -10,7 +10,8 @@
 .ps .s-row:hover { background: var(--surface-2); }
 .ps .s-row > .ps-chev { color: var(--faint); }
 .ps .s-row-name { display: flex; flex-direction: column; min-width: 0; }
-.ps .s-row-name small { margin-top: 3px; color: var(--faint); font: 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long path is cut at its start, so the end that tells two projects apart ("…/demo/tides", "…/handbooks/tides") stays. */
+.ps .s-row-name small { margin-top: 3px; color: var(--faint); font: 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 .ps .s-row-side { display: flex; align-items: baseline; justify-content: flex-end; gap: 16px; color: var(--muted); font-size: 13.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ps .s-score b { color: var(--fg); font-size: 16px; font-weight: 600; }
 .ps .s-fact { min-width: 92px; text-align: right; }

@@ -59,7 +59,7 @@
 .sess-failed .page-error { padding-top: 4px; }
 @media (max-width: 900px) {
   /* On a narrow screen the messages come right after the heaviest reads, and the start load comes last. */
-  .sess-two { display: flex; flex-direction: column; }
+  .sess-two { display: flex; flex-direction: column; align-items: stretch; }
   .sess-aside { display: contents; }
   .sess-aside > :first-child { order: 1; }
   .sess-turns { order: 2; }

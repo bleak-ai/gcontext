@@ -97,7 +97,7 @@ export function ProjectsScreen({ initial, route = { screen: "instances" } }: { i
         </div>
         : <CardList className="s-rows">{listed.map((row) => <a key={row.id} className="s-row" href={routeHash(row.open)}
             data-project-row={row.project} data-handbook-row={row.handbook}>
-          <span className="s-row-name"><span className="ps-row-title">{row.name}</span><small>{row.path}</small></span>
+          <span className="s-row-name"><span className="ps-row-title">{row.name}</span><small title={row.path}><bdi dir="ltr">{row.path}</bdi></small></span>
           <span className="s-row-side">
             {row.project && <span className="s-score" data-level={row.label ?? "none"}>{row.score == null ? "No score yet" : <>Score <b>{row.score}</b></>}</span>}
             {row.open.screen === "project" ? row.score == null && <span>Open project</span> : <span>{row.open.screen === "instance" && row.open.mode !== "handbook" ? "Open sessions" : "Open handbook"}</span>}
