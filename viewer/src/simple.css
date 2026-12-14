@@ -8,7 +8,9 @@
 .ps .s-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; column-gap: 18px; align-items: center; padding: 16px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background .15s; }
 .ps .s-row + .s-row { border-top: 1px solid var(--line); }
 .ps .s-row:hover { background: var(--surface-2); }
-.ps .s-row > .ps-chev { color: var(--faint); }
+.ps .s-row > .ps-chev { color: var(--faint); transition: transform .24s var(--ease), color .24s var(--ease); }
+/* The row opens a page: its chevron moves a little toward it under the pointer, as on the rows of Sessions. */
+@media (hover: hover) { .ps .s-row:hover > .ps-chev { color: var(--fg); transform: translateX(2px); } }
 .ps .s-row-name { display: flex; flex-direction: column; min-width: 0; }
 /* A long path is cut at its start, so the end that tells two projects apart ("…/demo/tides", "…/handbooks/tides") stays. */
 .ps .s-row-name small { margin-top: 3px; color: var(--faint); font: 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
