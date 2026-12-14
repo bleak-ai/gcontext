@@ -188,7 +188,7 @@ await proof("view", async scope => {
       const detail = await readChange();
       const quote = receipt.items.find((item: { file: string }) => item.file === receipt.file);
       const html = renderToStaticMarkup(createElement(SessionChangePage, { view: detail, onUndo() {} }));
-      assert(html.includes(receipt.title) && html.includes("+" + sentence) && html.includes("<blockquote>" + quote.quote) && html.includes(quote.reason), html);
+      assert(html.includes(receipt.title) && html.includes("+ " + sentence) && html.includes("<blockquote>" + quote.quote) && html.includes(quote.reason), html);
       assert(html.includes("Undo this change") && !html.includes("Problems from this session") && !detail.problemError);
       assert.equal(detail.captureDir, written.previous?.dir);
       assert(!(await post("home-change", { id: "../" + receipt.change })).ok);

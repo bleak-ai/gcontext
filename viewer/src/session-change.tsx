@@ -76,7 +76,9 @@ export function SessionChangePage({ view, onUndo }: { view: HomeChangeDetail; on
         {file.patch && <pre aria-label="Lines removed and added">{file.patch.split("\n").map((line, i) => {
           const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
           if (hunk) return <span key={i} className="page-dim">Line {hunk[3] === "0" ? hunk[1] : hunk[2]}{"\n"}</span>;
-          return <span key={i} className={line.startsWith("+") ? "plus" : line.startsWith("-") ? "minus" : "page-dim"}>{line}{"\n"}</span>;
+          // A space after the sign, so an added list line reads "+ - One city", not "+- One city" (which looks like ±).
+          const sign = line.startsWith("+") ? "plus" : line.startsWith("-") ? "minus" : null;
+          return <span key={i} className={sign ?? "page-dim"}>{sign ? `${line[0]} ${line.slice(1)}` : line}{"\n"}</span>;
         })}</pre>}
         {file.issue && <p>{file.issue}</p>}
         <FileEvidence items={items} hasPatch={!!file.patch} />

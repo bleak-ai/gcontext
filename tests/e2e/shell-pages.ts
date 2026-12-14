@@ -447,7 +447,7 @@ try {
   writeFileSync(editedFile, savedContent);
   const intactPage = renderToStaticMarkup(h(SessionChangePage, { view: intact }));
   check("With the saved comparison, the sentence appears once in the patch", intact.files[0]?.patch.includes("+" + sentence) === true
-    && intactPage.includes("+" + sentence) && intactPage.split(sentence).length === 2);
+    && intactPage.includes("+ " + sentence) && intactPage.split(sentence).length === 2);
   const snapshot = join(savedCapture(localBook.name, change.id).dir, "after", evidenceFile);
   renameSync(snapshot, snapshot + ".missing");
   const incomplete = await readChange();
