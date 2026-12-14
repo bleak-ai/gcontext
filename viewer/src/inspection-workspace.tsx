@@ -459,7 +459,7 @@ export function SessionList({ rows, total, todo, filter, onFilter, query, onQuer
         <p className="inspect-note rail-text">An agent that starts other agents sends them the same first message each time.</p>
         {unfolded && byDay(folded).map(([date, items]) => <section key={date}><h2>{date}</h2>{items.map(item)}</section>)}
       </div>}
-      {!loading && !error && none && <p className="inspect-note rail-text" data-no-match="">{filter === "todo" ? `No session in To do matches "${query.trim()}". Choose All to search every session.` : `No session matches "${query.trim()}".`}</p>}{!loading && !error && !none && !rows.length && <p className="inspect-note rail-text">{filter === "todo" && !query ? "No sessions to do." : total ? "No matching sessions." : "No sessions found."}</p>}</div>
+      {!loading && !error && none && <p className="inspect-note rail-text" data-no-match="">{/* The open session always stays in the list, so with it in view the line says "other". */}{filter === "todo" ? `No ${rows.length ? "other " : ""}session in To do matches "${query.trim()}". Choose All to search every session.` : `No ${rows.length ? "other " : ""}session matches "${query.trim()}".`}</p>}{!loading && !error && !none && !rows.length && <p className="inspect-note rail-text">{filter === "todo" && !query ? "No sessions to do." : total ? "No matching sessions." : "No sessions found."}</p>}</div>
     <a className="rail-history" title="Capture history" aria-label="Capture history" href={routeHash({ screen: "instance", instance: route.instance, mode: "history" })}><History size={15} aria-hidden="true" /><span className="rail-text">Capture history</span></a>
   </>;
 }
