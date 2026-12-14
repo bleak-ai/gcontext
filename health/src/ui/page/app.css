@@ -129,6 +129,10 @@ fieldset.form-field {margin:0;padding:10px 0 0;border:0}
 /* On a phone the heading takes its own line and the version select the width under it, so the heading never shrinks
    to one letter per line. */
 @media(max-width:600px){.explorer-head h2{flex:1 1 100%}.explorer-head select{flex:1 1 auto;min-width:0;width:100%}}
+/* The version select of the map head in the dark of the page, as the version chip of the project screen: not the grey
+   system control. */
+.explorer-head select {height:34px;padding:0 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
+.explorer-head select:hover {border-color:var(--wire)}
 .report {display:block;width:100%;height:max(580px,77dvh);border:0;border-radius:var(--corner)}
 dialog {width:min(540px,calc(100% - 28px));max-height:min(85dvh,780px);padding:0;border:1px solid var(--line-strong);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 25px 90px rgba(0,0,0,.55);overflow:auto;overscroll-behavior:contain}
 dialog::backdrop {background:rgba(0,0,0,.55)}

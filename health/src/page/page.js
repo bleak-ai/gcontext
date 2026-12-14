@@ -507,7 +507,7 @@
   }
   // ---------- one session: what was asked, what was done ----------
   // Local time: the person looks for the hour that they worked.
-  var dayOf = function (d) { return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+  var dayOf = function (d) { return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
   var hourOf = function (d) { return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
   function span(s) {
     if (!s.start) return s.date;
