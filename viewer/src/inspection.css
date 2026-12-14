@@ -506,9 +506,10 @@ select option { background: var(--popover); color: var(--foreground); }
 .proposal-pane .handbook-document { padding: 15px 0 24px; font: 14px/1.9 var(--font-sans); }
 .proposal-pane .handbook-document h2 { font: 550 20px/1.5 var(--font-sans); margin-bottom: 18px; }
 .proposal-pane .handbook-document h3 { font: 550 15px/1.6 var(--font-sans); }
-.proposal-pane .handbook-change { border-radius: 9px; color: #d7e0d2; background: var(--handbook-added); margin: 12px -8px; padding: 14px 12px; }
-/* The sign of a change in the margin: + for added or replaced text, a minus for removed text. */
-.proposal-pane .handbook-change::before { content: "+"; display: block; position: absolute; top: 14px; left: -14px; font: 600 14px/1.75 var(--font-sans); color: var(--ok); }
+.proposal-pane .handbook-change { border-radius: 9px; color: #d7e0d2; background: var(--handbook-added); margin: 12px -8px; padding: 14px 12px 14px 30px; }
+/* The sign of a change at the start of its box: + for added or replaced text, a minus for removed text. Inside the box,
+   it never touches the edge of the pane or of a phone screen. */
+.proposal-pane .handbook-change::before { content: "+"; display: block; position: absolute; top: 14px; left: 12px; font: 600 14px/1.75 var(--font-sans); color: var(--ok); }
 .proposal-pane .handbook-change.handbook-removal { background: var(--handbook-removed); }
 .proposal-pane .handbook-change.handbook-removal::before { content: "\2212"; color: var(--bad); }
 .proposal-pane .handbook-revised { color: #e4eeda; text-decoration-color: #95b186; text-underline-offset: 4px; }
