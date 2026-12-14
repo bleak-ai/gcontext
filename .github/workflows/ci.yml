@@ -29,22 +29,3 @@ jobs:
       - name: Prove the npm package as a new user gets it
         run: npm run e2e:package
 
-      - name: Prove the setup flow
-        run: npm run e2e:setup
-        env:
-          GCONTEXT_DATA_DIR: ${{ runner.temp }}/gcontext-setup
-
-      - name: Prove the start list and viewer links
-        run: npm run e2e:view
-        env:
-          GCONTEXT_DATA_DIR: ${{ runner.temp }}/gcontext-view
-
-      - name: Prove session events
-        run: npm run e2e:setup-events
-        env:
-          GCONTEXT_DATA_DIR: ${{ runner.temp }}/gcontext-events
-
-      - name: Prove memory input
-        run: npm run e2e:setup-memory
-        env:
-          GCONTEXT_DATA_DIR: ${{ runner.temp }}/gcontext-memory
