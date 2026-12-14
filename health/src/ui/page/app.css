@@ -123,7 +123,9 @@ fieldset.form-field {margin:0;padding:10px 0 0;border:0}
 .inline-alert strong {display:block;font-size:14px;font-weight:550}
 .inline-alert p {color:var(--ink-2);margin-top:2px;font-size:13px}
 .project-explorer {margin-top:32px;scroll-margin-block-start:76px}
-.explorer-head {display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 15px;margin-bottom:14px}
+.explorer-head {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:10px 15px;margin-bottom:14px}
+/* The version select follows the title; View full report keeps the right end. */
+.explorer-head > button:last-child {margin-left:auto}
 .explorer-head h2 {overflow-wrap:anywhere;min-width:0}
 .explorer-head button {flex:none}
 /* On a phone the heading takes its own line and the version select the width under it, so the heading never shrinks
@@ -222,4 +224,7 @@ input[type=checkbox] {width:15px;height:15px;accent-color:var(--muted-foreground
 .embedded-workspace .page-heading { justify-content: flex-end; }
 .embedded-workspace:not([data-workspace-view="map"]) :is(#map-explorer, #workspace-saved-files) { display: none; }
 .embedded-workspace[data-workspace-view="map"] :is(.page-heading, #project-activity, #project-work, .project-evidence-box) { display: none; }
+/* In the Context map of the viewer the map is the first thing of the page: no empty band of the hidden heading above it. */
+.embedded-workspace[data-workspace-view="map"] .page { padding-top: 14px; }
+.embedded-workspace[data-workspace-view="map"] #map-explorer { margin-top: 0; }
 .embedded-workspace[data-workspace-view="hidden"] #view { visibility: hidden; }
