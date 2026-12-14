@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { SessionProblems } from "../server/session-problems.js";
 import type { HomeChangeDetail } from "../server/home.js";
 import { routeHash } from "./common.tsx";
 import { HomeTop } from "./home.tsx";
-import { message, PageError, PageLoading, reportTime } from "./page-kit.tsx";
+import { ArrowLink, message, PageError, PageLoading, reportTime } from "./page-kit.tsx";
 import { workspace } from "./workspace.tsx";
 
 export function RelatedProblems({ project, related }: { project: string; related: SessionProblems }) {
@@ -58,6 +58,7 @@ export function SessionChangePage({ view, onUndo }: { view: HomeChangeDetail; on
   const guide = (path: string) => path === "index.md" || path.endsWith("/index.md");
   const files = [...view.files].sort((a, b) => Number(guide(a.path)) - Number(guide(b.path)));
   return <main className="page-main session-change">
+    <a className="page-back" href={routeHash({ screen: "home", name: view.name })}><ArrowLeft size={14} aria-hidden="true" />Handbook</a>
     <h1>{view.title}</h1>
     <div className="page-where"><time dateTime={view.time}>{reportTime(view.time)}</time>{view.undone && <strong>Undone</strong>}</div>
     {!files.length && <p>{view.id ? "The saved file comparison is unavailable." : <>Nothing added to the handbook.{!view.left.length && " This result has no saved reason."}</>}</p>}
@@ -80,7 +81,7 @@ export function SessionChangePage({ view, onUndo }: { view: HomeChangeDetail; on
     })}
     {view.left.length > 0 && <details open={files.length === 0}><summary>Left out ({view.left.length})</summary><ul>{view.left.map((text, i) => <li key={i}>{text}</li>)}</ul></details>}
     {view.id && !view.missingRecord && !view.undone && onUndo && <SessionUndo view={view} onUndo={onUndo} />}
-    {view.captureDir && <a className="page-back" href={routeHash({ screen: "capture", instance: view.traces, dir: view.captureDir, piece: null, step: null })}>Capture details</a>}
+    {view.captureDir && <p className="session-change-more"><ArrowLink href={routeHash({ screen: "capture", instance: view.traces, dir: view.captureDir, piece: null, step: null })}>Capture details</ArrowLink></p>}
   </main>;
 }
 

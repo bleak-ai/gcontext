@@ -1329,7 +1329,7 @@ button.index-row:hover .index-path { color: var(--foreground); }
 .change-source { margin-top: 16px; }
 .change-source blockquote { margin: 4px 0; padding-left: 12px; border-left: 2px solid var(--line-strong); white-space: pre-wrap; }
 .change-source p { margin: 8px 0; }
-.session-change details, .session-change .page-back { margin-top: 24px; }
+.session-change details, .session-change-more { margin-top: 24px; }
 .home-entry-top a, .ps-latest-change a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* The first screen of a handbook of the local version (home.tsx), and the one top bar of a project. */
