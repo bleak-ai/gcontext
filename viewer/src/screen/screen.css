@@ -269,6 +269,11 @@
 @media (min-width: 641px) {
   .ps .ps-map-scroll { width: min(1180px, calc(100vw - 64px)); position: relative; left: 50%; transform: translateX(-50%); }
 }
+/* On a laptop the five lanes keep their width with less space between them, so the last lane is not cut at 1024 px. */
+@media (min-width: 641px) and (max-width: 1100px) {
+  .ps .ps-lanes { gap: 32px; }
+  .ps .ps-map-canvas { min-width: 880px; }
+}
 
 /* sessions */
 .ps .ps-session-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; text-decoration: none; }
