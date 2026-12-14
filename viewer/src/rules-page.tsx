@@ -373,11 +373,17 @@ function BoxNotes({ ui, act, capturing }: Shared) {
 
 // One line open in place: its text as the field, its last items when Examples is on, Remove, Close, and Save. Save is
 // off until the text changes, and while a capture runs.
+// A line opens with the caret after its last word, so typing adds to the line instead of pushing it to the right.
+const caretAtEnd = (field: HTMLTextAreaElement | null) => {
+  if (!field || field.dataset.caretPlaced) return;
+  field.dataset.caretPlaced = "1";
+  field.setSelectionRange(field.value.length, field.value.length);
+};
 function LineBox({ label, items, removable = true, ...shared }: Shared & { label: string; items: string[]; removable?: boolean }) {
   const { ui, act, capturing } = shared;
   const off = capturing || ui.saving;
   return <div className="rules-box" data-line-box="">
-    <textarea className="rules-box-text" rows={2} aria-label={`The text of ${label}`} readOnly={ui.saving} value={ui.draft} onChange={(event) => act.draft(event.target.value)} autoFocus data-line-text="" />
+    <textarea className="rules-box-text" rows={2} aria-label={`The text of ${label}`} readOnly={ui.saving} value={ui.draft} onChange={(event) => act.draft(event.target.value)} autoFocus ref={caretAtEnd} data-line-text="" />
     {items.length > 0 && <ul className="rules-box-items" aria-label="The last items of this line">{items.map((item, index) => <li key={index}>{item}</li>)}</ul>}
     <BoxNotes {...shared} />
     <div className="rules-box-actions">{removable && <button type="button" className="rules-button rules-remove" disabled={off} onClick={() => ui.open && act.remove(ui.open)} data-remove="">Remove</button>}<span className="inspect-spacer" />
