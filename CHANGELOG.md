@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0, unreleased
+
+- New: the dashboard. `/gcontext` opens the project with its score, Problems, fixes, Intents, Tests, Versions and Map.
+- New: the check after each session. It finds where your notes failed the agent: a line out of date, a doc it never found, a rule it ignored, or something you had to explain. It is on for new projects, with a switch in Problems.
+- New: the status line of Claude Code shows the score, the problems to fix, and a link to the dashboard. Basic setup and handbook setup both add it.
+- New: `gcontext setup --basic` sets up the check with no handbook.
+- The package now carries the check tool and the session page. No second install.
+- New commands: show, reset, restore. A new handbook can start from a preset.
+- Needs Node 22.13 or later.
+
 ## 0.2.0, 2026-11-29
 
 - Setup shows every instruction it follows, and the Start message lists each file it writes on your Mac.

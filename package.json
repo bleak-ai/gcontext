@@ -1,6 +1,6 @@
 {
   "name": "@bleak-ai/gcontext",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Keeps what each Claude Code or Codex session learns in a handbook/ folder of your repo.",
   "keywords": [
     "claude-code",
@@ -88,7 +88,8 @@
     "e2e:view-idle": "node --import tsx tests/e2e/view-idle.ts",
     "e2e:setup-capture": "node --import tsx tests/e2e/setup-capture.ts",
     "e2e:setup": "node --import tsx tests/e2e/setup.ts",
-    "e2e:setup-connect": "node --import tsx tests/e2e/setup-connect.ts"
+    "e2e:setup-connect": "node --import tsx tests/e2e/setup-connect.ts",
+    "e2e:package": "node --import tsx tests/e2e/package.ts"
   },
   "dependencies": {
     "vite": "7.1.12"
@@ -108,7 +109,7 @@
     "zod": "4.6.5"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "overrides": {
     "rollup": "$rollup"

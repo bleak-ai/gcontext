@@ -11,7 +11,7 @@ macOS only for now.
 
 ## Requirements
 
-- macOS, Node 22 or later, and [uv](https://docs.astral.sh/uv/).
+- macOS, Node 22.13 or later, and [uv](https://docs.astral.sh/uv/).
 - A signed-in [Claude Code](https://claude.com/claude-code). The handbook edition also works with a signed-in [Codex CLI](https://github.com/openai/codex).
 
 ## Set up
