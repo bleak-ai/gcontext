@@ -70,6 +70,9 @@ function CurrentProblems() {
   const todo = ofKind.filter((row) => row.status === "open");
   const waiting = ofKind.filter((row) => row.status === "waiting");
   const held = ofKind.filter((row) => row.status === "held");
+  // One big action on the list: the first row that can be fixed has the filled "Suggest a fix", the others the quiet
+  // form. While a fix is open, its own steps are the action, so no row is filled.
+  const leadId = fixOpen && todo.some((row) => row.id === fixOpen) ? null : todo.find((row) => row.fix && !row.proposed)?.id ?? null;
   const toggleProof = (id: string) => setProofs((now) => { const next = new Set(now); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const rowProps = { proofs, toggleProof, fixOpen, setFixOpen, onDismissed: (row: ProblemRow) => setDismissedId(row.id) };
 
@@ -78,7 +81,7 @@ function CurrentProblems() {
     <ScoreBlock />
     <KindTabs kind={kind} pick={pick} />
     <div className="pb-list" role="tabpanel" id="pb-list" aria-labelledby={`pb-tab-${kind}`} data-kind={kind}>
-      {todo.length > 0 ? <><h2 className="pb-sr">To fix</h2><div className="pb-rows" data-group="open">{todo.map((row) => <Problem key={row.id} row={row} {...rowProps} />)}</div></>
+      {todo.length > 0 ? <><h2 className="pb-sr">To fix</h2><div className="pb-rows" data-group="open">{todo.map((row) => <Problem key={row.id} row={row} lead={row.id === leadId} {...rowProps} />)}</div></>
         : <p className="ps-view-intro" data-group="none">{ofKind.length ? "Nothing left to fix of this kind." : !data.problems.score?.sessions ? "No checked session yet." : "No problem of this kind in your checked sessions."}</p>}
       {waiting.length > 0 && <>
         <div className="pb-grp"><h2><Icon name="check" />Fixed, waiting to see</h2><p>A later session will show if the fix worked. If the problem happens again, it comes back.</p></div>
@@ -162,11 +165,11 @@ function KindTabs({ kind, pick }: { kind: ProblemKind; pick: (kind: ProblemKind)
 // ---------- one problem ----------
 
 type RowProps = {
-  row: ProblemRow; proofs: Set<string>; toggleProof: (id: string) => void;
+  row: ProblemRow; lead?: boolean; proofs: Set<string>; toggleProof: (id: string) => void;
   fixOpen: string | null; setFixOpen: (id: string | null) => void; onDismissed: (row: ProblemRow) => void;
 };
 
-function Problem({ row, proofs, toggleProof, fixOpen, setFixOpen, onDismissed }: RowProps) {
+function Problem({ row, lead = false, proofs, toggleProof, fixOpen, setFixOpen, onDismissed }: RowProps) {
   const { act, href, place } = useScreen();
   const heading = useRef<HTMLHeadingElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -190,7 +193,7 @@ function Problem({ row, proofs, toggleProof, fixOpen, setFixOpen, onDismissed }:
     : row.status === "held" ? <span className="pb-status ok">Confirmed</span>
     : row.proposed ? <span className="pb-status"><Icon name="sent" />Proposal sent</span>
     : !row.fix ? <span className="pb-status">Nothing to fix</span>
-    : <button type="button" className={`ps-btn${showFix ? " ghost" : ""}`} aria-expanded={showFix} data-suggest={row.id}
+    : <button type="button" className={`ps-btn${showFix || !lead ? " ghost" : ""}`} aria-expanded={showFix} data-suggest={row.id}
       onClick={() => setFixOpen(showFix ? null : row.id)}>{showFix ? "Close" : "Suggest a fix"}</button>;
   const undo = () => run(async () => { await act("screen-problem-undo", { id: row.id }); });
   const dismiss = () => run(async () => { await act("screen-dismiss", { id: row.id }); onDismissed(row); });
