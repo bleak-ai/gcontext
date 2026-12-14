@@ -102,7 +102,9 @@ function MainCard({ test, result, version }: { test: Test; result: TestResult | 
 // "test 26 of 29 · rule". The number never moves, so "of" is the highest number when tests were removed.
 function idLine(test: Test, data: ScreenData) {
   const all = Math.max(data.tests.list.length, ...data.tests.list.map((item) => item.n));
-  return `test ${test.n} of ${all}${test.kind ? ` · ${test.kind}` : ""}`;
+  // The kind as the list of tests names it: "how" reads "How".
+  const kind = test.kind ? `${test.kind.charAt(0).toUpperCase()}${test.kind.slice(1)}` : "";
+  return `Test ${test.n} of ${all}${kind ? ` · ${kind}` : ""}`;
 }
 
 // ---------- the status ----------

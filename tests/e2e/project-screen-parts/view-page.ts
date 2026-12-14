@@ -48,7 +48,7 @@ export default async function (ctx: Ctx): Promise<void> {
   const p26 = pages["26"]!, p6 = pages["6"]!, p2 = pages["2"]!, p20 = pages["20"]!, pOld = pages["old"]!;
 
   ctx.check("The page of a test draws, not the list", [p26, p6, p2, p20, pOld].every((html) => html.includes("data-test-page=")) && !p26.includes("data-tests-list"));
-  ctx.check("The head says the number and the kind", ctx.text(p26).includes("test 26 of 26 · rule"), ctx.text(p26).match(/test \d+ of \d+[^A-Z]*/)?.[0]);
+  ctx.check("The head says the number and the kind", ctx.text(p26).includes("Test 26 of 26 · Rule"), ctx.text(p26).match(/Test \d+ of \d+ · \w+/)?.[0]);
   ctx.check("The line of numbers has steps, session tokens, time, model, version and day", /16 steps · 133\.6k tokens · 26 s · Sonnet · Version of 4 Dec · run on 5 Dec/.test(ctx.text(p26)));
   ctx.check("A heavy run is in orange with its factor", /data-run-line[^>]*><span class="ps-heavy">/.test(p26) && ctx.text(p26).includes("7 times the tokens of the other tests") && !ctx.text(p6).includes("times the tokens"));
 

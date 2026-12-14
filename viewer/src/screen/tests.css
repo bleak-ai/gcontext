@@ -71,7 +71,8 @@
 .ps .ps-mini-col { min-width: 0; padding: 11px 14px; overflow-wrap: anywhere; }
 .ps .ps-mini-col + .ps-mini-col { border-left: 1px solid var(--line); }
 .ps .ps-mini-col p { margin: 0; }
-.ps .ps-mini-k { display: block; margin-bottom: 4px; color: var(--faint); font: 12px var(--mono); }
+.ps .ps-mini-k { display: block; margin-bottom: 4px; color: var(--faint); font: 500 12px var(--sans); }
+.ps .ps-mini-k::first-letter { text-transform: uppercase; }
 .ps .ps-mini-src { margin-top: 6px !important; color: var(--muted); font-size: 13px; }
 .ps .ps-mini-src q { quotes: "\201C" "\201D"; }
 .ps .ps-mini-src .ps-file { font-size: 12.5px; }
