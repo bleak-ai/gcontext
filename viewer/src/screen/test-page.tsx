@@ -134,9 +134,10 @@ function RunLine({ result, version }: { result: TestResult; version: Version | n
     result.tokens != null ? `${fmtTokFine(result.tokens)} tokens` : null,
     result.seconds != null ? fmtTime(result.seconds) : null,
   ].filter(Boolean).join(" · ");
-  const rest = [modelName(result.model), version?.name, result.at ? `run on ${day(result.at)}` : null].filter(Boolean).join(" · ");
+  // The version name reads as one piece, so the line never breaks inside it ("14 / Dec, 01:04").
+  const rest: ReactNode[] = [modelName(result.model), version?.name ? <span className="ps-keep">{version.name}</span> : null, result.at ? `run on ${day(result.at)}` : null].filter(Boolean);
   return <p className="ps-tp-run" data-run-line="">
-    {effort && <span className={result.heavy ? "ps-heavy" : undefined}>{effort}</span>}{effort && rest ? " · " : ""}{rest}
+    {effort && <span className={result.heavy ? "ps-heavy" : undefined}>{effort}</span>}{effort && rest.length ? " · " : ""}{rest.map((part, index) => <Fragment key={index}>{index ? " · " : ""}{part}</Fragment>)}
     {result.heavy ? <span className="ps-tp-run-note" data-heavy="">{result.heavy} times the tokens of the other tests</span> : null}
   </p>;
 }
