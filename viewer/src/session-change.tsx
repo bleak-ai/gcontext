@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import type { SessionProblems } from "../server/session-problems.js";
 import type { HomeChangeDetail } from "../server/home.js";
 import { routeHash } from "./common.tsx";
@@ -8,9 +9,10 @@ import { workspace } from "./workspace.tsx";
 
 export function RelatedProblems({ project, related }: { project: string; related: SessionProblems }) {
   return <>
-    {related.problems.length > 0 && <section><h2>Problems from this session</h2><ul>{related.problems.map(problem =>
-      <li key={problem.id}><a href={routeHash({ screen: "project", key: project, tab: "problems", open: problem.id, ...(problem.reviewFix && { fix: problem.id }) })}>
-        {problem.title}{problem.reviewFix && " · Review fix"}</a></li>)}</ul></section>}
+    {related.problems.length > 0 && <section className="page-related" aria-labelledby="related-problems"><div className="page-head"><h2 id="related-problems">Problems from this session</h2></div>
+      <ul className="page-list">{related.problems.map(problem =>
+        <li key={problem.id}><a className="page-related-title" href={routeHash({ screen: "project", key: project, tab: "problems", open: problem.id })}>{problem.title}</a>
+          {problem.reviewFix && <a className="page-link" href={routeHash({ screen: "project", key: project, tab: "problems", open: problem.id, fix: problem.id })}>Review fix<ArrowRight size={14} aria-hidden="true" /></a>}</li>)}</ul></section>}
     {related.problemError && <p role="status">{related.problemError}</p>}
   </>;
 }

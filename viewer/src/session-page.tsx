@@ -176,7 +176,7 @@ function Heaviest({ view }: { view: SessionView }) {
 function Load({ view }: { view: SessionView }) {
   const parts: SessionLoad[] = view.load, { startTokens } = view.totals;
   return <section aria-labelledby="sess-load">
-    <Fold id="sess-load" title="Loaded at the start" place="loaded at the start" right={<span data-sess-start="">{startTokens != null ? `${count(startTokens)} tokens` : "tokens"}</span>}>
+    <Fold id="sess-load" title="Loaded at the start" place="loaded at the start" right={<span data-sess-start="">{startTokens != null ? plural(startTokens, "token", "tokens") : "tokens"}</span>}>
     {parts.length ? <ul className="page-list sess-load">{parts.map((part) => <li key={part.key}>
       <div className="sess-part"><span className="sess-what"><span>{part.name}</span>{part.detail && <small>{part.detail}</small>}</span><Tokens value={part.tokens} /></div>
       {part.files.length > 0 && <ul className="sess-files">{part.files.map((file) => <li key={file.path} data-sess-own={file.project ? "" : undefined}>

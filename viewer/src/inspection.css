@@ -36,6 +36,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .inspect-top nav a .inspect-count { margin-left: 8px; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .inspection-app :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.inspection-app :is(h1, h2, h3, h4)[tabindex="-1"]:focus { outline: none; }
 .inspect-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font: 500 11.5px/1 var(--font-sans); font-variant-numeric: tabular-nums; background: var(--primary-soft); color: var(--primary); }
 .inspect-workspace { display: grid; grid-template-columns: min(var(--session-rail-width, 252px), 45vw) minmax(0, 1fr); height: calc(100dvh - 62px); }
 .session-rail { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--rail); padding: 16px 10px 10px; }
@@ -1453,6 +1454,12 @@ a.home-name:hover { color: var(--foreground); }
 /* The list with hairlines: one line over the list and one under each row. In the panel the last row has none. */
 .page-list { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
 .page-list > li { border-bottom: 1px solid var(--line); }
+/* The problems that a session caused, on its page and on the page of its handbook change: a list of links between the
+   head and the panel, each title opens the problem and "Review fix" its fix. */
+.page-related { margin: 22px 0 28px; }
+.page-related .page-list > li { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 20px; padding: 9px 0; }
+.page-related-title { min-width: 0; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
+.page-related-title:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--faint); }
 .page-panel .page-list > li:last-child { border-bottom: 0; }
 /* The marks of a row, one family of three (Word of page-kit.tsx). The green dot: in the score. A word in warn: more
    than usual (heavy, never needed). A calm word: a state or a kind. A mark has no frame and no fill. */
