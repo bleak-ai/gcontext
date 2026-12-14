@@ -109,6 +109,8 @@
 .ps .ps-btn.ghost { background: transparent; color: var(--fg); border-color: var(--line-strong); font-weight: 500; }
 .ps .ps-btn.ghost:hover:not(:disabled) { background: var(--surface-2); filter: none; }
 .ps .ps-btn:disabled { opacity: .45; cursor: default; }
+/* The filled action that cannot run yet: a plain grey button, not a dim amber. */
+.ps .ps-btn:not(.ghost):disabled { background: var(--surface-2); border-color: var(--line); color: var(--faint); opacity: 1; }
 .ps .ps-text-btn { margin-left: auto; padding: 4px 0; border: 0; background: none; color: var(--faint); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
 .ps .ps-text-btn.tight { margin-left: 0; }
 .ps a.ps-text-btn { color: var(--muted); }
