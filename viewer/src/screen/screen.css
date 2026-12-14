@@ -89,9 +89,12 @@
 .ps .ps-quotes { list-style: none; margin: 0; padding: 0; }
 .ps .ps-quotes li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; padding: 6px 0; }
 .ps .ps-quotes q { quotes: "\201C" "\201D"; }
-.ps .ps-quotes a { text-decoration: none; }
-.ps .ps-quotes a:is(:hover, :focus) { text-decoration: underline; text-decoration-color: var(--faint); }
-.ps .ps-date { padding-top: 2px; color: var(--faint); font: 12px var(--mono); }
+/* A quote that opens its session looks like a link at rest (a faint underline, as the proof toggle of a problem), and
+   the line brightens under the pointer. A date is a date, not code: the sans font with even digits. */
+.ps .ps-quotes a { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.ps .ps-quotes a:is(:hover, :focus) { text-decoration-color: currentColor; }
+.ps .ps-quotes a.ps-date { text-decoration: none; }
+.ps .ps-date { padding-top: 1px; color: var(--faint); font: 12.5px var(--sans); font-variant-numeric: tabular-nums; }
 .ps a.ps-date:hover { color: var(--fg); }
 .ps .ps-hb { margin: 18px 0 0; }
 .ps .ps-links { margin: 10px 0 0; display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
