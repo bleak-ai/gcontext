@@ -123,9 +123,12 @@ fieldset.form-field {margin:0;padding:10px 0 0;border:0}
 .inline-alert strong {display:block;font-size:14px;font-weight:550}
 .inline-alert p {color:var(--ink-2);margin-top:2px;font-size:13px}
 .project-explorer {margin-top:32px;scroll-margin-block-start:76px}
-.explorer-head {display:flex;align-items:end;justify-content:space-between;gap:15px;margin-bottom:14px}
+.explorer-head {display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px 15px;margin-bottom:14px}
 .explorer-head h2 {overflow-wrap:anywhere;min-width:0}
 .explorer-head button {flex:none}
+/* On a phone the heading takes its own line and the version select the width under it, so the heading never shrinks
+   to one letter per line. */
+@media(max-width:600px){.explorer-head h2{flex:1 1 100%}.explorer-head select{flex:1 1 auto;min-width:0;width:100%}}
 .report {display:block;width:100%;height:max(580px,77dvh);border:0;border-radius:var(--corner)}
 dialog {width:min(540px,calc(100% - 28px));max-height:min(85dvh,780px);padding:0;border:1px solid var(--line-strong);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 25px 90px rgba(0,0,0,.55);overflow:auto;overscroll-behavior:contain}
 dialog::backdrop {background:rgba(0,0,0,.55)}
