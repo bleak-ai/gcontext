@@ -149,7 +149,7 @@ dialog:has(agent-trace) {width:min(1280px,calc(100% - 28px));max-height:94dvh}
 .divided {border-top:1px solid var(--line)}
 .form-field {display:grid;gap:6px;font-size:13px;font-weight:550;min-width:0}
 .form-field input,.form-field textarea,.form-field select,.search {min-width:0;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--foreground);padding:8px 11px;font-size:13.5px;font-weight:400}
-.form-field input:focus,.form-field textarea:focus,.form-field select:focus,.search:focus {border-color:var(--primary-line);outline:none}
+.form-field input:focus,.form-field textarea:focus,.form-field select:focus,.search:focus {border-color:var(--faint);outline:none}
 ::placeholder {color:var(--faint)}
 select option {background:var(--popover);color:var(--foreground)}
 .form-field textarea {resize:vertical}

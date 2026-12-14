@@ -5,7 +5,7 @@
 .workspace h2 { font-size:14px; font-weight:600; line-height:1.4; letter-spacing:0; }
 .workspace h3,.work-dialog h3 { font-size:14px; font-weight:550; line-height:1.4; }
 .workspace select,.work-dialog :is(select,input:not([type=checkbox]),textarea) { font:inherit; color:var(--ink); border:1px solid var(--line); border-radius:8px; background:var(--field); min-height:36px; padding:6px 10px; max-width:100%; }
-.workspace select:focus,.work-dialog :is(select,input:not([type=checkbox]),textarea):focus { border-color:var(--primary-line); outline:none; }
+.workspace select:focus,.work-dialog :is(select,input:not([type=checkbox]),textarea):focus { border-color:var(--faint); outline:none; }
 .workspace select,.work-dialog select,.workspace summary,.work-dialog summary,.work-choice,.work-check { cursor:pointer; }
 .workspace input[type=checkbox],.work-dialog input[type=checkbox] { width:17px; height:17px; accent-color:var(--muted-foreground); margin:0; flex:none; }
 .work-overview { border:1px solid var(--line-strong); border-radius:12px; background:var(--surface); min-width:0; }
