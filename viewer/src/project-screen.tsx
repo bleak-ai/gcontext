@@ -165,7 +165,7 @@ export function ProjectScreen({ project, route }: { route: ProjectRoute; project
         {view === "session" && id && (invalidLocator ? <PageError>This link does not identify a saved read or message.</PageError> : transcript
           ? <><nav className="transcript-summary" aria-label="Session navigation">
                 {/* The way back up, as a crumb: Sessions, then the summary of this session. */}
-                <a className="page-back" href={routeHash({ screen: "project", key: project, tab: "sessions" })}><ArrowLeft size={14} aria-hidden="true" />Sessions</a>
+                <ArrowLeft className="transcript-arrow" size={14} aria-hidden="true" /><a className="page-back" href={routeHash({ screen: "project", key: project, tab: "sessions" })}>Sessions</a>
                 <span className="transcript-sep" aria-hidden="true">/</span>
                 <a className="page-back" href={routeHash({ screen: "project", key: project, view: "session", id })}>Session summary</a>
               </nav>

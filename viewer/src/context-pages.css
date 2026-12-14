@@ -172,6 +172,7 @@
 .transcript-summary { display: flex; align-items: center; gap: 10px; }
 .transcript-summary .page-back { margin-bottom: 0; min-height: 20px; }
 .transcript-sep { color: var(--faint); font-size: 12.5px; }
+.transcript-arrow { flex: none; margin-right: -4px; color: var(--faint); }
 .transcript-summary, .project-map-summary { padding: 10px 26px; }
 /* The summary handle of the Context map starts at the left edge of the map below it (the page of the map: 1184 px and a
    gutter of clamp(16px, 4vw, 60px)), not at the edge of the window. */
