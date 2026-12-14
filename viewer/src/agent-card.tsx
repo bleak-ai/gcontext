@@ -22,6 +22,9 @@ export const short = (path: string) => path.replace(/^\/(?:Users|home)\/[^/]+(?=
 const seenHint = (seen: SeenTime) => seen.from === "log" ? `${seen.count ?? 1} ${seen.count === 1 ? "call" : "calls"}, last ${fullTime(seen.last)}`
   : `the time of the file, ${fullTime(seen.last)}`;
 
+// What "never" means next to a row: the server has not seen its call yet.
+const neverHint = "gcontext has not seen a call of this row yet";
+
 // The time of a call in the Details table, or waiting.
 export function Seen({ seen }: { seen?: SeenTime }) {
   if (!seen) return <span className="never">waiting</span>;
@@ -62,7 +65,7 @@ export function Rows({ read, write, seen, switches }: { read?: RowText; write?: 
         <Label label={label} arrow={arrow} />
         {row ? <span className="txt">{row.text}<span className="via">{row.via}</span></span> : <span className="txt off" data-off="">{off}</span>}
         {seen && row ? row.seen ? <span className="last" data-last={row.seen.last} title={seenHint(row.seen)}>last {when(row.seen.last)}</span>
-          : <span className="last never" data-never="">never</span> : <span />}
+          : <span className="last never" data-never="" title={neverHint}>never</span> : <span />}
       </div>;
     })}
   </div>;
@@ -81,7 +84,7 @@ function FlowRow({ side, label, arrow, off, flow }: { side: Side; label: string;
     </span>
     <span className="side">
       {flow.on && (row?.seen ? <span className="last" data-last={row.seen.last} title={seenHint(row.seen)}>last {when(row.seen.last)}</span>
-        : <span className="last never" data-never="">never</span>)}
+        : <span className="last never" data-never="" title={neverHint}>never</span>)}
       <button type="button" role="switch" aria-checked={flow.on} aria-label={flow.label} className="conn-switch" disabled={flow.busy} onClick={flow.flip}
         {...{ [`data-${side}-switch`]: flow.on ? "on" : "off" }}><span className="knob" aria-hidden="true" /></button>
     </span>
