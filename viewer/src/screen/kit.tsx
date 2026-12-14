@@ -223,6 +223,10 @@ export function CheckStatus() {
   const notChecked = Math.max(check.pending ?? 0, data.problems.unchecked ?? 0, data.score.recheck.sessions ?? 0);
   // A session with one message has nothing to check: say so, so the Sessions count and the checked count agree.
   const short = data.sessions.list.filter((row) => row.messages < 2).length;
+  // The way to check now: the filled button when sessions wait (or Retry after a failure), else a quiet link at the end
+  // of the switch line, next to the thing it is about.
+  const loudAct = !asking && !running && (!!check.failed || (check.canCheck !== false && notChecked > 0));
+  const quietCheck = !asking && !running && !check.failed && check.canCheck !== false && notChecked <= 0;
   const lastCheck = check.last && <>Last check: {day(check.last.at)}, {hm(check.last.at)}, {check.last.sessions.length === 1 ? <>the session "{check.last.title}"</> : plural(check.last.sessions.length, "session")}. {plural(check.last.calls.total, "model call")} ({model}){check.last.calls.capture ? `: ${check.last.calls.capture} for the handbook, ${check.last.calls.check} for the check.` : "."}</>;
   const status = running ? <>
       <Working>{running.sessions?.length ? <>Checking the session "{running.sessions[0]}" now, {running.done} of {running.total}. The page updates by itself.</> : "Starting the check."}</Working>
@@ -241,14 +245,14 @@ export function CheckStatus() {
     {status}
     {!!check.pending && (running || check.failed || check.waiting > 0) && <p>{plural(check.pending, "finished session")} {check.pending === 1 ? "is" : "are"} waiting for a check.</p>}
     {short > 0 && !running && <p data-check-short={short}>{plural(short, "session")} {short === 1 ? "has" : "have"} only one message, so {short === 1 ? "it is" : "they are"} not checked.</p>}
-    <p className="ps-check-switch">Check each session when it ends: <b>{check.on ? "on" : "off"}</b>. <TextBtn tight disabled={changingAuto} onClick={() => void toggleAuto()} data={{ "data-check-auto": check.on ? "off" : "on" }}>{check.on ? "Turn off" : "Turn on"}</TextBtn></p>
+    <p className="ps-check-switch">Check each session when it ends: <b>{check.on ? "on" : "off"}</b>. <TextBtn tight disabled={changingAuto} onClick={() => void toggleAuto()} data={{ "data-check-auto": check.on ? "off" : "on" }}>{check.on ? "Turn off" : "Turn on"}</TextBtn>
+      {quietCheck && <> · <TextBtn tight onClick={() => setAsking("check")} data={{ "data-check": "" }}>Check now</TextBtn></>}</p>
     {!check.on && <p>The check after each session is off for this project.</p>}
     {check.older.count > 0 && <div className="ps-check-older"><p>{plural(check.older.count, "older session")} were never read. About {plural(check.older.calls, "model call")} ({model}).</p>
       {!asking && <Btn onClick={() => setAsking("older")} data={{ "data-check-older": "" }}>Read them</Btn>}</div>}
-    {!asking && !running && (check.failed || check.canCheck !== false) && <Act>
+    {loudAct && <Act>
       {check.failed ? <><Btn onClick={() => setAsking("retry")} data={{ "data-check-retry": "" }}>Retry</Btn><Cost>{retryCost}</Cost></>
-        : notChecked > 0 ? <Btn onClick={() => setAsking("check")} data={{ "data-check": "" }}>Check now</Btn>
-        : <TextBtn onClick={() => setAsking("check")} data={{ "data-check": "" }}>Check now</TextBtn>}
+        : <Btn onClick={() => setAsking("check")} data={{ "data-check": "" }}>Check now</Btn>}
     </Act>}
     {asking && <Confirm actions={<><Btn onClick={() => void send(asking)} disabled={sending} data={{ "data-check-go": asking }}>{sending ? "Starting" : asking === "older" ? "Read them" : asking === "retry" ? "Retry" : "Check now"}</Btn><Btn ghost disabled={sending} onClick={() => setAsking(null)}>Cancel</Btn></>}><p>{confirmText}</p></Confirm>}
     {error && <p className="ps-error" role="alert">{error}</p>}
