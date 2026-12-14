@@ -50,16 +50,16 @@ export function IconButton({ label, onClick, children, className, ...rest }: { l
   );
 }
 
-// An on and off switch with its label on the right. pill: the label first, then a 28 by 16 pill that is dark when on
-// (templates/design_handoff_session_detail, the Details toggle of the session page).
+// An on and off switch with its label on the right. pill: the label first, then a 28 by 16 pill. On is the calm amber of
+// every switch of the app (a soft amber track with an amber edge and knob).
 export function Switch({ on, onChange, label, pill }: { on: boolean; onChange: (on: boolean) => void; label: string; pill?: boolean }) {
   if (pill) {
     return (
       <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} data-switch={label}
         className="inline-flex h-7 cursor-pointer items-center gap-2 rounded-sm px-1 text-[13px] text-muted-foreground select-none hover:text-foreground">
         {label}
-        <i aria-hidden className={cn("relative h-4 w-7 rounded-full transition-colors duration-150", on ? "bg-foreground" : "bg-line-strong")}>
-          <i className={cn("absolute top-[2px] size-3 rounded-full bg-popover transition-[left] duration-150", on ? "left-[14px]" : "left-[2px]")} />
+        <i aria-hidden className={cn("relative h-4 w-7 rounded-full transition-colors duration-150", on ? "bg-primary/15 shadow-[inset_0_0_0_1px_var(--primary)]" : "bg-line-strong")}>
+          <i className={cn("absolute top-[2px] size-3 rounded-full transition-[left] duration-150", on ? "left-[14px] bg-primary" : "left-[2px] bg-popover")} />
         </i>
       </button>
     );
@@ -67,8 +67,8 @@ export function Switch({ on, onChange, label, pill }: { on: boolean; onChange: (
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} data-switch={label}
       className="inline-flex cursor-pointer items-center gap-2 rounded-sm text-muted-foreground select-none hover:text-foreground">
-      <i aria-hidden className={cn("relative h-4 w-7 rounded-full border transition-colors", on ? "bg-[color-mix(in_oklch,var(--new)_35%,var(--muted))]" : "bg-muted")}>
-        <i className={cn("absolute top-[2px] size-2.5 rounded-full transition-[left]", on ? "left-[14px] bg-foreground" : "left-[2px] bg-muted-foreground")} />
+      <i aria-hidden className={cn("relative h-4 w-7 rounded-full border transition-colors", on ? "border-primary bg-primary/15" : "bg-muted")}>
+        <i className={cn("absolute top-[2px] size-2.5 rounded-full transition-[left]", on ? "left-[14px] bg-primary" : "left-[2px] bg-muted-foreground")} />
       </i>
       {label}
     </button>
