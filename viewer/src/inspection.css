@@ -1186,11 +1186,7 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
   .conn-row, .conn-test-row { grid-template-columns: 60px minmax(0, 1fr); }
   .conn-row .last, .conn-test-row .state { grid-column: 2; }
   .conn-row.conn-flow { grid-template-columns: 60px minmax(0, 1fr) auto; }
-  /* On a phone the last time of a row goes under its words, so the card still says "last today, 01:04" or "never" and
-     the words keep their width. */
-  .conn-row.conn-flow .side { display: contents; }
-  .conn-row.conn-flow .conn-switch { grid-column: 3; grid-row: 1; align-self: center; }
-  .conn-row.conn-flow .last { grid-column: 2; grid-row: 2; margin-top: -8px; }
+  .conn-row.conn-flow .last { display: none; }
   .conn-calls td.what { display: none; }
 }
 /* Remove handbook, at the bottom of the Connection tab (handbook/server/handbooks/remove.md). */
