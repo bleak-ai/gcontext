@@ -1653,6 +1653,14 @@ a.home-name:hover { color: var(--foreground); }
   .review-page .action-dock { position: sticky; bottom: 0; z-index: 3; }
   /* While the list of sessions is open the person chooses a session, so the dock of the last one waits in its place. */
   .review-page .sessions-visible .action-dock { position: static; }
+  /* A short session still has its dock at the bottom of the window: the page fills the window down to the dock. The
+     dock stays sticky for a long session, and the open list keeps its own layout. */
+  .inspection-app:has(> .review-page) { display: flex; flex-direction: column; }
+  .inspection-app > .review-page { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .review-page > .inspect-workspace:not(.sessions-visible) { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .review-page > .inspect-workspace:not(.sessions-visible) > .inspection-main { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .review-page > .inspect-workspace:not(.sessions-visible) > .inspection-main > .inspection-content { flex: 1 0 auto; }
+  .review-page > .inspect-workspace:not(.sessions-visible) .inspection-content > .action-dock { margin-top: auto; }
   /* The panes grow with their text on a phone, so the page scrolls as one: the proposal is never in a small box of its
      own under the dock ("this has to be 100% viewable"). */
   .review-page .inspection-pane:not([data-mode=rail]) { min-height: 0; max-height: none; }
