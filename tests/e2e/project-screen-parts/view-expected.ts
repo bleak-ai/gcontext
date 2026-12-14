@@ -71,7 +71,7 @@ export default async function (ctx: Ctx): Promise<void> {
   // The agent's answer: before and after in two cells, only the marked points, nothing saved before Save.
   const agent6 = page(fixture, T6, "agent");
   const proposal = between(agent6, 'data-row="proposal"', /data-save-row/);
-  ctx.check("The agent's answer: before and after in two cells", /data-band="proposal"/.test(agent6) && ctx.text(agent6).includes("take the agent's answer as the expected answer")
+  ctx.check("The agent's answer: before and after in two cells", /data-band="proposal"/.test(agent6) && ctx.text(agent6).includes("Take the agent's answer as the expected answer")
     && /ps-cell old" data-cell="l"><span class="ps-cell-key">before/.test(proposal) && /data-cell="r"><span class="ps-cell-key">after/.test(proposal));
   ctx.check("After holds the agent's answer, its file and line, and the 3 marked points", count(between(proposal, 'after</span>', /<\/div>/), /<li>/g) === 3
     && ctx.text(proposal).includes("handbook/architecture/run-and-test.md:11") && ctx.text(agent6).includes("3 of 4"));
@@ -83,7 +83,7 @@ export default async function (ctx: Ctx): Promise<void> {
     && ctx.text(none2).includes("Edit by hand") && ctx.text(none2).includes("Rewrite with AI") && !/data-expected-save/.test(none2));
 
   // The saved change: the band with the day, the way and Undo, then before and now.
-  ctx.check("26: the band expected answer changed with the day, the way and Undo", /data-band="changed"/.test(p26) && ctx.text(p26).includes("expected answer changed 5 Dec · edited by hand Undo")
+  ctx.check("26: the band expected answer changed with the day, the way and Undo", /data-band="changed"/.test(p26) && ctx.text(p26).includes("Expected answer changed 5 Dec · edited by hand Undo")
     && /data-expected-undo="c9a1f3e2/.test(p26));
   const changed = between(p26, 'data-row="changed"', /data-band=/);
   ctx.check("26: before in a muted cell and now beside it", /ps-cell old" data-cell="l"><span class="ps-cell-key">before/.test(changed) && ctx.text(changed).includes("Opus subagents implement the build.")

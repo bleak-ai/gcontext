@@ -259,7 +259,7 @@ function FixPaths({ test, versionId, older, asked, logId, label="Propose changes
   const taken = !!fix && (fix.status === "ready" || fix.status === "used");
 
   return <>
-    {asked && <Band label="fix the context" data={{ "data-band": "fix" }} />}
+    {asked && <Band label="Fix the context" data={{ "data-band": "fix" }} />}
     <div className="ps-cells" data-fix-paths="">
       <div className={`ps-cell ps-fx-path${showing ? " on" : ""}`} data-path="prompt">
         <span className="ps-fx-path-name">Copy a prompt</span>
@@ -315,7 +315,7 @@ function Proposal({ test, fix }: { test: Test; fix: FixWork }) {
   const parent = data.versions.list.find((item) => item.id === fix.parentId) ?? null;
   const name = fix.draftName ?? draft?.name ?? "the draft";
   return <>
-    <Band label="proposed changes" note={plural(fix.files.length, "file")} data={{ "data-band": "proposal" }} />
+    <Band label="Proposed changes" note={plural(fix.files.length, "file")} data={{ "data-band": "proposal" }} />
     {fix.files.map((file) => <div key={file.path} className="ps-fx-diff" data-fix-file={file.path}>
       <Diff file={`${file.path}${firstLine(file.patch) ? `:${firstLine(file.patch)}` : ""}${file.status === "edited" ? "" : ` (${file.status})`}`} diff={file.patch} />
     </div>)}
@@ -359,7 +359,7 @@ function OnDraft({ test, fix, draft, parent, onUsed }: { test: Test; fix: FixWor
     ["Time", cell(before, (r) => r.seconds != null ? fmtTime(r.seconds) : ""), cell(after, (r) => r.seconds != null ? fmtTime(r.seconds) : "")],
   ];
   return <>
-    <Band label="the same test, before and after" note={note?.[0]} tone={note?.[1]} data={{ "data-band": "before-after" }} />
+    <Band label="The same test, before and after" note={note?.[0]} tone={note?.[1]} data={{ "data-band": "before-after" }} />
     <div className="ps-fx-cmp" data-before-after="">
       <div className="ps-fx-cmp-row head"><div className="ps-fx-cmp-k" /><div className="ps-cell"><b>{parent?.name ?? fix.parentId}</b>{inPlace ? `in the ${place}` : "saved"}</div><div className="ps-cell"><b>{draft.name}</b>draft</div></div>
       {rows.map(([key, left, right]) => <div key={key} className="ps-fx-cmp-row" data-cmp={key.toLowerCase()}>

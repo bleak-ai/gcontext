@@ -91,7 +91,7 @@ export function agentFlow(test: Test, result: TestResult | null): Flow | null {
   const points = test.reference.points.filter((_, index) => result.points?.[index] === true);
   if (!points.length) return { kind: "none-marked" };
   return {
-    kind: "propose", way: "agent-answer", label: "take the agent's answer as the expected answer",
+    kind: "propose", way: "agent-answer", label: "Take the agent's answer as the expected answer",
     note: points.length < test.reference.points.length ? `The points the check found in the agent's answer: ${points.length} of ${test.reference.points.length}.` : null,
     after: { answer: result.answer, points, quote, source: result.citedFile, line: result.citedLine, mine: false },
   };
@@ -248,7 +248,7 @@ function Changed({ test }: { test: Test }) {
     setSending(false);
   };
   return <>
-    <Band label="expected answer changed" data={{ "data-band": "changed" }}
+    <Band label="Expected answer changed" data={{ "data-band": "changed" }}
       note={<>{day(change.at)} · {WAYS[change.way] ?? change.way}<button type="button" className="ps-text-btn tight" onClick={() => void undo()} disabled={sending} data-expected-undo={change.id}>Undo</button></>} />
     <Cells sides={null} left={<><CellKey>before</CellKey><Brief value={fromExpected(change.before)} /></>} right={<><CellKey>now</CellKey><Brief value={fromExpected(change.after)} /></>} tones={["old"]} data={{ "data-row": "changed" }} />
     {error && <Cells wide left={<p className="ps-error" role="alert">{error}</p>} />}
@@ -274,7 +274,7 @@ function Propose({ test, flow }: { test: Test; flow: Extract<Flow, { kind: "prop
 function NoneMarked() {
   const editor = useExpectedEditor()!;
   return <>
-    <Band label="take the agent's answer as the expected answer" data={{ "data-band": "proposal" }} />
+    <Band label="Take the agent's answer as the expected answer" data={{ "data-band": "proposal" }} />
     <Cells wide data={{ "data-none-marked": "" }} left={<>
       <span className="ps-xe-note">The point check found none of the expected points in the agent's answer, so there is no answer to take as it is. Write it by hand, or let AI rewrite it.</span>
       <div className="ps-act ps-xe-cell-act">
@@ -344,7 +344,7 @@ function Rewrite({ test }: { test: Test }) {
     : `The quote is in ${after.source}${after.line ? `, line ${after.line}` : ""}.`;
 
   return <>
-    <Band label="rewrite with AI" data={{ "data-band": "rewrite" }} />
+    <Band label="Rewrite with AI" data={{ "data-band": "rewrite" }} />
     <Cells wide data={{ "data-rewrite": test.id }} left={<>
       <label className="ps-xe-label"><CellKey>what is true now, in one sentence</CellKey>
         <input className="ps-xe-field" value={sentence} onChange={(event) => setSentence(event.target.value)} placeholder="Write what the agent must know." autoComplete="off" maxLength={1000} data-rewrite-sentence="" />
@@ -363,11 +363,11 @@ function Rewrite({ test }: { test: Test }) {
       {error && <p className="ps-error" role="alert" data-rewrite-error="">{error}</p>}
     </>} />
     {work?.status === "failed" && <>
-      <Band label="the AI proposes" note="no proposal" tone="bad" />
+      <Band label="The AI proposes" note="no proposal" tone="bad" />
       <Cells wide left={<span className="ps-xe-note">{work.reason ?? "The agent gave no answer that a file holds."} Nothing changed on the test.</span>} />
     </>}
     {after && work && <>
-      <Band label="the AI proposes" data={{ "data-band": "ai-proposal" }} />
+      <Band label="The AI proposes" data={{ "data-band": "ai-proposal" }} />
       <Cells sides={null} left={<><CellKey>before</CellKey><Brief value={refOf(test)} full /></>} right={<><CellKey>after</CellKey><Brief value={after} full /></>} tones={["old"]} data={{ "data-row": "ai-proposal" }} />
       <Cells wide left={<>
         <span className="ps-xe-note">{note}</span>
@@ -445,16 +445,16 @@ export function ExpectedEditor({ test, actual }: { test: Test; actual: ActualCel
   }
 
   return <>
-    <Band label="answer" data={{ "data-band": "edit-answer" }} />
+    <Band label="Answer" data={{ "data-band": "edit-answer" }} />
     <Cells left={<textarea className="ps-xe-field" value={draft.answer} rows={rows(draft.answer)} onChange={(event) => set({ answer: event.target.value })} aria-label="Expected answer" data-edit-answer="" />}
       right={actual.answer} tones={[undefined, actual.answerTone]} data={{ "data-row": "edit-answer" }} />
-    <Band label="points" data={{ "data-band": "edit-points" }} />
+    <Band label="Points" data={{ "data-band": "edit-points" }} />
     {draft.points.map((point, index) => <Cells key={index} sides={null} data={{ "data-row": "edit-point" }} left={<span className="ps-xe-pt">
       <input className="ps-xe-field" value={point} onChange={(event) => set({ points: draft.points.map((old, at) => at === index ? event.target.value : old) })} aria-label={`Point ${index + 1}`} autoComplete="off" data-edit-point={index} />
       <button type="button" className="ps-xe-icon-btn" onClick={() => set({ points: draft.points.filter((_, at) => at !== index) })} aria-label="Remove this point"><Icon name="x" /></button>
     </span>} />)}
     <Cells sides={null} left={<TextBtn tight onClick={() => { set({ points: [...draft.points, ""] }); setFocusLast(true); }} data={{ "data-edit-add-point": "" }}>Add a point</TextBtn>} />
-    <Band label="source" data={{ "data-band": "edit-source" }} />
+    <Band label="Source" data={{ "data-band": "edit-source" }} />
     <Cells data={{ "data-row": "edit-source" }} right={actual.source} tones={[undefined, actual.sourceTone]} left={<>
       <span className="ps-xe-seg" role="radiogroup" aria-label="Where the answer comes from">
         <button type="button" role="radio" aria-checked={draft.mode === "file"} onClick={() => set({ mode: "file" })} data-edit-mode="file">A file and line</button>
@@ -473,7 +473,7 @@ export function ExpectedEditor({ test, actual }: { test: Test; actual: ActualCel
         <span className="ps-xe-sub" data-edit-gap="">No file says it yet. The test becomes a gap test.</span>
       </>}
     </>} />
-    <Band label="save" data={{ "data-band": "edit-save" }} />
+    <Band label="Save" data={{ "data-band": "edit-save" }} />
     <SaveRow onSave={onSave} sending={sending} error={error} label="Save the expected answer" onCancel={editor.close} disabled={!ready} />
   </>;
 }
