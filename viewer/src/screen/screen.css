@@ -356,3 +356,10 @@
 /* Numbers in rows and their meta lines take even digits, so they line up from row to row (the points of a problem, the
    weights of the score, the steps, tokens and times of a row). */
 .ps :is(.pb-sc, .pb-by, .ps-row-meta, .ps-row-side, .ps-ver-meta-line, .ps-s-meta) { font-variant-numeric: tabular-nums; }
+/* On a touch screen nothing hovers: a tapped row or card does not keep the hover highlight (a "stuck" hover). Selected
+   and open states keep their own look. */
+@media (hover: none) {
+  .ps .s-row:hover, .ps .ps-session-link:hover, .ps .ps-pick:hover, .ps .ps-open-row:not([aria-expanded=true]):hover { background: transparent; }
+  .ps .ps-nav-card:not([aria-current=page]):hover { background: var(--surface); border-color: var(--line); }
+  .ps .pb-kind:not([aria-selected=true]):hover { background: transparent; border-color: var(--line); }
+}
