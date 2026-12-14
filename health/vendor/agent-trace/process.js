@@ -5,13 +5,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Transform } from 'node:stream';
+// Windows (a change of gcontext to this vendored file): a .js or .mjs program runs with this node, and a .cmd or .bat
+// program (an npm shim) through cmd.exe with each word in double quotes. Elsewhere the program runs as it is.
+function launch(bin, args) {
+    if (process.platform !== 'win32') return [bin, args, {}];
+    if (/\.(mjs|cjs|js)$/i.test(bin)) return [process.execPath, [bin, ...args], {}];
+    if (/\.(cmd|bat)$/i.test(bin)) return [[bin, ...args].map((word) => `"${String(word).replaceAll('"', '""')}"`).join(' '), [], { shell: true }];
+    return [bin, args, {}];
+}
 export function startProcess(command, request, parentEnv) {
     const temporary = request.cwd === undefined;
     const cwd = request.cwd ?? mkdtempSync(join(tmpdir(), 'agent-trace-'));
     const env = request.inheritEnv === false ? { ...request.env } : { ...process.env, ...request.env };
     for (const key of parentEnv)
         delete env[key];
-    const child = spawn(command.bin, command.args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    const [bin, args, extra] = launch(command.bin, command.args);
+    const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...extra });
     let stderr = '';
     let stopReason;
     let settled = false;

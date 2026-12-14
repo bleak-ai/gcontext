@@ -4,7 +4,7 @@
 // A folder counts only when it holds bin/show-context.mjs, so another file of the same name is never taken for it
 // (the same guard as healthToolRoot of health-tool.ts). null: it is not on this machine.
 import { existsSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export function showContext(): string | null {
@@ -15,7 +15,7 @@ export function showContext(): string | null {
   }
   const own = fileURLToPath(new URL("../../show-context/bin/show-context.mjs", import.meta.url));
   if (existsSync(own)) return own;
-  for (const dir of (process.env.PATH ?? "").split(":")) {
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
     // A relative folder of PATH would resolve against the folder where the viewer started: it does not count.
     if (!dir || !isAbsolute(dir)) continue;
     try {

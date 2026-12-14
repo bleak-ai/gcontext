@@ -21,7 +21,7 @@ import { execFileSync, spawnSync, type SpawnSyncReturns } from "node:child_proce
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { fakeAgentSource, fakeUvSource, writeProgram } from "./fake-agents.js";
 import { exitTempRun, makeTempRun, onTempCleanup } from "./tmp-run.mjs";
 
@@ -36,8 +36,24 @@ const check = (name: string, ok: boolean, detail?: string) => {
 const write = (file: string, text: string) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text); };
 const freePort = () => new Promise<number>((done) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as { port: number }).port; s.close(() => done(p)); }); });
 
-// Every process that runs from the temporary folder stops at the end (the door and the viewer are detached).
+const windows = process.platform === "win32";
+// Every process that runs from the temporary folder stops at the end (the door and the viewer are detached). POSIX asks
+// ps. Windows has no ps: the processes are the ones that the files of the run name (the helper, the viewer, a check).
+const pidsIn = (folder: string): number[] => {
+  const found: number[] = [];
+  const visit = (dir: string) => {
+    for (const entry of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) { if (entry.name !== "node_modules" && entry.name !== ".removed") visit(path); continue; }
+      if (!/^(worker|door|\.viewer)\.json$/.test(entry.name) && !dir.endsWith(".runs")) continue;
+      try { const pid = JSON.parse(readFileSync(path, "utf8")).pid; if (Number.isSafeInteger(pid) && pid > 1) found.push(pid); } catch { /* not a process file */ }
+    }
+  };
+  visit(folder);
+  return found;
+};
 onTempCleanup(() => {
+  if (windows) return [...new Set(pidsIn(run))].filter((pid) => { try { process.kill(pid, 0); return true; } catch { return false; } });
   const ps = spawnSync("/bin/ps", ["-ax", "-o", "pid=,command="], { encoding: "utf8" });
   return ps.stdout.split("\n").filter((line) => line.includes(run)).map((line) => Number(line.trim().split(/\s+/)[0]));
 });
@@ -45,26 +61,38 @@ onTempCleanup(() => {
 // 1. the tarball
 const packs = join(run, "pack");
 mkdirSync(packs);
-execFileSync("npm", ["pack", "--pack-destination", packs, "--silent"], { cwd: repo, stdio: ["ignore", "ignore", "inherit"] });
+execFileSync("npm", ["pack", "--pack-destination", packs, "--silent"], { cwd: repo, stdio: ["ignore", "ignore", "inherit"], shell: windows });
 const tarball = join(packs, `bleak-ai-gcontext-${version}.tgz`);
-const listed = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" });
+// tar runs in the folder of the tarball with its bare name: tar on Windows reads "C:" as a host.
+const tar = (...args: string[]) => execFileSync("tar", [...args, basename(tarball)], { cwd: packs, maxBuffer: 1024 * 1024 * 1024 });
+const listed = tar("-tzf").toString("utf8");
 const need = ["dist/health/bin/context-health.mjs", "dist/health/bin/line.mjs", "dist/health/vendor/agent-trace/index.js", "dist/health/vendor/agent-trace/viewer.js", "dist/show-context/bin/show-context.mjs"];
 check("The tarball carries the check tool, its vendored agent-trace and show-context", need.every((file) => listed.includes(`package/${file}`)),
   need.filter((file) => !listed.includes(`package/${file}`)).join(", "));
-const privatePaths = spawnSync("sh", ["-c", `tar -xzOf '${tarball}' | grep -c '/Users/bsampera'`], { encoding: "utf8" }).stdout.trim();
+const privatePaths = String(tar("-xzOf").toString("latin1").split("\n").filter((text) => text.includes("/Users/bsampera")).length);
 check("The tarball has no path of the maintainer's Mac", privatePaths === "0", `${privatePaths} lines`);
 check("The tarball has no test fixtures of the tools", !/package\/dist\/(health|show-context)\/(fixtures|test|e2e)\//.test(listed));
 
 const prefix = join(run, "prefix");
-execFileSync("npm", ["install", "-g", "--prefix", prefix, tarball, "--silent", "--no-audit", "--no-fund"], { stdio: ["ignore", "ignore", "inherit"] });
-const installed = join(prefix, "lib", "node_modules", "@bleak-ai", "gcontext");
+execFileSync("npm", ["install", "-g", "--prefix", prefix, tarball, "--silent", "--no-audit", "--no-fund"], { stdio: ["ignore", "ignore", "inherit"], shell: windows });
+// npm on Windows puts the package in <prefix>/node_modules and the command in <prefix>/gcontext.cmd.
+const installed = windows ? join(prefix, "node_modules", "@bleak-ai", "gcontext") : join(prefix, "lib", "node_modules", "@bleak-ai", "gcontext");
 const line = join(installed, "dist", "health", "bin", "line.mjs");
 const fake = join(repo, "health", "test", "fake-claude.mjs");
 
-// The shells that run a hook command or the status line, as Claude Code runs them: sh on macOS and Linux.
+// The shells that run a hook command or the status line, as Claude Code runs them: sh on macOS and Linux. On Windows
+// Git Bash, and PowerShell when Git Bash is missing: both run each line.
 type Shell = { name: string; run: (command: string, cwd: string, env: NodeJS.ProcessEnv, input: string) => SpawnSyncReturns<string> };
-const shells: Shell[] = [{ name: "sh", run: (command, cwd, env, input) => spawnSync("sh", ["-c", command], { cwd, env, input, encoding: "utf8", timeout: 120000 }) }];
-const gcontextBin = join(prefix, "bin", "gcontext");
+const gitFolder = windows ? dirname(dirname(execFileSync("where", ["git"], { encoding: "utf8" }).split(/\r?\n/)[0]!.trim())) : "";
+const shells: Shell[] = windows ? [
+  { name: "Git Bash", run: (command, cwd, env, input) => spawnSync(join(gitFolder, "bin", "bash.exe"), ["-c", command], { cwd, env, input, encoding: "utf8", timeout: 120000 }) },
+  { name: "PowerShell", run: (command, cwd, env, input) => spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], { cwd, env, input, encoding: "utf8", timeout: 120000 }) },
+] : [{ name: "sh", run: (command, cwd, env, input) => spawnSync("sh", ["-c", command], { cwd, env, input, encoding: "utf8", timeout: 120000 }) }];
+const gcontextBin = windows ? join(prefix, "gcontext.cmd") : join(prefix, "bin", "gcontext");
+// The form of a path in a command line of settings.json: forward slashes on Windows.
+const slash = (path: string) => windows ? path.replaceAll("\\", "/") : path;
+// The key of a project folder as gcontext and the check tool make it: path.resolve of the folder, drive letter upper case.
+const canonicalRoot = (path: string) => { const full = resolve(path); return windows ? full[0]!.toUpperCase() + full.slice(1) : full; };
 
 const nodes = (process.env.GCONTEXT_PACKAGE_NODES ?? process.execPath).split(",").filter(Boolean);
 for (const node of nodes) {
@@ -72,20 +100,23 @@ for (const node of nodes) {
   const tag = `Node ${nodeVersion}`;
   const base = join(run, nodeVersion);
   const home = join(base, "home"), project = join(base, "notes-app"), answers = join(base, "answers");
-  const nodeDir = join(base, "node");
-  mkdirSync(nodeDir, { recursive: true });
-  symlinkSync(node, join(nodeDir, "node"));
+  // POSIX: a folder with only this node. Windows makes no link without rights: the folder of node.
+  const nodeDir = windows ? dirname(node) : join(base, "node");
+  if (!windows) { mkdirSync(nodeDir, { recursive: true }); symlinkSync(node, join(nodeDir, "node")); }
   mkdirSync(join(home, ".claude"), { recursive: true });
   mkdirSync(answers, { recursive: true });
   const port = await freePort();
   // 2. A PATH with only the prefix, this node and the system folders. No tool of the maintainer can answer.
   const env: NodeJS.ProcessEnv = {
     HOME: home, CLAUDE_CONFIG_DIR: join(home, ".claude"), GCONTEXT_DATA_DIR: join(base, "data"), TMPDIR: process.env.TMPDIR,
-    PATH: `${join(prefix, "bin")}:${nodeDir}:/usr/bin:/bin`, GCONTEXT_NO_OPEN: "1", GCONTEXT_DOOR_PORT: String(port),
+    PATH: windows ? [prefix, nodeDir, join(gitFolder, "cmd"), join(process.env.SystemRoot!, "System32"), process.env.SystemRoot!, join(process.env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0")].join(delimiter)
+      : `${join(prefix, "bin")}:${nodeDir}:/usr/bin:/bin`, GCONTEXT_NO_OPEN: "1", GCONTEXT_DOOR_PORT: String(port),
     CONTEXT_HEALTH_CLAUDE_BIN: fake, CONTEXT_HEALTH_FAKE_ANSWERS: answers, CONTEXT_HEALTH_FAKE_LOG: join(base, "calls.jsonl"),
     GCONTEXT_MODEL_PROVIDER: "stub", LANG: "en_US.UTF-8",
+    // Windows: the home is USERPROFILE for node, and a program needs the folders of the system.
+    ...(windows && { USERPROFILE: home, ...Object.fromEntries(["SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "TEMP", "TMP", "APPDATA", "LOCALAPPDATA", "WINDIR"].flatMap((k) => process.env[k] ? [[k, process.env[k]]] : [])) }),
   };
-  const gc = (...args: string[]) => spawnSync(gcontextBin, args, { cwd: project, env, encoding: "utf8", timeout: 240000 });
+  const gc = (...args: string[]) => spawnSync(gcontextBin, args, { cwd: project, env, encoding: "utf8", timeout: 240000, shell: windows });
 
   const files: Record<string, string> = {
     "CLAUDE.md": "# Notes app\n\n- Tests: [docs/testing.md](docs/testing.md)\n",
@@ -104,13 +135,13 @@ for (const node of nodes) {
   check(`${tag}: setup --basic ends with 0 and says the check, the status line and /gcontext`, basic.status === 0
     && /check after each session is installed/.test(said) && /status line shows/.test(said) && /\/gcontext/.test(said), said.slice(0, 600));
   const settings = existsSync(join(home, ".claude", "settings.json")) ? JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8")) : {};
-  const hookOf = (event: string) => (settings.hooks?.[event] ?? []).flatMap((g: { hooks?: { command?: string }[] }) => g.hooks ?? []).some((h: { command?: string }) => h.command?.includes(`'local-event' 'claude' '${event}'`));
+  const hookOf = (event: string) => (settings.hooks?.[event] ?? []).flatMap((g: { hooks?: { command?: string }[] }) => g.hooks ?? []).some((h: { command?: string }) => h.command?.includes(windows ? ` local-event claude ${event}` : `'local-event' 'claude' '${event}'`));
   check(`${tag}: settings.json has the two session hooks`, hookOf("SessionStart") && hookOf("SessionEnd"), JSON.stringify(settings.hooks));
-  check(`${tag}: the status line runs line.mjs of the installed package`, typeof settings.statusLine?.command === "string" && settings.statusLine.command.includes(line), JSON.stringify(settings.statusLine));
+  check(`${tag}: the status line runs line.mjs of the installed package`, typeof settings.statusLine?.command === "string" && settings.statusLine.command.includes(slash(line)), JSON.stringify(settings.statusLine));
 
   // 4. the first report
   const reports = join(home, ".context-health");
-  const key = `notes-app-${createHash("sha256").update(execFileSync("git", ["-C", project, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim()).digest("hex").slice(0, 6)}`;
+  const key = `notes-app-${createHash("sha256").update(canonicalRoot(execFileSync("git", ["-C", project, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim())).digest("hex").slice(0, 6)}`;
   check(`${tag}: the first report is in the temporary home`, existsSync(join(reports, key, "settings.json")), existsSync(reports) ? readdirSync(reports).join(", ") : "no folder");
 
   // 5. the status line before any session

@@ -24,7 +24,7 @@ export const fakeAgentSource = (host: "claude" | "codex", expected: Expected) =>
      }
    }); return;
  }
- if(!status && (!process.env.HOME || process.env.USER!==os.userInfo().username||process.env.LOGNAME!==process.env.USER||!process.cwd().endsWith("/.local/runner")||process.env.CODEX_THREAD_ID||process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||process.env.CMUX_SOCKET_PATH||process.env.CLAUDE_CONFIG_DIR!==${JSON.stringify(expected.CLAUDE_CONFIG_DIR)}||process.env.CODEX_HOME!==${JSON.stringify(expected.CODEX_HOME)}))process.exit(9);
+ if(!status && (!process.env.HOME || process.env.USER!==os.userInfo().username||process.env.LOGNAME!==process.env.USER||!/[\\\\/]\\.local[\\\\/]runner$/.test(process.cwd())||process.env.CODEX_THREAD_ID||process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||process.env.CMUX_SOCKET_PATH||process.env.CLAUDE_CONFIG_DIR!==${JSON.stringify(expected.CLAUDE_CONFIG_DIR)}||process.env.CODEX_HOME!==${JSON.stringify(expected.CODEX_HOME)}))process.exit(9);
  const mode=fs.existsSync(process.env.HOME+"/"+host+"-mode")?fs.readFileSync(process.env.HOME+"/"+host+"-mode","utf8"):"";
  if(status){console.log(host==="claude"?JSON.stringify({loggedIn:mode!=="out"}):mode==="out"?"Not logged in":"Logged in using ChatGPT");process.exit(mode==="out"?1:0);}
  if(args.includes("--version")){console.log(host==="claude"?"1.0.0 (Claude Code)":"codex-cli 1.0.0");process.exit(0);}

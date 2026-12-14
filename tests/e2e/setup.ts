@@ -278,7 +278,7 @@ await proof("flow", (scope) => {
   check(
     "A foreign handbook stops setup. An existing gcontext handbook connects without changing its bytes",
     foreign.includes("Rename that folder.") && third.run("setup").includes("This repo already has") &&
-      third.run("setup yes").includes("This Mac is connected") && JSON.stringify(bytes) === JSON.stringify(tree(existing)),
+      third.run("setup yes").includes("This computer is connected") && JSON.stringify(bytes) === JSON.stringify(tree(existing)),
   );
   const many = fixture();
   agents(many);

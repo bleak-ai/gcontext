@@ -4,7 +4,7 @@ Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup`.
 
 Temporary home, fake agent executables, the real helper started on demand, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-MqeG2w
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-FtDL4M
 
 - Passed. An unreadable document at Start gives INTERNAL_START and writes no log
 
@@ -16,7 +16,7 @@ Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof
 
 gcontext hit an error that it does not know. Nothing was installed and nothing changed.
 
-**What to do:** Reply **retry** and I try again. If it stops here again, save this error in a file: `EACCES: permission denied, open '/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-MqeG2w/HOME/Documents/marketing-agent/README.md'` Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
+**What to do:** Reply **retry** and I try again. If it stops here again, save this error in a file: `EACCES: permission denied, open '/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-FtDL4M/HOME/Documents/marketing-agent/README.md'` Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 --- end ---
 --- for you ---
 Show the text. End your turn. When the person replies, run "gcontext setup".
@@ -38,7 +38,7 @@ I'll make a `handbook/` folder in this repo from your docs (16 documents, about 
 The handbook starts with the folders of the code repo preset: product, architecture, connections, plans. A folder is made only when it gets its first page. Your docs can add other folders.
 
 - **In this repo:** I write only in `handbook/`. Your other files don't change.
-- **On this Mac:** a small helper that runs after each session, settings in Claude Code and Codex that start it, and a status line in Claude Code with the score of your notes. gcontext keeps its data in `~/.gcontext`. `gcontext uninstall` removes all of it.
+- **On this computer:** a small helper that runs after each session, settings in Claude Code and Codex that start it, and a status line in Claude Code with the score of your notes. gcontext keeps its data in `~/.gcontext`. `gcontext uninstall` removes all of it.
 - **Cost:** one short test call now. Then a few model calls after each finished session, on your own Claude Code or Codex.
 
 This takes about 5 minutes. You can leave it running. If Claude Code asks to allow `gcontext setup` commands or new files in `handbook/`, allow them for this session.
@@ -78,7 +78,7 @@ gcontext made the start of the handbook in handbook/: index.md, rules.md, and re
 
 ## The files
 
-Memory notes are in: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-MqeG2w/CLAUDE_CONFIG_DIR/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-proof-MqeG2w-HOME-Documents-marketing-agent/memory
+Memory notes are in: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-FtDL4M/CLAUDE_CONFIG_DIR/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-proof-FtDL4M-HOME-Documents-marketing-agent/memory
     8  AGENTS.md
    10  README.md
     6  docs/guide.md
@@ -143,7 +143,7 @@ Then fill the table in handbook/references/setup-report.md: for each row the kin
 ## Step 5: check
 
 First write this line in the chat:
-**Step 5 of 5 · Check.** I'm comparing the handbook with your documents, on this Mac.
+**Step 5 of 5 · Check.** I'm comparing the handbook with your documents, on this computer.
 
 Run "gcontext setup check" with a timeout of 10 minutes. It tells you what to fix, or it finishes the setup and prints the last message for the person. Fix exactly what it lists, with your file tools, and run it again.
 Then: keep working.
@@ -184,7 +184,7 @@ Then: keep working.
 --- show this to the person, word for word ---
 **gcontext setup stopped at step 5 of 5 · Check**
 
-I could not compare the texts on this Mac. The first run downloads a small model and needs the internet.
+I could not compare the texts on this computer. The first run downloads a small model and needs the internet.
 
 **What to do:** Check the connection. Then reply **retry**.
 
@@ -203,7 +203,7 @@ Then: end your turn.
 
 What happened:
 
-- **Connect**: the helper is installed on this Mac. Test with Claude Code: passed. Test with Codex: passed.
+- **Connect**: the helper is installed on this computer. Test with Claude Code: passed. Test with Codex: passed.
 - **Read**: 16 documents and 3 memory notes, 223 words.
 - **Write**: 2 pages. In product/ (2).
 - **Check**: 7 documents are now written into the handbook pages. 2 are kept as old or raw material in `handbook/references/`. 7 files stay where they are, because the app reads them or they are not project knowledge.
@@ -279,4 +279,4 @@ Then: end your turn.
 - Passed. Fixed texts use the approved words. Person messages ask for no file choices
 
 Result: passed.
-Fixture helpers stopped: 84553, 84785, 84931, 85012.
+Fixture helpers stopped: 8769, 8998, 9133, 9213.

@@ -9,7 +9,9 @@ import { handleTests, testWaitMs } from "./test.js";
 import { backgroundRollout, hostStore, rolloutHeader, transcript } from "../cli/setup/usage.js";
 import { conversationSource } from "../readers/claude-code/conversation.js";
 import {
+  inside,
   json,
+  keyOf,
   plain,
   safe,
   local,
@@ -92,9 +94,9 @@ export function endedPackage(p: Project, end: End, parts: Part[]) {
 }
 function isBackground(project: string, hint?: string) {
   const root = hostStore("codex", project);
-  if (typeof hint !== "string" || !hint.startsWith(root + "/") || !hint.endsWith(".jsonl")) return false;
+  if (typeof hint !== "string" || !inside(root, hint) || hint === root || !hint.endsWith(".jsonl")) return false;
   try {
-    const file = safe(root, hint.slice(root.length + 1));
+    const file = safe(root, keyOf(root, hint));
     if (!lstatSync(file).isFile()) return false;
     const meta = rolloutHeader(file, project);
     return !!meta && backgroundRollout(meta);
@@ -118,6 +120,7 @@ export async function event(host: Host, kind: string) {
   }
   const sweep = spawn(process.execPath, [...process.execArgv, process.argv[1]!, "local-sweep"], {
     detached: true,
+    windowsHide: true,
     stdio: "ignore",
     env: { ...process.env, GCONTEXT_BACKGROUND: "1" },
   });

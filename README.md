@@ -7,11 +7,11 @@ It comes in two editions ([editions](handbook/product/editions.md)):
 - **Basic** plugs into the context you already have. It changes nothing on its own.
 - **Handbook** does the same, and also keeps what each session learns in a `handbook/` folder of your repo.
 
-macOS only for now.
+Runs on macOS and Linux.
 
 ## Requirements
 
-- macOS, Node 22.13 or later, and [uv](https://docs.astral.sh/uv/).
+- macOS or Linux, Node 22.13 or later, and [uv](https://docs.astral.sh/uv/).
 - A signed-in [Claude Code](https://claude.com/claude-code). The handbook edition also works with a signed-in [Codex CLI](https://github.com/openai/codex).
 
 ## Set up

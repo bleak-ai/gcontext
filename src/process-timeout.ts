@@ -3,9 +3,10 @@ import { spawnSync } from "node:child_process";
 const WRAPPER = `
 const { spawn, spawnSync } = require("node:child_process");
 const command = process.argv[1], limit = Number(process.argv[2]), args = process.argv.slice(3);
-const child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"] });
+const win = process.platform === "win32", viaShell = win && /\\.(cmd|bat)$/i.test(command);
+const child = viaShell ? spawn([command, ...args].map(word => '"' + word.replace(/"/g, '""') + '"').join(" "), [], { stdio: ["pipe", "pipe", "pipe"], shell: true, windowsHide: true }) : spawn(command, args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
 const descendants = pid => { const out = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8", env: { ...process.env, LC_ALL: "C", TZ: "UTC" } }).stdout || ""; const rows = out.trim().split(/\\n/).map(line => line.trim().split(/\\s+/).map(Number)).filter(row => row.length === 2); const found = []; for (let changed = true; changed;) { changed = false; for (const [id, parent] of rows) if ((parent === pid || found.includes(parent)) && !found.includes(id)) { found.push(id); changed = true; } } return found.reverse(); };
-const killTree = () => { for (const pid of [...descendants(child.pid), child.pid]) try { process.kill(pid, "SIGKILL"); } catch {} };
+const killTree = () => { if (win) { spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }); return; } for (const pid of [...descendants(child.pid), child.pid]) try { process.kill(pid, "SIGKILL"); } catch {} };
 process.stdin.pipe(child.stdin); child.stdout.pipe(process.stdout); child.stderr.pipe(process.stderr);
 child.stdin.on("error", error => { if (error.code !== "EPIPE") process.stderr.write(error.message); process.stdin.unpipe(child.stdin); process.stdin.resume(); });
 let timed = false, inputDone = false, childDone = false, code = 1;
@@ -19,6 +20,7 @@ child.on("close", value => { clearTimeout(timer); code = value ?? 1; childDone =
 
 export function killProcessTree(pid?: number): void {
   if (!pid) return;
+  if (process.platform === "win32") { spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }); return; }
   const out = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8", env: { ...process.env, LC_ALL: "C", TZ: "UTC" } }).stdout ?? "";
   const rows = out.trim().split(/\n/).map((line) => line.trim().split(/\s+/).map(Number)).filter((row) => row.length === 2) as Array<[number, number]>;
   const found: number[] = [];
@@ -31,7 +33,7 @@ export function killProcessTree(pid?: number): void {
 
 export function spawnSyncWithGroupTimeout(command: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; input?: string; maxBuffer: number; timeout: number }) {
   const result = spawnSync(process.execPath, ["-e", WRAPPER, command, String(options.timeout), ...args], {
-    cwd: options.cwd, env: options.env, input: options.input, encoding: "utf8", maxBuffer: options.maxBuffer, timeout: options.timeout + 5000,
+    cwd: options.cwd, env: options.env, input: options.input, encoding: "utf8", maxBuffer: options.maxBuffer, timeout: options.timeout + 5000, windowsHide: true,
   });
   const marker = "__GCONTEXT_SPAWN_ERROR__";
   if (result.stderr?.includes(marker)) {

@@ -6,7 +6,11 @@ on:
 
 jobs:
   check:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
@@ -29,3 +33,15 @@ jobs:
       - name: Prove the npm package as a new user gets it
         run: npm run e2e:package
 
+      - name: Prove the setup with the helper started on demand
+        run: npm run e2e:setup-connect
+
+      - name: Prove the captures of the setup
+        run: npm run e2e:setup-capture
+
+      - name: Keep the proof artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifacts-${{ matrix.os }}
+          path: tests/e2e/artifacts/

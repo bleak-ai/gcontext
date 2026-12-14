@@ -39,6 +39,7 @@ export async function connect(p: Project) {
     const script = fileURLToPath(new URL("../../gateway/facts/embed.py", import.meta.url));
     const warm = spawn(binary("uv")!, ["run", "--quiet", "--script", script], {
       detached: true,
+      windowsHide: true,
       stdio: ["pipe", "ignore", "ignore"],
     });
     warm.stdin.on("error", () => {});

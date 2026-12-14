@@ -1,13 +1,14 @@
 import { createInterface } from "node:readline";
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync } from "node:fs";
-import { homedir, userInfo } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { homedir, tmpdir, userInfo } from "node:os";
+import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
+import { agentSpawn, commandEnd, commandLine, slash, windows } from "./command-line.js";
 
 import { Fault } from "./messages.js";
 export const agentName = (host: string) => host === "codex" ? "Codex" : "Claude Code";
 import { randomUUID } from "node:crypto";
-import { json, local, outside, plain, record, save, sha } from "./registry.js";
+import { inside, json, local, outside, plain, record, save, sha } from "./registry.js";
 import { dataDirectory } from "../gateway/state/paths.js";
 import { DisplayError, messages } from "./messages.js";
 import { statusLineCommand } from "./health-tool.js";
@@ -19,18 +20,28 @@ export const configRoot = (host: Host) =>
   host === "claude"
     ? process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")
     : process.env.CODEX_HOME || join(homedir(), ".codex");
+// The folders of PATH, split by the delimiter of the system (":" or ";").
+export const pathFolders = (value = process.env.PATH ?? "") => value.split(delimiter).filter((p) => isAbsolute(p));
+// The names of a program: on Windows also with each extension of PATHEXT (claude.cmd, uv.exe).
+const programNames = (name: string) => windows
+  ? [...(process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean).map((ext) => name + ext.toLowerCase()), name]
+  : [name];
 export function candidates(name: string) {
   const scope = process.env.GCONTEXT_PROOF_BIN_ROOT;
-  const dirs = (process.env.PATH ?? "").split(":").filter((p) => p.startsWith("/"));
+  const dirs = pathFolders();
   if (!scope) {
-    dirs.push(join(homedir(), ".local/bin"), dirname(process.execPath), "/opt/homebrew/bin", "/usr/local/bin");
+    dirs.push(join(homedir(), ".local", "bin"), dirname(process.execPath));
+    if (windows) { if (process.env.APPDATA) dirs.push(join(process.env.APPDATA, "npm")); }
+    else dirs.push("/opt/homebrew/bin", "/usr/local/bin");
   }
-  return [...new Set(dirs)].filter((d) => !scope || d.startsWith(scope + "/")).map((d) => join(d, name));
+  return [...new Set(dirs)].filter((d) => !scope || inside(scope, d) && d !== scope)
+    .flatMap((d) => programNames(name).map((n) => join(d, n)));
 }
 function stable(path: string) {
-  if (/\/(?:cmux-cli-shims|\.cmuxterm|\.npm\/_npx|fnm_multishells)\//.test(path)) return false;
+  if (/[\\/](?:cmux-cli-shims|\.cmuxterm|\.npm[\\/]_npx|fnm_multishells)[\\/]/.test(path)) return false;
   const root = process.env.GCONTEXT_PROOF_BIN_ROOT;
-  if (root) return path.startsWith(root + "/");
+  if (root) return inside(root, path) && path !== root;
+  if (windows) return !inside(tmpdir(), path);
   return !/^\/(?:private\/)?(?:tmp\/|var\/folders\/)/.test(path);
 }
 export function binary(name: string) {
@@ -57,12 +68,13 @@ export function loginEnvironment(entries: string[], base: NodeJS.ProcessEnv = pr
         ...([binary("uv")].filter(Boolean) as string[]).map(dirname),
         ...entries.map(dirname),
         dirname(process.execPath),
-        "/usr/bin",
-        "/bin",
+        ...(windows ? systemFolders(base) : ["/usr/bin", "/bin"]),
       ]),
-    ].join(":"),
+    ].join(delimiter),
   };
-  for (const key of ["SHELL", "TMPDIR", "LANG", "LC_ALL", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME"]) {
+  // Windows: the folders of the user and of the system that a program needs to start.
+  const windowsKeys = ["USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "TEMP", "TMP", "HOMEDRIVE", "HOMEPATH"];
+  for (const key of ["SHELL", "TMPDIR", "LANG", "LC_ALL", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", ...(windows ? windowsKeys : [])]) {
     if (base[key]) env[key] = base[key];
   }
   env.GCONTEXT_DATA_DIR = dataDirectory();
@@ -72,6 +84,12 @@ export function loginEnvironment(entries: string[], base: NodeJS.ProcessEnv = pr
     if (process.env.GCONTEXT_TEST_TIMEOUT_MS) env.GCONTEXT_TEST_TIMEOUT_MS = process.env.GCONTEXT_TEST_TIMEOUT_MS;
   }
   return env;
+}
+// Windows: the system folder, and the folder of git, which the helper needs.
+function systemFolders(base: NodeJS.ProcessEnv) {
+  const root = base.SystemRoot ?? process.env.SystemRoot ?? "C:\\Windows";
+  const git = pathFolders(base.PATH ?? "").find((d) => existsSync(join(d, "git.exe")));
+  return [join(root, "System32"), root, ...(git ? [git] : [])];
 }
 export function neutralCwd() {
   const cwd = join(local(), "runner");
@@ -83,7 +101,10 @@ export function authStatus(host: Host, inst: Install, ordinary = false) {
   return loginStatus(host, entry, ordinary ? process.env : loginEnvironment([entry], inst.environment), ordinary ? process.cwd() : neutralCwd());
 }
 export function loginStatus(host: Host, entry: string, env: NodeJS.ProcessEnv, cwd: string) {
-  const r = spawnSync(entry, host === "claude" ? ["auth", "status"] : ["login", "status"], {
+  const start = agentSpawn(entry, host === "claude" ? ["auth", "status"] : ["login", "status"]);
+  const r = spawnSync(start.command, start.args, {
+    shell: start.shell,
+    windowsHide: true,
     env,
     cwd,
     timeout: 8000,
@@ -123,7 +144,6 @@ export type Install = {
   plist?: string;
   agents: Partial<Record<Host, string>>;
 };
-const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 // The launchd job of 0.3.0 and its plist in ~/Library/LaunchAgents. Only an install of 0.3.0 on macOS has one.
 export const legacyPlist = (inst: Pick<Install, "plist">) =>
@@ -209,7 +229,7 @@ function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) 
   const { node, cli } = inst;
   const files: { change: Owned; restore: string | null }[] = [];
   const commands = Object.fromEntries(
-    ["SessionStart", "SessionEnd"].map((e) => [e, [node, cli, "local-event", host, e].map(quote).join(" ")]),
+    ["SessionStart", "SessionEnd"].map((e) => [e, commandLine(node, cli, "local-event", host, e)]),
   );
   const path = join(configRoot(host), host === "claude" ? "settings.json" : "hooks.json");
   outside(project, path);
@@ -227,7 +247,7 @@ function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) 
     for (const [event, command] of Object.entries(commands)) {
       cfg.hooks[event] ??= [];
       const old = owned.find((f) => f.path === path)?.commands?.[event];
-      const suffix = ["local-event", host, event].map(quote).join(" ");
+      const suffix = commandEnd("local-event", host, event);
       let found = false;
       for (const [i, group] of cfg.hooks[event].entries()) {
         const hooks = group.hooks ?? [];
@@ -276,8 +296,8 @@ function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) 
     const [prefix, suffix] = readFileSync(url, "utf8").split("{{command}}") as [string, string];
     if (original === null || owned.some((f) => f.path === shortcut) ||
         original.length >= prefix.length + suffix.length && original.startsWith(prefix) && original.endsWith(suffix)) {
-      const word = shortcut.endsWith("/gcontext-show.md") ? "show" : "captures";
-      const after = prefix + [node, cli, word].map(quote).join(" ") + suffix;
+      const word = slash(shortcut).endsWith("/gcontext-show.md") ? "show" : "captures";
+      const after = prefix + commandLine(node, cli, word) + suffix;
       files.push({ change: { path: shortcut, before: original, after, hash: sha(after) }, restore: null });
     }
   }
@@ -286,7 +306,8 @@ function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) 
 // The Claude Code commands that setup writes in <config>/commands/, each from its template in ./commands/.
 const claudeCommands = ["gcontext.md", "gcontext-show.md"];
 function entryHost(f: Owned): Host {
-  return f.path.endsWith("/settings.json") || claudeCommands.some((name) => f.path.endsWith("/commands/" + name)) ? "claude" : "codex";
+  const path = slash(f.path);
+  return path.endsWith("/settings.json") || claudeCommands.some((name) => path.endsWith("/commands/" + name)) ? "claude" : "codex";
 }
 export function installAgentEntries(project: string, inst: Install, made: Owned[], onFault: (host: Host, fault: Fault) => void) {
   const files = [...inst.files];
@@ -374,10 +395,13 @@ export function legacyConnection(path: string, text: string): boolean {
 export async function codexEvents(inst: Install, project: string) {
   const exe = inst.agents.codex;
   if (!exe) return;
-  const file = inst.files.find((f) => f.commands && f.path.endsWith("/hooks.json"));
+  const file = inst.files.find((f) => f.commands && slash(f.path).endsWith("/hooks.json"));
   const approval = () => new Fault("HOOK-APPROVAL", {}, "codex");
   if (!file?.commands || binary("codex") !== exe) throw approval();
-  const child = spawn(exe, ["app-server"], {
+  const start = agentSpawn(exe, ["app-server"]);
+  const child = spawn(start.command, start.args, {
+    shell: start.shell,
+    windowsHide: true,
     cwd: project,
     env: loginEnvironment([exe], inst.environment),
     stdio: ["pipe", "pipe", "ignore"],

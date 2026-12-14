@@ -296,7 +296,8 @@ async function main(): Promise<number> {
       } catch {
         // The git root of the folder: a report of a parent folder would check every project below it.
         const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: process.cwd(), encoding: "utf8" });
-        root = top.status === 0 && top.stdout.trim() ? top.stdout.trim() : resolve(process.cwd());
+        const { canonical } = await import("../local/command-line.js");
+        root = canonical(top.status === 0 && top.stdout.trim() ? top.stdout.trim() : process.cwd());
         const data = healthData();
         for (let dir = root; data; dir = dirname(dir)) {
           if (existsSync(join(data, healthKey(dir), "settings.json"))) { root = dir; break; }

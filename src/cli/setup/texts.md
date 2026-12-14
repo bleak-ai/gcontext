@@ -13,7 +13,7 @@ Reply **yes** to start.
 ## start-connect
 **gcontext setup · Start**
 
-{{installation}}This repo already has a gcontext handbook in `handbook/`. I'll connect this Mac to it. I will not change the handbook.
+{{installation}}This repo already has a gcontext handbook in `handbook/`. I'll connect this computer to it. I will not change the handbook.
 
 {{writes}}
 
@@ -28,7 +28,7 @@ Reply **yes** to start.
 
 What happened:
 
-- **Connect**: the helper is installed on this Mac. {{tests}}
+- **Connect**: the helper is installed on this computer. {{tests}}
 - **Read**: {{docCount}} documents and {{noteCount}} memory notes, {{words}} words.
 - **Write**: {{pageCount}} pages. {{folders}}
 - **Check**: {{currentCount}} documents are now written into the handbook pages. {{referenceCount}} are kept as old or raw material in `handbook/references/`. {{staysCount}} files stay where they are, because the app reads them or they are not project knowledge.
@@ -59,9 +59,9 @@ Remove the old documents listed under "Old documents you can remove" in handbook
 ```
 {{otherAgent}}
 ## ready-connect
-**gcontext setup · done. This Mac is connected to the handbook in `handbook/`.**
+**gcontext setup · done. This computer is connected to the handbook in `handbook/`.**
 
-The helper is installed on this Mac. {{tests}} The handbook did not change. Setup took {{time}}.
+The helper is installed on this computer. {{tests}} The handbook did not change. Setup took {{time}}.
 
 **From now on:** when a session in this repo ends, gcontext adds what matters to the handbook. Your next session starts with a short list of what was added.
 
@@ -70,7 +70,7 @@ The helper is installed on this Mac. {{tests}} The handbook did not change. Setu
 ## stopped
 **Setup stopped.** None of your existing files changed.{{handbookLine}} The helper stays installed, and it does nothing in this repo.
 
-To continue later, send the setup sentence again. To take gcontext off this Mac, run `gcontext uninstall` in a terminal.
+To continue later, send the setup sentence again. To take gcontext off this computer, run `gcontext uninstall` in a terminal.
 ## status
 **gcontext is set up in this repo.** The handbook is `handbook/index.md`. {{tests}} Capture is {{onOff}}.
 
@@ -97,7 +97,7 @@ Written by gcontext on {{date}}.
 
 ## Passages to look at
 
-These sentences come from documents whose knowledge was written into the pages. A check on this Mac found no sentence in the pages that says the same. Nothing is lost: the exact copy of each document is in originals/.
+These sentences come from documents whose knowledge was written into the pages. A check on this computer found no sentence in the pages that says the same. Nothing is lost: the exact copy of each document is in originals/.
 
 {{flaggedList}}
 
@@ -134,8 +134,8 @@ Rename that folder. Then reply **retry**.
 This repo is connected to an earlier version of gcontext (`{{path}}` mentions it).
 Run `gcontext reset --project .` in a terminal. Then reply **retry**.
 ## NO_UV
-gcontext compares texts on this Mac with a small local model. It needs the tool `uv`, and `uv` is not installed.
-Run `brew install uv` in a terminal. Then reply **retry**.
+gcontext compares texts on this computer with a small local model. It needs the tool `uv`, and `uv` is not installed.
+Install `uv`: on macOS run `brew install uv` in a terminal, elsewhere see https://docs.astral.sh/uv/. Then reply **retry**.
 ## SETTINGS_BROKEN
 I can't add gcontext to `{{path}}`: the file is not valid JSON. I did not change it.
 Fix that file. Then reply **retry**.
@@ -161,7 +161,7 @@ Run `{{program}}` in a terminal and sign in with `{{loginCommand}}`. Then reply 
 {{agent}} did not answer the helper's test call ({{reason}}).
 Wait a minute. Then reply **retry**. If it stops here again, the file is `{{log}}`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 ## COMPARE
-I could not compare the texts on this Mac. The first run downloads a small model and needs the internet.
+I could not compare the texts on this computer. The first run downloads a small model and needs the internet.
 Check the connection. Then reply **retry**.
 ## CHECK_STUCK
 The pages are written, but I could not get the handbook through its check after {{tries}} tries. Capture is not on yet.
@@ -311,7 +311,7 @@ You are continuing a setup that was interrupted. Do not start again. First read 
 
 ## writes
 - **In this repo:** I write only in `handbook/`. Your other files don't change.
-- **On this Mac:** a small helper that runs after each session, settings in Claude Code and Codex that start it, and a status line in Claude Code with the score of your notes. gcontext keeps its data in `~/.gcontext`. `gcontext uninstall` removes all of it.
+- **On this computer:** a small helper that runs after each session, settings in Claude Code and Codex that start it, and a status line in Claude Code with the score of your notes. gcontext keeps its data in `~/.gcontext`. `gcontext uninstall` removes all of it.
 - **Cost:** one short test call now. Then a few model calls after each finished session, on your own Claude Code or Codex.
 ## just-installed
 I installed gcontext with `npm install -g @bleak-ai/gcontext`.

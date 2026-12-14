@@ -113,7 +113,7 @@ async function start(repo: string, data: string, port: number): Promise<void> {
   const log = join(data, ".viewer.log"), out = openSync(log, "w", 0o600);
   // repo is the checkout, or dist/ of the package.
   const bin = join(repo, ...(BUILD ? [".."] : []), "bin", "gcontext.js");
-  const child = spawn(process.execPath, [bin, "viewer", "--port", String(port)], { cwd: data, env: { ...outsideSession(), GCONTEXT_DATA_DIR: data, GCONTEXT_VIEWER_BACKGROUND: "1" }, stdio: ["ignore", out, out], detached: true });
+  const child = spawn(process.execPath, [bin, "viewer", "--port", String(port)], { cwd: data, env: { ...outsideSession(), GCONTEXT_DATA_DIR: data, GCONTEXT_VIEWER_BACKGROUND: "1" }, stdio: ["ignore", out, out], detached: true, windowsHide: true });
   closeSync(out);
   let ended = false;
   child.on("exit", () => { ended = true; });
@@ -122,7 +122,7 @@ async function start(repo: string, data: string, port: number): Promise<void> {
     if (await answers(port, data)) { child.unref(); return; }
     await new Promise((done) => setTimeout(done, 100));
   }
-  if (!ended) try { process.kill(-child.pid!, "SIGTERM"); } catch { /* It ended. */ }
+  if (!ended) (await import("../local/process-info.js")).killTree(child.pid!);
   const said = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").slice(-3).join("\n") : "";
   throw new Error(`The viewer did not start.${said ? `\n${said}` : ""}`);
 }

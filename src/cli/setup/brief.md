@@ -47,6 +47,6 @@ Then fill the table in handbook/references/setup-report.md: for each row the kin
 ## Step 5: check
 
 First write this line in the chat:
-**Step 5 of 5 · Check.** I'm comparing the handbook with your documents, on this Mac.
+**Step 5 of 5 · Check.** I'm comparing the handbook with your documents, on this computer.
 
 Run "gcontext setup check" with a timeout of 10 minutes. It tells you what to fix, or it finishes the setup and prints the last message for the person. Fix exactly what it lists, with your file tools, and run it again.
