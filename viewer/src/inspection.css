@@ -1604,6 +1604,10 @@ a.home-name:hover { color: var(--foreground); }
   .review-page .action-dock { position: sticky; bottom: 0; z-index: 3; }
   /* While the list of sessions is open the person chooses a session, so the dock of the last one waits in its place. */
   .review-page .sessions-visible .action-dock { position: static; }
+  /* The panes grow with their text on a phone, so the page scrolls as one: the proposal is never in a small box of its
+     own under the dock ("this has to be 100% viewable"). */
+  .review-page .inspection-pane:not([data-mode=rail]) { min-height: 0; max-height: none; }
+  .review-page .proposal-document, .review-page .pane-body { overflow: visible; }
   /* The open list on a phone: the filter keeps one row, also when the sidebar starts collapsed. */
   .sessions-visible .session-filter:has(> .sidebar-toggle) { flex-direction: row; align-items: center; }
   /* The tabs scroll sideways: a fade shows on a side that has more tabs, from the first view on. The page marks the
