@@ -2,7 +2,7 @@ import { ProjectRows, RowScore, SetupLine, useHealthRows } from "./project-healt
 import { PageError, ToolMissing, count, plural, reportDay, reportTime } from "./page-kit.tsx";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactElement } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowUpRight, Ban, BookOpen, Check, ChevronRight, CircleDashed, History, Menu, Minus, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Settings2, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Ban, BookOpen, Check, ChevronRight, CircleDashed, History, Menu, Minus, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Settings2, X } from "lucide-react";
 import type { Companion, CreateReply, HandbookRemoveReply, Job, RequestReply, Workspace, WorkspaceInstance, RecordItem } from "../server/contract.ts";
 import { pendingRow } from "../server/contract.ts";
 import type { RecordMap } from "../../src/gateway/preanalyse/contract.ts";
@@ -491,6 +491,7 @@ function CaptureHistory({ instance, version, rows, retry }: { instance: Workspac
   }, [state.data]);
 
   return <section ref={section} className="inspect-history">
+    <a className="page-back" href={routeHash({ screen: "instance", instance: instance.traces })} data-history-back=""><ArrowLeft size={14} aria-hidden="true" />{instance.local ? "Review" : "Sessions"}</a>
     <h1>Capture history</h1>
     {captures.length > 0 && <p className="inspect-note">Open a capture to see its details.</p>}
     <ReadState loading={state.loading && !state.data} error={state.error} retry={retry} />
