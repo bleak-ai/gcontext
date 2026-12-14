@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The helper starts on demand: a session, the setup test, `gcontext on`, or `/gcontext` starts it, and it stops when it has nothing to do. No launchd job any more. The first session after the upgrade takes the job of 0.3.0 off and keeps its plist in `~/.gcontext/.local/originals/`.
+- Runs on Linux and Windows too. On Windows the hooks and the status line are written as `node "C:/.../gcontext.js" ...`, which Git Bash and PowerShell both run. CI proves the package on macOS, Ubuntu and Windows.
 
 ## 0.3.0, unreleased
 

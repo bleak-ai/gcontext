@@ -1,6 +1,6 @@
 # npm package proof: @bleak-ai/gcontext 0.3.0
 
-Run: 2026-12-14T13:48:44.909Z. Nodes: v24.18.0. No model call: the fake claude answered.
+Run: 2026-12-14T14:36:30.642Z. Nodes: v24.18.0. No model call: the fake claude answered.
 
 - ok: The tarball carries the check tool, its vendored agent-trace and show-context
 - ok: The tarball has no path of the maintainer's Mac

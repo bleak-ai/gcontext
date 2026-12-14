@@ -22,6 +22,10 @@ import { applyOperations, askedView, operationsPrompt, parse, requestPrompt } fr
 import { promptFile } from "../prompt.js";
 import { step, stepAttributes } from "../timings.js";
 import { killProcessTree, spawnSyncWithGroupTimeout } from "../../process-timeout.js";
+import { agentSpawn } from "../../local/command-line.js";
+import { binary } from "../../local/install.js";
+// The uv that setup checked, by its path: on Windows it can be a .cmd file that a bare "uv" does not find.
+const uvProgram = () => process.platform === "win32" ? binary("uv") ?? "uv" : "uv";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const timeoutMs = () => Number(process.env.GCONTEXT_UV_TIMEOUT_MS ?? 15 * 60 * 1000);
@@ -68,7 +72,7 @@ export function similarity(texts: string[], queries: string[], cache = registrat
 }
 
 function runEmbed(input: string): { scores: number[][]; embedded: number } {
-  const run = spawnSyncWithGroupTimeout("uv", ["run", "--quiet", "--script", join(HERE, "embed.py")], { input, maxBuffer: 256 * 1024 * 1024, timeout: timeoutMs() });
+  const run = spawnSyncWithGroupTimeout(uvProgram(), ["run", "--quiet", "--script", join(HERE, "embed.py")], { input, maxBuffer: 256 * 1024 * 1024, timeout: timeoutMs() });
   if (run.status === 124 || (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") throw new Error(`embed.py timed out after ${timeoutMs()} ms`);
   if (run.error) throw new Error(`embed.py did not start: ${run.error.message}`);
   if (run.status !== 0) throw new Error(`embed.py failed: ${run.stderr.slice(-500)}`);
@@ -89,7 +93,8 @@ const hold = (open: NonNullable<typeof server>, on: boolean) =>
 // they run, not before the first selection (2026-11-15: 3.0 s of the first piece on the server).
 export function startEmbed() {
   if (server) return server;
-  const child = spawn("uv", ["run", "--quiet", "--script", join(HERE, "embed.py"), "--serve"]);
+  const start = agentSpawn(uvProgram(), ["run", "--quiet", "--script", join(HERE, "embed.py"), "--serve"]);
+  const child = spawn(start.command, start.args, { shell: start.shell, windowsHide: true });
   child.stdin.on("error", () => {});
   // stderr is not read: it must not fill its pipe and stop the process.
   child.stderr.resume();

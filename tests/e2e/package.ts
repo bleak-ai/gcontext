@@ -233,7 +233,8 @@ for (const node of nodes) {
   const workerInfo = () => { try { return JSON.parse(readFileSync(join(state, "worker.json"), "utf8")) as { pid: number; build: string }; } catch { return undefined; } };
   const alive = (pid?: number) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch { return false; } };
   check(`${tag}: handbook setup connects the project and both helper tests pass`, connected.status === 0 && /Test with Claude Code: passed/.test(connected.stdout) && /handbook is ready|connected/i.test(connected.stdout),
-    (offer.stdout + offer.stderr).slice(0, 300) + " || " + (connected.stdout + connected.stderr).slice(0, 900));
+    (offer.stdout + offer.stderr).slice(0, 300) + " || " + (connected.stdout + connected.stderr).slice(0, 900) +
+      ["setup-error.txt", "worker.log"].map((name) => existsSync(join(state, name)) ? ` || ${name}: ${readFileSync(join(state, name), "utf8").slice(0, 1500)}` : "").join(""));
   const helper = workerInfo();
   check(`${tag}: the helper runs on demand and wrote its process`, alive(helper?.pid), JSON.stringify(helper));
   const doorFile = (() => { try { return JSON.parse(readFileSync(join(state, "door.json"), "utf8")) as { port: number }; } catch { return undefined; } })();
@@ -268,7 +269,7 @@ for (const node of nodes) {
   };
   for (const until = Date.now() + 60000; Date.now() < until && !queueEntry()?.done;) await new Promise((r) => setTimeout(r, 300));
   check(`${tag}: the helper captures the session that the hook ended (the queue entry is done)`, fired.status === 0 && queueEntry()?.done === true,
-    `hook ${fired.status} ${(fired.stderr ?? "").slice(0, 200)} | entry ${JSON.stringify(queueEntry())?.slice(0, 300)}`);
+    `hook ${fired.status} ${(fired.stderr ?? "").slice(0, 200)} | entry ${JSON.stringify(queueEntry() && { done: queueEntry()!.done, error: queueEntry()!.error, code: (queueEntry() as { code?: string }).code, attempts: (queueEntry() as { attempts?: number }).attempts })} | worker.log: ${existsSync(join(state, "worker.log")) ? readFileSync(join(state, "worker.log"), "utf8").slice(-1500) : ""}`);
   // 10. No path of a system service: no launchd job on macOS.
   check(`${tag}: no system service is installed (no LaunchAgents in the home)`, !existsSync(join(home, "Library", "LaunchAgents")));
   const removed = sg("uninstall");

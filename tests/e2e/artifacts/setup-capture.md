@@ -4,7 +4,7 @@ Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup-capture`.
 
 Temporary home, fake agent executables, the real helper started on demand, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-fg40GB
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-xbP0jg
 
 - Passed. A daily decision that resembles the setup check stays in daily history
 - Passed. Both signed-in runner formats produced a traceable change
@@ -14,11 +14,11 @@ Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof
 - Passed. Capture detail points to a comparison of the saved handbook files
 - Passed. The claude log entry opens its saved line, source and reason
 
-## gcontext log local-marketing-agent-a9dce0f16128 --capture 316f54a4-783b-47a2-a5aa-314726a5184d
+## gcontext log local-marketing-agent-ccf2b5cdb6f2 --capture 29f3abaa-fd9d-42c8-8eb3-94006a4b38fe
 
 ~~~~text
 Campaign releases require approval from a second reviewer.
-14 Dec, 13:49
+14 Dec, 14:02
 Added
 
 product/decisions.md
@@ -26,9 +26,9 @@ Campaign releases require approval from a second reviewer.
 From the session: "Campaign releases require approval from a second reviewer."
 Saved because: A decision about the product or the system, with its reason.
 
-Compare the saved lines with gcontext log local-marketing-agent-a9dce0f16128 --capture 316f54a4-783b-47a2-a5aa-314726a5184d --diff
+Compare the saved lines with gcontext log local-marketing-agent-ccf2b5cdb6f2 --capture 29f3abaa-fd9d-42c8-8eb3-94006a4b38fe --diff
 
-Take it back: gcontext undo local-marketing-agent-a9dce0f16128 --change 2026-12-14T13-49-12-558-01
+Take it back: gcontext undo local-marketing-agent-ccf2b5cdb6f2 --change 2026-12-14T14-02-31-667-01
 ~~~~
 - Passed. The codex log entry opens its saved line, source and reason
 - Passed. The log and capture detail give the command to take back the older change

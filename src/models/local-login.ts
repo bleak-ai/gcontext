@@ -1,4 +1,5 @@
 import { spawnSyncWithGroupTimeout } from "../process-timeout.js";
+import { agentSpawn } from "../local/command-line.js";
 import { binary, type Host, type Install, loginEnvironment, neutralCwd } from "../local/install.js";
 import type { ModelReply, ModelRequest, ModelRunner } from "./runner.js";
 import { recordModelExecution } from "./records.js";
@@ -152,10 +153,11 @@ export function loginRunner(
       const { execFile } = await import("node:child_process");
       const started = Date.now(), { exe, args, env, cwd } = prepare(req);
       const result = await new Promise<Result>((resolve) => {
+        const start = agentSpawn(exe, args);
         const child = execFile(
-          exe,
-          args,
-          { cwd, env, timeout, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024 },
+          start.command,
+          start.args,
+          { cwd, env, timeout, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024, shell: start.shell, windowsHide: true },
           (error, stdout, stderr) => {
             resolve({ error: error ?? undefined, stdout, stderr, status: error?.killed ? 124 : error ? 1 : 0 });
           },

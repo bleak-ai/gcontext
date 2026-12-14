@@ -4,7 +4,7 @@ Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup-connect`.
 
 Temporary home, fake agent executables, the real helper started on demand, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-fVrVlX
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-nj4n9Y
 
 - Passed. NO_UV printed its exact stop text
 - Passed. SETTINGS_BROKEN printed its exact stop text
@@ -20,7 +20,7 @@ Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof
 
 The helper did not start.
 
-**What to do:** Reply **retry**. If it stops here again, the file is `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-fVrVlX/GCONTEXT_DATA_DIR/.local/worker.log`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
+**What to do:** Reply **retry**. If it stops here again, the file is `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-nj4n9Y/GCONTEXT_DATA_DIR/.local/worker.log`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -118,7 +118,7 @@ show-context is missing from this install of gcontext. Install gcontext again wi
 
 Claude Code did not answer the helper's test call (no answer in 90 seconds).
 
-**What to do:** Wait a minute. Then reply **retry**. If it stops here again, the file is `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-GDrN2A/GCONTEXT_DATA_DIR/.local/setup-error.txt`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
+**What to do:** Wait a minute. Then reply **retry**. If it stops here again, the file is `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-kSrQZM/GCONTEXT_DATA_DIR/.local/setup-error.txt`. Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -145,7 +145,7 @@ Then: end your turn.
 
 macOS did not let the helper open this project folder.
 
-**What to do:** Check that you can create a file in `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-1p40bK/marketing-agent/handbook`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on the app that runs your agent. Then reply **retry**.
+**What to do:** Check that you can create a file in `/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-Uhhx6K/marketing-agent/handbook`. If the project is on an external or cloud drive, open System Settings, Privacy & Security, Full Disk Access, and turn on the app that runs your agent. Then reply **retry**.
 
 Done so far: nothing. Nothing in your repo changed outside `handbook/`.
 --- end ---
@@ -165,4 +165,4 @@ print gui/501/ai.gcontext.capture.proof
 - Passed. Then the helper starts on demand
 
 Result: passed.
-Fixture helpers stopped: 92188, 92967, 93004.
+Fixture helpers stopped: 5481, 6216, 6264.

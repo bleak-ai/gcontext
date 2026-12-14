@@ -7,6 +7,7 @@ import { Fault, messages } from "../../local/messages.js";
 import { withLock } from "../../gateway/state/lock.js";
 import { json, local, type Project, record, registration } from "../../local/registry.js";
 import { requestTest } from "../../local/test.js";
+import { agentSpawn } from "../../local/command-line.js";
 import { startChecks } from "../../local/health-tool.js";
 export const say = messages(new URL("./texts.md", import.meta.url));
 export const host = (): Host => process.env.CODEX_THREAD_ID ? "codex" : "claude";
@@ -37,7 +38,9 @@ export async function connect(p: Project) {
   await startChecks(p.project);
   if (p.phase === "connecting") {
     const script = fileURLToPath(new URL("../../gateway/facts/embed.py", import.meta.url));
-    const warm = spawn(binary("uv")!, ["run", "--quiet", "--script", script], {
+    const start = agentSpawn(binary("uv")!, ["run", "--quiet", "--script", script]);
+    const warm = spawn(start.command, start.args, {
+      shell: start.shell,
       detached: true,
       windowsHide: true,
       stdio: ["pipe", "ignore", "ignore"],
