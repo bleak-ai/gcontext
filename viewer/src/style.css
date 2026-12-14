@@ -82,9 +82,11 @@
     font-size: 14px;
     line-height: 1.5;
   }
+  /* The keyboard outline of what renders outside the pages (dialogs, menus, and popovers in a portal): the light grey
+     2 px outline of the pages of a project, not the old blue. */
   :focus-visible {
-    outline: 2px solid var(--new);
-    outline-offset: 1px;
+    outline: 2px solid var(--muted-foreground);
+    outline-offset: 2px;
   }
   /* Selected text takes the one accent of the app, as on the project screen. */
   ::selection {
