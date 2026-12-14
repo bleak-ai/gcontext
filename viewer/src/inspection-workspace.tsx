@@ -208,7 +208,16 @@ export const reviewFilter = (chosen: SessionFilter | null, rows: RecordItem[] | 
 export const firstSession = (rows: RecordItem[], local: boolean) => rows.find(pendingSession) ?? (local ? rows[0] : undefined);
 // The line under the title Review of a local handbook. The sessions to do are the ones that gcontext could not capture
 // (Not captured), and their dock offers Capture and Discard.
-export const reviewLine = (todo: number) => todo ? `${todo === 1 ? "1 session was" : `${count(todo)} sessions were`} not added to the handbook. Open ${todo === 1 ? "it" : "one"}, then choose Capture or Discard.` : "Nothing to do.";
+// The line under the title of Review, in the words of the dock: Capture or Discard for a session that is not captured,
+// Accept or Reject for a proposal that waits (proposed: how many of the sessions to do have one).
+export const reviewLine = (todo: number, proposed = 0) => {
+  if (!todo) return "Nothing to do.";
+  const left = (n: number) => `${n === 1 ? "1 session was" : `${count(n)} sessions were`} not added to the handbook`;
+  const waits = (n: number) => `${n === 1 ? "1 proposal waits" : `${count(n)} proposals wait`} for your decision`;
+  if (!proposed) return `${left(todo)}. Open ${todo === 1 ? "it" : "one"}, then choose Capture or Discard.`;
+  if (proposed >= todo) return `${waits(todo)}. Open ${todo === 1 ? "it" : "one"}, then choose Accept or Reject.`;
+  return `${left(todo - proposed)}: Capture or Discard. ${waits(proposed)}: Accept or Reject.`;
+};
 
 function HandbookWorkspace({ route, catalog, instance, removed }: { route: HandbookRoute; catalog: Workspace; instance: WorkspaceInstance; removed: (reply: HandbookRemoveReply) => void }) {
   const [round, setRound] = useState(0), [mobile, setMobile] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
@@ -249,6 +258,7 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
   const current = (item: RecordItem) => isCurrentSession(route, item);
   const shown = shownSessions(list, filter, query, current);
   const todo = list.filter(pendingSession).length;
+  const proposed = list.filter(row => pendingSession(row) && !row.localSession && row.addition?.status === "proposed").length;
   const showAllSessions = () => {
     if (sidebar.collapsed) toggleSidebar();
     setFilter("all");
@@ -330,7 +340,7 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
   // A local handbook: Review is a page of the project, with its title and the count of sessions to do over the list. Only
   // the sessions that gcontext could not capture are to do there.
   const reviewView = instance.local ? <div className="review-page" data-local-review="">
-    <div className="page-main review-band"><h1>Review</h1>{list.length > 0 && <p data-review-todo="">{reviewLine(todo)}</p>}</div>
+    <div className="page-main review-band"><h1>Review</h1>{list.length > 0 && <p data-review-todo="">{reviewLine(todo, proposed)}</p>}</div>
     {workspaceView}
   </div> : workspaceView;
   return <>
