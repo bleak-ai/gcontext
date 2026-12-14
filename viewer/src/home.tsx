@@ -237,7 +237,8 @@ export function useTabEdges(tabs: { current: HTMLElement | null }, shown: unknow
 export const BrandBar = () => <header className="home-top"><a className="inspect-brand" href={routeHash({ screen: "instances" })}>gcontext</a><span className="home-where"><a className="home-crumb" href={routeHash({ screen: "instances" })} data-projects="">Projects</a></span><span className="inspect-spacer" /></header>;
 
 // A sentence for the agent with its copy button, in place of a command for the person.
-export const AgentLine = ({ text }: { text: string }) => <CopyLine text={text} data-agent-line="" button={{ "data-agent-copy": "" }} />;
+// main: the copy is the one action of the page (no handbook yet, a handbook not on this machine), so it is the filled button.
+export const AgentLine = ({ text, main = false }: { text: string; main?: boolean }) => <CopyLine text={text} main={main} data-agent-line="" button={{ "data-agent-copy": "" }} />;
 
 const NARROW_MAP = "(max-width: 600px)";
 function useNarrow(query: string) {
@@ -318,6 +319,6 @@ const REOPEN = agentLine("reopen");
 // command, so the page says what to give the agent. Another failure shows its own words.
 const MISSING = /^No handbook|has no settings\.json/;
 export function Missing({ error }: { error: string }) {
-  return MISSING.test(error) ? <PageError data-home-missing="" more={<AgentLine text={SETUP} />}>This handbook is not on this machine. To set one up, give this sentence to your agent in the folder of the project.</PageError>
+  return MISSING.test(error) ? <PageError data-home-missing="" more={<AgentLine text={SETUP} main />}>This handbook is not on this machine. To set one up, give this sentence to your agent in the folder of the project.</PageError>
     : <PageError data-home-missing="">{error}</PageError>;
 }

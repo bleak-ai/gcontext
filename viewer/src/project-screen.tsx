@@ -122,7 +122,7 @@ const handbookRoute = (view: NeedsHandbook, handbook: string): Route => view ===
 export const NoHandbook = ({ title }: { title: string }) => <main className="page-main" data-no-handbook="">
   <h1>{title}</h1>
   <p>This project has no handbook yet. To set one up, give this sentence to your agent in the folder of the project.</p>
-  <AgentLine text={SETUP} />
+  <AgentLine text={SETUP} main />
 </main>;
 
 // The bar of every page of a project. It has its five tabs from the first view on. Until the answer of the server

@@ -1446,6 +1446,9 @@ a.home-name:hover { color: var(--foreground); }
 .page-act { flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; font-size: 13px; white-space: nowrap; }
 .page-act:hover:not(:disabled) { background: var(--muted); }
 .page-act-link { display: inline-flex; align-items: center; color: var(--foreground); text-decoration: none; }
+/* The page of a project with no handbook: the sentence keeps the space under the title of every page, and the copy line
+   comes after a gap. */
+.page-main[data-no-handbook] > p { max-width: 70ch; margin: 8px 0 18px; }
 .page-main-act { flex: none; height: 36px; padding: 0 16px; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 13.5px; font-weight: 550; white-space: nowrap; transition: background-color 120ms ease; }
 .page-main-act:hover { background: var(--primary-hover); }
 .page-quiet { min-height: 32px; font-size: 13px; color: var(--faint); text-align: left; }
