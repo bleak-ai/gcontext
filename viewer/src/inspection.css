@@ -18,6 +18,11 @@ body { margin: 0; }
 button, summary, select { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), summary, select { cursor: pointer; }
 button:disabled { cursor: default; opacity: .45; }
+/* A button answers the press at once: it settles 1 px, as the buttons of the project screen do. Transform only, 100 ms,
+   and no movement with reduced motion. */
+:is(.page-act, .page-main-act, .conn-act, .conn-create, .rules-button, .dock-button, .display-button, .mark-primary, .why-send, [data-slot=button]) { transition-property: background-color, border-color, color, opacity, transform; transition-duration: 120ms; transition-timing-function: cubic-bezier(.23, 1, .32, 1); }
+:is(.page-act, .page-main-act, .conn-act, .conn-create, .rules-button, .dock-button, .display-button, .mark-primary, .why-send, [data-slot=button]):active:not(:disabled) { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) { :is(.page-act, .page-main-act, .conn-act, .conn-create, .rules-button, .dock-button, .display-button, .mark-primary, .why-send, [data-slot=button]):active:not(:disabled) { transform: none; } }
 /* A filled action that cannot run yet is a plain grey button, not a dim amber that reads as another color. */
 :is(.page-main-act, .conn-act.main, .conn-create, .dock-primary, .inspect-primary, .rules-primary, .mark-primary, .why-send):disabled, .review-page .action-dock .dock-primary:disabled { background: var(--secondary); border-color: var(--line-strong); color: var(--faint); opacity: 1; }
 [hidden] { display: none !important; }
