@@ -1054,6 +1054,8 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
 .conn-act:hover { border-color: var(--muted-foreground); }
 .conn-act.main { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
 .conn-act.main:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+/* Add agent while its panel is open: the panel is the task, so the button steps back to the outline look, same size. */
+.conn-act.main[aria-expanded=true], .conn-act.main[aria-expanded=true]:hover:not(:disabled) { background: transparent; border-color: var(--line-strong); color: var(--foreground); }
 .conn-act:disabled { opacity: .4; cursor: default; }
 .conn-paste { display: block; width: 100%; margin-top: 6px; padding: 9px 11px; border: 1px solid var(--input); border-radius: 6px; background: var(--background); color: var(--foreground); font: inherit; font-size: 13px; resize: vertical; }
 .conn-send { display: flex; gap: 12px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
