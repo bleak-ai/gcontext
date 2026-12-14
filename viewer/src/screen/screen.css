@@ -261,7 +261,9 @@
 }
 
 /* sessions */
-.ps .ps-session-link { display: block; padding: 14px 16px; text-decoration: none; }
+.ps .ps-session-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; text-decoration: none; }
+.ps .ps-session-link > .ps-chev { color: var(--faint); transition: transform .24s var(--ease), color .24s var(--ease); }
+.ps .ps-session-link:hover > .ps-chev { color: var(--fg); transform: translateX(2px); }
 .ps .ps-session-link:hover { background: var(--surface-2); }
 .ps .ps-s-title, .ps .ps-s-group .ps-row-title { display: block; color: var(--fg); font-size: 14.5px; line-height: 1.5; font-weight: 400; }
 .ps .ps-s-group .ps-row-meta { margin-top: 3px; color: var(--faint); font-size: 13px; }

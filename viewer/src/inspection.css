@@ -11,7 +11,7 @@
   --handbook-paper: #1a1c1e; --handbook-header: #1a1c1e; --handbook-added: #24302a; --handbook-removed: #382725;
   --handbook-context: #202225; --handbook-context-ink: #a0a6a2;
   /* Two soft steps of the accent, for marks on dark surfaces. A soft step of ok, and the ink on a filled ok dot. */
-  --primary-soft: oklch(0.83 0.13 85 / .12); --primary-line: oklch(0.83 0.13 85 / .38);
+  --primary-soft: oklch(0.83 0.13 85 / .12); --primary-line: oklch(0.83 0.13 85 / .38); --primary-hover: oklch(0.88 0.11 85);
   --ok-tint: rgba(183, 208, 166, .12); --ok-ink: #172016;
 }
 body { margin: 0; }
@@ -214,7 +214,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .dock-button { flex-shrink: 0; height: 44px; padding: 0 16px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; font-size: 14px; font-weight: 550; transition: background 150ms ease, color 150ms ease, border-color 150ms ease; }
 .dock-large { min-width: 150px; height: 46px; padding: 0 20px; }
 .dock-primary { background: var(--primary); color: var(--primary-foreground); }
-.dock-primary:hover:not(:disabled) { background: #d4e4c6; }
+.dock-primary:hover:not(:disabled) { background: var(--primary-hover); }
 .dock-outline { border: 1px solid var(--line-strong); color: var(--foreground); }
 .dock-outline:hover:not(:disabled) { background: var(--muted); }
 .dock-ghost { color: var(--muted-foreground); font-weight: 450; }
@@ -234,7 +234,14 @@ select option { background: var(--popover); color: var(--foreground); }
 .dock-spinner { display: block; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--primary); animation: inspect-spin .9s linear infinite; }
 .dock-row .review-job { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted-foreground); }
 .inspect-details, .earlier-context { margin-bottom: 25px; font-size: 12px; color: var(--muted-foreground); }
-.inspection-app summary, .inspect-dialog summary { list-style-position: inside; font-size: 12px; color: var(--muted-foreground); padding: 7px 0; }
+.inspection-app summary, .inspect-dialog summary { list-style: none; font-size: 12px; color: var(--muted-foreground); padding: 7px 0; }
+/* One disclosure for every closed part of the app: the small chevron of page-more, down when closed and up when open,
+   in place of the triangle of the browser. A summary that draws its own icon (an svg) keeps it. */
+:is(.inspection-app, .inspect-dialog) summary::-webkit-details-marker { display: none; }
+:is(.inspection-app, .inspect-dialog) summary:not(:has(svg))::before { content: ""; display: inline-block; flex: none; width: 5px; height: 5px; margin: 0 9px 3px 2px; vertical-align: middle; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(45deg); transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
+:is(.inspection-app, .inspect-dialog) details[open] > summary:not(:has(svg))::before { margin-bottom: -1px; transform: rotate(225deg); }
+:is(.inspection-app, .inspect-dialog) summary:hover { color: var(--foreground); }
+@media (prefers-reduced-motion: reduce) { :is(.inspection-app, .inspect-dialog) summary::before { transition: none; } }
 .inspection-app details[open] > summary, .inspect-dialog details[open] > summary { color: var(--foreground); margin-bottom: 12px; }
 .inspect-meta { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 12px 16px; font-size: 12px; line-height: 1.6; margin: 16px 0 20px; }
 .inspect-meta dt { color: var(--faint); }
@@ -294,7 +301,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .source-editor textarea { border: 1px solid var(--input); border-radius: 5px; padding: 12px; width: 100%; resize: vertical; background: var(--rail); font-size: 12px; line-height: 1.8; }
 .source-editor-actions { display: flex; align-items: center; gap: 10px; }
 .inspect-primary { display: inline-flex; justify-content: center; align-items: center; background: var(--primary); color: var(--primary-foreground); border: 1px solid var(--primary); padding: 10px 16px; border-radius: 5px; min-height: 40px; font-size: 12px !important; font-weight: 550 !important; }
-.inspect-primary:hover:not(:disabled) { background: #d4e4c6; }
+.inspect-primary:hover:not(:disabled) { background: var(--primary-hover); }
 .inspect-secondary-button { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 5px; padding: 9px 13px; font-size: 12px !important; color: var(--muted-foreground); }
 .inspect-error, .inspect-error-block { color: var(--bad); }
 .inspect-error-block { font-size: 12px; line-height: 1.75; padding: 12px 0; overflow-wrap: anywhere; }
@@ -444,7 +451,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .conn-card.on .conn-card-check { background: var(--foreground); border-color: var(--foreground); }
 .conn-card .src { display: block; margin-top: 10px; font-size: 11px; color: var(--faint); }
 .conn-actions { margin-top: 22px; }
-.conn-create { padding: 7px 14px; border: 1px solid var(--foreground); border-radius: 6px; background: var(--foreground); color: var(--background); }
+.conn-create { padding: 7px 14px; border: 1px solid var(--primary); border-radius: 6px; background: var(--primary); color: var(--primary-foreground); }
 .conn-new-note { margin: 12px 0 0; font-size: 13px; color: var(--muted-foreground); }
 .inspect-new-link { display: block; padding: 20px 4px; font-size: 14px; color: var(--muted-foreground); text-decoration: none; }
 .inspect-new-link:hover { color: var(--foreground); }
@@ -554,7 +561,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .ask-popover { position: fixed; z-index: 40; transform: translate(-50%, -100%); height: 38px; padding: 0 13px; border-radius: 9px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
   font-size: 13.5px; font-weight: 550; background: var(--primary); color: var(--primary-foreground); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); animation: ask-rise 160ms ease-out; }
 .ask-popover[data-below] { transform: translate(-50%, 0); }
-button.ask-popover:hover { background: #d4e4c6; }
+button.ask-popover:hover { background: var(--primary-hover); }
 .ask-popover-off { background: var(--popover); color: var(--muted-foreground); font-weight: 450; border: 1px solid var(--line-strong); }
 @keyframes ask-rise { from { opacity: 0; } }
 
@@ -583,7 +590,7 @@ button.ask-popover:hover { background: #d4e4c6; }
 .inspection-app .why-fixed[open] > summary { margin-bottom: 6px; }
 .why-fixed pre { margin: 0; padding: 12px 13px; border-radius: 9px; background: #141517; font: 12px/1.7 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--handbook-context-ink); max-height: 320px; overflow: auto; }
 .why-column .why-send { display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: 100%; height: 44px; min-height: 44px; margin-top: 14px; padding: 0 16px; border: 0; border-radius: 9px; background: var(--primary); color: var(--primary-foreground); font-size: 14px; font-weight: 550; }
-.why-column .why-send:hover:not(:disabled) { background: #d4e4c6; }
+.why-column .why-send:hover:not(:disabled) { background: var(--primary-hover); }
 .why-send kbd { font: 500 11px/1 var(--font-mono); padding: 3px 6px; border-radius: 4px; background: rgba(23, 32, 22, .12); color: #3c4a37; }
 .why-column .why-fold { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; min-height: 36px; margin: 0 0 18px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted-foreground); font-size: 13px; text-align: left; }
 .why-column .why-fold:hover:not(:disabled) { background: #1f2124; color: var(--foreground); }
@@ -986,7 +993,7 @@ textarea.mark-field { height: auto; min-height: 60px; padding: 8px 10px; resize:
 textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content; font: 12.5px/1.6 var(--font-mono); overflow: auto; }
 .mark-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .mark-primary { height: 36px; padding: 0 14px; border-radius: 8px; border: 0; background: var(--primary); color: var(--primary-foreground); font-weight: 550; font-size: 13.5px; display: inline-flex; align-items: center; gap: 8px; }
-.mark-primary:hover:not(:disabled) { background: #d4e4c6; }
+.mark-primary:hover:not(:disabled) { background: var(--primary-hover); }
 .mark-outline { height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: transparent; color: var(--foreground); font-size: 13.5px; display: inline-flex; align-items: center; gap: 8px; }
 .mark-outline:hover:not(:disabled) { background: var(--muted); }
 .mark-outline[data-k=bad] { color: var(--bad); }
@@ -1028,7 +1035,8 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
 /* Under the top bar of a project the buttons have the radius of the other pages. */
 .home-top ~ * .conn-act, .home-app .conn-act { border-radius: 8px; }
 .conn-act:hover { border-color: var(--muted-foreground); }
-.conn-act.main { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+.conn-act.main { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.conn-act.main:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
 .conn-act:disabled { opacity: .4; cursor: default; }
 .conn-paste { display: block; width: 100%; margin-top: 6px; padding: 9px 11px; border: 1px solid var(--input); border-radius: 6px; background: var(--background); color: var(--foreground); font: inherit; font-size: 13px; resize: vertical; }
 .conn-send { display: flex; gap: 12px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
@@ -1044,7 +1052,7 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
 .conn-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--wire); flex: none; animation: conn-pulse 1.4s ease-in-out infinite; }
 @keyframes conn-pulse { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .conn-pulse { animation: none; } }
-.conn-found { border: 1px solid var(--new); background: color-mix(in oklch, var(--new) 10%, var(--popover)); border-radius: 10px; padding: 12px 14px; margin-top: 4px; display: grid; gap: 8px; }
+.conn-found { border: 1px solid var(--new); background: color-mix(in oklab, var(--new) 10%, var(--popover)); border-radius: 10px; padding: 12px 14px; margin-top: 4px; display: grid; gap: 8px; }
 .conn-found .row { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
 .conn-found .what b { font-weight: 600; overflow-wrap: anywhere; }
 .conn-found .what div { font-size: 13px; color: var(--muted-foreground); }
@@ -1415,8 +1423,8 @@ a.home-name:hover { color: var(--foreground); }
 /* Three buttons: the small one with a border, the one filled button of a state, and the quiet one of words only. */
 .page-act { flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; font-size: 13px; white-space: nowrap; }
 .page-act:hover:not(:disabled) { background: var(--muted); }
-.page-main-act { flex: none; height: 36px; padding: 0 16px; border-radius: 8px; background: var(--foreground); color: var(--background); font-size: 13.5px; font-weight: 550; white-space: nowrap; transition: opacity 120ms ease; }
-.page-main-act:hover { opacity: .88; }
+.page-main-act { flex: none; height: 36px; padding: 0 16px; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 13.5px; font-weight: 550; white-space: nowrap; transition: background-color 120ms ease; }
+.page-main-act:hover { background: var(--primary-hover); }
 .page-quiet { min-height: 32px; font-size: 13px; color: var(--faint); text-align: left; }
 .page-quiet:hover:not(:disabled) { color: var(--foreground); }
 .page-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted-foreground); text-decoration: none; white-space: nowrap; }
@@ -1576,9 +1584,9 @@ a.home-name:hover { color: var(--foreground); }
 .review-page > .inspect-workspace { flex: 1; min-height: 0; height: auto; }
 .review-page .session-heading h2 { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 550; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .review-page .action-dock .dock-button { height: 32px; min-width: 0; padding: 0 12px; border-radius: 8px; font-size: 13px; }
-.review-page .action-dock .dock-primary, .review-page .action-dock[data-dim] .dock-primary { height: 36px; padding: 0 16px; border: 0; background: var(--foreground); color: var(--background); font-size: 13.5px; transition: opacity 120ms ease; }
-.review-page .action-dock .dock-primary:hover:not(:disabled) { background: var(--foreground); opacity: .88; }
-.review-page .action-dock .dock-primary kbd { background: color-mix(in srgb, var(--background) 12%, transparent); color: var(--background); }
+.review-page .action-dock .dock-primary, .review-page .action-dock[data-dim] .dock-primary { height: 36px; padding: 0 16px; border: 0; background: var(--primary); color: var(--primary-foreground); font-size: 13.5px; transition: background-color 120ms ease; }
+.review-page .action-dock .dock-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.review-page .action-dock .dock-primary kbd { background: color-mix(in srgb, var(--primary-foreground) 12%, transparent); color: var(--primary-foreground); }
 .review-page .session-list > [data-no-match] { padding: 4px 8px; }
 /* Agents of a local handbook: the page has the width of the other pages of a project, and its buttons their form. */
 .home-top ~ main .inspect-connection { max-width: none; }

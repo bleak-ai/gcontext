@@ -63,7 +63,7 @@ export function TestPage({ id }: { id: string }): ReactNode {
   const back = <div className="ps-tp-top"><a className="ps-tp-back" href={href({ tab: "tests", ...(found || removed ? { open: id } : {}) })}><Icon name="chev" />All tests</a>
     {found && <span className="ps-tp-id" data-test-id-line="">{idLine(found, data)}</span>}</div>;
   if (removed) return <>{back}<Removed test={removed.test} onBack={() => setRemoved(null)} /></>;
-  if (!found) return <>{back}<ReportCard data={{ "data-test-missing": id }}><Band label="test" /><Cells wide left="This test is not in the list. It may have been removed." /></ReportCard></>;
+  if (!found) return <>{back}<ReportCard data={{ "data-test-missing": id }}><Band label="Test" /><Cells wide left="This test is not in the list. It may have been removed." /></ReportCard></>;
   const selected = resultOn(found,testedOf(data, viewed).id);
   const test = selected?.effectiveReference ? {...found, reference:selected.effectiveReference} : found;
   // The result shown is of the tested version (the closest one when the files are not saved). A run goes to the
@@ -214,7 +214,7 @@ function Removed({ test, onBack }: { test: Test; onBack: () => void }) {
     try { await act("screen-test-restore", { id: test.id }); onBack(); } catch (failure) { setError(errorText(failure)); }
   };
   return <ReportCard data={{ "data-test-removed": test.id }}>
-    <Band label="test removed" />
+    <Band label="Test removed" />
     <Cells wide left={<>
       <q className="ps-tp-quote">{test.question}</q>
       <div className="ps-act"><Btn ghost onClick={() => void undo()} data={{ "data-restore": test.id }}>Undo</Btn><Cost>The test comes back with its results.</Cost></div>
@@ -344,9 +344,9 @@ function MainBands({ test, result, version, editing }: { test: Test; result: Tes
   const showAnswer = !!expectedAnswer || !result || !cited || !!result.answer;
   return <>
     {editing && <ExpectedEditor test={test} actual={{ answer: actualAnswer, answerTone, source: actualSource, sourceTone }} />}
-    {!editing && showAnswer && <><Band label="answer" note={answerNote?.[0]} tone={answerNote?.[1]} data={{ "data-band": "answer" }} />
+    {!editing && showAnswer && <><Band label="Answer" note={answerNote?.[0]} tone={answerNote?.[1]} data={{ "data-band": "answer" }} />
       <Cells left={expectedAnswer ? <Md text={expectedAnswer} /> : null} right={actualAnswer} tones={[undefined, answerTone]} data={{ "data-row": "answer" }} /></>}
-    {!editing && ref.points.length > 0 && <><Band label="points" note={pointsNote?.[0]} tone={pointsNote?.[1]} data={{ "data-band": "points" }} />
+    {!editing && ref.points.length > 0 && <><Band label="Points" note={pointsNote?.[0]} tone={pointsNote?.[1]} data={{ "data-band": "points" }} />
       {ref.points.map((point, index) => {
         const mark = marks ? marks[index] ?? null : undefined;
         const right = mark === undefined ? (result ? <span className="ps-faint">not checked</span> : null)
@@ -355,9 +355,9 @@ function MainBands({ test, result, version, editing }: { test: Test; result: Tes
           : <span className="ps-faint" data-mark="unknown">not checked</span>;
         return <Cells key={index} kind="point" left={<Md text={point} />} right={right} tones={[undefined, mark === false ? "miss" : undefined]} data={{ "data-row": "point" }} />;
       })}</>}
-    {!editing && (expectedSource || actualSource) && <><Band label="source" note={sourceNote?.[0]} tone={sourceNote?.[1]} data={{ "data-band": "source" }} />
+    {!editing && (expectedSource || actualSource) && <><Band label="Source" note={sourceNote?.[0]} tone={sourceNote?.[1]} data={{ "data-band": "source" }} />
       <Cells left={expectedSource} right={actualSource} tones={[undefined, sourceTone]} data={{ "data-row": "source" }} /></>}
-    {why ? <><Band label="why we ask it" data={{ "data-band": "why" }} />
+    {why ? <><Band label="Why we ask it" data={{ "data-band": "why" }} />
       <Cells sides={null} left={whyLeft} right={test.need ? <><CellKey>if the agent does not know it</CellKey>{test.need}</> : null} data={{ "data-row": "why" }} /></> : null}
   </>;
 }
@@ -410,8 +410,8 @@ function History({ test }: { test: Test }) {
   if (!entries.length) return null;
   entries.sort((a, b) => b.at.localeCompare(a.at));
   return <ReportCard className="ps-tp-history" data={{ "data-history": "" }}>
-    <Band label="history" />
-    <div className="ps-h-row head"><div className="ps-cell">version</div><div className="ps-cell">result</div><div className="ps-cell r">steps</div><div className="ps-cell r">tokens</div><div className="ps-cell r">time</div></div>
+    <Band label="History" />
+    <div className="ps-h-row head"><div className="ps-cell">Version</div><div className="ps-cell">Result</div><div className="ps-cell r">Steps</div><div className="ps-cell r">Tokens</div><div className="ps-cell r">Time</div></div>
     {entries.map((entry) => <Fragment key={entry.key}>{entry.node}</Fragment>)}
   </ReportCard>;
 }

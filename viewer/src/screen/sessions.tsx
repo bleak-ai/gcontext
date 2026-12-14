@@ -3,7 +3,7 @@
 // their times. A row opens the session page of the app.
 import { useState } from "react";
 import { useScreen } from "./index.tsx";
-import { CardList, Detail, OpenRow, day, hm, plural } from "./kit.tsx";
+import { CardList, Detail, Icon, OpenRow, day, hm, plural } from "./kit.tsx";
 import type { SessionRow } from "./types.ts";
 
 const cut = (text: string) => text.length > 120 ? `${text.slice(0, 120)}...` : text;
@@ -46,8 +46,9 @@ export function SessionsView() {
 function SessionLink({ session }: { session: SessionRow }) {
   const { sessionHref } = useScreen();
   return <a className="ps-session-link" href={sessionHref(session.id)} data-session={session.id}>
-    <span className="ps-s-title">{cut(session.first) || "No message"}</span>
-    <span className="ps-s-meta">{hm(session.at)} · {session.by === "you" ? `you · ${plural(session.messages, "message")}` : "an agent"}</span>
+    <span className="ps-s-text"><span className="ps-s-title">{cut(session.first) || "No message"}</span>
+    <span className="ps-s-meta">{hm(session.at)} · {session.by === "you" ? `you · ${plural(session.messages, "message")}` : "an agent"}</span></span>
+    <Icon name="chev" className="ps-chev" />
   </a>;
 }
 
