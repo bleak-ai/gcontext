@@ -258,7 +258,7 @@ export function HomePage({ view, now, busy, problem, shown, onFile, onOpen, onUn
   const Tree = narrow ? tree.Component : branches.Component;
   return <main className="page-main" data-home="">
     <h1 tabIndex={-1}>Handbook</h1>
-    <div className="page-where"><code>{view.path}</code><span className="page-dim" data-home-git="">{view.git ? "in your git" : "not in git"}</span><CopyPath path={view.handbook} />
+    <div className="page-where"><code className="page-path" title={view.path}><bdi dir="ltr">{view.path}</bdi></code><span className="page-dim" data-home-git="">{view.git ? "in your git" : "not in git"}</span><CopyPath path={view.handbook} />
       {/* The older Handbook page has no tab of its own: its search, its other displays of the files, Change, and the fact index are one click from here. */}
       <ArrowLink href={routeHash({ screen: "instance", instance: view.traces, mode: "handbook" })} data-home-tools="">Find and change</ArrowLink></div>
     <div className="home-two">

@@ -2,7 +2,11 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { FileText as PageIcon, Folder, FolderOpen } from "lucide-react";
 import type { HandbookFile } from "../../server/contract.js";
 import { cn } from "../lib/utils.ts";
-import { label, PendingDot, size, treeOf, type TreeItem } from "./shared.tsx";
+import { PendingDot, size, treeOf, type TreeItem } from "./shared.tsx";
+
+// A name in the outline as the Branches tree shows it: its own case, with no .md. The outline is the Handbook page on a
+// phone, so the same files read the same at every width.
+const plainName = (name: string) => name.replace(/\.md$/i, "");
 import type { BuiltInDisplay, BuiltInProps } from "./types.ts";
 
 // Search keeps full paths as identity. Equal filenames in different folders remain separate. A word matches the path or
@@ -23,14 +27,14 @@ export function HandbookTree({ files, expanded, filter, focus, shown, onToggle, 
     const pale = !filtering && !!focus && item.path !== focus && !item.path.startsWith(`${focus}/`) && !focus.startsWith(`${item.path}/`);
     if (item.kind === "file") return <button key={item.path} type="button" data-handbook-file={item.path} data-pending={item.file.pending.length || undefined} data-selected={shown === item.path || undefined}
       className={cn("handbook-tree-row", pale && "handbook-tree-pale", shown === item.path && "handbook-tree-selected")} title={`${item.path} (${size(item.file.size)})`} onClick={() => onOpen(item.path)}>
-      <PageIcon size={15} aria-hidden="true" /><span className="handbook-tree-name">{label(item.name)}</span><PendingDot count={item.file.pending.length} />
+      <PageIcon size={15} aria-hidden="true" /><span className="handbook-tree-name">{plainName(item.name)}</span><PendingDot count={item.file.pending.length} />
     </button>;
     const open = filtering || (expanded.get(item.path) ?? depth === 0);
     return <Fragment key={item.path}>
       <button type="button" data-handbook-folder={item.path} className={cn("handbook-tree-row handbook-tree-folder", open && "handbook-tree-selected", pale && "handbook-tree-pale")} aria-expanded={open} title={item.path} onClick={() => onToggle(item.path)}>
         {open ? <FolderOpen size={15} aria-hidden="true" /> : <Folder size={15} aria-hidden="true" />}
-        <span className="handbook-tree-name">{label(item.name)}</span>
-        <span className="handbook-tree-preview" aria-hidden="true">{item.children.map((child) => label(child.name)).join(", ")}</span>
+        <span className="handbook-tree-name">{plainName(item.name)}</span>
+        <span className="handbook-tree-preview" aria-hidden="true">{item.children.map((child) => plainName(child.name)).join(", ")}</span>
         <PendingDot count={item.pending} folder /><span className="handbook-tree-count" aria-label={`${item.count} files`}>{item.count}</span>
       </button>
       {open && <div className="handbook-tree-children" data-handbook-children={item.path}>{level(item.children, depth + 1)}</div>}
@@ -74,7 +78,7 @@ function TreeDisplay({ all, filter, clearFilter, shown, openFile }: BuiltInProps
   }, [shown, focus]);
   return <>
     <HandbookTree files={all} expanded={expanded} filter={filter} focus={focus} shown={shown} onToggle={toggle} onOpen={openFile} />
-    {focus && !filter.trim() && !shown && <div className="handbook-tree-back"><span>{focus.split("/").map(label).join(" / ")}</span><button type="button" onClick={reset}>Back to all files<kbd>esc</kbd></button></div>}
+    {focus && !filter.trim() && !shown && <div className="handbook-tree-back"><span>{focus.split("/").map(plainName).join(" / ")}</span><button type="button" onClick={reset}>Back to all files<kbd>esc</kbd></button></div>}
   </>;
 }
 

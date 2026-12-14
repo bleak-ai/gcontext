@@ -1422,6 +1422,9 @@ a.home-name:hover { color: var(--foreground); }
 /* The line under the title: where the page is, the time of its data, and the ways to its other pages. */
 .page-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 4px 0 24px; color: var(--muted-foreground); }
 .page-where > code { color: var(--foreground); }
+/* A long folder path on one line, cut at its start: its end names the handbook. The whole path is in the tooltip and
+   Copy path. */
+.page-where > .page-path { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 .page-where time { font-variant-numeric: tabular-nums; }
 .page-where button { color: var(--faint); }
 .page-where button:hover { color: var(--foreground); }
