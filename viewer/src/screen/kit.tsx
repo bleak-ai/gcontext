@@ -313,7 +313,8 @@ export function Quotes({ items, onFollow }: { items: QuoteLine[]; onFollow?: (ev
 }
 
 export const Links = ({ children }: { children: ReactNode }) => <span className="ps-links">{children}</span>;
-export const Sub = ({ children }: { children: ReactNode }) => <h3 className="ps-sub">{children}</h3>;
+// The head of a part inside an opened row: an h2 under the h1 of the tab (which only a screen reader sees), so no level is skipped.
+export const Sub = ({ children }: { children: ReactNode }) => <h2 className="ps-sub">{children}</h2>;
 export const ResultWord = ({ verdict }: { verdict: "found" | "missed" | "waiting" | null }) =>
   verdict === "found" ? <span className="ps-result ok"><Icon name="check" />Passed</span>
     : verdict === "missed" ? <span className="ps-result bad"><Icon name="x" />Missed</span>
