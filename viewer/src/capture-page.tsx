@@ -26,6 +26,7 @@ import { ArrowRight, Check, Minus, RefreshCw, X } from "lucide-react";
 import { DockStatus, captureOutcome, capturePhase, decidedLine, keyInput, shellKey, type NextSession } from "./session-inspection.tsx";
 import type { AdditionReview, CapturePart, Job } from "../server/contract.js";
 import { NotReachedPage, StepFrame } from "./step-page.tsx";
+import { clockTime } from "./page-kit.tsx";
 
 
 type CaptureRoute = Extract<Route, { screen: "capture" }>;
@@ -446,11 +447,7 @@ export function runOnce(lock: { current: boolean }, action: () => Promise<void>,
   return true;
 }
 
-const dockTime = (iso: string | null | undefined) => {
-  if (!iso || Number.isNaN(Date.parse(iso))) return null;
-  const date = new Date(iso), today = new Date().toDateString() === date.toDateString();
-  return today ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : date.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-};
+const dockTime = clockTime;
 const OUTCOME_ICON = { accepted: Check, rejected: X, nochange: Minus } as const;
 
 // The dock of an open review in which every part is Bad (the viewer review, 2026-11-15, item 10): Accept would write

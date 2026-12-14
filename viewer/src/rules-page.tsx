@@ -27,7 +27,7 @@ const DROP_CHANGES = "Drop the changes?";
 // The tooltip of the lock of a line of gcontext.
 export const GCONTEXT_LINE = "From gcontext, the same for every handbook. It does not change on this page.";
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
-const day = (date: string) => new Date(date).toLocaleDateString([], { day: "numeric", month: "short" });
+const day = (date: string) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 // The Agents line after For. An article at its start reads in lower case: "For the coding agents".
 const forAgents = (agents: string) => agents.replace(/^(The|A|An)\b/, (word) => word.toLowerCase());
 // A key of a line: keep:<id>, ban:<id>, or writing:<number>.

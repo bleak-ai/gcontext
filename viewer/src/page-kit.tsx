@@ -27,6 +27,19 @@ export function reportTime(time: string, now = new Date()): string {
   const day = at.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(at.getFullYear() !== now.getFullYear() && { year: "numeric" }) });
   return `${at.toDateString() === now.toDateString() ? "today" : day}, ${two(at.getHours())}:${two(at.getMinutes())}`;
 }
+// The clock today, else the day and the clock, 24 h: "00:04", "14 Dec, 00:04". For a dock line or a list of captures.
+export function clockTime(time: string | null | undefined): string | null {
+  if (!time) return null;
+  const at = new Date(time);
+  if (Number.isNaN(at.getTime())) return null;
+  if (at.toDateString() === new Date().toDateString()) return `${two(at.getHours())}:${two(at.getMinutes())}`;
+  return at.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+}
+// A day and a time with the year, for a detail line or a tooltip: "14 Dec 2026, 00:04".
+export function fullTime(time: string | number | Date): string {
+  const at = new Date(time);
+  return Number.isNaN(at.getTime()) ? "" : at.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+}
 // The local day alone, in the form of reportTime: "today", "24 Nov", and the year when it is not this one. For the head
 // of a group of rows by day.
 export function reportDay(time: string, now = new Date()): string {

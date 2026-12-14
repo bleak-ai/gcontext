@@ -54,7 +54,7 @@ function CallBody({ call }: { call: InspectorCall }) {
     </dl>
     <details className="inspect-details"><summary>Call details</summary><dl className="inspect-meta">
       <dt>Runner</dt><dd>{call.provider ?? "Not saved"}</dd><dt>Model</dt><dd>{call.model ?? "Not saved"}</dd>
-      {call.started && <><dt>Started</dt><dd>{new Date(call.started).toLocaleString()}</dd></>}
+      {call.started && <><dt>Started</dt><dd>{new Date(call.started).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</dd></>}
     </dl><details><summary>Full record</summary><pre>{JSON.stringify(call.details, null, 2)}</pre></details></details>
     <div className="inspect-tabs" role="group" aria-label="Call content"><button type="button" aria-pressed={tab === "input" && !system} onClick={() => { setTab("input"); setSystem(false); }}>{inputLabel}</button>
       {call.system && <button type="button" aria-pressed={tab === "input" && system} onClick={() => { setTab("input"); setSystem(true); }}>{systemLabel}</button>}

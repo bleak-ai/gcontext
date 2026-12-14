@@ -363,7 +363,7 @@ const sameDir = (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\
 export const ruleChangeOf = (context: ReviewContext, dir: string): RuleChange | null =>
   context.changes.find((change) => !!change.rerun && sameDir(change.rerun, dir))
   ?? (context.previous ? context.changes.find((change) => sameDir(change.sourceCapture, context.previous!)) : undefined) ?? null;
-const savedAt = (date: string) => Number.isNaN(Date.parse(date)) ? "at an unknown time" : `on ${new Date(date).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
+const savedAt = (date: string) => Number.isNaN(Date.parse(date)) ? "at an unknown time" : `on ${new Date(date).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
 
 // The rule change of a rerun, in the Why column: the file, the changed lines, and when the rule was saved.
 export function RuleChangeView({ change }: { change: RuleChange }) {

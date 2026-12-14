@@ -85,12 +85,12 @@ const label = (files: string[]) => `${files[0] ?? ""}${files.length > 1 ? ` + ${
 const costLine = (cost: IndexCost) => `Read ${plural(cost.files, "handbook file", "handbook files")} · ${minutes(cost.estimateSeconds)}`;
 function when(iso: string) {
   const date = new Date(iso), now = new Date();
-  const clock = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const clock = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const day = (value: Date) => value.toDateString();
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
   if (day(date) === day(now)) return `today ${clock}`;
   if (day(date) === day(yesterday)) return `yesterday ${clock}`;
-  return `${date.toLocaleDateString([], { month: "short", day: "numeric" })} ${clock}`;
+  return `${date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${clock}`;
 }
 
 // The Fact index button of the Handbook tab. The dot: yellow not built, blue building, red failed, none when built.

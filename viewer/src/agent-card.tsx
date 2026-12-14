@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Client, ConnectionBlock, ConnectionCall, ConnectionCheck, ConnectionFlow, ConnectionRow, ConnectionView, SeenTime } from "../server/contract.ts";
 import { ClientActions, SessionsName } from "./client-actions.tsx";
 import { ClientSteps, Coded, Command, StepsList } from "./client-steps.tsx";
-import { reportTime } from "./page-kit.tsx";
+import { fullTime, reportTime } from "./page-kit.tsx";
 import { answerJson, workspace } from "./workspace.tsx";
 
 // The card of one agent on the Agents tab. The top line: the icon of its kind, the name, and one sentence of
@@ -19,8 +19,8 @@ export const when = (iso: string): string => reportTime(iso);
 export const clock = (iso: string) => { const date = new Date(iso); return `${two(date.getHours())}:${two(date.getMinutes())}`; };
 // A path in a home folder starts with ~, also a path on the machine of an agent.
 export const short = (path: string) => path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
-const seenHint = (seen: SeenTime) => seen.from === "log" ? `${seen.count ?? 1} ${seen.count === 1 ? "call" : "calls"}, last ${new Date(seen.last).toLocaleString()}`
-  : `the time of the file, ${new Date(seen.last).toLocaleString()}`;
+const seenHint = (seen: SeenTime) => seen.from === "log" ? `${seen.count ?? 1} ${seen.count === 1 ? "call" : "calls"}, last ${fullTime(seen.last)}`
+  : `the time of the file, ${fullTime(seen.last)}`;
 
 // The time of a call in the Details table, or waiting.
 export function Seen({ seen }: { seen?: SeenTime }) {

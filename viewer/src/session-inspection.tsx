@@ -20,7 +20,7 @@ import { MarksProvider } from "./review-marks.tsx";
 import { ProposalDecision } from "./capture-page.tsx";
 import { ReadState, sessionTitle } from "./inspection-workspace.tsx";
 import { FirstIndexGate } from "./fact-index.tsx";
-import { NOT_ENDED } from "./page-kit.tsx";
+import { NOT_ENDED, clockTime, fullTime, reportTime } from "./page-kit.tsx";
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const openCapture = (instance: WorkspaceInstance, dir: string) => go({ screen: "capture", instance: instance.traces, dir, piece: null, step: null });
@@ -189,11 +189,7 @@ export function capturePhase(capture: CaptureView, running: boolean): Phase {
 }
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 // The time of a dock line: the clock today, else the day and the clock. null for no time.
-export const clockOf = (iso: string | null | undefined) => {
-  if (!iso || Number.isNaN(Date.parse(iso))) return null;
-  const date = new Date(iso), today = new Date().toDateString() === date.toDateString();
-  return today ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : date.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-};
+export const clockOf = clockTime;
 
 // ---------- the parts of a conversation ----------
 
@@ -461,7 +457,7 @@ export function CaptureScreen({ initialCall, dir, instance, data, loading, readE
   // The marks of the review (review-marks.tsx): open on a proposal to review, read only after the decision.
   const markable = !!data?.capture.addition && (phase === "review" || phase === "locked");
   return <ChangeFocusContext.Provider value={focus}><MarksProvider instance={instance.name} dir={dir} changes={changes} editable={phase === "review" && !context?.superseded} enabled={markable}><InspectionLayout initialCall={initialCall} title={(row && sessionTitle(row)) || data?.capture.title || data?.capture.firstMessage || "Capture"} instance={instance} phase={phase} outcome={outcome} showSteps={!!data} calls={calls} callsError={data?.inspection.error}
-    meta={data && <><SessionMeta time={row?.started ?? data.capture.startedAt} messages={source?.paragraphs?.length} reader={data.capture.adapter ?? undefined} part={place} agent={row?.agent} traces={instance.traces} last={row ? openSince(row) : null} />
+    meta={data && <><SessionMeta time={row?.started ?? data.capture.startedAt} messages={source?.paragraphs?.length} reader={data.capture.adapter ?? undefined} part={place} agent={row?.agent} traces={instance.traces} last={row ? openSince(row) : null} local={instance.local} />
       {/* The trace of the capture in Phoenix, when the server knows its address (GCONTEXT_PHOENIX_URL). */}
       {data.inspection.trace && <a className="session-agent" href={data.inspection.trace} target="_blank" rel="noreferrer" title="The trace of this capture in Phoenix" data-open-trace="">Open trace</a>}</>}
     actions={data && <CaptureHistoryMenu session={data.session} dir={dir} instance={instance} row={row} />}
@@ -532,10 +528,10 @@ export function scrollIntoPane(element: Element) {
 function CaptureHistoryMenu({ session, dir, instance, row = null }: { session: SessionSummary; dir: string; instance: WorkspaceInstance; row?: RecordItem | null }) {
   const parts = row?.captures && row.captures.length > 1 ? row.captures : null;
   const href = (target: string) => routeHash({ screen: "capture", instance: instance.traces, dir: target, step: null, piece: null });
-  const when = (time: string | null | undefined) => time && !Number.isNaN(Date.parse(time)) ? new Date(time).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  const when = clockTime;
   return <details className="capture-history-menu"><summary title="Capture history of this session"><History size={15} aria-hidden="true" />Capture history</summary><div>{parts
     ? parts.map((part, index) => <a key={part.dir} aria-current={sameDir(part.dir, dir) ? "true" : undefined} href={href(part.dir)} data-history-part={index + 1}>{`Part ${index + 1}`}{when(part.time) && <span className="history-part-time">{`, ${when(part.time)}`}</span>}<small>{partWords(part)}</small></a>)
-    : session.captures.map(capture => <a key={capture.dir} aria-current={capture.dir === dir ? "true" : undefined} href={href(capture.dir)}>{capture.startedAt ? new Date(capture.startedAt).toLocaleString() : capture.name}<small>{capture.automatic ? `Automatic. ${capitalize(resultWords(capture).word)}.` : capitalize(resultWords(capture).word)}</small></a>)}</div></details>;
+    : session.captures.map(capture => <a key={capture.dir} aria-current={capture.dir === dir ? "true" : undefined} href={href(capture.dir)}>{capture.startedAt ? fullTime(capture.startedAt) : capture.name}<small>{capture.automatic ? `Automatic. ${capitalize(resultWords(capture).word)}.` : capitalize(resultWords(capture).word)}</small></a>)}</div></details>;
 }
 
 // ---------- the layout ----------
@@ -711,13 +707,13 @@ export function openSince(row: Pick<RecordItem, "state" | "ended" | "time">, now
   if (!last || Number.isNaN(Date.parse(last))) return null;
   return row.state === "open" || now - Date.parse(last) < OPEN_MS ? last : null;
 }
-const hhmm = (time: string) => new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const hhmm = (time: string) => clockTime(time) ?? "";
 // The meta line of a session header (item 6 of the viewer review): the start, "open, last message HH:MM" while the
 // session still gets sends, the messages, the agent with a link to its card in the Agents tab (else the reader word),
 // and the part of a conversation. local: Review of a local handbook, where the list says "Not ended yet" for this
 // state, so the meta line says the same word. gcontext serve keeps "open".
 export function SessionMeta({ time, messages, reader, part = null, agent, traces, last = null, local = false }: { time?: string | null; messages?: number; reader?: string; part?: { at: number; of: number } | null; agent?: SessionAgent; traces?: string; last?: string | null; local?: boolean }) {
-  const date = time && !Number.isNaN(Date.parse(time)) ? new Date(time).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  const date = time && !Number.isNaN(Date.parse(time)) ? local ? reportTime(time) : new Date(time).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   const who = agent ? (agent.id && traces ? <a className="session-agent" href={routeHash({ screen: "instance", instance: traces, mode: "connection", agent: agent.id })} title={`The card of ${agent.label} in Agents`} data-session-agent="">{agent.label}</a>
     : <span data-session-agent="">{agent.label}</span>) : reader ? <span>{reader.replace(/\/\d+$/, "")}</span> : null;
   return <>{date && <span><Clock size={13} aria-hidden="true" />{date}</span>}{last && <span className="session-open" data-session-open="">{`${local ? NOT_ENDED : "open"}, last message ${hhmm(last)}`}</span>}{messages !== undefined && <span><MessageSquare size={13} aria-hidden="true" />{messages}<span className="visually-hidden"> messages</span></span>}{who}{part && <span data-part-place="">{`part ${part.at} of ${part.of}`}</span>}</>;
@@ -759,7 +755,7 @@ function CaptureProgress({ storing }: { storing: boolean }) {
 // Source details (item 6 of the viewer review): Agent (its label and its client, else the reader word), File on the
 // server, and Messages in this part.
 export function SourceDetails({ source, reader, settings, path, edited, capture, agent }: { source: Source; reader: string; settings: Settings | null; path: string; edited?: boolean; capture?: string; agent?: SessionAgent }) {
-  return <details className="inspect-details source-details"><summary>Source details</summary><dl className="inspect-meta"><dt>Agent</dt><dd data-details-agent="">{agent ? `${agent.label}${agent.client ? ` (${agent.client})` : ""}` : reader.replace(/\/\d+$/, "")}</dd><dt>File on the server</dt><dd>{path}</dd>{settings?.reader.name === "claude-code" && <><dt>Project</dt><dd>{settings.reader.project}</dd></>}{settings?.since && <><dt>Sessions after</dt><dd>{new Date(settings.since).toLocaleString()}</dd></>}{source.startedAt && <><dt>Started</dt><dd>{new Date(source.startedAt).toLocaleString()}</dd></>}{source.endedAt && <><dt>Last message</dt><dd>{new Date(source.endedAt).toLocaleString()}</dd></>}<dt>Messages in this part</dt><dd>{source.paragraphs.length}{source.context?.length ? `, ${source.context.length} earlier context messages` : ""}</dd>{edited && <><dt>Source edits</dt><dd>Saved</dd></>}{capture && <><dt>Capture</dt><dd>{capture}</dd></>}</dl>{source.excluded?.length > 0 && <details><summary>Excluded source</summary>{source.excluded.map((item, index) => <div key={index}><p>{item.rule}</p><pre>{item.origins.join("\n")}</pre></div>)}</details>}</details>;
+  return <details className="inspect-details source-details"><summary>Source details</summary><dl className="inspect-meta"><dt>Agent</dt><dd data-details-agent="">{agent ? `${agent.label}${agent.client ? ` (${agent.client})` : ""}` : reader.replace(/\/\d+$/, "")}</dd><dt>File on the server</dt><dd>{path}</dd>{settings?.reader.name === "claude-code" && <><dt>Project</dt><dd>{settings.reader.project}</dd></>}{settings?.since && <><dt>Sessions after</dt><dd>{fullTime(settings.since)}</dd></>}{source.startedAt && <><dt>Started</dt><dd>{fullTime(source.startedAt)}</dd></>}{source.endedAt && <><dt>Last message</dt><dd>{fullTime(source.endedAt)}</dd></>}<dt>Messages in this part</dt><dd>{source.paragraphs.length}{source.context?.length ? `, ${source.context.length} earlier context messages` : ""}</dd>{edited && <><dt>Source edits</dt><dd>Saved</dd></>}{capture && <><dt>Capture</dt><dd>{capture}</dd></>}</dl>{source.excluded?.length > 0 && <details><summary>Excluded source</summary>{source.excluded.map((item, index) => <div key={index}><p>{item.rule}</p><pre>{item.origins.join("\n")}</pre></div>)}</details>}</details>;
 }
 
 type PreItem = { text: string };
@@ -886,7 +882,7 @@ function Message({ part, quotes, current }: { part: Source["paragraphs"][number]
   // Claude Code command tags fold into one grey line. A message with a quote shows as it is, so its marks stay right.
   const fold = ranges.length ? null : commandFold(part.text);
   const [unfolded, setUnfolded] = useState(false);
-  const head = <header><strong>{part.kind ?? "Message"}</strong><span>{part.at && !Number.isNaN(Date.parse(part.at)) ? new Date(part.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : part.index + 1}</span></header>;
+  const head = <header><strong>{part.kind ?? "Message"}</strong><span>{part.at && !Number.isNaN(Date.parse(part.at)) ? clockTime(part.at) : part.index + 1}</span></header>;
   if (fold) return <article className="source-message" data-part={part.index}>{head}
     <button type="button" className="command-fold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)} data-command-fold=""><ChevronRight size={13} aria-hidden="true" className={unfolded ? "rotate-90" : undefined} /><span>{fold.line}{fold.detail && <> <code className="command-detail">{fold.detail}</code></>}</span></button>
     {unfolded && <pre className="command-raw" data-command-raw="">{fold.raw}</pre>}
