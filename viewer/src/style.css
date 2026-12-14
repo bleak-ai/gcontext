@@ -390,4 +390,4 @@
 @container (min-width:1000px) { .review-selection-panel { margin-top:var(--review-panel-top,0px); } }
 /* On a phone a wide Branches tree scrolls sideways in its own box; a soft fade at the right edge shows that more is there,
    so the last word ("guide") does not look cut. */
-@media (max-width: 600px) { .display-branches-scroll { mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); overscroll-behavior-x: contain; } }
+@media (max-width: 600px) { .display-branches-scroll { padding-inline-end: 28px; mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); overscroll-behavior-x: contain; } }

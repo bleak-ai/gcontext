@@ -24,7 +24,9 @@ button:disabled { cursor: default; opacity: .45; }
 :is(.page-act, .page-main-act, .conn-act, .conn-create, .rules-button, .dock-button, .display-button, .mark-primary, .why-send, [data-slot=button]):active:not(:disabled) { transform: translateY(1px); }
 @media (prefers-reduced-motion: reduce) { :is(.page-act, .page-main-act, .conn-act, .conn-create, .rules-button, .dock-button, .display-button, .mark-primary, .why-send, [data-slot=button]):active:not(:disabled) { transform: none; } }
 /* A filled action that cannot run yet is a plain grey button, not a dim amber that reads as another color. */
-:is(.page-main-act, .conn-act.main, .conn-create, .dock-primary, .inspect-primary, .rules-primary, .mark-primary, .why-send):disabled, .review-page .action-dock .dock-primary:disabled { background: var(--secondary); border-color: var(--line-strong); color: var(--faint); opacity: 1; }
+:is(.page-main-act, .conn-act.main, .conn-create, .dock-primary, .inspect-primary, .rules-primary, .mark-primary, .why-send):disabled, .review-page .action-dock .dock-primary:disabled,
+.action-dock[data-dim] .dock-primary:disabled, .review-page .action-dock[data-dim] .dock-primary:disabled { background: var(--secondary); border-color: var(--line-strong); color: var(--faint); opacity: 1; }
+.dock-primary:disabled kbd, .review-page .action-dock .dock-primary:disabled kbd { background: rgba(255, 255, 255, .07); color: var(--faint); }
 [hidden] { display: none !important; }
 .inspection-app { min-height: 100dvh; }
 .inspection-app button, .inspection-app input, .inspection-app select, .inspection-app textarea { font: inherit; }
