@@ -75,12 +75,13 @@
 .ctx-moves b { font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ctx-moves span { color: var(--muted-foreground); }
 .ctx-grid { stroke: var(--line); stroke-width: 1; }
-.ctx-line { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; }
-.ctx-point { fill: var(--card); stroke: var(--primary); stroke-width: 2; }
+/* Data in the charts is drawn in the text greys: amber is kept for actions and what is selected. */
+.ctx-line { fill: none; stroke: var(--muted-foreground); stroke-width: 2; stroke-linejoin: round; }
+.ctx-point { fill: var(--card); stroke: var(--muted-foreground); stroke-width: 2; }
 .ctx-value { fill: var(--foreground); font: 600 13px var(--font-sans); font-variant-numeric: tabular-nums; }
 .ctx-value-small { fill: var(--muted-foreground); font: 11px var(--font-sans); font-variant-numeric: tabular-nums; }
 .ctx-axis { fill: var(--faint); font: 11px var(--font-sans); font-variant-numeric: tabular-nums; }
-.ctx-bar { fill: var(--primary-line); }
+.ctx-bar { fill: color-mix(in oklab, var(--muted-foreground) 42%, transparent); }
 .page-facts.ctx-now { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 20px; margin: 0; padding: 24px 24px 22px; }
 .ctx-section { margin-top: var(--page-gap); }
 .ctx-section > .page-quiet { margin-top: 6px; }
