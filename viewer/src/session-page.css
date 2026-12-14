@@ -45,7 +45,8 @@
 .sess-later { margin-top: 16px; }
 .sess-heavy > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 9px 0 10px; }
 .sess-bar { grid-column: 1 / -1; display: block; height: 4px; border-radius: 2px; background: var(--muted); overflow: hidden; }
-.sess-bar b { display: block; height: 100%; border-radius: 2px; background: var(--ok-soft); }
+/* The size of a read is data: a grey bar, not the green of done and added. */
+.sess-bar b { display: block; height: 100%; border-radius: 2px; background: color-mix(in oklab, var(--muted-foreground) 42%, transparent); }
 .sess-load > li { padding: 9px 0; }
 .sess-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; }
 .sess-part .sess-what > span { color: var(--foreground); }
