@@ -696,7 +696,7 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .rules-toast button { font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .rules-line-button:hover .rules-line-hint, .rules-line-button:focus-visible .rules-line-hint { opacity: 1; }
 .rules-count { text-align: right; font-size: 13px; color: var(--faint); font-variant-numeric: tabular-nums; }
-.rules-count[data-zero] { color: var(--wire); }
+.rules-count[data-zero] { color: var(--faint); }
 .rules-count[data-new] { font-size: 11.5px; color: var(--primary); }
 .rules-line[data-gcontext] .rules-line-name { color: var(--muted-foreground); }
 .rules-line[data-gcontext] .rules-line-name svg { color: var(--faint); }
@@ -717,7 +717,7 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .rules-box-name { height: 34px; margin-bottom: 8px; padding: 0 10px; font: 13px/1 var(--font-mono); }
 .rules-box-text:focus, .rules-box-name:focus { border-color: var(--primary-line); }
 .inspection-app .rules-box-text:focus-visible, .inspection-app .rules-box-name:focus-visible, .inspection-app .rules-file textarea:focus-visible { outline: none; }
-.rules-box-text::placeholder, .rules-box-name::placeholder { color: var(--wire); }
+.rules-box-text::placeholder, .rules-box-name::placeholder { color: var(--faint); }
 .rules-box-items { list-style: none; margin: 10px 0 0; padding: 0; }
 .rules-box-items li { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }
 .rules-box-message { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--bad); }
@@ -854,7 +854,7 @@ div.md-tag { margin: 0 0 13px; }
 .loop-also-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 2px; font-size: 13.5px; color: var(--muted-foreground); text-align: left; }
 .loop-also-row:hover { color: var(--foreground); }
 .loop-also-row > svg { flex-shrink: 0; color: var(--wire); }
-.loop-also-row .loop-file { margin-left: auto; font-size: 12px; color: var(--wire); }
+.loop-also-row .loop-file { margin-left: auto; font-size: 12px; color: var(--faint); }
 .loop-also-body { padding: 4px 2px 18px 26px; }
 /* A blank of a prompt: a mark with its name in words. Your rules in the accent, a part of gcontext in grey, a value that
    code fills dashed, and a known value as the value. An open blank shows its text in place. */
@@ -867,7 +867,7 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .slot-fill[data-kind=yours] { background: oklch(0.83 0.13 85 / .05); border-color: oklch(0.83 0.13 85 / .22); }
 .slot-fill-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .slot-fill-head .slot { margin: 0; }
-.slot-src { margin-left: auto; font: 11.5px/1 var(--font-mono); color: var(--wire); }
+.slot-src { margin-left: auto; font: 11.5px/1 var(--font-mono); color: var(--faint); }
 .slot-fill .md { font-size: 13.5px; line-height: 1.65; }
 .slot-fill .md h1 { margin-bottom: 8px; font-size: 16px; }
 .slot-fill .md h2 { margin: 18px 0 6px; font-size: 14.5px; }
@@ -937,6 +937,8 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
   .inspection-app button { touch-action: manipulation; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+/* A spinner says that work goes on: with reduced motion it turns slowly instead of standing still, which looked stuck. */
+@media (prefers-reduced-motion: reduce) { .inspect-spinner, .wait-spin, .dock-spinner, .conn-spin { animation: inspect-spin 2.4s linear infinite !important; } }
 
 /* The marks of a review (review-marks.tsx): one button for each file and each change, one bar at the cursor, one panel
    at the same place. The button carries the mark: Out, Good, or "2 of 6 lines out". */
@@ -1149,7 +1151,6 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
 .conn-test-row code { font-family: var(--font-mono); font-size: 12.5px; }
 .conn-test-row .conn-cmd { margin-top: 6px; }
 .conn-spin { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--faint); border-top-color: transparent; animation: inspect-spin 1s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .conn-spin { animation: none; } }
 .conn-panel { background: var(--popover); border: 1px solid var(--line-strong); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; display: grid; gap: 12px; }
 .conn-panel > div[data-client] { display: grid; gap: 12px; }
 .conn-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -1483,7 +1484,7 @@ a.home-name:hover { color: var(--foreground); }
 .page-main .page-word { font-size: 12px; font-style: normal; font-weight: 400; line-height: 1.5; color: var(--muted-foreground); }
 .page-main .page-word[data-tone=warn], .page-main .page-heavy { color: var(--warn); font-weight: 550; }
 /* A closed part: its words, with a small arrow that turns when it opens. */
-.inspection-app .page-more > summary { display: inline-flex; align-items: center; gap: 8px; padding: 0; font-size: 12.5px; color: var(--muted-foreground); cursor: pointer; list-style: none; }
+.inspection-app .page-more > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0; font-size: 12.5px; color: var(--muted-foreground); cursor: pointer; list-style: none; }
 .inspection-app .page-more > summary::-webkit-details-marker { display: none; }
 .inspection-app .page-more > summary::before { content: ""; flex: none; width: 5px; height: 5px; margin: 0 2px 2px 1px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(45deg); transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
 .inspection-app .page-more[open] > summary::before { margin-bottom: -3px; transform: rotate(225deg); }

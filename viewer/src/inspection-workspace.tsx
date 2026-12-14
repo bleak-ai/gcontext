@@ -330,7 +330,7 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
   // A local handbook: Review is a page of the project, with its title and the count of sessions to do over the list. Only
   // the sessions that gcontext could not capture are to do there.
   const reviewView = instance.local ? <div className="review-page" data-local-review="">
-    <header className="page-main review-band"><h1>Review</h1>{list.length > 0 && <p data-review-todo="">{reviewLine(todo)}</p>}</header>
+    <div className="page-main review-band"><h1>Review</h1>{list.length > 0 && <p data-review-todo="">{reviewLine(todo)}</p>}</div>
     {workspaceView}
   </div> : workspaceView;
   return <>

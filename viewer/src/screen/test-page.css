@@ -38,7 +38,7 @@
 
 /* ---------- the page ---------- */
 .ps .ps-tp-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 30px; }
-.ps a.ps-tp-back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13.5px; text-decoration: none; }
+.ps a.ps-tp-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--muted); font-size: 13.5px; text-decoration: none; }
 .ps a.ps-tp-back:hover { color: var(--fg); }
 .ps .ps-tp-back .ps-icon { width: 14px; height: 14px; transform: rotate(180deg); }
 .ps .ps-tp-id { color: var(--faint); font: 12.5px var(--mono); white-space: nowrap; }
