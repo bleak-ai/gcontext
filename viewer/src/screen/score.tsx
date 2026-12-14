@@ -19,7 +19,7 @@ export function ScoreView() {
     return <div className="ps-score-view" data-score="none">
       <div className="ps-score-big"><span className="ps-score-none">No score yet</span></div>
       <p className="ps-now">No session has used {version?.draft ? "this draft" : "this version"}. The score comes from real sessions, so only the tests can compare it for now.
-        {other && otherName && viewed && <> <a href={href({ tab: "versions", sub: "compare", a: other, b: viewed })}>Compare with {otherName}</a></>}</p>
+        {other && otherName && viewed && <> <a href={href({ tab: "versions", sub: "compare", a: other, b: viewed })}>Compare with <span className="ps-keep">{otherName}</span></a></>}</p>
       {score.value != null && <p className="ps-now">{inHandbook ? `The last score was ${score.value}, on ${inHandbook.name}.` : `The score of the ${placeName(data)} is ${score.value}.`}</p>}
     </div>;
   }

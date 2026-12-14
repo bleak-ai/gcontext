@@ -139,7 +139,7 @@ export function TestsView() {
         : <><strong>{plural(all, "test")}. {withResult} {withResult === 1 ? "has" : "have"} a result{tested.other && shownName ? ` on ${shownName}` : ""}.</strong>
           {tested.other && shownName && <> The {placeName(data)} changed since then, so these are the results of that version.</>}
           {draft && draft.kept > 0 && <> An agent wrote {draft.kept >= all ? "them" : `${draft.kept} of them`} on {day(draft.at)} from the {placeName(data)} and your sessions.</>}
-          {viewed && other && otherName && <> <a href={href({ tab: "versions", sub: "compare", a: other, b: viewed })}>Compare with {otherName}</a></>}</>}
+          {viewed && other && otherName && <> <a href={href({ tab: "versions", sub: "compare", a: other, b: viewed })}>Compare with <span className="ps-keep">{otherName}</span></a></>}</>}
     </p>
     {data.tests.problem && <p className="ps-now">{data.tests.problem}</p>}
     <div className="ps-tests-tools">

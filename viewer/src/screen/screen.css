@@ -278,6 +278,9 @@
   .ps .ps-map-canvas { min-width: 880px; }
 }
 
+/* A name that reads as one piece, such as a version name in a link, does not break across lines. */
+.ps .ps-keep { white-space: nowrap; }
+
 /* sessions */
 .ps .ps-session-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; text-decoration: none; }
 .ps .ps-session-link > .ps-chev { color: var(--faint); transition: transform .24s var(--ease), color .24s var(--ease); }
