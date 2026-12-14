@@ -13,6 +13,8 @@ import { CopyLine, Empty, Fold, NOT_ENDED, PageError, PageLoading, Word, count, 
 import { workspace } from "./workspace.tsx";
 import "./session-page.css";
 
+// The word after a number of tokens: 1 token, 2 tokens (a missing number reads as many).
+const tokenWord = (value: number | null | undefined) => value === 1 ? "token" : "tokens";
 // A read from this size on is heavy: its tokens are marked.
 export const HEAVY = 5000;
 // A message whose reads add up to this many tokens is heavy: its count of reads is marked.
@@ -247,10 +249,10 @@ export function SessionBody({ view, tool, now = new Date() }: { view: SessionVie
     {view.related && <RelatedProblems project={view.project} related={view.related} />}
     <section className="page-panel sess-hero" aria-label="Totals">
       <ul className="page-facts">
-        <li data-sess-total="main"><b>{count(t.readTokens)}</b><span>tokens: all that the main agent read (files, searches, tool output), in {plural(t.reads, "read", "reads")} for {answers}</span></li>
-        {t.files && <li data-sess-total="files"><b>{count(t.files.tokens)}</b><span>tokens: files only, workers included, in {plural(t.files.reads, "read", "reads")}</span></li>}
-        <li data-sess-total="start"><b>{t.startTokens == null ? "?" : count(t.startTokens)}</b><span>{t.reportStart ? `tokens load at the start. Your project files: ${count(t.reportStart.tokens)} tokens, as on the project screen` : `tokens load at the start${t.projectStart != null ? `, ${count(t.projectStart)} of them your project files, by the measure of this session` : ""}`}</span></li>
-        <li data-sess-total="context"><b>{t.lastInput == null ? "?" : count(t.lastInput)}</b><span>{view.open ? "tokens in the context now" : "tokens in the context at the end"}{t.compactions ? `, after ${plural(t.compactions, "compaction", "compactions")}` : ""}</span></li>
+        <li data-sess-total="main"><b>{count(t.readTokens)}</b><span>{tokenWord(t.readTokens)}: all that the main agent read (files, searches, tool output), in {plural(t.reads, "read", "reads")} for {answers}</span></li>
+        {t.files && <li data-sess-total="files"><b>{count(t.files.tokens)}</b><span>{tokenWord(t.files.tokens)}: files only, workers included, in {plural(t.files.reads, "read", "reads")}</span></li>}
+        <li data-sess-total="start"><b>{t.startTokens == null ? "?" : count(t.startTokens)}</b><span>{t.reportStart ? `${t.startTokens === 1 ? "token loads" : "tokens load"} at the start. Your project files: ${plural(t.reportStart.tokens, "token", "tokens")}, as on the project screen` : `${t.startTokens === 1 ? "token loads" : "tokens load"} at the start${t.projectStart != null ? `, ${count(t.projectStart)} of them your project files, by the measure of this session` : ""}`}</span></li>
+        <li data-sess-total="context"><b>{t.lastInput == null ? "?" : count(t.lastInput)}</b><span>{`${tokenWord(t.lastInput)} in the context ${view.open ? "now" : "at the end"}`}{t.compactions ? `, after ${plural(t.compactions, "compaction", "compactions")}` : ""}</span></li>
       </ul>
       <details className="page-more sess-how-counted" open={how} onToggle={(event) => setHow(event.currentTarget.open)} data-sess-how="">
         <summary>How these are counted</summary>
