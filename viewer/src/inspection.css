@@ -451,7 +451,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .new-starts button[aria-pressed=true] { border-color: var(--foreground); color: var(--foreground); }
 .conn-card { position: relative; }
 .conn-card-check { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-strong); color: var(--background); }
-.conn-card.on .conn-card-check { background: var(--foreground); border-color: var(--foreground); }
+.conn-card.on .conn-card-check { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
 .conn-card .src { display: block; margin-top: 10px; font-size: 11px; color: var(--faint); }
 .conn-actions { margin-top: 22px; }
 .conn-create { padding: 7px 14px; border: 1px solid var(--primary); border-radius: 6px; background: var(--primary); color: var(--primary-foreground); }
@@ -636,7 +636,7 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .rules-switch-track { position: relative; width: 24px; height: 14px; border-radius: 7px; background: var(--line-strong); }
 .rules-switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); transition: left 150ms ease-out; }
 .rules-switch[aria-pressed=true] { color: var(--foreground); }
-.rules-switch[aria-pressed=true] .rules-switch-track { background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary-line); }
+.rules-switch[aria-pressed=true] .rules-switch-track { background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
 .rules-switch[aria-pressed=true] .rules-switch-track::after { left: 13px; background: var(--primary); }
 .rules-examples-error { margin: -24px 0 24px; font-size: 13px; }
 /* The versions: one button, and the versions in a popover. */
@@ -1132,8 +1132,9 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
 .conn-switch { position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px; border: 1px solid var(--faint); background: var(--muted); align-self: center; transition: background-color .15s, border-color .15s; }
 .conn-switch::after { content: ""; position: absolute; inset: -11px -6px; }
 .conn-switch .knob { position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted-foreground); transition: transform .15s, background-color .15s; }
-.conn-switch[aria-checked="true"] { background: var(--foreground); border-color: var(--foreground); }
-.conn-switch[aria-checked="true"] .knob { transform: translateX(14px); background: var(--background); }
+/* On: the calm amber of the Examples switch of Rules, so every switch of the app says on the same way. */
+.conn-switch[aria-checked="true"] { background: var(--primary-soft); border-color: var(--primary); }
+.conn-switch[aria-checked="true"] .knob { transform: translateX(14px); background: var(--primary); }
 .conn-switch:disabled { opacity: .5; cursor: default; }
 .conn-switch:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .conn-menu-wrap { position: relative; flex: none; }

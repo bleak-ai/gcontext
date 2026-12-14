@@ -305,7 +305,7 @@
 .display-branches-kid-sign { display: inline-flex; justify-content: center; width: 26px; }
 .display-branches-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
 .display-branches-generate { padding: 7px 12px; border: 1px solid var(--input); border-radius: 7px; background: var(--popover); font-size: 13px; cursor: pointer; }
-.display-branches-primary { border-color: var(--foreground); background: var(--foreground); color: var(--popover); }
+.display-branches-primary { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
 .display-branches-generate:disabled { opacity: .45; cursor: default; }
 .display-branches-hint { color: var(--faint); font-size: 11.5px; }
 .display-branches-extra { padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--muted-foreground); font-size: 12px; cursor: pointer; }
