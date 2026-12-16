@@ -15,7 +15,7 @@ import { workspace } from "./workspace.tsx";
 import "./screen/screen.css";
 import "./simple.css";
 
-export type ProjectRow = { key: string; name: string; path: string; handbook: string | null; score: number | null; label: string | null; toFix: number; sample: string; at: string | null };
+export type ProjectRow = { key: string; name: string; path: string; handbook: string | null; score: number | null; label: string | null; toFix: number; open?: number; sample: string; at: string | null };
 // One row of the list: a project with a report, or a handbook with none yet.
 type Listed = { id: string; name: string; path: string; score: number | null; label: string | null; fact: string; tone?: "bad"; open: Route; project?: string; handbook?: string };
 

@@ -19,7 +19,11 @@ export type HandbookLinks = { from: string; href: (path: string) => string; open
 type Links = HandbookLinks | null | false;
 // added: the lines of the text that a change added (1 is the first line). Each block, list item, and table row that holds
 // one of them is marked.
-export type MarkdownProps = { text: string; links?: Links; blank?: BlankView | null; className?: string; added?: readonly number[] };
+// notes: marked paragraphs of a file (the Files page): each with the lines it covers (1 is the first line), its kind, and
+// a line that shows above it. A block at the top of the text that holds one of those lines is in the note; the blocks of
+// one note that follow each other share one frame and one line.
+export type MarkNote = { key: string; kind: "added" | "problem"; lines: readonly number[]; label: ReactNode };
+export type MarkdownProps = { text: string; links?: Links; blank?: BlankView | null; className?: string; added?: readonly number[]; notes?: readonly MarkNote[] };
 type Context = { links: Links; blank: BlankView | null; added?: ReadonlySet<number> };
 
 // A blank: {{name}}. Outside code, any {{...}} is a blank: a prompt has the blanks that code fills (fill() of
@@ -205,12 +209,32 @@ function frontMatter(text: string): { front: string | null; body: string; lines?
   return found ? { front: found[1]!, body: text.slice(found[0].length), lines: breaks(found[0]) } : { front: null, body: text };
 }
 
+// The blocks at the top of a text, with the notes around the blocks that hold their lines.
+function noted(tokens: Token[], context: Context, line: number, notes: readonly MarkNote[]): ReactNode[] {
+  const out: ReactNode[] = [];
+  let at = line, group: { note: MarkNote; views: ReactNode[] } | null = null;
+  const close = () => { if (group) out.push(<div key={`note ${out.length}`} className="md-note" data-md-note={group.note.kind} data-note={group.note.key}><div className="md-note-line">{group.note.label}</div>{group.views}</div>); group = null; };
+  tokens.forEach((token, index) => {
+    const start = at + breaks(/^\n*/.exec(token.raw)![0]);
+    at += breaks(token.raw);
+    const end = start + breaks(token.raw.replace(/^\n+/, "").replace(/\n+$/, ""));
+    const view = <Fragment key={index}>{block(token, context, start)}</Fragment>;
+    if (token.type === "space" || token.type === "def") { (group ? group.views : out).push(view); return; }
+    const note = notes.find((item) => item.lines.some((value) => value >= start && value <= end));
+    if (group && note?.key !== group.note.key) close();
+    if (note) { group ??= { note, views: [] }; group.views.push(view); }
+    else out.push(view);
+  });
+  close();
+  return out;
+}
+
 // A text as a page.
-export function Markdown({ text, links = null, blank = null, className, added }: MarkdownProps) {
+export function Markdown({ text, links = null, blank = null, className, added, notes }: MarkdownProps) {
   const { front, body, lines = 0 } = frontMatter(text);
   const tokens = useMemo(() => Lexer.lex(body, { gfm: true }), [body]);
   const context: Context = { links, blank, ...(added?.length && { added: new Set(added) }) };
-  return <div className={cn("md", className)}>{front !== null && <pre className={cn("md-front", holds(context, 1, `${"\n".repeat(Math.max(0, lines - 1))}.`) && "md-added")} data-md-front="">{front}</pre>}{blocks(tokens, context, lines + 1)}</div>;
+  return <div className={cn("md", className)}>{front !== null && <pre className={cn("md-front", holds(context, 1, `${"\n".repeat(Math.max(0, lines - 1))}.`) && "md-added")} data-md-front="">{front}</pre>}{notes?.length ? noted(tokens, context, lines + 1, notes) : blocks(tokens, context, lines + 1)}</div>;
 }
 
 // One line of text, such as a rule: its inline Markdown only.

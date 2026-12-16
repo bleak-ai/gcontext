@@ -24,6 +24,7 @@ No model call, no server. Static renders of the shell (the sidebar and the path 
 - ok: With nothing to review the sidebar keeps Review and Agents in their place, with no count; with no project key it has no Relearning, Tests or Versions (home,review,dashboard,handbook,rules,agents)
 - ok: While a project loads the shell has the brand, the name of the folder (never the raw key), all its items, and Home marked (home,review,dashboard,relearning,tests,handbook,versions,rules,agents)
 - ok: While the Problems page loads, Problems is marked and the path bar says Problems (home,review,dashboard,relearning,tests,handbook,versions,rules,agents)
+- ok: The Problems count follows Apply, Undo, Not a problem and Put back at once, with no read of the screen, and never goes under 0 (2 1 1 0 0 1 2 -)
 - ok: With nothing known the sidebar has no count and no switch (home=- review=- dashboard=- relearning=- tests=- handbook=- versions=- rules=- agents=-)
 - ok: The cheap list of projects gives the Problems count and fills the project switcher, with All projects last (home=- review=- dashboard=4 relearning=- tests=- handbook=- versions=- rules=- agents=-)
 - ok: The counts a page loaded win, and the switch shows Automatic checks: On or Off (home=- review=- dashboard=7 relearning=2 tests=3 handbook=20 versions=2 rules=- agents=-)

@@ -29,7 +29,7 @@ import { localCapture } from "../../src/gateway/state/local.js";
 import { lockHolder } from "../../src/gateway/state/lock.js";
 import { existingInstance, rawSettings, sessionKey } from "../../src/gateway/state/paths.js";
 import { readSettings } from "../../src/gateway/state/settings.js";
-import type { HomeChange, HomeFile, HomeQuietResult, HomeText, HomeView } from "./contract.js";
+import type { HomeChange, HomeFile, HomeMarks, HomeQuietResult, HomeText, HomeView } from "./contract.js";
 import { captureFolders } from "./handbook-changes.js";
 import { handbookFiles } from "./handbook-files.js";
 
@@ -308,6 +308,24 @@ export function homeFile(body: unknown): HomeText {
   if (current === null) return { path, text: after, added: mine, word: "Removed later" };
   const added = new Set(mine);
   return { path, text: current, added: current === after ? mine : pairs(after, current).filter(([from]) => added.has(from + 1)).map(([, to]) => to + 1) };
+}
+
+// The Files page: the text of one file of the handbook now, and for each change of the list (ids, the newest first, at most
+// 5) the lines of that text that the change added. A change that is undone, that has not this file, or whose lines are
+// not in the text of now gives no lines. One call for the page, and only reads.
+const MarksRequest = z.object({ instance: z.string().min(1), path: z.string().min(1).max(1000), ids: z.array(z.string().min(1).max(400)).max(5) }).strict();
+export function homeMarks(body: unknown): HomeMarks {
+  homeRoot(z.object({ instance: z.string().min(1) }).passthrough().parse(body).instance);
+  const { instance, path, ids } = MarksRequest.parse(body);
+  const { text: now } = homeFile({ instance, path });
+  const marks: HomeMarks["marks"] = [];
+  for (const id of ids) {
+    let found: HomeText;
+    try { found = homeFile({ instance, id, path }); } catch { continue; }
+    if (found.word || found.text !== now || !found.added.length) continue;
+    marks.push({ id, added: found.added });
+  }
+  return { path, text: now, marks };
 }
 
 // The lines that stay, as pairs of line numbers from 0: the longest common list of lines. The equal start and end go

@@ -16,8 +16,8 @@ export type SessionProblems = {
 
 // The saved checks of a project, read with problemsNow of the health tool: no check starts, no model call, no write.
 // null when the project has no saved check, or the health tool is not on this machine.
-type Saved = { part: ProblemsPart; outDir: string; tool: string };
-async function savedProblems(root: string): Promise<Saved | null> {
+export type Saved = { part: ProblemsPart; outDir: string; tool: string };
+export async function savedProblems(root: string): Promise<Saved | null> {
   const data = healthData(), tool = healthToolRoot();
   if (!data || !tool) return null;
   const outDir = join(data, healthKey(root));

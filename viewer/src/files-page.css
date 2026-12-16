@@ -1,0 +1,132 @@
+/* The Files page (files-page.tsx): the board E-Handbook of the plain redesign. The tree, the file, and about this file,
+   each column with its own scroll, under the path bar. The colors are the tokens of tokens.css. */
+.fp { display: flex; flex-direction: column; height: calc(100dvh - 52px); min-height: 420px; font-size: 13px; line-height: 1.45; }
+.fp :focus-visible { outline: 2px solid var(--gc-blue); outline-offset: 1px; }
+.fp-muted { color: var(--gc-muted); }
+.fp-bad { color: var(--gc-bad); }
+.fp-alone { margin: 0; padding: 24px 28px; }
+.fp-alone code { font: 12px var(--font-mono); }
+.fp-notice { flex: none; margin: 0; padding: 9px 28px; border-bottom: 1px solid var(--gc-border); background: var(--gc-side); color: var(--gc-muted); }
+.fp-notice code { font: 12px var(--font-mono); }
+.fp-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); }
+
+/* ---------- the path bar ---------- */
+.fp-where { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 8px; }
+.fp-path { min-width: 0; overflow: hidden; color: var(--gc-muted); font: 12px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.fp-git { flex: none; color: var(--gc-faint); font-size: 12px; }
+.fp-copy { flex: none; color: var(--gc-blue); font-size: 12px; }
+.fp-copy:hover { color: var(--gc-blue-hover); text-decoration: underline; }
+.fp-copy-failed { color: var(--gc-bad); font-size: 12px; }
+.fp-tool, .fp-edit { flex: none; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--gc-control); border-radius: 6px; background: var(--gc-page); color: var(--gc-text); font-size: 13px; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.fp-tool:hover, .fp-edit:hover { border-color: var(--gc-faint); color: var(--gc-text); text-decoration: none; }
+.fp-edit { height: 28px; font-size: 12px; }
+
+/* ---------- the tree ---------- */
+.fp-tree { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--gc-border); }
+.fp-find { flex: none; padding: 12px; border-bottom: 1px solid var(--gc-border); }
+.fp-find input { width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid var(--gc-border); border-radius: 6px; background: var(--gc-page); color: var(--gc-text); font-size: 13px; outline: none; }
+.fp-find input:focus { border-color: var(--gc-faint); }
+.fp-tree-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 0 12px; }
+.fp-tree-none { margin: 10px 14px; }
+.fp-folder { padding-top: 10px; }
+.fp-folder-head { display: flex; align-items: center; gap: 6px; padding: 0 14px 0 calc(14px + var(--depth, 0) * 12px); font-weight: 600; overflow-wrap: anywhere; }
+.fp-folder-head svg { flex: none; color: var(--gc-muted); }
+.fp-purpose { display: -webkit-box; margin: 1px 0 2px; padding: 0 14px 0 calc(33px + var(--depth, 0) * 12px); overflow: hidden; color: var(--gc-faint); font-size: 12px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.fp-folder ul { margin: 0; padding: 0; list-style: none; }
+.fp-file-link { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 5px 14px 5px calc(33px + var(--depth, 0) * 12px); color: var(--gc-text); text-decoration: none; }
+.fp-folder[data-tree-folder=""] .fp-file-link { padding-left: 14px; }
+.fp-file-link:hover { background: var(--gc-hover); color: var(--gc-text); text-decoration: none; }
+/* The open file: the soft blue of what is selected, with no colored edge (color.md). */
+.fp-file-link[aria-current=page] { background: var(--gc-blue-soft); color: var(--gc-blue-hover); font-weight: 500; }
+/* The name keeps its width; the tags go to a second line when the column is narrow. */
+.fp-file-name { flex: 1 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-guide { flex: none; color: var(--gc-faint); font-size: 11px; }
+.fp-file-link .kit-badge { flex: none; height: 18px; font-size: 11px; }
+.fp-tree-foot { flex: none; padding: 10px 14px; border-top: 1px solid var(--gc-border); color: var(--gc-muted); font-size: 12px; }
+.fp-tree-foot:hover { color: var(--gc-text); }
+
+/* ---------- the file and about it ---------- */
+.fp-main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+.fp-file { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.fp-file > [data-file-text] { flex: 1 1 auto; min-height: 0; }
+.fp-file .file-head { padding: 10px 24px; margin: 0; border-bottom: 1px solid var(--gc-border); }
+.fp-file .file-crumbs { font: 12px var(--font-mono); color: var(--gc-muted); }
+.fp-file .file-crumbs b { color: var(--gc-text); font-weight: 500; }
+.fp-file .file-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px 32px 40px; }
+.fp-file .file-body > * { max-width: 720px; }
+.fp-file [data-file-pending] { margin: 12px 24px 0; }
+.fp-back { display: none; }
+.fp-lead { margin: 0 0 4px; color: var(--gc-faint); font-size: 12px; }
+.fp-about { min-height: 0; overflow-y: auto; padding: 16px 20px 32px; border-left: 1px solid var(--gc-border); box-sizing: border-box; }
+.fp-about h2 { margin: 24px 0 0; font-size: 13px; font-weight: 600; }
+.fp-about h2:first-child { margin-top: 0; }
+.fp-about h2 + p { margin-top: 6px; }
+.fp-about p { margin: 6px 0 0; }
+.fp-about .fp-sub { margin-top: 2px; color: var(--gc-muted); font-size: 12px; }
+.fp-problem { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--gc-border); border-radius: 6px; }
+.fp-problem-top { display: flex; align-items: center; gap: 8px; color: var(--gc-muted); font-size: 12px; }
+.fp-cost { margin-left: auto; font-variant-numeric: tabular-nums; }
+.fp-problem-title { margin: 2px 0 6px; font-weight: 500; }
+.fp-problem a { font-size: 12px; }
+.fp-about a, .fp-about .fp-more a { color: var(--gc-blue); }
+.fp-about a:hover { color: var(--gc-blue-hover); }
+.fp-history { margin: 0; padding: 0; list-style: none; }
+.fp-history li { padding: 10px 0; border-bottom: 1px solid var(--gc-soft-line); }
+.fp-history-top { display: flex; gap: 8px; }
+.fp-about .fp-history-top a, .fp-history-top b { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--gc-text); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.fp-history-top a:hover { color: var(--gc-blue); }
+.fp-history-top time { flex: none; color: var(--gc-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.fp-history-line { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; color: var(--gc-muted); font-size: 12px; }
+.fp-counts { font: 12px var(--font-mono); }
+.fp-counts .plus { color: var(--gc-ok); }
+.fp-counts .minus { margin-left: 4px; color: var(--gc-bad); }
+.fp-history li.gone .fp-history-top a, .fp-history li.gone .fp-history-top b { color: var(--gc-faint); }
+.fp-undo, .fp-link { color: var(--gc-blue); font-size: 12px; }
+.fp-undo { margin-left: auto; }
+.fp-undo:hover, .fp-link:hover { color: var(--gc-blue-hover); text-decoration: underline; }
+.fp-undo:disabled { color: var(--gc-faint); text-decoration: none; }
+.fp-about .fp-more { margin-top: 8px; font-size: 12px; }
+
+/* The marked paragraphs of a file. The colored left edge is a named exception of the rules of color
+   (handbook/viewer/design/always/color.md): the board E-Handbook. */
+.md-note { margin: 10px 0; padding: 6px 12px; border-radius: 0 4px 4px 0; }
+.md-note[data-md-note=added] { border-left: 2px solid var(--gc-ok); background: var(--gc-ok-soft); }
+.md-note[data-md-note=problem] { border-left: 2px solid var(--gc-warn); background: var(--gc-warn-soft); }
+.md-note-line { margin-bottom: 2px; font-size: 11px; }
+.md-note[data-md-note=added] .md-note-line { color: var(--gc-ok); }
+.md-note[data-md-note=problem] .md-note-line { color: var(--gc-warn); }
+.md-note > :nth-child(2) { margin-top: 0; }
+.md-note > :last-child { margin-bottom: 0; }
+
+/* ---------- narrow windows ---------- */
+/* Under 1280 px the right column goes under the file, and the two scroll as one. */
+@media (max-width: 1279px) {
+  .fp-body { grid-template-columns: 240px minmax(0, 1fr); }
+  .fp-main { display: block; overflow-y: auto; }
+  .fp-file .file-head { position: sticky; top: 0; z-index: 2; background: var(--gc-page); }
+  .fp-file .file-body { overflow: visible; }
+  .fp-about { border-left: 0; border-top: 1px solid var(--gc-border); padding: 20px 32px 40px; }
+  .fp-where .fp-path, .fp-where .fp-git { display: none; }
+}
+@media (max-width: 1023px) {
+  .fp-notice { padding: 9px 16px; }
+}
+/* Under 700 px one view at a time: the tree first, then a file with a way back. */
+@media (max-width: 699px) {
+  .fp-body { grid-template-columns: minmax(0, 1fr); }
+  .fp[data-picked] .fp-tree { display: none; }
+  .fp:not([data-picked]) .fp-main { display: none; }
+  .fp:not([data-picked]) .fp-file-link[aria-current=page] { background: none; color: var(--gc-text); font-weight: 400; }
+  .fp-tree { border-right: 0; }
+  .fp-back { display: block; padding: 10px 16px 0; font-size: 13px; }
+  .fp-file .file-head { padding: 10px 16px; }
+  .fp-file .file-body { padding: 16px 16px 32px; }
+  .fp-about { padding: 16px 16px 32px; }
+  .fp-where { display: none; }
+  .fp-tool { padding: 0 10px; }
+}
+
+/* The Map and all the changes: a page with its title and the way back to the files. */
+.fp-page-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 20px; }
+.fp-page-head a, .fp-back { color: var(--gc-blue); }
+.fp-page-head a:hover, .fp-back:hover { color: var(--gc-blue-hover); }

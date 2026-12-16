@@ -15,7 +15,8 @@
 | Session and review page, keys, panes | `viewer/src/session-inspection.tsx`, `handbook-review.tsx`, `capture-page.tsx` (its `ProposalDecision`), the look in `viewer/src/review.css` | `tests/e2e/viewer-inspection.ts` |
 | The Problems tab of Review and the problem count of each row | `viewer/src/review-problems.tsx` (the cards from `problems/parts.tsx`), the read only action `review-problems` of `viewer/server/session-problems.ts` | `e2e:shell-pages` |
 | Marks, Why, rule change | `viewer/src/review-marks.tsx`, `review-loop.tsx` | `e2e:review-marks`, `tests/e2e/review-loop.ts` |
-| Handbook page, Change, Changes | `viewer/src/handbook-mode.tsx`, `direct-changes.tsx` | `e2e:ask`, `e2e:edit` |
+| Files: the tree, the file in the page with its marked paragraphs, about the file; the Map; all the changes | `viewer/src/files-page.tsx`, `files-page.css`, `HomeScreen`, `MapPage` and `ChangesPage` of `viewer/src/home.tsx`, `FileView` of `handbook-mode.tsx`, the notes of `markdown.tsx`; the reads `home`, `home-marks` (`viewer/server/home.ts`) and `home-about` (`viewer/server/files-about.ts`) | `e2e:public` (checks 133 to 155), `e2e:shell-pages` |
+| The older Handbook page, Change, Changes | `viewer/src/handbook-mode.tsx`, `direct-changes.tsx` | `e2e:ask`, `e2e:edit` |
 | Displays, visuals | `viewer/src/displays/`, `viewer/server/displays.ts`, `visuals.ts` | `e2e:displays`, `e2e:visuals` |
 | Fact index panel | `viewer/src/fact-index.tsx` | `e2e:first-index` |
 | Rules, How it works | `viewer/src/rules-page.tsx`, `how-it-works.tsx`, `how-it-works-steps.ts` | `tests/e2e/rules-format.ts` |

@@ -10,7 +10,7 @@ These rules hold for each screen of the viewer. The owner chose one plain light 
 - Numbers in a table or a row of numbers use tabular figures.
 - Type: Inter for text, 13 px base, bundled from `@fontsource-variable/inter`, never from the network. Geist Mono for IDs, paths, and code. Page titles 22 px, weight 600.
 - The keyboard outline (`:focus-visible`) stays for access: 2 px on every control, also in dialogs. A control has a darker border on focus, and a text input has no ring on top of that border.
-- No colored strip on the edge or the top of a card: "this looks very AI". Put the accent in an icon, a dot, an arrow, or a word.
+- No colored strip on the edge or the top of a card: "this looks very AI". Put the accent in an icon, a dot, an arrow, or a word. One named exception: a marked paragraph of a file on the Files page (added today, or the place of a problem) has a 2 px left edge in its status color, as in the approved board E-Handbook.
 - No uppercase labels. Sentence case for the UI. One named exception: the group labels of the sidebar (Work, Handbook) are small uppercase labels, as in the approved prototype. Data values keep their own case: folder and file names too. Approved product words such as Preanalyse stay. A meta line uses the normal font in sentence case, not the code font.
 - IDs and paths in mono, never underlined or blue.
 - Text is the foreground or the muted color. Faint is for helper text, never for the words of the point.

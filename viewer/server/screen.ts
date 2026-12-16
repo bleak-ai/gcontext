@@ -143,11 +143,13 @@ export function screenProjects() {
     const root = json<{ root?: string }>(join(data, entry.name, "settings.json"))?.root;
     if (!root || projectKey(root) !== entry.name || !existsSync(root)) return [];
     const summary = json<{ at?: string; score?: number | null; label?: string | null; fixes?: number; analysed?: number; shown?: string }>(join(data, entry.name, "summary.json"));
-    const screen = json<{ at?: string; score?: number | null; label?: string | null; toFix?: number; sample?: string }>(join(data, entry.name, "screen-summary.json"));
+    const screen = json<{ at?: string; score?: number | null; label?: string | null; toFix?: number; sample?: string; problemsOpen?: number }>(join(data, entry.name, "screen-summary.json"));
     const analysed = summary?.analysed ?? 0;
     return [{ key: entry.name, name: basename(root), path: tilde(root), handbook: handbooks.get(root) ?? null,
       ...readProjectScore(join(data, entry.name), summary),
       toFix: screen?.toFix ?? summary?.fixes ?? 0,
+      // open: the open problems of the last screen, the count of Problems in the sidebar of a project.
+      ...(typeof screen?.problemsOpen === "number" && { open: screen.problemsOpen }),
       sample: screen?.sample ?? (summary?.shown === "score" ? `${analysed} sessions` : `early, ${analysed} session${analysed === 1 ? "" : "s"}`),
       at: summary?.at ?? null }];
   }).sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));

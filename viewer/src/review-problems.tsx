@@ -9,6 +9,7 @@ import type { ReviewProblems } from "../server/session-problems.ts";
 import type { ProblemRow } from "./screen/types.ts";
 import { routeHash } from "./common.tsx";
 import { workspace } from "./workspace.tsx";
+import { problemActed } from "./app-shell.tsx";
 import { ProblemActions, ProblemDiff, StatusBadge, costText, fileOf, kindName } from "./problems/parts.tsx";
 import { plural } from "./page-kit.tsx";
 
@@ -59,7 +60,7 @@ export function ReviewProblemsTab({ session }: { session: string | null | undefi
 // One problem: the kind and what it costs, the title, why, the change, and the actions of the Problems page with no Edit
 // (Edit, Ask the AI to rewrite it and Send as a proposal stay on the Problems page, behind "Open in Problems").
 function ProblemCard({ row, project, reload }: { row: ProblemRow; project: string; reload: () => void }) {
-  const act = async (action: string, body: Record<string, unknown> = {}) => { const answer = await workspace(action, { project, ...body }); reload(); return answer; };
+  const act = async (action: string, body: Record<string, unknown> = {}) => { const answer = await workspace(action, { project, ...body }); problemActed(project, action, body); reload(); return answer; };
   const file = fileOf(row);
   return <article className="rv-card" data-review-problem={row.id}>
     <p className="rv-card-top"><span>{kindName(row.kind)}</span>{row.status !== "open" && <StatusBadge row={row} />}<span className="rv-cost" data-cost="">{costText(row.points)}</span></p>

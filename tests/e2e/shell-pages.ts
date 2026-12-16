@@ -124,7 +124,17 @@ try {
   const loaded = renderToStaticMarkup(h(appShell.ProjectShell, shellProps));
   appShell.seedShell([listRow], [[{ project: "tides-abc123" }, { auto: false }]]);
   const off = renderToStaticMarkup(h(appShell.ProjectShell, shellProps));
+  // The Problems count follows an action on a problem at once (Review, Problems), with no read of the screen: the open
+  // count of the last screen wins over toFix, Apply and Not a problem take one off, Undo and Put back give it back, an
+  // action that is no problem action changes nothing, a count never goes under 0, and a project with no count stays so.
+  const counted = () => /data-dashboard-link="" class="side-item"><span>Problems<\/span>(?:<span class="side-count"><span class="visually-hidden">, <\/span>(\d+))?/.exec(renderToStaticMarkup(h(appShell.ProjectShell, shellProps)))?.[1] ?? "-";
+  appShell.seedShell([{ ...listRow, open: 2 }]);
+  const steps = [counted()];
+  for (const [action, body] of [["screen-problem-apply", {}], ["screen-check", {}], ["screen-dismiss", {}], ["screen-dismiss", {}], ["screen-problem-undo", {}], ["screen-dismiss", { undo: true }]] as Array<[string, Record<string, unknown>]>) { appShell.problemActed("tides-abc123", action, body); steps.push(counted()); }
+  appShell.seedShell(null); appShell.problemActed("tides-abc123", "screen-problem-apply");
+  const unknown = counted();
   appShell.seedShell(null);
+  check("The Problems count follows Apply, Undo, Not a problem and Put back at once, with no read of the screen, and never goes under 0", steps.join(" ") === "2 1 1 0 0 1 2" && unknown === "-", steps.join(" ") + " " + unknown);
   check("With nothing known the sidebar has no count and no switch", countsOf(bare0) === "home=- review=- dashboard=- relearning=- tests=- handbook=- versions=- rules=- agents=-" && !bare0.includes("data-side-auto"), countsOf(bare0));
   check("The cheap list of projects gives the Problems count and fills the project switcher, with All projects last", countsOf(cheap) === "home=- review=- dashboard=4 relearning=- tests=- handbook=- versions=- rules=- agents=-"
     && /<select data-project-switch=""><option value="tides-abc123" selected="">tides<\/option><option value="calm-abc123">calm<\/option><option value="\*">All projects<\/option><\/select>/.test(cheap), countsOf(cheap));
@@ -544,8 +554,9 @@ try {
   check("A page of a project that did not open offers what can help: the Handbook for a handbook with no project folder, and no Try again where a new try can not help", noFolder.includes("data-handbook-way") && noFolder.includes(">All projects<") && !noFolder.includes("Try again") && !noProject.includes("Try again") && renderToStaticMarkup(h(screen.OpenError, { error: "The local tool did not answer.", retry: () => {} })).includes("Try again"));
   check("The page error of a project has a frame and a title", /<main className="page-main"><h1>Project<\/h1><OpenError error=\{error\} retry=\{load\} handbook=\{name\} \/><\/main>/.test(projectSource));
   const handbookHome = await workspaceAction("home", { instance: localBook.name }) as import("../../viewer/server/contract.js").HomeView;
-  const handbookPage = renderToStaticMarkup(h(home.HomePage, { view: handbookHome }));
-  const emptyHandbookPage = renderToStaticMarkup(h(home.HomePage, { view: { ...handbookHome, files: [], problem: null } }));
+  const filesPage = await vite.ssrLoadModule("/src/files-page.tsx");
+  const handbookPage = renderToStaticMarkup(h(filesPage.FilesPage, { view: handbookHome, about: null, onUndo: () => {}, onOlder: () => {} }));
+  const emptyHandbookPage = renderToStaticMarkup(h(filesPage.FilesPage, { view: { ...handbookHome, files: [], problem: null }, about: null, onUndo: () => {}, onOlder: () => {} }));
   check("An empty handbook explains where to add a Markdown file and why a file can stay hidden", emptyHandbookPage.includes("<code>guide.md</code>") && emptyHandbookPage.includes("Files excluded from the handbook stay hidden."));
   check("Copy path on Handbook uses the absolute handbook folder", handbookPage.includes(`data-copy-path="${localBook.handbook}">Copy path</button>`));
 

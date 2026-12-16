@@ -21,7 +21,7 @@ export function pageTitle(route: Route): string {
   if (route.screen === "project") return `${route.key.replace(/-[0-9a-f]{6}$/, "")} · ${route.view ? PROJECT_PAGES[route.view] : route.tab ? SCREEN_PAGES[route.tab] : "Home"}`;
   if (route.screen === "capture") return `${shortName(instanceLabel(route.instance))} · Capture details`;
   if (route.screen === "home" && (route.change || route.receipt)) return `${shortName(route.name)} · Handbook changes`;
-  if (route.screen === "home") return `${shortName(route.name)} · ${route.tab === "rules" ? "Rules" : route.tab === "dashboard" ? "Home" : "Files"}`;
+  if (route.screen === "home") return `${shortName(route.name)} · ${route.tab === "rules" ? "Rules" : route.tab === "dashboard" ? "Home" : route.tab === "map" ? "Map" : route.tab === "changes" ? "Changes" : "Files"}`;
   if (route.screen === "instance") return `${instanceLabel(route.instance)} · ${INSTANCE_PAGE_TITLE[route.mode ?? "sessions"]}`;
   if (route.screen === "new") return "Start a handbook · gcontext";
   return "Your projects · gcontext";

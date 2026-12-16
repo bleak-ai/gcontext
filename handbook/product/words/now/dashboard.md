@@ -81,7 +81,11 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | How a version is tested | The closed part under the head of Tested versions: what a version is, and why its score and its counts can differ |
 | test questions | The questions that the analysis asks each saved version. A version was asked only the ones that it was tested with, and a row counts only the answers that have a verdict, so the counts differ from row to row |
 | Not ended yet | The state of a session that has not ended, on every page (session-states.md). It is not to do |
-| Find and change | The way from the first screen of a handbook to the older Handbook page, with the search of a file, the displays, Change, and the fact index |
+| Find and change | The way from the foot of the tree of Files to the older Handbook page, with the search of a file, the displays, Change, and the fact index |
+| Map, Ask for a change | The two buttons in the path bar of Files: the Branches display as its own page, and the Ask box (2026-12-16) |
+| Problems that point here, History, Read by the agent | The right column of Files, about the open file. Read by the agent says only "Reached from the start file in N links" (2026-12-16) |
+| Added today by | The line over a paragraph of a file that a change of today added, with the link to its session (2026-12-16) |
+| All changes of the handbook | The way from the History of a file to the list of every change of the handbook (2026-12-16) |
 | N versions have no score yet | The History says it one time over the list of tested versions. A row with no score has an empty place |
 | All projects, Try again | The two ways out of a page that did not open. Every page of a project has them in the same form |
 | intent | One piece of understanding of the project that comes back in many sessions, and that the agent has to learn again and again: "How a tide table is read". The first view of the project screen lists them in two groups. Approved in the prototype on 2026-12-05 |
@@ -128,7 +132,7 @@ These names changed with the one top bar of a project with a handbook (2026-12-0
 | Review | Sessions, in the bar of a local handbook | The page where the person looks at what gcontext captured from each session, and at the proposals that wait. Its count is the To do of the home row | Captures, To do |
 | Agents | Advanced (a link to the old Sessions page), and Agents of the old bar | The Agents page of the handbook, now an item of the sidebar | Connections |
 | the name of the project in the path bar | the long name `local-<folder>-<12 hex>` | The folder of the project. The long name is only in the tooltip. The first line of Rules and the tree of the Handbook show the folder name too | |
-| Find and change | no way to the older Handbook page from the bar | The link under the title of Files, to the page with the search, the displays, Change, and the fact index | Search and change, More of the handbook, Tools |
+| Find and change | no way to the older Handbook page from the bar | The link at the foot of the tree of Files, to the page with the search, the displays, Change, and the fact index | Search and change, More of the handbook, Tools |
 | Review, in two sentences of the Agents page | Sessions | "Open it in Review to capture it." and "The sessions it sent stay in Review.", on a local handbook only | |
 | Not ended yet | Open, and Open now on the page of a session | The state of a session that has not ended: in Review of a local handbook (the list and the meta line), on the row of the Dashboard, and in the head of the page of a session. One word in `viewer/src/session-states.md`. It is not to do: only Not captured is | Still running, In progress |
 | Capture history | History, the link in the head of a session | The list of captures of the handbook, on a local handbook and on `gcontext serve` | Captures |

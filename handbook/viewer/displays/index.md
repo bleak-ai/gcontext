@@ -4,6 +4,8 @@ A display draws the handbook. It never changes it. Every display gets the same d
 
 Why: The maintainer wants "for the same data different types of display. And then the people, they can also generate their own UIs".
 
+Where they show: the Files page has the Branches display behind its **Map** button, as its own page with a way back ([pages/handbook.md](../pages/handbook.md)). The Display menu with all the displays is on the older Handbook page, through **Find and change**.
+
 In this folder:
 
 - [branches.md](branches.md): the default display: its clicks, its copy button, and its settings

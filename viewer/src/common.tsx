@@ -7,8 +7,9 @@ import { cn } from "./lib/utils.ts";
 // ---------- routes ----------
 
 // The routes live in the hash: #/instances, #/new (Start a handbook), #/instance?instance=&mode=&display=&file=&capture=,
-// #/capture?instance=&dir=&step=&piece=. #/home/<name> is the first screen of a handbook of the local version (home.tsx),
-// #/home/<name>/rules its Rules, and #/home/<name>/dashboard opens Context Health. #/project/<report folder> also opens Context Health.
+// #/capture?instance=&dir=&step=&piece=. #/home/<name> is the Files page of a handbook of the local version (home.tsx),
+// #/home/<name>/rules its Rules, #/home/<name>/map the Map of its files, #/home/<name>/changes all its changes, and
+// #/home/<name>/dashboard opens Context Health. #/project/<report folder> also opens Context Health.
 // instance is the traces folder of the handbook (the URL key keeps its old name). step is the step the capture page
 // shows; no step is the overview, and step=rules is the rules. An old link to the discards step (step=dropped) opens 1.2
 // with its Discarded filter: filter is that filter, for the first render only. The address never holds it.
@@ -19,10 +20,12 @@ import { cn } from "./lib/utils.ts";
 // only: agent is the card to show. In rules only: start=1 is the Rules page of a handbook that Create just made.
 export type InstanceMode = "sessions" | "handbook" | "history" | "rules" | "gcontext" | "connection";
 const MODES: InstanceMode[] = ["sessions", "handbook", "history", "rules", "gcontext", "connection"];
+// The pages of a handbook by its name besides Files: Rules, Home (dashboard), the Map, and all the changes.
+export type HomeTab = "rules" | "dashboard" | "map" | "changes";
 export type Route =
   | { screen: "instances"; classic?: boolean }
   | { screen: "new" }
-  | { screen: "home"; name: string; opened?: { path: string; change?: string }; change?: string; receipt?: string; tab?: "rules" | "dashboard" }
+  | { screen: "home"; name: string; opened?: { path: string; change?: string }; change?: string; receipt?: string; tab?: HomeTab }
   | ({ screen: "project"; key: string; view?: ProjectPart; id?: string; transcript?: boolean; invalidLocator?: boolean; readId?: string; message?: number; version?: string; file?: string; files?: boolean; mapSession?: string; fullReport?: boolean } & ScreenPlace)
   | { screen: "instance"; instance: string; mode?: InstanceMode; session?: string; display?: string; file?: string; changes?: boolean; changeFilter?: ChangeWho; editCapture?: string; input?: string; path?: string; agent?: string; start?: boolean }
   | { screen: "capture"; instance: string; dir: string; piece: string | null; step: string | null; call?: string; filter?: string };
@@ -84,9 +87,11 @@ export function parseRoute(hash: string): Route {
   if (shortKey) return { screen: "project", key: shortKey };
   const recent = /^\/captures\/([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(path);
   if (recent) return { screen: "instance", instance: recent[1]! };
-  const home = /^\/home\/([A-Za-z0-9][A-Za-z0-9._-]*)(?:\/(rules|dashboard))?$/.exec(path);
+  const home = /^\/home\/([A-Za-z0-9][A-Za-z0-9._-]*)(?:\/(rules|dashboard|map|changes))?$/.exec(path);
   if (home) {
-    if (home[2]) return { screen: "home", name: home[1]!, tab: home[2] as "rules" | "dashboard" };
+    // The Map keeps the file that was open, for its way back.
+    const kept = home[2] === "map" ? params.get("file") : null;
+    if (home[2]) return { screen: "home", name: home[1]!, tab: home[2] as HomeTab, ...(kept && { opened: { path: kept } }) };
     const change = params.get("change"), receipt = params.get("receipt");
     const path = params.get("file"), from = params.get("from");
     if (path && !change && !receipt) return { screen: "home", name: home[1]!, opened: { path, ...(from && { change: from }) } };
@@ -201,7 +206,7 @@ export function routeHash(route: Route): string {
   if (route.screen === "new") return "#/new";
   if (route.screen === "home") {
     const base = `#/home/${route.name}`;
-    if (route.tab) return base + "/" + route.tab;
+    if (route.tab) return base + "/" + route.tab + (route.tab === "map" && route.opened ? "?" + new URLSearchParams({ file: route.opened.path }) : "");
     if (route.change) return base + "?change=" + encodeURIComponent(route.change);
     if (route.receipt) return base + "?receipt=" + encodeURIComponent(route.receipt);
     if (route.opened) {

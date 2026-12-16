@@ -62,6 +62,18 @@ export function rememberFacts(where: { project?: string | null; name?: string | 
   }
   if (any) changed();
 }
+// After an action on a problem of the project (Apply change, Undo, Not a problem, Put back), the Problems count of the
+// sidebar follows at once, on every page, with no read of the slow screen data. A page that reads its data again then
+// tells the shell the true count.
+const SHIFT: Record<string, number> = { "screen-problem-apply": -1, "screen-problem-undo": 1 };
+export function problemActed(project: string, action: string, body: Record<string, unknown> = {}) {
+  const delta = action === "screen-dismiss" ? (body.undo ? 1 : -1) : SHIFT[action];
+  if (!delta) return;
+  const row = projectRows?.find((item) => item.key === project);
+  const known = facts.get(`p:${project}`)?.problems ?? row?.open ?? row?.toFix;
+  if (known === undefined) return;
+  rememberFacts({ project }, { problems: Math.max(0, known + delta) });
+}
 const factsOf = (project?: string, name?: string): ProjectFacts => ({ ...(name && facts.get(`h:${name}`)), ...(project && facts.get(`p:${project}`)) });
 
 // The list of projects of the switcher, from the cheap action screen-projects. Read at most every 30 s.
@@ -165,7 +177,7 @@ function SideNav({ name, project, traces, dashboard, projectName, current, todo,
   const rows = useProjectRows(dashboard);
   const known = factsOf(project, name);
   const row = project ? rows?.find((item) => item.key === project) : undefined;
-  const problems = known.problems ?? row?.toFix;
+  const problems = known.problems ?? row?.open ?? row?.toFix;
   const inspection = traces || name;
   // A page of the handbook that the shell can not name yet: its page by the project, else the first screen of the handbook.
   const by = (view: NeedsHandbook) => routeHash(project ? { screen: "project", key: project, view } : name ? { screen: "home", name } : { screen: "instances" });

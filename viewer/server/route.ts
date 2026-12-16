@@ -104,7 +104,8 @@ actions.add("handbook-changes"); IN_PROCESS.add("handbook-changes");
 // The first screen of a handbook of the local version (home.ts): home, home-file, and home-stamp read files, in process.
 // home-undo runs gcontext undo in a worker. It takes the lock of the handbook with no wait, as the command does, and it
 // refuses while a capture runs, so it takes no gate. gcontext serve has none of them.
-const HOME = new Set(["home", "home-change", "home-file", "home-stamp", "home-undo"]);
+// home-marks and home-about are the reads of the Files page (home.ts, files-about.ts).
+const HOME = new Set(["home", "home-change", "home-file", "home-stamp", "home-undo", "home-marks", "home-about"]);
 for (const action of HOME) { actions.add(action); if (action !== "home-undo") IN_PROCESS.add(action); }
 // review-problems: the Problems tab of Review (session-problems.ts). It reads the saved checks once, in process. No model
 // call and no write. gcontext serve has no projects, so it has none.

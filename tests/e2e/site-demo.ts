@@ -15,7 +15,8 @@ import { makeTempRun } from "./tmp-run.mjs";
 // on the files before and after the fix, and one recorded check run. The score and the counts come from the product
 // code: nothing here types a score.
 // The handbook "tides" has two captures, and two sessions of Claude Code that Review links to the Problems of the
-// project (one with nothing added, one Not captured), so its Problems tab has data.
+// project (one with nothing added, one Not captured), so its Problems tab has data. The handbook is the docs folder of
+// the project, so the Files page shows the problems of its files and a paragraph that a change of today added.
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -223,7 +224,14 @@ try {
   record(join(registration(p.root), "project.json"), { project: p.root, name: "tides", phase: "active", since: new Date(Date.now() - 86_400_000).toISOString(),
     session: "", host: "claude", yesAt: "", mode: "full", checks: 0, rounds: 0, preset: "code-repo" });
   const settingsFile = join(instancePaths("tides").root, "settings.json");
-  write(settingsFile, `${JSON.stringify({ ...JSON.parse(readFileSync(settingsFile, "utf8")), since: new Date(Date.now() - 86_400_000).toISOString(), review: false }, null, 2)}\n`);
+  // The handbook is the docs folder of the project, as a handbook that lives in its project folder: the saved problems
+  // that point to docs/run.md and docs/testing.md then point to files of the handbook, so the Files page shows them. The
+  // files of the new handbook join the docs, and a file of the docs with the same name stays.
+  const docs = join(p.root, "docs"), made = JSON.parse(readFileSync(settingsFile, "utf8")).handbook as string;
+  cpSync(made, docs, { recursive: true, force: false, errorOnExist: false });
+  write(settingsFile, `${JSON.stringify({ ...JSON.parse(readFileSync(settingsFile, "utf8")), handbook: docs, since: new Date(Date.now() - 86_400_000).toISOString(), review: false }, null, 2)}\n`);
+  // The docs hold facts, so a capture needs the first fact index. The index by code makes no model call.
+  await act("index-build", { instance: "tides", confirmed: true });
   write(join(instancePaths("tides").root, "agents", "notes.json"), `${JSON.stringify({ schema: 2, id: "notes", label: "Claude Code", client: "curl", does: "send" }, null, 2)}\n`);
   cpSync(join(repo, "tests/e2e/stub"), replies, { recursive: true });
   const stub = (quote: string, piece: string, file: string, line: string) => {
@@ -247,12 +255,12 @@ try {
   };
   const q1 = "We keep the tide cache for 6 hours, because the starter plan allows 500 requests a day.";
   const first = await session("Tide cache for the starter plan", ["How long do we keep the tides of a harbor?", q1], 300);
-  stub(q1, "The pipeline keeps the tides of each harbor in a cache for 6 hours: the starter plan allows 500 requests a day.", "architecture/index.md",
+  stub(q1, "The pipeline keeps the tides of each harbor in a cache for 6 hours: the starter plan allows 500 requests a day.", "sources.md",
     "- The pipeline keeps the tides of each harbor in a cache for 6 hours (the starter plan allows 500 requests a day).");
   await act("addition-accept", { instance: "tides", dir: await capture(first) });
   const q2 = "One city runs with make run-city CITY=<name>. Never run the whole list by hand.";
   const second = await session("Run one city", ["How do I run only Madrid?", q2], 40);
-  stub(q2, "One city runs with make run-city CITY=<name>; the whole list is never run by hand.", "product/index.md",
+  stub(q2, "One city runs with make run-city CITY=<name>; the whole list is never run by hand.", "run.md",
     "- One city runs with `make run-city CITY=<name>`. Never run the whole list by hand.");
   const dir = await capture(second);
   write(join(dir, "automatic.json"), `${JSON.stringify({ reason: "ended", agent: "notes", mark: "demo", at: new Date().toISOString() })}\n`);

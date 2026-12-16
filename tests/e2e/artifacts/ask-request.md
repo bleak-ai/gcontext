@@ -1,7 +1,7 @@
 # Ask the handbook proof
 
 Run by `npm run e2e:ask`. One test handbook with an up-to-date fact index in a temporary data folder
-(`/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-ask-request-NxG83n`). The model runner is the stub runner: one fixed answer, no model call. The embeddings run with the local
+(`/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-ask-request-cuXgPR`). The model runner is the stub runner: one fixed answer, no model call. The embeddings run with the local
 model of embed.py.
 
 Result: all checks pass. Ways checked: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10.
@@ -9,11 +9,11 @@ Result: all checks pass. Ways checked: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10.
 ## Checks
 
 - PASS: The fact index of the test handbook is up to date, so a capture makes no build call
-- PASS: request-create answers the row and its revision (request-2026-12-02T11-24-50-651Z-82ee1627)
+- PASS: request-create answers the row and its revision (request-2026-12-16T20-42-31-598Z-a84321d9)
 - PASS [1]: The request is a session package in the text folder, with kind request, the words as its text, and the first line as its title (kind request, title "The laptop needs a restart each month now, not each week.")
 - PASS [1, 2]: Sessions lists the request at the top, as new, with the Request mark and its words as the title (status new, state done, request true, title "The laptop needs a restart each month now, not each week.")
 - PASS [1]: The preview of the request says request
-- PASS [2]: The capture of the request ends with a capture folder and no error (<run>/data/asks/traces/request-2026-12-02T11-24-50-651Z-82ee1627/capture-2026-12-02T11-24-50)
+- PASS [2]: The capture of the request ends with a capture folder and no error (<run>/data/asks/traces/request-2026-12-16T20-42-31-598Z-a84321d9/capture-2026-12-16T20-42-31)
 - PASS [3, 4]: The capture makes exactly one model call, the request call, and no Preanalyse, extraction, or build call (request)
 - PASS [4]: No claude -p call
 - PASS [3]: The extraction stage is skipped, with no call, and its summary says so (done: Skipped: a request goes to the proposal in the words of the owner, with no extraction call)

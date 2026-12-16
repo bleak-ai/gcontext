@@ -59,7 +59,7 @@ Result: all checks pass. Ways checked: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 - PASS [10]: The skipped move and remove are behind: the line counts the moved file one time and the removed file (2)
 - PASS [8]: Their Undo puts the files back
 - PASS [11]: Accept works while claude.ai has Change files on: the proposal is accepted and its file is written ({"status":"accepted","written":["accepted.md"],"leftOut":[]})
-- PASS [14]: Changes lists the accepted capture first, as you accepted, with accepted.md +3, its session, and no direct change of it ({"key":"capture:<run>/data/edits/traces/s1/capture-1","time":"2026-12-02THH:MM:16.653Z","who":"you","files":[{"path":"accepted.md","added")
+- PASS [14]: Changes lists the accepted capture first, as you accepted, with accepted.md +3, its session, and no direct change of it ({"key":"capture:<run>/data/edits/traces/s1/capture-1","time":"2026-12-16THH:MM:39.570Z","who":"you","files":[{"path":"accepted.md","added")
 - PASS [14]: Changes lists every direct change with its agent and its record, newest first (10 of 10)
 - PASS [14]: A changed file of a direct change has its added and removed lines ([{"path":"nomad/van.md","added":1,"removed":1}])
 - PASS [12]: The switch row under You allow: Change files directly off, The agent only reads the handbook. Its changes come as proposals. (You allow Change files directly off The agent only reads the handbook. Its changes come as proposals.)

@@ -11,7 +11,7 @@ import { go as goRoute, redrawRoute, routeHash, type Route, type ScreenPlace, ty
 import { PageError, PageLoading, message as errorText } from "../page-kit.tsx";
 import { workspace } from "../workspace.tsx";
 import { Icon, day, placeName, plural } from "./kit.tsx";
-import { PathTools, rememberFacts, type ProjectFacts } from "../app-shell.tsx";
+import { PathTools, problemActed, rememberFacts, type ProjectFacts } from "../app-shell.tsx";
 import { IntentsView } from "./intents.tsx";
 import { ProblemsView } from "../problems/table.tsx";
 import { ProjectHome } from "../project-home.tsx";
@@ -238,6 +238,7 @@ export function ProjectScreenView({ project, route, initial }: { project: string
       replace: (next) => redrawRoute(to(next)),
       act: async <T,>(action: string, body: Record<string, unknown> = {}) => {
         const answer = await workspace<T>(action, { project, ...body });
+        problemActed(project, action, body);
         if (action === "screen-auto" && typeof body.on === "boolean") {
           const on = body.on;
           setData(current => current?.key === data.key ? { ...current, auto: on, check: { ...current.check, on } } : current);

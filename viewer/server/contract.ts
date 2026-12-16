@@ -92,6 +92,8 @@ export type HomeView = {
 // One file of a change: its text, the lines that the change added (1 is the first line), and a word when the text is the
 // saved one: Undone, Removed, or Removed later.
 export type HomeText = { path: string; text: string; added: number[]; word?: string };
+// The Files page (home-marks): the text of a file now, and for each change the lines of it that the change added.
+export type HomeMarks = { path: string; text: string; marks: Array<{ id: string; added: number[] }> };
 // adapters: the readers of the reader list.
 // home: the home folder of the server, so the page can write a path with ~.
 // dashboard: a local viewer, so the list is the list of projects and a project opens on its Dashboard. health:

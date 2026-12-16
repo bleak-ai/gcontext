@@ -9,7 +9,7 @@ import { DEFAULT_DISPLAY, builtIn, matchFiles } from "./displays/index.ts";
 import { DisplayMenu, NewDisplay } from "./displays/menu.tsx";
 import { PersonDisplay } from "./displays/person.tsx";
 import { cn } from "./lib/utils.ts";
-import { Markdown, RawText, ReadRaw } from "./markdown.tsx";
+import { Markdown, RawText, ReadRaw, type MarkNote } from "./markdown.tsx";
 import { homePath } from "./records.tsx";
 import { EscHint, SidePanel } from "./shell.tsx";
 import { FactIndexButton, FactIndexPanel, useFactIndex } from "./fact-index.tsx";
@@ -214,11 +214,13 @@ function FileText({ instance, path, traces, pending, onOpen, onClose, revision, 
 
 // The file as a page: its path, Read and Raw, and its Markdown. A link to another .md
 // file of the handbook opens that file in this panel. Raw shows the exact text. text: null while it reads.
-// The first screen (home.tsx) also gives: added, the lines of a change (1 is the first line), word, what the text is when it
-// is not the file of now, and onClose, a Close button in place of the line about the keys.
-export function FileView({ path, text, error = null, retry, raw, onRaw, traces, pending, onOpen, fileHref, added, word, onClose, showLineCount = !onClose }: {
+// The Files page (files-page.tsx) also gives: added, the lines of a change (1 is the first line), word, what the text is
+// when it is not the file of now, and onClose, a Close button in place of the line about the keys. notes: the marked
+// paragraphs of the page (Read only; Raw marks the added lines). tools: more buttons in the head, such as Edit. lead: a
+// line above the text, such as the purpose of the folder. hint: the line about the keys under the text.
+export function FileView({ path, text, error = null, retry, raw, onRaw, traces, pending, onOpen, fileHref, added, word, onClose, showLineCount = !onClose, notes, tools, lead, hint = !onClose }: {
   path: string; text: string | null; error?: string | null; retry?: () => void; raw: boolean; onRaw: (raw: boolean) => void; traces: string; pending: string[]; onOpen?: (path: string) => void;
-  fileHref?: (path: string) => string; added?: number[]; word?: string; onClose?: () => void; showLineCount?: boolean;
+  fileHref?: (path: string) => string; added?: number[]; word?: string; onClose?: () => void; showLineCount?: boolean; notes?: readonly MarkNote[]; tools?: ReactNode; lead?: ReactNode; hint?: boolean;
 }) {
   const crumbs = path.split("/");
   const links = { from: path, href: fileHref ?? ((file: string) => routeHash({ screen: "instance", instance: traces, mode: "handbook", file })), open: onOpen };
@@ -230,6 +232,7 @@ export function FileView({ path, text, error = null, retry, raw, onRaw, traces, 
         {word && <span className="text-[12.5px] text-faint" data-file-word="">{word}</span>}
         {text !== null && showLineCount && <span className="text-[12px] text-faint tabular-nums">{plural(text.split("\n").length, "line", "lines")}</span>}
         <ReadRaw raw={raw} onRaw={onRaw} />
+        {tools}
         {onClose && <button type="button" className="page-act" onClick={onClose} data-file-close="">Close</button>}
       </div>
       {pending.length > 0 && (
@@ -246,9 +249,9 @@ export function FileView({ path, text, error = null, retry, raw, onRaw, traces, 
       <div className="file-body">
         {error ? <><p role="alert" className="text-bad">{error}</p>{retry && <button className="page-act" onClick={retry}>Try again</button>}</>
           : text === null ? <p className="text-muted-foreground" aria-busy="true">Reading the file</p>
-          : raw ? <RawText text={text} added={added} /> : <Markdown text={text} links={links} added={added} />}
+          : <>{lead}{raw ? <RawText text={text} added={added} /> : <Markdown text={text} links={links} added={notes?.length ? undefined : added} notes={notes} />}</>}
       </div>
-      {!onClose && <div className="px-7 pt-2 pb-5"><EscHint /></div>}
+      {hint && <div className="px-7 pt-2 pb-5"><EscHint /></div>}
     </div>
   );
 }

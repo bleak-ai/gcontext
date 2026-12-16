@@ -356,7 +356,10 @@ import { makeTempRun } from "./tmp-run.mjs";
 //
 // The screen as markup (no browser), and the texts.
 // 153. The markup uses the words capture, proposal, or Accept, or an uppercase label. A part of the design is missing: the
-//      tabs Handbook, Review, Rules, Agents, the path, the changes, the empty state, the marks, Undone, the status.
+//      items Files, Review, Rules, Agents, the path, the tree and its tags, the file in the page, a paragraph added today
+//      without its session, the paragraph of a problem, Problems that point here, History with Undo, Read by the agent,
+//      the empty state, all the changes, the Map and its marks, Undone, the status. A colored left edge outside a marked
+//      paragraph.
 // 154. The map puts folders or files in another order when a file grows, folds the new file away, shows the settings row
 //      open, or the panel of the visuals.
 // 155. The start line does not end with "See it: gcontext" when it names a change, or does in another line. init, the
@@ -2827,6 +2830,10 @@ await check(140, async (note) => {
   ensure(file.code === 200 && file.json.word === undefined && file.json.text === read(join(hm.handbook, "cache/deep/tide.md")) && file.json.added.join() === "1,3", file.text);
   const undone = view.changes.find((change: any) => change.undone && change.title.startsWith("Say where")), saved = await act("home-file", { instance: hm.name, id: undone.id, path: "cache/deep/tide.md" });
   ensure(saved.json.word === "Undone" && saved.json.text.includes("- It is a file.") && saved.json.added.join() === "4", saved.text);
+  // The Files page reads the text of now and the lines of each change in one call: an undone change and an unknown one mark nothing.
+  const marks = await act("home-marks", { instance: hm.name, path: "cache/deep/tide.md", ids: [tide.id, undone.id, "x"] });
+  ensure(marks.code === 200 && marks.json.text === file.json.text && JSON.stringify(marks.json.marks) === JSON.stringify([{ id: tide.id, added: [1, 3] }]), marks.text);
+  ensure((await act("home-marks", { instance: hm.name, path: "nope.md", ids: [] })).json.error === "This file is not in the handbook now." && (await act("home-marks", { instance: hm.name, path: "index.md", ids: ["a", "b", "c", "d", "e", "f"] })).code === 400, "a file that is not there, and more than 5 changes");
   const old = read(join(hm.handbook, "cache/deep/tide.md"));
   write(join(hm.handbook, "cache/deep/tide.md"), old.replace("# Tide cache\n", "# Tide cache\n\nA line of a person.\n"));
   ensure((await act("home-file", { instance: hm.name, id: tide.id, path: "cache/deep/tide.md" })).json.added.join() === "1,5", "after an edit");
@@ -2901,12 +2908,12 @@ await check(143, async (note) => {
   const old = new Handbook("home-old", "old");
   const catalog = (await act("catalog", {})).json.instances, row = (name: string) => catalog.find((item: any) => item.name === name);
   ensure(row("home-tides").local === true && !("local" in row("home-old")), JSON.stringify(row("home-old")));
-  for (const action of ["home", "home-stamp", "home-file", "home-undo"]) { const answer = await act(action, { instance: old.name, id: "x", path: "index.md" }); ensure(answer.code === 400 && answer.json.error === "This handbook has no such page.", `${action} ${answer.text}`); }
+  for (const action of ["home", "home-stamp", "home-file", "home-undo", "home-marks", "home-about"]) { const answer = await act(action, { instance: old.name, id: "x", path: "index.md" }); ensure(answer.code === 400 && answer.json.error === "This handbook has no such page.", `${action} ${answer.text}`); }
   ensure((await stream(site.url, old.name)).code === 404, "events");
   const server = await running(gcontext, "serve", baseEnv);
   const served = (await ask(`${server.url}/workspace/catalog`, "POST", {})).json.instances;
   ensure(served.length && !JSON.stringify(served).includes('"local"'), "the catalog of serve");
-  for (const action of ["home", "home-stamp", "home-file", "home-undo"]) { const answer = await ask(`${server.url}/workspace/${action}`, "POST", { instance: "home-tides", id: "x", path: "index.md" }); ensure(answer.code === 404 && answer.json.error === "Unknown workspace action.", `${action} ${answer.text}`); }
+  for (const action of ["home", "home-stamp", "home-file", "home-undo", "home-marks", "home-about"]) { const answer = await ask(`${server.url}/workspace/${action}`, "POST", { instance: "home-tides", id: "x", path: "index.md" }); ensure(answer.code === 404 && answer.json.error === "Unknown workspace action.", `${action} ${answer.text}`); }
   for (const action of ["alive", "events?instance=home-tides"]) ensure((await ask(`${server.url}/workspace/${action}`)).code === 404, action);
   ensure(await server.stop("SIGTERM") === 0 && json(join(data, ".viewer.json")).port === Number(site.url.split(":").at(-1)), "serve in .viewer.json");
   note("Only a handbook of the local version has the key local, and never on gcontext serve, which answers 404 for each address of the screen.");
@@ -3126,36 +3133,69 @@ const entry = (more: object) => ({ id: "20261125T100000000Z-01", kind: "session"
 const sample = (more: object = {}) => ({ name: "tides", traces: "/d/tides/traces", handbook: "/h/code/tides/handbook", path: "~/code/tides/handbook", home: "/h", git: true, running: false, reader: "claude-code", older: 0, quiet: [], waits: 0, stamp: "x", marks: {},
   files: ["index.md", "product/overview.md", "architecture/cli.md", "architecture/cache.md"].map((path, n) => ({ path, size: 900 - n * 100, date: "2026-11-25", title: "", lead: "", sections: 0, pending: [] })), changes: [], ...more });
 await check(153, async (note) => {
-  const { HomePage, whenLabel } = await pages!.ssrLoadModule("/src/home.tsx"), { ProjectShell } = await pages!.ssrLoadModule("/src/app-shell.tsx"), { parseRoute, routeHash } = await pages!.ssrLoadModule("/src/common.tsx");
+  const { ChangesPage, MapPage, whenLabel } = await pages!.ssrLoadModule("/src/home.tsx"), { FilesPage } = await pages!.ssrLoadModule("/src/files-page.tsx"), { ProjectShell } = await pages!.ssrLoadModule("/src/app-shell.tsx"), { parseRoute, routeHash } = await pages!.ssrLoadModule("/src/common.tsx");
   const now = new Date("2026-11-25T23:00:00"), none = () => undefined;
-  const page = (more: object, props: object = {}) => renderToStaticMarkup(React.createElement(HomePage, { view: sample(more), now, onFile: none, onOpen: none, onUndo: none, onOlder: none, ...props }));
+  // The Files page, with the answer of home-about (about) and of home-marks (marks) given, as the server gives them.
+  const files = (more: object, props: object = {}) => renderToStaticMarkup(React.createElement(FilesPage, { view: sample(more), about: null, now, onUndo: none, onOlder: none, ...props }));
+  const changes = (more: object, props: object = {}) => renderToStaticMarkup(React.createElement(ChangesPage, { view: sample(more), now, onOpen: none, onUndo: none, onOlder: none, ...props }));
   const top = (props: object) => renderToStaticMarkup(React.createElement(ProjectShell, { name: "tides", traces: "/d/tides/traces", running: false, current: "files", page: "Files", ...props }));
   const head = top({}), rules = top({ current: "rules", page: "Rules" }), busy = top({ running: true });
   ensure(/aria-current="page" data-handbook-link="" class="side-item"><span>Files</.test(head) && /aria-current="page" data-rules-link="" class="side-item"><span>Rules</.test(rules) && !head.includes(">Advanced<") && head.includes(">Agents<") && head.includes('href="#/home/tides/rules"') && head.includes('data-review-link="" class="side-item"><span>Review<') && head.includes('href="#/instance?instance=%2Fd%2Ftides%2Ftraces"') && head.includes('data-project-name="">tides<'), head);
   ensure(busy.includes('role="status"><i aria-hidden="true"></i>Reading your last session') && !head.includes("Reading your last"), busy);
-  const empty = page({}), full = page({ older: 3, waits: 2, quiet: [{ after: "", time: "", sessions: 1 }, { after: "b", time: "", sessions: 3 }], marks: { "architecture/cache.md": "new", "architecture/": "changed" },
-    changes: [entry({ undo: true, time: new Date("2026-11-25T22:18:00").toISOString() }), entry({ id: "b", undone: "x", title: "Undone one", time: new Date("2026-11-24T09:05:00").toISOString() }), entry({ id: "c", kind: "failed", title: "Broken", files: [], reason: "Not logged in.", again: "gcontext tries again at the next start of Claude Code.", dir: "/d/tides/traces/s/capture-1" }), entry({ id: "d", files: [{ path: "a.md", added: 0, removed: 2, state: "changed" }, { path: "b.md", to: "c.md", added: 0, removed: 0, state: "changed" }] })] }, { problem: { id: "20261125T100000000Z-01", text: "This file changed after." } });
-  ensure(empty.includes("Finish a session with your connected agent.") && empty.includes("<code>~/code/tides/handbook</code>") && empty.includes("in your git") && empty.includes('data-copy-path="/h/code/tides/handbook"') && page({ git: false }).includes("not in git"), empty);
+  // The page with no change: the first step, the path, in your git, Copy path, the guide at the top open, the Map and Ask.
+  const empty = files({});
+  ensure(empty.includes("Finish a session with your connected agent.") && empty.includes("~/code/tides/handbook") && empty.includes("in your git") && empty.includes('data-copy-path="/h/code/tides/handbook"') && files({ git: false }).includes("not in git"), empty);
+  ensure(empty.includes('data-file-text="index.md"') && !empty.includes("data-picked") && empty.includes('href="#/home/tides/map" data-files-map="">Map<') && empty.includes('data-ask-open="">Ask for a change<') && empty.includes('data-home-tools=""'), "the start file, Map, Ask");
+  // A file with a change of today, an open problem with a line, a problem that is dismissed, and its links.
+  const today = new Date("2026-11-25T22:18:00").toISOString();
+  const row = (id: string, more: object) => ({ id, kind: "you-explained", title: `Problem ${id}`, points: 9, status: "open", fix: { file: "architecture/cache.md", how: "append", new: "x" }, where: { file: "architecture/cache.md", line: 3 }, happened: [], paths: ["architecture/cache.md"], mark: { path: "architecture/cache.md", line: 3 }, ...more });
+  const about = { project: "tides-0a1b2c", steps: { "architecture/cache.md": 2, "index.md": 0 }, problems: [row("p1", {}), row("p2", { status: "dismissed", kind: "not-found", points: 4, mark: null }), row("p3", { paths: ["product/overview.md"], mark: { path: "product/overview.md", line: 1 } })] };
+  const view = { changes: [entry({ id: "t1", undo: true, time: today }), entry({ id: "b", undone: "x", title: "Undone one", time: new Date("2026-11-24T09:05:00").toISOString() })] };
+  const marks = { path: "architecture/cache.md", text: "# Cache\n\nThe old line.\n\n- The new line one.\n- The new line two.\n", marks: [{ id: "t1", added: [5, 6] }] };
+  const full = files(view, { about, marks, opened: { path: "architecture/cache.md" }, problem: { id: "t1", text: "This file changed after." } });
   const seen = visible(full);
-  for (const words of ["Changes", "Tide results local file cache", "22:18", "24 Nov, 09:05", "architecture/cache.md", "+19", "Undone", "1 session, nothing new to keep", "3 sessions, nothing new to keep", "gcontext could not read it. Not logged in. gcontext tries again at the next start of Claude Code.", "2 changes wait for your review", "Older", "-2", "This file changed after.", "Copy"]) ensure(seen.includes(words), `${words} is not in ${seen}`);
-  ensure((full.match(/data-undo=""/g) ?? []).length === 1 && full.indexOf("1 session, nothing") < full.indexOf("Tide results") && full.indexOf("Undone one") < full.indexOf("3 sessions, nothing") && full.indexOf("3 sessions, nothing") < full.indexOf("Broken"), "the order");
-  ensure(/data-display-file="architecture\/cache\.md".*?data-branches-mark="new">new</.test(full) && /data-branches-folder="architecture".*?data-branches-mark="changed">changed</.test(full) && !/data-branches-mark="(?:new|changed)"/.test(empty), "the marks");
-  ensure(!/\b(captur|proposal|accept)/i.test(`${seen} ${visible(empty)} ${visible(head)} ${visible(busy)}`), (/.{30}\b(captur|proposal|accept).{10}/i.exec(`${seen} ${visible(empty)}`) ?? [""])[0]);
-  const css = read(join(repo, "viewer/src/inspection.css")).split("/* The first screen of a handbook")[1]!;
-  ensure(!/uppercase|border-left: [2-9]px|var\(--ring\)/.test(css) && /prefers-reduced-motion: reduce\) \{ \.home-now i \{ animation: none/.test(css) && /@media \(max-width: 900px\) \{\s+\.home-two \{ grid-template-columns: minmax\(0, 1fr\)/.test(css) && !/#[0-9a-f]{3,6}\b/.test(css), "the styles");
+  ensure(full.includes("data-picked") && full.includes('data-file-text="architecture/cache.md"') && /data-tree-file="architecture\/cache\.md"[^>]*>/.test(full) && full.includes('aria-current="page" data-tree-file="architecture/cache.md"'), "the open file");
+  ensure(/data-tree-file="index\.md"[^]*?data-tag="guide">guide</.test(full) && /data-tree-file="architecture\/cache\.md"[^]*?data-tag="problems">1 problem<[^]*?data-tag="changed">changed today</.test(full) && (full.match(/data-tag="changed"/g) ?? []).length === 1 && (full.match(/data-tag="problems"/g) ?? []).length === 2, "the tags of the tree");
+  ensure(/data-md-note="added" data-note="change t1"><div class="md-note-line">Added today by <a href="#\/home\/tides\?change=t1" data-note-change="t1">Tide results local file cache<\/a><\/div>[^]*The new line one[^]*The new line two[^]*?<\/div>/.test(full) && (full.match(/data-md-note="added"/g) ?? []).length === 1, "the paragraph added today, with its session");
+  ensure(/data-md-note="problem" data-note="problem p1"><div class="md-note-line">Problem: Problem p1 · <a href="#\/project\/tides-0a1b2c\/problems\/p1" data-note-problem="p1">See the fix<\/a><\/div><p>The old line\.<\/p>/.test(full) && !full.includes('data-note="problem p2"') && !full.includes('data-note="problem p3"'), "the paragraph of the problem");
+  for (const words of ["Problems that point here", "You explained", "Costs 9 points", "Not found", "Costs 4 points", "Dismissed", "Review the fix", "Open the problem", "History", "Tide results local file cache", "today, 22:18", "24 Nov, 09:05", "+19", "From a session", "Undone", "This file changed after.", "All changes of the handbook", "Read by the agent", "Reached from the start file in 2 links."]) ensure(seen.includes(words), `${words} is not in ${seen}`);
+  ensure((full.match(/data-undo=""/g) ?? []).length === 1 && full.indexOf("data-file-problem=\"p1\"") < full.indexOf("data-file-problem=\"p2\"") && full.includes('href="#/home/tides/map?file=architecture%2Fcache.md" data-files-map=""'), "Undo of the newest change only, the open problem first, the Map keeps the file");
+  ensure(files({}, { about: { project: null, problems: [], steps: {} } }).includes("This handbook has no project on this machine, so no report.") && !files({}, { about: { project: null, problems: [], steps: {} } }).includes("Problems that point here") && files({}, { about: { ...about, steps: {} } }).includes("The last report of the project does not have this file.") && files({}, { about }).includes("It loads at the start, with the start file."), "Read by the agent");
+  const waits = files({ waits: 2 });
+  ensure(waits.includes("2 changes wait for your review") && !waits.includes("Finish a session"), "the line of the changes that wait");
+  // All the changes: the list of before, with the quiet lines, a failure, Undo, a refusal, and Older.
+  const list = changes({ older: 3, waits: 2, quiet: [{ after: "", time: "", sessions: 1 }, { after: "b", time: "", sessions: 3 }],
+    changes: [entry({ undo: true, time: new Date("2026-11-25T22:18:00").toISOString() }), entry({ id: "b", undone: "x", title: "Undone one", time: new Date("2026-11-24T09:05:00").toISOString() }), entry({ id: "c", kind: "failed", title: "Broken", files: [], reason: "Not logged in.", again: "gcontext tries again at the next start of Claude Code.", dir: "/d/tides/traces/s/capture-1" }), entry({ id: "d", files: [{ path: "a.md", added: 0, removed: 2, state: "changed" }, { path: "b.md", to: "c.md", added: 0, removed: 0, state: "changed" }] })] }, { problem: { id: "20261125T100000000Z-01", text: "This file changed after." } });
+  const listed = visible(list);
+  for (const words of ["Changes", "Back to the files", "Tide results local file cache", "22:18", "24 Nov, 09:05", "architecture/cache.md", "+19", "Undone", "1 session, nothing new to keep", "3 sessions, nothing new to keep", "gcontext could not read it. Not logged in. gcontext tries again at the next start of Claude Code.", "2 changes wait for your review", "Older", "-2", "This file changed after."]) ensure(listed.includes(words), `${words} is not in ${listed}`);
+  ensure((list.match(/data-undo=""/g) ?? []).length === 1 && list.indexOf("1 session, nothing") < list.indexOf("Tide results") && list.indexOf("Undone one") < list.indexOf("3 sessions, nothing") && list.indexOf("3 sessions, nothing") < list.indexOf("Broken"), "the order");
+  // The Map: the Branches display with the marks of the newest change, and the way back to the file that was open.
+  const map = (more: object, props: object = {}) => renderToStaticMarkup(React.createElement(MapPage, { view: sample(more), ...props }));
+  const marked = map({ marks: { "architecture/cache.md": "new", "architecture/": "changed" } }, { opened: { path: "index.md" } });
+  ensure(/data-display-file="architecture\/cache\.md".*?data-branches-mark="new">new</.test(marked) && /data-branches-folder="architecture".*?data-branches-mark="changed">changed</.test(marked) && !/data-branches-mark="(?:new|changed)"/.test(map({})) && marked.includes('href="#/home/tides?file=index.md" data-files-back="">Back to the files<'), "the marks and the way back");
+  ensure(!/\b(captur|proposal|accept)/i.test(`${seen} ${listed} ${visible(empty)} ${visible(head)} ${visible(busy)}`), (/.{30}\b(captur|proposal|accept).{10}/i.exec(`${seen} ${listed} ${visible(empty)}`) ?? [""])[0]);
+  // The styles: the tokens only, no upper case, and the colored left edge only on a marked paragraph (the named exception).
+  const css = read(join(repo, "viewer/src/files-page.css")), old = read(join(repo, "viewer/src/inspection.css")).split("/* The first screen of a handbook")[1]!;
+  const edges = [...css.matchAll(/([^{}]+)\{[^}]*border-left: [2-9]px[^}]*\}/g)].map((match) => match[1]!.trim());
+  ensure(!/uppercase|var\(--ring\)/.test(css) && edges.length === 2 && edges.every((selector) => /^\.md-note\[data-md-note=(added|problem)\]$/.test(selector)) && !/#[0-9a-f]{3,6}\b/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")) && /@media \(max-width: 1279px\) \{[^@]*\.fp-main \{ display: block;/.test(css) && /@media \(max-width: 699px\) \{[^@]*\.fp\[data-picked\] \.fp-tree \{ display: none; \}[^@]*\.fp:not\(\[data-picked\]\) \.fp-main \{ display: none; \}/.test(css), "the styles");
+  ensure(/prefers-reduced-motion: reduce\) \{ \.home-now i \{ animation: none/.test(old) && !/#[0-9a-f]{3,6}\b/.test(old), "the styles of the changes");
   ensure(whenLabel("2025-01-02T03:04:00", now) === "2 Jan 2025, 03:04" && whenLabel("x", now) === "", "the time");
-  for (const hash of ["#/home/tides", "#/home/tides/rules", "#/instances", "#/instance?instance=%2Fd"]) ensure(routeHash(parseRoute(hash)) === hash, hash);
-  ensure(parseRoute("#/home/..%2Fx").screen === "instances", "a bad name");
+  for (const hash of ["#/home/tides", "#/home/tides/rules", "#/home/tides/map", "#/home/tides/map?file=a%2Fb.md", "#/home/tides/changes", "#/home/tides?file=a%2Fb.md", "#/instances", "#/instance?instance=%2Fd"]) ensure(routeHash(parseRoute(hash)) === hash, hash);
+  ensure(parseRoute("#/home/..%2Fx").screen === "instances" && parseRoute("#/home/tides/rules?file=a.md").opened === undefined, "a bad name");
   const { FileView } = await pages!.ssrLoadModule("/src/handbook-mode.tsx"), { Markdown } = await pages!.ssrLoadModule("/src/markdown.tsx");
   const window = renderToStaticMarkup(React.createElement(FileView, { path: "a.md", text: "# A\n", raw: false, onRaw: none, traces: "", pending: [], added: [1], word: "Undone", onClose: none }));
   ensure(window.includes(">Undone<") && window.includes(">Close<") && !window.includes("esc") && window.includes('class="md-added"'), window);
   const plainWindow = renderToStaticMarkup(React.createElement(FileView, { path: "a.md", text: "# A\n", raw: false, onRaw: none, traces: "", pending: [] }));
   ensure(plainWindow.includes("data-esc-hint") && !plainWindow.includes("md-added") && !plainWindow.includes(">Close<"), "the window of the old page");
   const md = "---\nkind: x\n---\n\n# Title\n\nFirst.\n\nSecond,\nstill second.\n\n- one\n- two\n  - deep a\n  - deep b\n- three\n\n| A | B |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |\n\n```\ncode\n```\n";
-  const marked = (added: number[]) => [...renderToStaticMarkup(React.createElement(Markdown, { text: md, added })).matchAll(/<(div|li|tr|pre) class="(?:md-front )?md-added"[^>]*>(.*?)<\/\1>/gs)].map((match) => match[2]!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 14).trim()).join("|");
-  for (const [lines, want] of [[[5], "Title"], [[7], "First."], [[10], "Second, still"], [[12], "one"], [[13], "two deep a"], [[15], "deep b"], [[16], "three"], [[20], "1 2"], [[21], "3 4"], [[24], "code"], [[2], "kind: x"], [[12, 16], "one|three"], [[], ""]] as Array<[number[], string]>) ensure(marked(lines) === want, `${lines}: ${marked(lines)} is not ${want}`);
+  const marked2 = (added: number[]) => [...renderToStaticMarkup(React.createElement(Markdown, { text: md, added })).matchAll(/<(div|li|tr|pre) class="(?:md-front )?md-added"[^>]*>(.*?)<\/\1>/gs)].map((match) => match[2]!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 14).trim()).join("|");
+  for (const [lines, want] of [[[5], "Title"], [[7], "First."], [[10], "Second, still"], [[12], "one"], [[13], "two deep a"], [[15], "deep b"], [[16], "three"], [[20], "1 2"], [[21], "3 4"], [[24], "code"], [[2], "kind: x"], [[12, 16], "one|three"], [[], ""]] as Array<[number[], string]>) ensure(marked2(lines) === want, `${lines}: ${marked2(lines)} is not ${want}`);
   ensure(renderToStaticMarkup(React.createElement(Markdown, { text: md })) === renderToStaticMarkup(React.createElement(Markdown, { text: md, added: [] })), "no added line");
-  note("Rendered with no browser: the shell with Files, Review, Rules, Agents, and the status; the path, in your git, Copy; the empty state; the entries with time, files, counts, Undo, Undone, a failure, a refusal; the quiet lines; the marks; the file window; the marked lines of 12 kinds of block. The words capture, proposal, and Accept are not there.");
+  // A note frames the blocks at the top that hold its lines, two notes that follow each other keep two frames, and a block
+  // with no line of a note stays as it was.
+  const notes = (list: Array<{ key: string; lines: number[] }>) => [...renderToStaticMarkup(React.createElement(Markdown, { text: md, notes: list.map((item) => ({ ...item, kind: "added", label: item.key })) })).matchAll(/data-note="([^"]+)"><div class="md-note-line">[^<]*<\/div>(.*?)<\/div>(?=<|$)/gs)].map((match) => `${match[1]}:${match[2]!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 12).trim()}`).join("|");
+  ensure(notes([{ key: "a", lines: [7] }]) === "a:First." && notes([{ key: "a", lines: [7, 9] }]).startsWith("a:First. Sec") && notes([{ key: "a", lines: [7] }, { key: "b", lines: [9] }]) === "a:First.|b:Second, stil" && notes([]) === "", notes([{ key: "a", lines: [7] }, { key: "b", lines: [9] }]));
+  note("Rendered with no browser: the shell with Files, Review, Rules, Agents, and the status; the Files page with the path, in your git, Copy path, Map and Ask; the tree with guide, changed today and the problems; the file with the paragraph added today and its session, and the paragraph of an open problem; Problems that point here, History with Undo of the newest change, and Read by the agent; the line of what waits; all the changes with the quiet lines, a failure, a refusal and Older; the Map with its marks and its way back; the notes and the marked lines of 12 kinds of block. The words capture, proposal, and Accept are not there.");
 });
 await check(154, async (note) => {
   const { branches } = await pages!.ssrLoadModule("/src/displays/branches.tsx"), { keptView } = await pages!.ssrLoadModule("/src/home.tsx"), { keepOrder } = await pages!.ssrLoadModule("/src/displays/branches.tsx");
@@ -3366,7 +3406,7 @@ await check(169, async (note) => {
   ensure(h.status("secret").join() === "proposed" && !h.index.includes(secret), `${h.status("secret")} ${h.index}`);
   const line = await h.start("secret-line"); await h.idle(); const view = await homeOf(h);
   ensure(line.includes("looks like it holds a secret") && !line.includes(secret) && view.secretWait === true && !JSON.stringify(view).includes(secret), `${line} ${JSON.stringify(view)}`);
-  const { HomePage } = await pages!.ssrLoadModule("/src/home.tsx"), html = renderToStaticMarkup(React.createElement(HomePage, { view, onFile: () => undefined, onOpen: () => undefined, onUndo: () => undefined, onOlder: () => undefined }));
+  const { FilesPage } = await pages!.ssrLoadModule("/src/files-page.tsx"), html = renderToStaticMarkup(React.createElement(FilesPage, { view, about: null, onUndo: () => undefined, onOlder: () => undefined }));
   ensure(html.includes("1 change waits, one looks like it holds a secret") && read(join(repo, "manual/limits.md")).includes("A capture can write private facts into Git"), html);
   note("The automatic proposal stayed open. The start line and home name the secret check without printing the token. limits.md warns about private facts in git.");
 });

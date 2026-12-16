@@ -46,7 +46,8 @@ import { handbookStart } from "./start.js";
 import type { StartView } from "./contract.js";
 import { addAgent } from "./agent-add.js";
 import { handbookFiles } from "./handbook-files.js";
-import { hasHome, homeChange, homeFile, homeStamp, homeUndo, homeView } from "./home.js";
+import { hasHome, homeChange, homeFile, homeMarks, homeStamp, homeUndo, homeView } from "./home.js";
+import { filesAbout } from "./files-about.js";
 import { reviewProblems } from "./session-problems.js";
 import { companionsMissing, healthAuto, healthCheck, healthEstimate, healthProjects, healthRoot, healthView, sessionRead } from "./health.js";
 import { healthHistory, healthMap } from "./health-context.js";
@@ -368,6 +369,9 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
   if (action === "home-change") return homeChange(body);
   if (action === "review-problems") return reviewProblems(body);
   if (action === "home-file") return homeFile(body);
+  // The Files page: the marks of the changes in one file, and the problems and links of the files. Reads only.
+  if (action === "home-marks") return homeMarks(body);
+  if (action === "home-about") return filesAbout(body);
   if (action === "home-stamp") {
     const request = Listing.extend({ sync: z.boolean().optional() }).parse(body);
     if (request.sync && hasHome(request.instance)) {
