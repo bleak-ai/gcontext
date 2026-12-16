@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Check, FileText, Funnel, History, Lock, Pen, Pencil, Plus, SquareTerminal, TriangleAlert, Users } from "lucide-react";
+import { Check, FileText, History, Lock, Pencil, Plus, TriangleAlert, Users } from "lucide-react";
 import type { Line } from "../../src/gateway/contracts/unit.ts";
 import {
   CAPTURE_RUNNING, CHANGED_ELSEWHERE, NO_TEXT, addLine, addWriting, lineName, lineText, nameProblem, notALine, noteProblem, readRules,
@@ -16,9 +16,11 @@ import { MarkdownInline } from "./markdown.tsx";
 import { shortName } from "./page-kit.tsx";
 import { workspace } from "./workspace.tsx";
 
-// The Rules page. This handbook (Phase 2): the Flow layout. The
-// purpose as a sentence, then the stops of a capture from top to bottom: A session ends, Keep or drop, How it writes, The
-// handbook. Each line shows its name and its text, and a click changes it in place. The rule texts show their inline
+// The Rules page. This handbook: a plain page of settings (handbook/viewer/design/choices/approved/rules-agents.md). The
+// purpose as a sentence, then What it keeps and What it drops side by side, then How it writes, each a list in the look of
+// a table with Add at its end. Under them, "From a session to the handbook": the four steps of a capture (A session ends,
+// Keep or drop, How it writes, The handbook) as a plain numbered list. Each line shows its name and its text, and a click
+// changes it in place. The rule texts show their inline
 // Markdown (Phase 3). How it works (Phase 3, how-it-works.tsx): the loop of the steps and their prompts. The line edits are
 // the pure functions of state/rules-text.ts; the server (viewer/server/rules.ts) checks and writes the whole text.
 export { lineName };
@@ -237,14 +239,17 @@ export function RulesHandbook({ name, handbookHref, view, examples, examplesErro
         <button type="button" className="rules-button rules-primary" disabled={ui.saving} onClick={act.edit}><Pencil size={14} aria-hidden="true" />Edit</button></div>
       : <>
         <Purpose name={name} parts={parts} {...shared} />
-        <ol className="rules-flow" data-rules-flow="">
-          <Stop kind="session" icon={<SquareTerminal size={19} />} title="A session ends" text={sessionLine(view.agents)} />
-          <Stop kind="filter" icon={<Funnel size={19} />} title="Keep or drop" text="Each piece is kept or dropped by these lines.">
-            <div className="rules-split"><RulesSection kind="keep" parts={parts} gcontext={view.gcontext} {...shared} /><RulesSection kind="ban" parts={parts} gcontext={view.gcontext} {...shared} /></div>
-          </Stop>
-          <Stop kind="writing" icon={<Pen size={19} />} title="How it writes" text="The kept pieces are written into the files like this."><WritingList parts={parts} {...shared} /></Stop>
-          <Stop kind="handbook" icon={<BookOpen size={19} />} title={<a href={handbookHref}>The handbook</a>} text={`${folders}${handbookLine(view.agents)}`} end />
-        </ol>
+        <div className="rules-split"><RulesSection kind="keep" parts={parts} gcontext={view.gcontext} {...shared} /><RulesSection kind="ban" parts={parts} gcontext={view.gcontext} {...shared} /></div>
+        <WritingList parts={parts} {...shared} />
+        <section className="rules-steps" aria-labelledby="rules-steps-title">
+          <h2 id="rules-steps-title">From a session to the handbook</h2>
+          <ol className="rules-flow" data-rules-flow="">
+            <Stop kind="session" title="A session ends" text={sessionLine(view.agents)} />
+            <Stop kind="filter" title="Keep or drop" text="Each piece is kept or dropped by the lines of What it keeps and What it drops." />
+            <Stop kind="writing" title="How it writes" text="The kept pieces are written into the files by the lines of How it writes." />
+            <Stop kind="handbook" title={<a href={handbookHref}>The handbook</a>} text={`${folders}${handbookLine(view.agents)}`} />
+          </ol>
+        </section>
       </>}
   </section>;
 }
@@ -286,9 +291,8 @@ function Purpose({ name, parts, ...shared }: Shared & { name: string; parts: Rul
   </section>;
 }
 
-function Stop({ kind, icon, title, text, end, children }: { kind: string; icon: ReactNode; title: ReactNode; text: string; end?: boolean; children?: ReactNode }) {
-  return <li className={`rules-stop${end ? " rules-stop-end" : ""}`} data-stop={kind}><span className="rules-stop-disc" aria-hidden="true">{icon}</span>
-    <div className="rules-stop-body"><h2>{title}</h2><p>{text}</p>{children}</div></li>;
+function Stop({ kind, title, text }: { kind: string; title: ReactNode; text: string }) {
+  return <li className="rules-stop" data-stop={kind}><div className="rules-stop-body"><h3>{title}</h3><p>{text}</p></div></li>;
 }
 
 // The versions of rules.md: the button says the date of the current version, the popover lists every version.
@@ -321,7 +325,7 @@ const SECTIONS = { keep:{ title: "What it keeps", sub: "What a session can add t
 function RulesSection({ kind, parts, gcontext, ...shared }: Shared & { kind: "keep" | "ban"; parts: RulesParts; gcontext: Line[] }) {
   const { ui, act, examples } = shared;
   return <section className="rules-section" data-section={kind}>
-    <header className="rules-section-head"><h3>{SECTIONS[kind].title}</h3><p>{SECTIONS[kind].sub}</p></header>
+    <header className="rules-section-head"><h2>{SECTIONS[kind].title}</h2><p>{SECTIONS[kind].sub}</p></header>
     {kind === "ban" && gcontext.length > 0 && <p className="rules-gcontext-note" data-gcontext-note=""><Lock size={12} aria-hidden="true" />{`Every handbook has these ${NUMBER_WORDS[gcontext.length] ?? gcontext.length} lines. They are not in rules.md.`}</p>}
     <ul className="rules-lines">
       {kind === "ban" && gcontext.map((line) => <GcontextRow key={line.id} line={line} examples={examples} />)}
@@ -353,6 +357,7 @@ function GcontextRow({ line, examples }: { line: Line; examples: RulesExamples |
 function WritingList({ parts, ...shared }: Shared & { parts: RulesParts }) {
   const { ui, act } = shared;
   return <section className="rules-section rules-writing" data-section="writing">
+    <header className="rules-section-head"><h2>How it writes</h2><p>How the kept pieces are written into the files.</p></header>
     <ul className="rules-writing-lines">{parts.writing.map((rule, index) => {
       const key = `writing:${index}`;
       return ui.open === key ? <li key={key} data-line={key} data-open=""><LineBox label="this rule" items={[]} {...shared} /></li>
