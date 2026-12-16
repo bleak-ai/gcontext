@@ -71,7 +71,9 @@ export function useNarrow(): boolean {
 }
 
 export const PANE_MIN = 300, PANE_MAX = 640;
-export const PANE_DEFAULT: Record<PaneName, number> = { source: 380, why: 440, proposal: 380, calls: 380 };
+// The proposal is a side pane only where the source leads (New, Discarded), at its right. 540 px gives it the
+// width of the right column of a captured session at 1440 px, as in the prototype.
+export const PANE_DEFAULT: Record<PaneName, number> = { source: 380, why: 440, proposal: 540, calls: 380 };
 const PANES_KEY = "gcontext.viewer.panes";
 export const clampPaneWidth = (value: number) => Math.round(Math.min(PANE_MAX, Math.max(PANE_MIN, value)));
 // The saved widths of the side columns. A value that is not a number gives the default. A number is kept between 300 and 640 px.
