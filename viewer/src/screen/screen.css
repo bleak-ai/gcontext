@@ -202,18 +202,19 @@ a.ps-text-btn:hover, .ps-text-btn:hover { color: var(--gc-text); }
 .ps-cmp { margin-top: 16px; }
 .ps-cmp-row { display: grid; grid-template-columns: minmax(0, 1fr) 230px 230px; }
 .ps-cmp-row + .ps-cmp-row { border-top: 1px solid var(--gc-soft-line); }
-.ps-cmp-q { padding: 12px 16px; color: var(--gc-text); }
-.ps-cmp-cell { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-left: 1px solid var(--gc-soft-line); font-size: 13.5px; }
-.ps-cmp-cost { color: var(--gc-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ps-cmp-q { padding: 10px 16px; color: var(--gc-text); }
+.ps-cmp-cell { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-left: 1px solid var(--gc-soft-line); font-size: 13px; }
+.ps-cmp-cost { color: var(--gc-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ps-cmp-cost .ps-heavy { color: var(--gc-warn); }
 .ps-cmp-cell.win { background: var(--gc-ok-soft); }
-.ps-better { position: absolute; top: 12px; right: 12px; color: var(--gc-ok); font-size: 12px; font-weight: 600; }
-.ps-cmp-head { background: var(--gc-hover); }
-.ps-cmp-head :is(.ps-cmp-q, .ps-cmp-cell) { color: var(--gc-muted); font-size: 13px; }
-.ps-cmp-head .ps-cmp-cell a { color: var(--gc-text); font-weight: 550; text-decoration: none; }
+.ps-better { position: absolute; top: 10px; right: 12px; color: var(--gc-ok); font-size: 12px; font-weight: 600; }
+.ps-cmp-head { border-bottom: 1px solid var(--gc-border); background: var(--gc-side); }
+.ps-cmp-head + .ps-cmp-row { border-top: 0; }
+.ps-cmp-head :is(.ps-cmp-q, .ps-cmp-cell) { padding-top: 8px; padding-bottom: 8px; color: var(--gc-muted); font-size: 12px; font-weight: 500; }
+.ps-cmp-head .ps-cmp-cell a { color: var(--gc-text); font-size: 13px; font-weight: 500; text-decoration: none; }
 .ps-cmp-head .ps-cmp-cell a:hover { text-decoration: underline; }
-.ps-cmp-total { background: var(--gc-hover); }
-.ps-cmp-total .ps-cmp-q { font-weight: 550; }
+.ps-cmp-row.ps-cmp-total { border-top-color: var(--gc-border); background: var(--gc-side); }
+.ps-cmp-total .ps-cmp-q { font-weight: 600; }
 .ps-same-line { margin: 12px 0 0; }
 .ps-cmp ~ .ps-act { margin-top: 16px; }
 

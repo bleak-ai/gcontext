@@ -7,7 +7,7 @@
 .ps-back:hover { color: var(--gc-text); }
 .ps-back + .ps-panel { margin-top: 14px; }
 .ps-cmp-pick label { display: inline-flex; align-items: center; }
-.ps-cmp-head .ps-cmp-cell .ps-faint { font-size: 12.5px; }
+.ps-cmp-head .ps-cmp-cell .ps-faint { font-size: 12px; font-weight: 400; }
 .ps-ver-meta-line { display: block; }
 .ps-detail .ps-confirm code { font-size: 12px; }
 .ps-opened { list-style: decimal; }

@@ -70,7 +70,7 @@ function VersionList() {
       {pair && <Btn ghost href={href({ tab: "versions", sub: "compare", a: pair[0], b: pair[1] })}>Compare two versions</Btn>}
     </div>
     {!versions.length ? <p className="ps-now">No saved version yet. To prepare a fix for a draft, open <a href={href({ tab: "problems" })}>Problems</a>.</p>
-      : <CardList>{versions.map((version) => {
+      : <CardList><div className="ps-list-head" aria-hidden="true"><span>Version</span><span>Tests</span></div>{versions.map((version) => {
         const here = version.id === inHandbook && !changed;
         const t = totals(data.tests.list, version.id);
         const all = data.tests.list.length;
