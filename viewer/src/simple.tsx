@@ -21,6 +21,9 @@ type Listed = { id: string; name: string; path: string; score: number | null; la
 
 const tilde = (path: string, home?: string) => home && (path === home || path.startsWith(`${home}/`)) ? `~${path.slice(home.length)}` : path;
 const sessions = (n: number) => `${n} ${n === 1 ? "session" : "sessions"} to review`;
+// The problems of a project: the open problems of its last screen, the same count as Problems in the sidebar. toFix,
+// the needs that the old score still fails, only for a screen that is older than that count.
+const problemsOf = (row: ProjectRow) => row.open ?? row.toFix;
 
 // The rows of the list: the projects first, then each handbook that no project names.
 export function listRows(projects: ProjectRow[], instances: WorkspaceInstance[] = [], home?: string): Listed[] {
@@ -31,7 +34,7 @@ export function listRows(projects: ProjectRow[], instances: WorkspaceInstance[] 
   return [
     ...projects.map((row): Listed => ({ id: row.handbook && named.get(row.handbook) === 1 ? `handbook:${row.handbook}` : `project:${row.key}`,
       name: row.name, path: row.path, score: row.score, label: row.label,
-      fact: row.toFix ? `${row.toFix} ${row.toFix === 1 ? "problem" : "problems"}` : row.score == null ? "" : "No problem", tone: row.toFix ? "bad" : undefined,
+      fact: problemsOf(row) ? `${problemsOf(row)} ${problemsOf(row) === 1 ? "problem" : "problems"}` : row.score == null ? "" : "No problem", tone: problemsOf(row) ? "bad" : undefined,
       open: { screen: "project", key: row.key }, project: row.key })),
     ...instances.filter((item) => !named.has(item.name)).map((item): Listed => ({ id: `handbook:${item.name}`, name: shortName(item.name), path: tilde(item.handbook, home), score: null, label: null,
       fact: item.problem ?? (item.todo ? sessions(item.todo) : ""), tone: item.problem ? "bad" : undefined,
