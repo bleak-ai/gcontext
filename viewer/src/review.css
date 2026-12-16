@@ -742,7 +742,11 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
 .review-page .done-mark svg { width: 14px; height: 14px; }
 .review-page .dock-state { font-size: 13px; }
 .review-page .dock-state strong { font-weight: 500; }
-@media (max-width: 1000px) { .review-page .dock-row { padding-block: 10px; } }
+@media (max-width: 1000px) {
+  .review-page .dock-row { padding-block: 10px; }
+  /* The steps go under the meta line: a small gap, not the gap between the title and the steps of a wide window. */
+  .review-page .session-heading { row-gap: 8px; }
+}
 @media (max-width: 720px) {
   .review-page > .review-band { padding: 12px 16px; }
   .review-page .session-heading { padding: 12px 16px; }
