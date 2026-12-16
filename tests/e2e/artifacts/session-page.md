@@ -2,9 +2,9 @@
 
 No model call. A small transcript and a report in a temporary folder, read through the show-context tool of this machine.
 
-Time zone of this run: UTC.
+Time zone of this run: Europe/Madrid.
 
-- ok: show-context is on this machine (the proof needs it) (/home/bernat/code/gcontext--project-screen-real/show-context/bin/show-context.mjs)
+- ok: show-context is on this machine (the proof needs it) (/Users/bsampera/Documents/bleak-dev/gcontext-redesign/show-context/bin/show-context.mjs)
 - ok: The session has the title of the report, its start, its end, and is not open (Tide cache speed 2026-11-28T12:00:00.000Z 2026-11-30T12:17:00.000Z)
 - ok: Each turn has its kind: three messages of the person (numbered), a finished task, a command and its output (message:1 message:2 task:- command:- output:- message:3)
 - ok: The reads of the first message: the files under the project as relative paths, with tokens (read:src/cache.ts:500 read:docs/tides.md:7000)
@@ -28,7 +28,7 @@ Time zone of this run: UTC.
 - ok: A session of the report that loaded each start file of the report carries the number of the report, the one of the Dashboard, and the totals carry the start of the report ({"tokens":647,"files":2})
 - ok: The page says where the session stands in the report: in the report and not analyzed, or not in the report (a session of 30 Nov under a report of today) (not-analyzed not-in-report)
 - ok: A session that the report does not have shows only its own measure (null)
-- ok: With a gcontext handbook, the Hooks part says that it holds the start page of the handbook, and names it with the number of the report ({"key":"hooks","name":"Hooks","detail":"Holds the start page of your handbook","tokens":1398,"files":[{"path":"handbook/index.md","tokens":null,"project":true,"report":397}]})
+- ok: With a gcontext handbook, the Hooks part says that it holds the start page of the handbook, and names it with the number of the report ({"key":"hooks","name":"Hooks","detail":"Holds the start page of your handbook","tokens":1353,"files":[{"path":"handbook/index.md","tokens":null,"project":true,"report":397}]})
 - ok: A transcript that links outside the Claude projects folder is not read: no-transcript
 - ok: A report folder name that leaves the projects folder is not used
 - ok: A session id with a path in it is refused before any read: not-ours
@@ -37,7 +37,7 @@ Time zone of this run: UTC.
 - ok: A show-context of another form: tool-form
 - ok: A tool that throws: tool-failed, with its reason (show-context could not read this session: bad record at line 3.)
 - ok: A tool that ends its process ends only its worker: tool-failed, and this process lives on (show-context stopped while it read this session.)
-- ok: A tool that never ends is stopped at the time limit: tool-failed (1505 ms: show-context took more than 1.5 seconds on this saved chat, so it was stopped.)
+- ok: A tool that never ends is stopped at the time limit: tool-failed (1502 ms: show-context took more than 1.5 seconds on this saved chat, so it was stopped.)
 - ok: One worker reads at a time: the same chat shares its read, another chat waits, and a full queue answers at once ({"running":1,"waiting":0} {"running":1,"waiting":1} The viewer reads other sessions now. Try again in a moment.)
 - ok: After the tool failed, threw, ended, and hung, the next read works
 - ok: A saved chat over the size limit is refused with a clear sentence: too-large (The saved chat of this session is 0 MB. This page reads saved chats up to 0 MB.)

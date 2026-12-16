@@ -65,7 +65,7 @@ No model call. A report, a history file, and a SQLite file of saved versions in 
 - ok: An error has the form of the Dashboard, and a wrong project has no Try again
 - ok: The pages use no hex color in their styles
 - ok: The route answers the map and the history of a project (200 200)
-- ok: The answers are small: the page gets only what it draws (4038 characters)
+- ok: The answers are small: the page gets only what it draws (4304 characters)
 - ok: A project name that is not a report folder is refused (400)
 - ok: gcontext serve has none of these actions (404,404)
 

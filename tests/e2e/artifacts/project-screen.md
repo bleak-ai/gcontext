@@ -13,19 +13,19 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: Review 9: the empty score explains the automatic check
 - ok: Review 3: finished sessions waiting for a check have their own count
 - ok: Review 4: Retry names the calls for both failed sessions
-- ok: The Problems view draws the check status up to date
+- ok: Home draws the check status up to date ( in: Checks 3 finished sessions are not checked yet. Last check: 5 Dec, 15:23, the session "Know which sources the pipeline uses". 6 model calls (Sonnet): 2 for the handbook, 4 for the check. Check each se)
 - ok: The check status up to date has no price or old check prompt
-- ok: The Problems view draws the check status running
+- ok: Home draws the check status running ( in: Checks Checking the session "Fix the map legend" now, 1 of 2. The page updates by itself. Watch it live Check each session when it ends: on . Turn off Problems that cost the most All problems Problem )
 - ok: The check status running has no price or old check prompt
-- ok: The Problems view draws the check status open
+- ok: Home draws the check status open ( in: Checks 1 session is still open. It is checked when it ends, or after 30 minutes with no new message. Check each session when it ends: on . Turn off Check now Problems that cost the most All problems P)
 - ok: The check status open has no price or old check prompt
-- ok: The Problems view draws the check status failed
+- ok: Home draws the check status failed ( in: Checks The check of the session "Know which sources the pipeline uses" failed on 5 Dec, 15:23, after 3 tries: The model stopped. Check each session when it ends: on . Turn off Retry About 3 model call)
 - ok: The check status failed has no price or old check prompt
-- ok: The Problems view draws the check status off
+- FAILED: Home draws the check status off (No session was checked yet in: Checks 3 finished sessions are not checked yet. Check each session when it ends: off . Turn on The check after each session is off for this project. Check now Problems that cost the most All problems )
 - ok: The check status off has no price or old check prompt
-- ok: The Problems view draws the check status older
+- ok: Home draws the check status older ( in: Checks 3 finished sessions are not checked yet. Check each session when it ends: on . Turn off 5 older sessions were never read. About 15 model calls (Sonnet). Read them Check now Problems that cost t)
 - ok: The check status older has no price or old check prompt
-- ok: The Problems view draws the check status never
+- FAILED: Home draws the check status never (No session was checked yet in: Checks 3 finished sessions are not checked yet. Check each session when it ends: on . Turn off Check now Problems that cost the most All problems Problem Kind Seen in Costs Broke the rule "Run Python )
 - ok: The check status never has no price or old check prompt
 
 ## 2. Open an intent
@@ -42,13 +42,16 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: `screen-apply` writes the sharper rule in the file of the project, and only that line (200)
 - ok: It saves a new version with the fix, and that version is in the handbook (0 to 2 versions)
 - ok: The problem moves to "Fixed, waiting to see"
-- ok: The Problems view draws the group "Fixed, waiting to see" with the fixed rule, and the address of the fixed problem opens it (Broke the rule "Open docs/index.md before any other file.", waiting)
+- ok: The Problems page draws the fixed rule as Fixed, waiting, on that filter, and the address of the fixed problem opens its panel (Broke the rule "Open docs/index.md before any other file.", waiting, Broke the rule "Open docs/index.md before any other file." Ignored CLAUDE.md 1 37.5 points Fixed, waiting)
 
 ## 4. Compare two versions
 
 - ok: `screen-version-new` saves a draft and changes no file of the project (200)
 - ok: `screen-version-diff` between the two saved versions gives only the changed file, with its line counts ([{"path":"CLAUDE.md","kind":"edited","add":1,"rm":1}])
 - ok: A version against the files it holds has no change ([])
+- ok: Before the first version, the page offers to make one without claiming an earlier change
+- ok: The changed file in the draft opens the draft Map
+- ok: With unsaved changes, Versions names the working base
 - ok: The Versions view lists the draft
 
 ## 5. Run one test
@@ -57,28 +60,32 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: The opened test draws the button "Run this test" with its calls, 1 to 7 model calls
 - ok: A test id that is not valid, or not saved, runs nothing (Choose a saved test.; This test is not saved any more. Reload the page.)
 - ok: Running one test with the fake model gives a result for that test only, and the other test stays without a result (done, missed and no result, 7 fake calls)
-- ok: The result keeps its recorded run and call, and the route of the recorded runs answers that run with that call (87c584e8-a149-46ea-8e6e-a31092e646d6 99bf5c0d-b118-4877-9cb7-8fde3614c00e, 200, Answer the benchmark question from the entry documents)
-- ok: The opened test draws one link "See the trace" to the page of agent-trace for that run and call, and no viewer inside the page (<a class="ps-text-btn tight" href="/workspace/trace/tides-5962f0/view/87c584e8-a149-46ea-8e6e-a31092e646d6?call=99bf5c0d-b118-4877-9cb7-8fde3614c00e" target="_blank" rel="noopener" data-trace-tab="">See the trace ↗</a>)
+- ok: The result keeps its recorded run and call, and the route of the recorded runs answers that run with that call (ba6b5314-d8fb-4944-a7cb-89b457aa4ab6 dd5e47a0-ea4c-4e66-9da4-4b49d2796b78, 200, Answer the benchmark question from the entry documents)
+- ok: The opened test draws one link "See the trace" to the page of agent-trace for that run and call, and no viewer inside the page (<a class="ps-text-btn tight" href="/workspace/trace/tides-6180a9/view/ba6b5314-d8fb-4944-a7cb-89b457aa4ab6?call=dd5e47a0-ea4c-4e66-9da4-4b49d2796b78" target="_blank" rel="noopener" data-trace-tab="">See the trace ↗</a>)
 - ok: The page of that run answers through the viewer route: HTML with only the viewer of agent-trace (200 text/html; charset=utf-8)
+- ok: The trace page loads the installed viewer module
+- ok: Reopening the live trace can request the viewer again
+- ok: The page opens the saved run and expands and scrolls to the saved call
 - ok: The route of the recorded runs refuses a Host that is not this machine (403)
+- ok: The trace page refuses a foreign Origin (403)
 - ok: A test with no result, or a result saved with no recorded call, draws no link
 - ok: With a result on the version, the button says "Run again"
-- ok: While the test runs, the job carries the id of its recorded run, and the screen data too (running, b3b15e69-5b09-4d12-9862-3986de2adc30)
-- ok: While the test runs, the Tests view draws "Watch it live" and "Open in a new tab" to the page of that run (<a class="ps-text-btn tight" href="/workspace/trace/tides-5962f0/view/b3b15e69-5b09-4d12-9862-3986de2adc30" target="_blank" rel="noopener" data-live-tab="">Open in a new tab</a>)
+- ok: While the test runs, the job carries the id of its recorded run, and the screen data too (running, c67b56a8-5a84-4cfe-bda8-c72f922b5255)
+- ok: While the test runs, the Tests view draws "Watch it live" and "Open in a new tab" to the page of that run (<a class="ps-text-btn tight" href="/workspace/trace/tides-6180a9/view/c67b56a8-5a84-4cfe-bda8-c72f922b5255" target="_blank" rel="noopener" data-live-tab="">Open in a new tab</a>)
 - ok: While the test runs, the page of that run answers 200, and the run is recorded and not ended yet (200, 200, ended no)
-- ok: When the run ends, the job has no run id, the live links leave the page, and the new result keeps that same run (null, b3b15e69-5b09-4d12-9862-3986de2adc30)
-- ok: Run again replaces the result of that test, and the other test still has no result (done, missed, 2026-12-11T18:23:23.079Z to 2026-12-11T18:23:41.334Z)
+- ok: When the run ends, the job has no run id, the live links leave the page, and the new result keeps that same run (null, c67b56a8-5a84-4cfe-bda8-c72f922b5255)
+- ok: Run again replaces the result of that test, and the other test still has no result (done, missed, 2026-12-16T22:14:48.680Z to 2026-12-16T22:15:06.929Z)
 
 ## 6. Test on two versions and compare
 
 - ok: Run all on version A runs the test with no result there, so both tests have a result on A, and none on B (200, done)
 - ok: Run all on version B gives a result for each test on B, and the results on A stay as they were (200, done)
-- ok: Compare of A and B: the two versions of the address, no row when no result differs, and totals over the 2 tests (Version of 11 Dec, 19:23 with Draft with the uv rule: No real difference on the 2 tests run on both.)
+- ok: Compare of A and B: the two versions of the address, no row when no result differs, and totals over the 2 tests (Version of 16 Dec, 23:14 with Draft with the uv rule: No real difference on the 2 tests run on both.)
 - ok: Both differing tests show, and Better follows the rule: a pass beats a miss (B), 20 percent fewer tokens wins (A) (2 rows, B and A)
 - ok: The totals count all the tests, and the verdict names the version with more passes (Draft with the uv rule is better : 2 of 2 pass instead of 1, 18 s faster, 206 more tokens.)
-- ok: With as many passes, the verdict follows the cost of the tests that pass on both, not of the missed ones (Version of 11 Dec, 19:23 is better : 200 fewer tokens.)
+- ok: With as many passes, the verdict follows the cost of the tests that pass on both, not of the missed ones (Version of 16 Dec, 23:14 is better : 200 fewer tokens.)
 - ok: Under 15 percent fewer tokens is no difference: that test leaves the rows (Fixture judged: complete)
-- ok: Another pair in the address compares those two versions (Draft with the uv rule with Version of 11 Dec, 19:23)
+- ok: Another pair in the address compares those two versions (Draft with the uv rule with Version of 16 Dec, 23:14)
 - ok: Use this version refuses a list of files that the confirm did not show (The files changed since the page showed them. Look at the change again.)
 - ok: Use this version writes only the files it showed, and deletes no file (200, wrote CLAUDE.md)
 - ok: Version B is in the handbook now, and the problem of its fix waits in "Fixed, waiting to see" (in the handbook: Draft with the uv rule)
@@ -122,6 +129,8 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: createChildFromFiles changes no file of the project
 - ok: A fix is saved as an open work row
 - ok: Close: the work is discarded, its draft version is marked discarded, and both rows stay
+- ok: Saved versions keep their names when the current folder cannot be compared
+- ok: A saved test remains reachable from Tests when its project folder is unavailable
 - ok: The structure reader finds its earlier file result
 - ok: Both methods keep their latest grade and call
 - ok: A failed check follows the pass in history and stays visible (5 missed file-1, 6 found answer-1, 7 found file-2, 8 unchecked answer-2)
@@ -130,7 +139,7 @@ No model call. A small project with its own git repository, three sessions, and 
 
 - ok: The session summary keeps its four fields for each correction, and the sources come in the same order (3 corrections, 000000a1 message 2 at 2026-11-20T10:00:01.000Z; 000000a3 message 2 at 2026-11-24T10:00:01.000Z; 000000a2 message 2 at 2026-11-22T10:00:01.000Z)
 - ok: The tides project has a working version and a report, so the generator can run
-- ok: While the generator runs, map-versions/suggest-run.json holds the id of its recorded run, and the file is gone at the end (0, 14 reads, 9ae00dff-80be-45bc-aab0-6cf5ed09c522, 1 recorded runs)
+- ok: While the generator runs, map-versions/suggest-run.json holds the id of its recorded run, and the file is gone at the end (0, 17 reads, c4707159-afe5-4bae-8cd5-66290f9fc7c4, 1 recorded runs)
 - ok: The draft has the final list: the dropped question is gone, the added one is last and marked as added by the repair run (1 available, 2 available, 3 available, 4 available)
 - ok: Each candidate carries its corrections with the session and its date: both uv corrections on the uv question, the sources correction on the added question (uv 0 question 000000a1 2026-11-20T10:00:01.000Z / 2 covered 000000a2 2026-11-22T10:00:01.000Z; sources 0; added 1 000000a3 2026-11-24T10:00:01.000Z)
 - ok: The draft keeps the work groups with how often they came up ([{"work":"Know how to run the pipeline","times":1},{"work":"Know which sources the pipeline uses","times":1},{"work":"Run the pipeline for Madrid","times":1}])
@@ -141,30 +150,40 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: The three tests made three find calls and two judge calls, one for each cited answer (3 find, 2 judge)
 - ok: The judge reads the cited file only, not the other files the agent read
 - ok: A run with no --points makes the same calls as before: one find call, no judge call, and no point marks (1 find, 0 judge, found)
-- ok: One blind answer and one point check ({"done":{"versionId":"44310a40-7164-44b5-bb12-c9954976dd57","ran":1,"found":1,"missed":0,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"a20fba44-ff03-4036-97df-b5a358603d9d","ran":1,"found":1,"missed":0,"waiting":0,"failed":0,"stopped":false}})
 - ok: The answer earns four points from the text read at lines 3, 19 and 33 ([{"point":0,"stated":true,"answerSpan":"Gather the measurements","support":[{"path":"guide.md","from":3,"to":3,"quote":"Collect the tide readings.","seen":true}]},{"point":1,"stated":true,"answerSpan":"verify the station","support":[{"path":"guide.md","from":3,"to":3,"quote":"Check the station name.","seen":true}]},{"point":2,"stated":true,"answerSpan":"in time order","support":[{"path":"guide.md","from":19,"to":19,"quote":"Sort readings by time.","seen":true}]},{"point":3,"stated":true,"answerSpan":"store them","support":[{"path":"guide.md","from":33,"to":33,"quote":"Save the ordered rows.","seen":true}]}])
-- ok: One blind answer and one point check ({"done":{"versionId":"44310a40-7164-44b5-bb12-c9954976dd57","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"a20fba44-ff03-4036-97df-b5a358603d9d","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
 - ok: Leaving out a point the agent read gives answer-missed
-- ok: One blind answer and one point check ({"done":{"versionId":"44310a40-7164-44b5-bb12-c9954976dd57","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"a20fba44-ff03-4036-97df-b5a358603d9d","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
 - ok: An offset read, a failed read and a file name cannot support unseen lines
-- ok: One blind answer and one point check ({"done":{"versionId":"44310a40-7164-44b5-bb12-c9954976dd57","ran":1,"found":1,"missed":0,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"a20fba44-ff03-4036-97df-b5a358603d9d","ran":1,"found":1,"missed":0,"waiting":0,"failed":0,"stopped":false}})
 - ok: The point check accepts support across two read files
-- ok: One blind answer and one point check ({"done":{"versionId":"44310a40-7164-44b5-bb12-c9954976dd57","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"a20fba44-ff03-4036-97df-b5a358603d9d","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
 - ok: Missing support gives missing-content even with partial coverage
-- ok: One blind answer and one point check ({"done":{"versionId":"f2a73f22-16e9-455b-ba7b-3236460e0a64","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"769e586f-eb81-4823-856f-a35719545df4","ran":1,"found":0,"missed":1,"waiting":0,"failed":0,"stopped":false}})
 - ok: Missing support gives missing-content even with partial coverage
-- ok: One blind answer and one point check ({"done":{"versionId":"44310a40-7164-44b5-bb12-c9954976dd57","ran":1,"found":0,"missed":0,"waiting":1,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"a20fba44-ff03-4036-97df-b5a358603d9d","ran":1,"found":0,"missed":0,"waiting":1,"failed":0,"stopped":false}})
 - ok: An empty answer still reaches the judge and can need a decision
-- ok: One blind answer and one point check ({"done":{"versionId":"44310a40-7164-44b5-bb12-c9954976dd57","ran":1,"found":0,"missed":0,"waiting":1,"failed":0,"stopped":false}})
+- ok: One blind answer and one point check ({"done":{"versionId":"a20fba44-ff03-4036-97df-b5a358603d9d","ran":1,"found":0,"missed":0,"waiting":1,"failed":0,"stopped":false}})
 - ok: The latest invalid point check stays visible and retryable
 
 ## view-list. The list of tests
 
+- ok: Tests links a missing report to the current check status on Home even from a saved version
+- ok: Tests links a missing guide to the current Map
 - ok: The failed check has a verdict and joins the bulk retry
-- ok: The line says how many tests and how many have a result (tides Draft: Fix for test 26 Draft: Worker starts with uv run In the project: Version of 4 Dec Version of 2 Dec No score yet Intents 4 Problems 0 Tests 3 of 5 pass Versions 4 Map 9 files Sessions 7 Te)
+- ok: One earlier file check offers to check the answer
+- ok: A saved file check and an untested question offer two answer checks
+- ok: An older run awaiting a decision shows its result and saved evidence
+- ok: Comparing the saved file check with an answer check shows both outcomes and the same-check guidance
+- ok: The line says how many tests and how many have a result (Draft: Fix for test 26 Draft: Worker starts with uv run In the project: Version of 4 Dec Version of 2 Dec Tests A fresh agent answers each question from the project. We check that it finds the answer )
 - ok: The groups by status, in order, and only the ones with a test: decision, another file, found, not run (decide, two, found, none)
 - ok: The group names show
 - ok: The chips by kind and Your corrections, with their counts, and no chip for a kind with no test (All 5 | Overview 1 | How 1 | Rule 2 | Your corrections 2)
+- ok: rule with 4 tests left selects only rule and shows its rows (Pressed rule. Rows 7d3f2a10-5b8e-4c21-9a44-0e6f1c2d2020.)
+- ok: rule with 3 tests left selects only all and shows its rows (Pressed all. Rows 5cabbb96-6873-46b5-a7dd-c801322168f2, dfeab8bb-3311-421a-a01c-5dab94ae8c13, q1.)
+- ok: yours with 4 tests left selects only yours and shows its rows (Pressed yours. Rows 7d3f2a10-5b8e-4c21-9a44-0e6f1c2d2020.)
+- ok: yours with 3 tests left selects only all and shows its rows (Pressed all. Rows 5cabbb96-6873-46b5-a7dd-c801322168f2, dfeab8bb-3311-421a-a01c-5dab94ae8c13, q1.)
 - ok: Only the cost of test 26 is orange: 16 steps, 133.6k tokens, 26 s (16 steps · 133.6k tokens · 26 s)
 - ok: A row says its kind, its work and where it comes from
 - ok: A test with no result says Not run
@@ -177,9 +196,11 @@ No model call. A small project with its own git repository, three sessions, and 
 
 ## view-page: the page of one test, from the fixture
 
+- ok: An unavailable current folder preserves History and omits current-file run offers
+- ok: A saved answer remains readable but cannot be rerun without its project folder
 - ok: Different check methods show both cells with no winner
 - ok: The page of a test draws, not the list
-- ok: The head says the number and the kind (test 26 of 26 · rule )
+- ok: The head says the number and the kind (Test 26 of 26 · Rule)
 - ok: The line of numbers has steps, session tokens, time, model, version and day
 - ok: A heavy run is in orange with its factor
 - ok: Each band of 26 has its two cells (answer:[{"side":"l","empty":false},{"side":"r","empty":false}] source:[{"side":"l","empty":false},{"side":"r","empty":false}] why:[{"side":"l","empty":false},{"side":"r","empty":false}])
@@ -195,10 +216,14 @@ No model call. A small project with its own git repository, three sessions, and 
 - ok: 2: the status says This one is fine, and the cell says the line links to the file
 - ok: No steps list on the page
 - ok: The trace link shows only with a recorded call, and it is the one link: no viewer inside the page
-- ok: Files not saved: the page shows the closest result, and Run this test saves the files first ("2cde4b4b-62ee-4859-a417-aa973a98de0d"> Run this test 1 or 2 model calls (Sonnet). Saves the files now as a new version.)
+- ok: Files not saved: the page shows the closest result, and Run this test saves the files first ("2cde4b4b-62ee-4859-a417-aa973a98de0d"> Run this test on the files now 1 or 2 model calls (Sonnet). Saves the files now as a new version.)
 - ok: Run again with its call, and Not a good test?
 - ok: History of 26: the result now, the older result with its mark, and the change
 - ok: History of the old file test: both versions, Found and Missed
+- ok: History opens the recorded call for v1
+- ok: History opens the recorded call for v2
+- ok: History links the other version to the same full test
+- ok: An undated run stays after the dated run and retains its model
 - ok: 20: Not run yet with Run this test in the Actual cell
 - ok: 20: no other card, no history, no line of numbers
 - ok: 20: the points and the source have an empty actual side
@@ -209,18 +234,18 @@ Run again
 1 or 2 model calls (Sonnet).
 Not a good test?
 Edit
-expected answer changed
+Expected answer changed
 5 Dec · edited by hand Undo
 Undo
 before
 now
-answer
+Answer
 nothing found
-points
+Points
 0 of 2 in the answer
-source
+Source
 the opposite is written
-why we ask it
+Why we ask it
 from your words
 Open the session
 if the agent does not )
@@ -232,17 +257,18 @@ if the agent does not )
 
 ## Tests data: the list, Suggest tests, the run
 
-- ok: Suggest tests through the real route runs the generator (1 or 2 model calls) and saves a draft with 3 open tests (done, 2 calls, {"ready":true,"reason":null,"draft":{"batchId":"004852d5-217b-478c-94d5-8ea9087f6743","at":"2026-12-11T18:23:46.771Z","open":3,"kept":0,"stale":false}})
+- ok: Suggest tests through the real route runs the generator (1 or 2 model calls) and saves a draft with 3 open tests (done, 2 calls, {"ready":true,"reason":null,"next":null,"draft":{"batchId":"2be4413a-3c4b-4dfd-aebe-50cb6a5e3071","at":"2026-12-16T22:15:12.882Z","open":3,"kept":0,"stale":false}})
 - ok: The Tests view offers the review of the 3 suggested tests
 - ok: A second click makes no model call: the draft for these files and this report waits (done, 0 calls)
 - ok: tests-draft gives each candidate with its kind, work, state and corrections, each with its session and date ( 1 how available, 2 rule available, 3 overview rejected, 4 overview available; gap [{"said":"always use uv run for Python, never pip","at":"2026-11-20T10:00:01.000Z","sessionId":"000000a1-0000-0000-0000-000000000000","message":2,"outcome":"question"},{"said":"Use uv run, not python directly","at":"2026-11-22T10:00:01.000Z","sessionId":"000000a2-0000-0000-0000-000000000000","message":2,"outcome":"covered"}])
 - ok: Keep refuses a navigation row sent directly to the route
 - ok: Repair keeps the overview with its factual source
 - ok: Keep saves the 3 tests with their kind, work and how often the work came up, and the draft counts them as kept (3, how Know how to run the pipeline 1)
+- ok: A second review keeping an already saved question reports one skipped and zero added
 - ok: The gap test keeps your correction with its session and date, and the expected answer is your words with no file ([{"said":"always use uv run for Python, never pip","at":"2026-11-20T10:00:01.000Z","sessionId":"000000a1-0000-0000-0000-000000000000","message":2},{"said":"Use uv run, not python directly","at":"2026-11-22T10:00:01.000Z","sessionId":"000000a2-0000-0000-0000-000000000000","message":2}])
 - ok: Each test has its own number, in the order they were saved, after the tests saved before (6, 7, 8)
 - ok: The reference of the find test has its line in the file of the version (3)
-- ok: A found result: status found, its steps, reads and searches, the tokens of the whole session, the point marks and the cited line ({"verdict":"found","method":"context-health-test-answer-v2","revision":"571d7d5632db3ea9b3cd2a6b3cff8585ac5ee68a9e0479d4d321996832431d23","logId":10,"seconds":0.1,"tokens":21800,"citedFile":"docs/run.md","answer":"make run.","at":"2026-12-11T18:23:47.844Z","trace":{"runId":"8dffa535-f4c1-4511-ade8-0e1acc4e5ea7","callId":"d678bd70-c583-412c-9dba-26761b6540e8"},"status":null,"reason":"The agent answered every point. Nothing to do.","fine":false,"steps":3,"reads":2,"searches":1,"readTokens":28,"heavy":null,"model":"fixture-sonnet","citedLine":3,"points":[true],"rev":1,"grade":"pass","reasonCode":"complete","citations":[{"path":"docs/run.md","quote":"Run the pipeline with make run.","line":3}],"marks":[{"point":0,"stated":true,"answerSpan":"","support":[{"path":"docs/run.md","from":3,"to":3,"quote":"Run the pipeline with make run.","seen":true}]}],"flags":{"answerContradicts":false,"usesOldAnswer":false,"unsupportedClaim":null,"conflicts":[]},"checkedWrong":false,"reference":{"rev":1,"answer":"make run.","points":["make run"],"source":"docs/run.md","quote":"Run the pipeline with make run.","mine":false,"line":null,"accepted":[],"outdated":""},"coverage":{"complete":true,"omitted":[]},"judgeTrace":{"runId":"8dffa535-f4c1-4511-ade8-0e1acc4e5ea7","callId":"ffd1b017-6d15-4897-acd6-d18c52dc79fa"},"judgeModel":null,"sessionMs":26,"sourceTarget":"docs/run.md","duplicateFiles":["docs/run.md"],"previousSource":null,"effectiveReference":{"rev":1,"answer":"make run.","points":["make run"],"quote":"Run the pipeline with make run.","source":"docs/run.md","line":3,"mine":false,"accepted":[]},"chosenExpectation":null})
+- ok: A found result: status found, its steps, reads and searches, the tokens of the whole session, the point marks and the cited line ({"verdict":"found","method":"context-health-test-answer-v2","revision":"571d7d5632db3ea9b3cd2a6b3cff8585ac5ee68a9e0479d4d321996832431d23","logId":10,"seconds":0.1,"tokens":21800,"citedFile":"docs/run.md","answer":"make run.","at":"2026-12-16T22:15:14.244Z","trace":{"runId":"1a487099-8676-466c-a2e5-9c4db63f5ee4","callId":"caec114d-5244-4da3-a999-cdf241ef9e9c"},"status":null,"reason":"The agent answered every point. Nothing to do.","fine":false,"steps":3,"reads":2,"searches":1,"readTokens":28,"heavy":null,"model":"fixture-sonnet","citedLine":3,"points":[true],"rev":1,"grade":"pass","reasonCode":"complete","citations":[{"path":"docs/run.md","quote":"Run the pipeline with make run.","line":3}],"marks":[{"point":0,"stated":true,"answerSpan":"","support":[{"path":"docs/run.md","from":3,"to":3,"quote":"Run the pipeline with make run.","seen":true}]}],"flags":{"answerContradicts":false,"usesOldAnswer":false,"unsupportedClaim":null,"conflicts":[]},"checkedWrong":false,"reference":{"rev":1,"answer":"make run.","points":["make run"],"source":"docs/run.md","quote":"Run the pipeline with make run.","mine":false,"line":null,"accepted":[],"outdated":""},"coverage":{"complete":true,"omitted":[]},"judgeTrace":{"runId":"1a487099-8676-466c-a2e5-9c4db63f5ee4","callId":"26919a70-3c28-4358-8bed-7ca5b5b0e52d"},"judgeModel":null,"sessionMs":31,"sourceTarget":"docs/run.md","duplicateFiles":["docs/run.md"],"previousSource":null,"effectiveReference":{"rev":1,"answer":"make run.","points":["make run"],"quote":"Run the pipeline with make run.","source":"docs/run.md","line":3,"mine":false,"accepted":[]},"chosenExpectation":null})
 - ok: The repaired overview finds the factual line in the file (The agent answered every point. Nothing to do.)
 - ok: A gap test that the agent cannot find has the verdict missed, with its reason in the words of a project with no handbook (null missed The check found no file that says this point.)
 - ok: On the new version the agent cites the rule with every point: found now, verdict found (done, null found [true])
@@ -256,12 +282,12 @@ if the agent does not )
 
 ## The expected answer: by hand, your words, Rewrite with AI, Undo, accept both files
 
-- ok: A pass on the current pointer updates its source and keeps the original result ({"versionId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","revision":"91518d0ec9872a35512bfa8876daf8962098452906d2d0c3b3feb7ec8d053dc0","questionRevision":"e425499373c9c949e0fda5e201ca3aef066ef3a57910a3944809b07ab4cd0813","rev":1,"logId":4,"origin":"automatic","before":{"path":"docs/index.md","quote":"- [How to run](run.md)","line":null},"after":{"path":"docs/run.md","quote":"Run the pipeline with make run.","line":3},"id":"7855671f-1176-4294-80ae-17b21b40734e","questionId":"6cdf97d9-5ca6-4f13-a7b4-39047b900e3b","kind":"source","at":"2026-12-11T18:23:51.202Z","status":"saved"})
+- ok: A pass on the current pointer updates its source and keeps the original result ({"versionId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","revision":"91518d0ec9872a35512bfa8876daf8962098452906d2d0c3b3feb7ec8d053dc0","questionRevision":"e425499373c9c949e0fda5e201ca3aef066ef3a57910a3944809b07ab4cd0813","rev":1,"logId":4,"origin":"automatic","before":{"path":"docs/index.md","quote":"- [How to run](run.md)","line":null},"after":{"path":"docs/run.md","quote":"Run the pipeline with make run.","line":3},"id":"1f4735a1-5732-4c54-87b4-51d5e9b8165c","questionId":"3e1b782d-4fde-4d92-97ad-aadd1872a4db","kind":"source","at":"2026-12-16T22:15:17.771Z","status":"saved"})
 - ok: Undo, repeat and explicit source update keep the same answer, revision and log id ([200,200,400,200])
-- ok: The part has its test: a find test that expects a line of docs/run.md, and another file with a real sentence (883d8ec5, ecf3ad02, "Run the pipeline with make run.", CLAUDE.md: "Run every Python command with uv run, never pip.")
+- ok: The part has its test: a find test that expects a line of docs/run.md, and another file with a real sentence (0d8a8c1d, 6e259007, "Run the pipeline with make run.", CLAUDE.md: "Run every Python command with uv run, never pip.")
 - ok: A first run finds the expected line (found)
 - ok: `screen-test-quote-check` finds the exact words and their line, and says no for words or a file that is not there (line 3 of 3; false; This file is not in the saved version.)
-- ok: Words that start with "- " (a list line) are checked as words, not read as an option (CLAUDE.md: 200 {"versionId":"883d8ec5-2f51-4ca3-9521-1bb0d1a6d352","file":"CLAUDE.md","found":true,"line":3,"match":"exact"})
+- ok: Words that start with "- " (a list line) are checked as words, not read as an option (CLAUDE.md: 200 {"versionId":"0d8a8c1d-975a-48c5-abc9-9c218ce132f2","file":"CLAUDE.md","found":true,"line":3,"match":"exact"})
 - ok: Save with the version of the page checks the quote in that version: an unknown version is refused, and the test does not change (400 Choose a saved version.)
 - ok: A body that fails its check gives one plain sentence, not the list of issues ("Choose a saved test.")
 - ok: Nine points are refused by the route with the limit of the store, 8, and the test does not change (400 Keep 8 points or fewer.)
@@ -273,14 +299,14 @@ if the agent does not )
 - ok: After Undo, History counts the old result again ({"passed":2,"run":2,"waiting":0,"lookups":1,"seconds":0})
 - ok: "My words" makes a gap test: the quote is the owner's words, with no file, and the change is in the history with Undo (200 ; inContext false, source null; by-hand, undo, by-hand)
 - ok: Undo of the gap test brings the file test and its result back (found)
-- ok: Accept both files turns "found in another file" into found, with no model call (found-elsewhere then found; [{"versionId":"883d8ec5-2f51-4ca3-9521-1bb0d1a6d352","before":"found-elsewhere","after":"found"}]; 0 calls)
+- ok: Accept both files turns "found in another file" into found, with no model call (found-elsewhere then found; [{"versionId":"0d8a8c1d-975a-48c5-abc9-9c218ce132f2","before":"found-elsewhere","after":"found"}]; 0 calls)
 - ok: The result of before stays in the history, and the regraded one keeps the finding and the steps of the run (found old, found-elsewhere old, found current)
 - ok: The same file cannot be accepted twice (This file is already a right place for this test.)
-- ok: The decision is saved with the number of the expected answer, and a pick that is not known is refused ({"pick":"both","at":"2026-12-11T18:23:52.386Z","rev":4})
+- ok: The decision is saved with the number of the expected answer, and a pick that is not known is refused ({"pick":"both","at":"2026-12-16T22:15:19.088Z","rev":4})
 - ok: Rewrite with AI asks for a confirm first, and makes no call without it (Confirm before it makes a model call.)
 - ok: A proposal with a quote that no file holds is saved as failed, with the reason, and the test does not change (done ; failed: These exact words are not in the file. (docs/run.md))
 - ok: Rewrite with the fake makes one call, with the question, the kind, the expected answer of now and the sentence (done ; 1 calls)
-- ok: The proposal is saved as ready, with the quote checked by code and its line, its recorded call, and the older proposal closed (ready line 3; trace 6817842c; older discarded)
+- ok: The proposal is saved as ready, with the quote checked by code and its line, its recorded call, and the older proposal closed (ready line 3; trace 51c87274; older discarded)
 - ok: The page gets the proposal with only its typed fields: no spending of the run (id,at,status,versionId,sentence,proposal,quoteCheck,reason,trace; row versionId,sentence,proposal,quoteCheck,reason,trace,model,run,id,questionId,kind,at,status)
 - ok: The recorded run of Rewrite with AI has its label for the request inspection (Rewrite the expected answer)
 - ok: Nothing changes on the test before Save (rev 4, answer With make run.)
@@ -289,7 +315,7 @@ if the agent does not )
 
 ## The fix from a test: Copy a prompt and Propose changes
 
-- ok: Copy a prompt answers with the text ({"prompt":"A test of the context of the project in /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-project-screen-63P4cn/v6-5/tides shows a problem. Fix the context files of the project: the files that an agent reads at the start (CLAUDE.md), and the files they link to. Do not chan)
+- ok: Copy a prompt answers with the text ({"prompt":"A test of the context of the project in /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-project-screen-yY1QRI/v6-5/tides shows a problem. Fix the context files of the project: the files that an agent reads at the start (CLAUDE.md), and the files they link to. Do not chan)
 - ok: The prompt names the question and the expected answer (the owner's words with their day)
 - ok: The prompt says what the agent cited, in order, and its result
 - ok: The prompt names the decision and the likely cause
@@ -299,12 +325,12 @@ if the agent does not )
 - ok: Copy a prompt makes no model call
 - ok: The prompt keeps the exact words of a quote, with their long dash ("Start it with uv run tides – never with make run.")
 - ok: Propose changes without confirmed is refused ({"error":"Confirm before the agent runs."})
-- ok: Propose changes runs as a job and ends ({"kind":"test-fix","id":"758b7533-c38c-4052-a2e1-95de44a4b932","state":"done","at":"2026-12-11T18:23:53.102Z","error":null,"traceRunId":null})
+- ok: Propose changes runs as a job and ends ({"kind":"test-fix","id":"ca05df84-e536-4340-b3a2-2a7135da8f31","state":"done","at":"2026-12-16T22:15:19.813Z","error":null,"traceRunId":null})
 - ok: One agent run, with Opus, the edit tools, acceptEdits, and --restricted (opus Read,Grep,Glob,Edit,Write acceptEdits)
-- ok: The agent ran in a temporary copy, not in the project, and the copy is gone (/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/context-health-test-fix-MNWyDt/files)
+- ok: The agent ran in a temporary copy, not in the project, and the copy is gone (/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/context-health-test-fix-qREz5M/files)
 - ok: The agent got the brief: question, expected, actual, decision, cause, other tests, entry files ({"task":"context-health-test-fix-v1","question":"How do I start the tides pipeline?","kind":"rule","work":"Run the pipeline","need":"The agent starts the pipeline with make and skips uv.","expected":{"answer":"With uv run tides, never with make run.","points":["uv run tides"],"source":null,"ownerWords":"Start the pipeline with uv run tides, never with make run.","said":"20 Nov","accepted":[]},"act)
 - ok: No file of the project changed (the snapshot before and after is the same)
-- ok: A ready proposal is saved on the test ({"parentId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","draftId":"85838844-0bbf-44ea-9432-4ae58716cf1e","draftName":"Fix for test 3","files":[{"path":"docs/run.md","status":"edited","patch":"diff --git a/docs/run.md b/docs/run.md\nindex 33b06de..ec202d5 100644\n--- a/docs/run.md\n+++ b/docs/run.md\n@@ -1,3 +1,3 @@\n # Run\n \n-Run the pipeline with make run. Python runs with uv run.\n+Start the pipeli)
+- ok: A ready proposal is saved on the test ({"parentId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","draftId":"fa754e17-e21b-460a-8c2a-b6eb28509039","draftName":"Fix for test 3","files":[{"path":"docs/run.md","status":"edited","patch":"diff --git a/docs/run.md b/docs/run.md\nindex 33b06de..ec202d5 100644\n--- a/docs/run.md\n+++ b/docs/run.md\n@@ -1,3 +1,3 @@\n # Run\n \n-Run the pipeline with make run. Python runs with uv run.\n+Start the pipeli)
 - ok: The recorded run of Propose changes has its label for the request inspection (Propose changes for a test)
 - ok: It holds only the edit of the fake, with its patch and its line counts (diff --git a/docs/run.md b/docs/run.md
 index 33b06de..ec202d5 100644
@@ -317,7 +343,7 @@ index 33b06de..ec202d5 100644
 +Start the pipeline with uv run tides, never with make run. Python runs with uv run.
 )
 - ok: The other test whose words left every file is named (test 1) ([{"testId":"01d61fa8-d64a-4506-9491-aa1185f88284","n":1,"file":"docs/run.md"}])
-- ok: The draft is a child of the version of the result, named after the test, with fixes test:<id> ({"id":"85838844-0bbf-44ea-9432-4ae58716cf1e","name":"Fix for test 3","createdAt":"2026-12-11T18:23:53.194Z","updatedAt":"2026-12-11T18:23:53.194Z","fileCount":3,"revision":"902ca61b0665c377e316c937e2f097e01728a47152f48ec64fa8500db307eb60","reportKey":"968bfa36d73ee719b062a5f8485c0214d52c7b4425e7ada4)
+- ok: The draft is a child of the version of the result, named after the test, with fixes test:<id> ({"id":"fa754e17-e21b-460a-8c2a-b6eb28509039","name":"Fix for test 3","createdAt":"2026-12-16T22:15:19.908Z","updatedAt":"2026-12-16T22:15:19.908Z","fileCount":3,"revision":"902ca61b0665c377e316c937e2f097e01728a47152f48ec64fa8500db307eb60","reportKey":"0dc2a0dd0831602a96d43f51c89789173df220ef9e79c0e0)
 - ok: The draft differs from its parent only by that file
 - ok: The versions list gives the test of the draft
 - ok: The run file of the live link is gone after the run
@@ -328,7 +354,7 @@ index 33b06de..ec202d5 100644
 - ok: Discard: the draft leaves the versions list
 - ok: Discard: the draft leaves the History too (2 versions)
 - ok: Use this version refuses a discarded draft, and writes nothing ({"error":"This draft was discarded. Choose a version of the list."})
-- ok: An agent that changes nothing gives empty, and no draft ({"parentId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","draftId":null,"draftName":null,"files":[],"quotesGone":[],"decision":"owner","reason":"The agent proposed no change.","summary":"No change is needed.","trace":{"runId":"8b67674a-9fec-470e-8b0d-aaa90251657e","callId":"c6028368-7852-49c9-b767-3c0867c)
+- ok: An agent that changes nothing gives empty, and no draft ({"parentId":"df8164bc-ba0b-465d-b4cc-5542cadeccda","draftId":null,"draftName":null,"files":[],"quotesGone":[],"decision":"owner","reason":"The agent proposed no change.","summary":"No change is needed.","trace":{"runId":"c692beac-ec13-4e89-91a8-23f530fb8780","callId":"019575b4-3e06-4e2f-8a29-d09f3a3)
 - ok: The project still has not changed
 - ok: Propose changes on a version that is not saved fails, and the empty proposal stays open (failed This version is not saved any more. Reload the page.; empty)
 - ok: A new run closes the empty proposal and saves a new draft with a free name
@@ -413,7 +439,7 @@ index 33b06de..ec202d5 100644
 - ok: 26: Propose changes is off while the draft is open
 - ok: 26: the proposed changes show the diff of the fix row with its file and line
 - ok: 26: the note about test 20, whose quote changed
-- ok: 26: Saved as the draft, and the project did not change (Saved as the draft Fix for test 26 . Your project did not change. th)
+- ok: 26: Saved as the draft, and the project did not change (Saved as the draft Fix for test 26 . Your project did not change. Th)
 - ok: 26: before and after has the parent and the draft, with the result now and Not run on the draft yet
 - ok: 26: Run this test on the draft (1 or 2 model calls), Discard the draft, Compare and Use this version
 - ok: 26 on the draft: the band says found on the draft, the after side is green
@@ -439,7 +465,7 @@ index 33b06de..ec202d5 100644
 
 ## The whole flow: Suggest tests to found, on the real data
 
-- ok: Suggest tests runs the generator and leaves a draft of 3 tests to review (1 done {"batchId":"74b9bdfa-937c-45fe-af9b-7848ca1a716d","at":"2026-12-11T18:23:56.228Z","open":3,"kept":0,"stale":false})
+- ok: Suggest tests runs the generator and leaves a draft of 3 tests to review (1 done {"batchId":"2f3c678f-3c14-4098-81e3-07d03ebe9cb5","at":"2026-12-16T22:15:23.331Z","open":3,"kept":0,"stale":false})
 - ok: The Tests view offers the review
 - ok: Keep saves the 3 tests; the gap test has the owner's words, the line that says the opposite, and the session of the correction (3 {"file":"docs/run.md","line":8,"text":"Any source can feed the pipeline.","readAtStep":null,"otherTest":null})
 - ok: The list shows the new tests as Not run yet
@@ -448,7 +474,7 @@ index 33b06de..ec202d5 100644
 - ok: Undo restores the pointer and the sole recommended action is Update the test (1 earlier file call, 2 information calls, 0 calls for Undo)
 - ok: The 3 runs: found and found with their points marked, the gap test needs a decision with its point missing (null [true], null [true], null [false])
 - ok: The point check made one judge call for each answer, including the gap test (3 judge calls)
-- ok: The page asks Which one is true now?, with your words and the line of the project, and no fix band before a pick (data-action-card="2b55ae0b-ec4d-4ab5-9a3d-39c91c4efc63" data-case="conflict"> Two answers disagree. Which one is true now? What you said: sources are only public records docs/run.md:8: Any source can feed the pipeline. Choose what is true Review the evidence <section class="ps-rc ps-tp-history")
+- ok: The page asks Which one is true now?, with your words and the line of the project, and no fix band before a pick (data-action-card="19d8068f-1109-4bae-b1b4-9ae39f14d70d" data-case="conflict"> Two answers disagree. Which one is true now? What you said: sources are only public records docs/run.md:8: Any source can feed the pipeline. Choose what is true Review the evidence <section class="ps-rc ps-tp-history")
 - ok: What you said is saved, and the band Fix the context offers Copy a prompt and Propose changes (1 agent run, Opus)
 - ok: Propose changes saves a draft, child of the version of the result, and the project does not change (done ready  Fix for test 12)
 - ok: The page shows the diff of the draft, Saved as the draft, and Run this test on the draft
@@ -456,8 +482,8 @@ index 33b06de..ec202d5 100644
 - ok: Before and after says found on the draft, with Compare and Use this version
 - ok: Compare shows the decision and the pass without picking a winner (row drawn)
 - ok: Use this version writes only docs/run.md, with the line of the draft (200, wrote docs/run.md)
-- ok: The draft is in the project now, and the page offers Use this as the expected answer (5ac62863-ed3f-4d38-86e2-69dda2a9ca92 5ac62863-ed3f-4d38-86e2-69dda2a9ca92)
-- ok: The page offers the agent's answer with its file and its marked point ({"kind":"propose","way":"agent-answer","label":"take the agent's answer as the expected answer","note":null,"after":{"answer":"The guide says: Sources are only public records.","points":["public recor)
+- ok: The draft is in the project now, and the page offers Use this as the expected answer (8d2c4d2d-832a-4203-94d4-3aa3912e3198 8d2c4d2d-832a-4203-94d4-3aa3912e3198)
+- ok: The page offers the agent's answer with its file and its marked point ({"kind":"propose","way":"agent-answer","label":"Take the agent's answer as the expected answer","note":null,"after":{"answer":"The guide says: Sources are only public records.","points":["public recor)
 - ok: The agent's answer is the expected answer now: a file and a line, and the page says it is not run on it yet (200 {"rev":2,"answer":"The guide says: Sources are only public records.","points":["public records"],"quote":"Sources are only public records.","source":"docs/run.md","line":8,"mine":false,"accepted":[]})
 - ok: Run again: found, every point marked, one find call and one judge call (done null 2 calls)
 - ok: The page says Found, with the answer in docs/run.md, and no question to decide
@@ -498,6 +524,7 @@ The facts of session B:
 - ok: The first run checks B, C and D (A has one message), and saves B as ok with 7 facts ({"sessions":3,"checked":2,"waiting":0,"tokens":0})
 - ok: nothing gives You explained, different gives Out of date ({"f1":"ignored","f2":"ignored","f3":"out-of-date","f4":"you-explained","f5":"not-found","f6":"you-explained","f7":"you-explained"})
 - ok: same on a start load line gives Ignored (seen at the start), same on a file read before gives Ignored (read before) (f1 docs/run.md:4 read before, f2 CLAUDE.md:3 start load)
+- ok: The saved citation includes its numbered context from the replayed edit
 - ok: same on a line the agent never saw gives Not found
 - ok: A cite of the line of another fact is rejected, and the need is You explained (the cite is not in the list of f6)
 - ok: A quote that is not on the line at that minute is rejected, and the need is You explained (the quote is not on the cited line)
@@ -510,12 +537,12 @@ The facts of session B:
 - ok: A run with no new session makes no call (0 calls)
 - ok: `screen` makes no call (0 calls)
 - ok: Check again runs the told check on the new session only (1 calls, {"sessions":4,"checked":4})
-- ok: Check again records one run (operation check) with the session analysis, the rule check and the told check of the new session in it, and the run has ended (done , check, calls: Session analysis: ffffffff-0000-0000-0000-000000000000; Rule check ffffffff; Told check ffffffff; Told check notes ffffffff)
-- ok: While it runs, map-versions/check-run.json holds the id of that run, and the file is gone at the end (cd217e96-9d71-4cf6-863e-ae7e28c6d1c3, gone true)
-- ok: While it runs, the job view carries that run id, and after the job it is null (cd217e96-9d71-4cf6-863e-ae7e28c6d1c3, after null)
-- ok: While it runs, the check status draws one link "Watch it live" that opens the page of that run in a new tab, and no viewer inside the page (<a class="ps-text-btn tight" href="/workspace/trace/tides-37896b/view/cd217e96-9d71-4cf6-863e-ae7e28c6d1c3" target="_blank" rel="noopener" data-check-trace="cd217e96-9d71-4cf6-863e-ae7e28c6d1c3">Watch it live</a>)
-- ok: The told problem of F carries the run and the call of "Told check ffffffff", the rule problem the call of "Rule check ffffffff" for F (told:ffffffff:f1 [{"runId":"cd217e96-9d71-4cf6-863e-ae7e28c6d1c3","callId":"d1f8e6c0-b1a3-4958-a26f-513115615fe1"}]; rule:CLAUDE.md:3 [{"runId":"cd217e96-9d71-4cf6-863e-ae7e28c6d1c3","callId":"956474f6-d518-46ee-a470-328af5f92a4d"}])
-- ok: The opened told row draws "See the trace" in Where it happened, to that run and call, in a new tab, and no viewer inside the page (<a class="pb-lnk" href="/workspace/trace/tides-37896b/view/cd217e96-9d71-4cf6-863e-ae7e28c6d1c3?call=d1f8e6c0-b1a3-4958-a26f-513115615fe1" target="_blank" rel="noopener" data-problem-trace="d1f8e6c0-b1a3-4958-a26f-513115615fe1">See the trace ↗</a>)
+- ok: Check again records one run (operation check) with the session analysis, the rule check and the told check of the new session in it, and the run has ended (done , check, trace status: failed, calls: Session analysis: ffffffff-0000-0000-0000-000000000000; Rule check ffffffff; Told check ffffffff; Told check notes ffffffff)
+- ok: While it runs, map-versions/check-run.json holds the id of that run, and the file is gone at the end (155bae42-31d6-451e-8e36-c98970f5a5f1, gone true)
+- ok: While it runs, the job view carries that run id, and after the job it is null (155bae42-31d6-451e-8e36-c98970f5a5f1, after null)
+- FAILED: While it runs, the check status draws one link "Watch it live" that opens the page of that run in a new tab, and no viewer inside the page (no link)
+- ok: The told problem of F carries the run and the call of "Told check ffffffff", the rule problem the call of "Rule check ffffffff" for F (told:ffffffff:f1 [{"runId":"155bae42-31d6-451e-8e36-c98970f5a5f1","callId":"2ec15a2c-436e-41dd-99b9-226cce9be91d"}]; rule:CLAUDE.md:3 [{"runId":"155bae42-31d6-451e-8e36-c98970f5a5f1","callId":"9f844522-49e1-4f43-9d93-59fac4765d34"}])
+- ok: The opened told row draws "See the trace" in Where it happened, to that run and call, in a new tab, and no viewer inside the page (<a class="pb-lnk" href="/workspace/trace/tides-3e13e1/view/155bae42-31d6-451e-8e36-c98970f5a5f1?call=2ec15a2c-436e-41dd-99b9-226cce9be91d" target="_blank" rel="noopener" data-problem-trace="2ec15a2c-436e-41dd-99b9-226cce9be91d">See the trace ↗</a>)
 - ok: A problem of B, whose told check ran alone and left no recorded call, has no trace and draws no link (told:bbbbbbbb:f1 [null])
 
 Told check calls per run:
@@ -553,7 +580,7 @@ The saved answers of the fixture sessions:
 - ok: Out of date replaces its line; You explained goes to the file whose lines matched best, else to the start file ({"file":"docs/testing.md","line":3,"now":"Run the tests with npm test.","new":"The tests run with uv run pytest.","how":"replace"} {"file":"CLAUDE.md","line":null,"now":null,"new":"- The data folder is never committed.","how":"append"} {"file":"docs/run.md","line":null,"now":null,"new":"- Each city has its own make target.","how":"append"})
 - ok: Where it is written, and where it happened, with the words of the user
 - ok: Only a problem that code corrected has the tag "not-sure"
-- ok: screen-summary.json has the new score with its method, and the old score field keeps the old score ({"at":"2026-12-11T18:24:03.596Z","score":null,"label":null,"toFix":1,"sample":"early, 0 sessions","early":true,"problemMethod":"problems-v1","problemScore":29,"problemNeeds":13,"problemSessions":6,"problemsOpen":8})
+- ok: screen-summary.json has the new score with its method, and the old score field keeps the old score ({"at":"2026-12-16T22:15:31.472Z","score":null,"label":null,"toFix":1,"sample":"early, 0 sessions","early":true,"problemMethod":"problems-v1","problemScore":29,"problemNeeds":13,"problemSessions":6,"problemsOpen":8})
 - ok: "Not a problem" takes the problem out of the loss and of the count: 12 needs, 31 of 100 (31, 12 needs)
 - ok: No en dash or em dash in a number or a text, and no model call (0 calls)
 
@@ -575,56 +602,94 @@ The sum: 13 needs in 6 sessions, each 7.7 points. Lost: it did the wrong thing 1
 ## Problems: the view, and Not a problem
 
 - ok: The told check of the fixture ran, and the route gives the problems (200  score 29)
-- ok: The score block: 29 of 100, the needs in their sessions, the worth of one time (Your score 29 of 100 Your agent had a rule or needed a fact 13 times in 6 sessions. Each time is worth 7.7 points. A problem takes away what it cost you. You stepped in 7 × 7.7 = 53.9 points It did the wrong thing 3 × 5.)
-- ok: The bar: one green piece and one piece per problem, in the colour of its kind (9 pieces)
-- ok: The weights written out, with arithmetic that adds up: 7 x 7.7 and 3 x 5.8 (8 = 17.4 points 4 sessions are still open. They are checked when they end, or after 30 minutes with no new message. Check each session when it ends: on . Turn off Check now)
-- ok: Four tabs, each with its name, its count and its sentence (Ignored 3 Your notes say it. The agent did something else. | Out of date 1 Your notes say it, but it is no longer true. | You explained 3 Your notes did not say it. You had to explain. | Not found 1 Your notes say it. The agent searched the code instead.)
-- ok: The first kind with a problem is selected, and the list is its panel
-- ok: A row: the title, why it matters, its points, Suggest a fix, Not a problem, and the proof toggle (Ran python instead of uv run, 4 times It did the wrong thing, in 3 sessions Where it is written and where it happened Not a problem −17.3 points Suggest a fix)
+- ok: Problems shows the table only on the current files
+- ok: An older version leads to the current problem with working files changed=true
+- ok: An older version leads to the current problem with working files changed=false
+- ok: Home: four numbers, and they match the Problems table: the score, the sessions checked, the open rows with their points, the fixes that wait (Score 29 Poor How it is computed Sessions checked 6 3 not checked See sessions Open problems 8 cost 71.2 points Fixes waiting 0)
+- ok: How it is computed is closed on Home and open on /score
+- ok: How it is computed: 29 of 100, the needs in their sessions, the worth of one time (29 of 100. Your agent had a rule or needed a fact 13 times in 6 sessions. Each time is worth 7.7 points. A problem takes away what it cost you. You stepped in 7 × 7.7 = 53.9 points It did the wrong thing 3 × 5.8 = 17.4 p)
+- ok: The bar: one piece for the points kept and one piece per problem (9 pieces)
+- ok: The weights written out, with arithmetic that adds up: 7 x 7.7 and 3 x 5.8 (oints)
+- ok: Six filters, each with its count: Open, Fixed, waiting, Confirmed, Dismissed, All (Open 8 Fixed, waiting 0 Confirmed 0 Dismissed 0 All 8)
+- ok: A plain address shows the filter Open, and the table lists the open rows, the costly first
+- ok: Each kind is a word: Ignored, Out of date, You explained, Not found (Ignored, Ignored, Ignored, Out of date, You explained, Not found, You explained, You explained)
+- ok: A row of the table: the title, the kind, the handbook file, the sessions, the cost and the status (Ran python instead of uv run, 4 times Ignored CLAUDE.md 3 17.3 points Open)
+- ok: Its panel: the title, the kind, the status, Costs 17.3 points (its label and value), why it matters, the proof, Apply change, Edit, Not a problem (Ran python instead of uv run, 4 times Close Ignored Status Open Costs 17.3 points Seen in Session r3r3r3r3 Session r2r2r2r2 Session r1r1r1r1 Handbook file CLAUDE.md What happened It did the wrong thing, in 3 sessions. Where it happened Session r3r3r3r3 Open the session 4 Dec The agent ran python instead of uv run. python pipeline.py Session r2r2r2r2 Open the session 3 Dec The agent ran python instead of uv run. python pipeline.py Session r1r1r1r1 Open the session 2 Dec The agent ran python instead of uv run. python pipeline.py Where it is written CLAUDE.md · line 3 Show on Map Run Python with uv run. Loaded at the start of every session. Proposed change CLAUDE.md · line 3 - - Run Python with uv run. + - Run every Python command with uv run, never python. Apply change Edit Not a problem Apply writes this line and saves a version. You can undo it. No model call.)
 - ok: The tag Not sure shows only on a row that code corrected
-- ok: The address of a row opens its tab and its proof
-- ok: Where it is written: the file, the line, the exact text, and that it is no longer true (The tests run with uv run pytest You had to tell it Where it is written and where it happened Not a problem −7.7 points Suggest a fix Where it is written docs/testing.md · line 3 Open the file Run the tests with npm test. You said this is no longer true. Where it happened Run the pipeline for Madrid. Open the session 1 Dec, message 5 The agent said before: Running it now. You The tests run with uv run pytest now, not npm test.)
-- ok: Where it happened: the session, the day and message, the user's own words, and the link to that message (href="#/project/tides-5962f0/session/bbbbbbbb-0000-0000-0000-000000000000?transcript=1&amp;message=5")
-- ok: The file evidence opens its marked file in Map (<article class="pb-row" data-problem="told:bbbbbbbb:f3" data-status="open" data-open-id="told:bbbbbbbb:f3"><div class="pb-rh"><span class="pb-mark" data-kind="out-of-date"><svg class="ps-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span><div><h3 class="pb-rt">The tests run with uv run pytest</h3><p class="pb-rs">You had to tell it</p><div class="pb-tgs"><button type="button" class="pb-tg" aria-expanded="true" aria-controls="pb-ev-told:bbbbbbbb:f3" data-proof="told:bbbbbbbb:f3"><svg class="ps-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg><span>Where it is written and where it happened</span></button><button type="button" class="pb-tg pb-quiet" data-dismiss="told:bbbbbbbb:f3"><span>Not a problem</span></button></div></div><div class="pb-ra"><span class="pb-sc" title="Points this problem costs your score">−7.7 points</span><button type="button" class="ps-btn" aria-expanded="false" data-suggest="told:bbbbbbbb:f3">Suggest a fix</button></div></div><div class="pb-ev" id="pb-ev-told:bbbbbbbb:f3" data-ev="told:bbbbbbbb:f3"><div class="pb-cols"><section class="pb-col" data-col="written"><h4>Where it is written</h4><div class="pb-it"><div class="pb-hd"><span class="pb-file">docs/testing.md<i> · line 3</i></span><a class="pb-lnk" href="#/project/tides-5962f0/lanes?file=docs%2Ftesting.md" aria-label="Open the file docs/testing.md">Open the file</a></div><blockquote class="pb-qt">Run the tests with npm test.</blockquote><p class="pb-note">You said this is no longer true.</p></div></section><section class="pb-col" data-col="happened"><h4>Where it happened</h4><div class="pb-happen"><div class="pb-hd"><span class="pb-sn">Run the pipeline for Madrid.</span><a class="pb-lnk" href="#/project/tides-5962f0/session/bbbbbbbb-0000-0000-0000-000000000000?transcript=1&amp;message=5" aria-label="Open the session Run the pipeline for Madrid.">Open the session</a></div><div class="pb-mo"><div class="pb-when">1 Dec, message 5</div><p class="pb-what">The agent said before: <q>Running it now.</q></p><p class="pb-what pb-you"><b>You</b><q>The tests run with uv run pytest now, not npm test.</q></p></div></div></section></div></div></article>)
+- ok: The address of a row opens its panel and its proof, over the table on its filter
+- ok: Where it is written: the file, the line, the exact text, and that it is no longer true (The tests run with uv run pytest Close Out of date Status Open Costs 7.7 points Seen in Run the pipeline for Madrid. Handbook file docs/testing.md What happened You had to tell it. Where it happened Run the pipeline for Madrid. Open the session 1 Dec, message 5 The agent said before: Running it now. You The tests run with uv run pytest now, not npm test. Where it is written docs/testing.md · line 3 Show on Map Run the tests with npm test. Show surrounding lines From the reconstructed file for this session. Run the tests with npm test. You said this is no longer true. Proposed change docs/testing.md · line 3 - Run the tests with npm test. + The tests run with uv run pytest. Apply change Edit Not a problem Apply writes this line and saves a version. You can undo it. No model call.)
+- ok: Where it happened: the session, the day and message, the user's own words, and the link to that message (href="#/project/tides-6180a9/session/bbbbbbbb-0000-0000-0000-000000000000?transcript=1" href="#/project/tides-6180a9/session/bbbbbbbb-0000-0000-0000-000000000000?transcript=1&amp;message=5")
+- ok: Each saved message opens in order and the score stays the same
+- ok: The file evidence opens its marked file in Map (<aside class="kit-side-pane" aria-label="The tests run with uv run pytest" data-problem-panel="told:bbbbbbbb:f3"><header><h2>The tests run with uv run pytest</h2><button type="button" class="kit-side-close">Close</button></header><div class="kit-side-body"><div class="pb-panel" data-open-id="told:bbbbbbbb:f3"><p class="pb-pkind">Out of date</p><dl class="pb-facts"><dt>Status</dt><dd><span class="kit-badge" data-tone="warn" data-problem-status="open">Open</span></dd><dt>Costs</dt><dd data-cost="">7.7 points</dd><dt>Seen in</dt><dd><div><a href="#/project/tides-6180a9/session/bbbbbbbb-0000-0000-0000-000000000000?transcript=1">Run the pipeline for Madrid.</a></div></dd><dt>Handbook file</dt><dd class="pb-file">docs/testing.md</dd></dl><section class="pb-part"><h3>What happened</h3><p class="pb-why">You had to tell it.</p><div class="pb-ev" data-ev="told:bbbbbbbb:f3"><div class="pb-col" data-col="happened"><h4>Where it happened</h4><div class="pb-happen"><div class="pb-hd"><span class="pb-sn">Run the pipeline for Madrid.</span><a class="pb-lnk" href="#/project/tides-6180a9/session/bbbbbbbb-0000-0000-0000-000000000000?transcript=1&amp;message=5" aria-label="Open the session Run the pipeline for Madrid.">Open the session</a></div><div class="pb-mo"><div class="pb-when">1 Dec, message 5</div><p class="pb-what">The agent said before: <q>Running it now.</q></p><blockquote class="pb-you"><b>You</b> <q>The tests run with uv run pytest now, not npm test.</q></blockquote></div></div></div><div class="pb-col" data-col="written"><h4>Where it is written</h4><div class="pb-it"><div class="pb-hd"><span class="pb-file">docs/testing.md<i> · line 3</i></span><a class="pb-lnk" href="#/project/tides-6180a9/lanes?file=docs%2Ftesting.md" aria-label="Show on Map docs/testing.md">Show on Map</a></div><blockquote class="pb-qt">Run the tests with npm test.</blockquote><details class="pb-excerpt"><summary>Show surrounding lines</summary><p>From the reconstructed file for this session.</p><ol start="2"><li><code></code></li><li><code>Run the tests with npm test.</code></li></ol></details><p class="pb-note">You said this is no longer true.</p></div></div></div></section><section class="pb-part"><h3>Proposed change</h3><div class="pb-chg" data-how="replace"><div class="pb-cf">docs/testing.md · line 3</div><div class="pb-cl del"><span class="pb-cw" aria-label="Now">-</span><span>Run the tests with npm test.</span></div><div class="pb-cl add"><span class="pb-cw" aria-label="New">+</span><span data-final="">The tests run with uv run pytest.</span></div></div><div class="pb-actions" data-actions="open"><div class="pb-acts"><button type="button" class="ps-btn" data-apply="told:bbbbbbbb:f3">Apply change</button><button type="button" class="ps-btn ghost" data-edit="told:bbbbbbbb:f3">Edit</button><button type="button" class="ps-btn ghost" data-dismiss="told:bbbbbbbb:f3">Not a problem</button></div><p class="pb-hint">Apply writes this line and saves a version. You can undo it. No model call.</p></div></section></div></div></aside>)
+- ok: Following the testing file's Map mark opens its problem proof (#/project/tides-6180a9/problems/told%3Abbbbbbbb%3Af3)
+- ok: Each problem on the same Map file opens its own proof
+- ok: A stale intent link explains its absence only with a finished report: ok
+- ok: A stale intent link explains its absence only with a finished report: not-needed
+- ok: A stale intent link explains its absence only with a finished report: failed
+- ok: A stale intent link explains its absence only with a finished report: not-analysed
+- ok: Map distinguishes an unreachable home from an absent home of the same intent (Written in docs/testing.md , no link reaches it. archive/testing.md is not in this map. Open this intent)
+- ok: Map offers to pick an intent only when its buttons are available
+- ok: An empty Map with checks off does not promise a check
+- ok: An unavailable Map offers a reload without claiming the project lacks guides
+- ok: Map names the unavailable project folder and offers Reload Map
+- ok: An empty fallback shows the version read error
 - ok: Opening evidence in another tab leaves the list address alone
-- ok: Back from evidence restores the selected row and its category (#/project/tides-5962f0/problems/told%3Abbbbbbbb%3Af3)
-- ok: A need written nowhere says "Not written anywhere on 1 Dec" (The data folder is never committed You had to tell it Where it is written and where it happened Not a problem −7.7 points Suggest a fix Where it is written Not written anywhere on 1 Dec. Where it happened Run the pipeline for Madrid. Open the session 1 Dec, message 6 The agent said before: Running i)
-- ok: Not a problem takes the row out of the list and the score: 31 of 100, and the fold Not a problem has it (200, 31)
+- ok: Back from evidence restores the opened row and its filter (#/project/tides-6180a9/problems/told%3Abbbbbbbb%3Af3)
+- ok: A need written nowhere says "Not written anywhere on 1 Dec" (The data folder is never committed Close You explained Status Open Costs 7.7 points Seen in Run the pipeline for Madrid. Handbook file CLAUDE.md What happened You had to tell it. Where it happened Run the pipeline for Madrid. Open the session 1 Dec, message 6 The agent said before: Running it now. Y)
+- ok: Not a problem takes the row out of the open rows and the score: 31 of 100, and the filter Dismissed lists it (200, 31)
+- ok: Its panel says it no longer counts, with Put back, and no Apply (gent said before: Running it now. You City names come from the cities list. Where it is written Not written anywhere on 1 Dec. Proposed change Not a problem. It no longer counts on the score. Put back)
 - ok: Undo brings it back: 29 of 100, and no fold (29)
-- ok: /score opens Problems, with no part of the old Score tab ({"screen":"project","key":"tides-514ddb","tab":"problems"})
-chip: <a class="ps-score-chip" data-level="poor" data-score="29" href="#/project/tides-5962f0/problems" title="Your score: what the problems of your sessions cost. It opens Problems.">Score <b>29</b></a>
-- ok: The score chip shows the new score, Score 29, and opens Problems; the Problems card counts the open rows (Score 29 | Problems 8 | 8)
-- ok: The check status names the open sessions, shows the switch, and offers quiet Check now (4 sessions are still open. They are checked when they end, or after 30 minutes with no new message. Check each session when it ends: on . Turn off Check now Ignored 3 Your notes say it. The agent did something else. Out of date 1 )
+- ok: /score opens Home with the score, with no part of the old Score tab ({"screen":"project","key":"tides-14bae9","tab":"score"})
+sidebar facts: {"problems":8,"tests":0,"versions":0,"auto":true}
+- ok: The score shows on Home: 29 of 100, level poor; the head has no score chip and no cards; the Problems count of the sidebar is the count of open rows ({"problems":8,"tests":0,"versions":0,"auto":true} | 8)
+- ok: The check status names the open sessions, shows the switch, and offers quiet Check now (4 sessions are still open. They are checked when they end, or after 30 minutes with no new message. Check each session when it ends: on . Turn off Check now Problems that cost the most All problems Problem Kind Seen in Costs Ran p)
+- ok: The Problems page links to the check on Home, and has no check status of its own (<p class="pb-checkline" data-home-check="">Score 29 of 100. The score and the check of your sessions are on <a href="#/project/tides-6180a9">Home</a>.</p>)
 - ok: Check now appears once a session has enough user messages for the manual check
+- ok: An eligible session before the first report links to its project check
 - ok: Open sessions stay visible with Check now when automatic checks are off
-- ok: A project without a score or check history makes no promise of a first check
+- ok: The bar shows the combined loss of 100 problems that each round to zero points
+- ok: A score stays visible when points per need round to zero
+- FAILED: A project without a score or check history makes no promise of a first check
+- FAILED: Home explains how to get the first eligible session, and Problems links there
+- ok: A moved project names its missing folder on Home
+- ok: Saved checks without queue history do not claim no session was checked
+- ok: The score explains several completed sessions without a scorable rule or fact
 - ok: The last check stays visible and can be run again with automatic checks off
-- ok: The phone layout: the row head in two columns with the actions under the text, the kinds in two columns, the proof in one, no fixed width (widths 1, 20, 96, 2, 16, 16, 16)
-- ok: No en dash or em dash, no price, and no model call (0 calls)
+- ok: The phone layout: the table scrolls inside its frame, the panel is a full page, the facts of the panel in one column, no fixed width (widths 280, 560, 8, 560)
+- ok: No en dash or em dash, no price, no Findings and no Impact, and no model call (0 calls)
 
-The rendered texts of the Problems view (fixture, tab Ignored):
+The rendered texts of Home and the Problems page (fixture, filter Open):
 
-> Your score 29 of 100 Your agent had a rule or needed a fact 13 times in 6 sessions. Each time is worth 7.7 points. A problem takes away what it cost you. You stepped in 7 × 7.7 = 53.9 points It did the wrong thing 3 × 5.8 = 17.4 points 4 sessions are still open. They are checked when they end, or after 30 minutes with no new message. Check each session when it ends: on . Turn off Check now
+> Score 29 Poor How it is computed Sessions checked 6 3 not checked See sessions Open problems 8 cost 71.2 points Fixes waiting 0
 
-- Tab: Ignored 3 Your notes say it. The agent did something else.
-- Tab: Out of date 1 Your notes say it, but it is no longer true.
-- Tab: You explained 3 Your notes did not say it. You had to explain.
-- Tab: Not found 1 Your notes say it. The agent searched the code instead.
-- Row: Ran python instead of uv run, 4 times It did the wrong thing, in 3 sessions Where it is written and where it happened Not a problem −17.3 points Suggest a fix
-- Row: One city runs with make run-city You had to tell it Where it is written and where it happened Not a problem −7.7 points Suggest a fix
-- Row: Python runs with uv run You had to tell it Where it is written and where it happened Not a problem −7.7 points Suggest a fix
+> 29 of 100. Your agent had a rule or needed a fact 13 times in 6 sessions. Each time is worth 7.7 points. A problem takes away what it cost you. You stepped in 7 × 7.7 = 53.9 points It did the wrong thing 3 × 5.8 = 17.4 points
 
-One opened row (Out of date):
+- Filter: Open 8
+- Filter: Fixed, waiting 0
+- Filter: Confirmed 0
+- Filter: Dismissed 0
+- Filter: All 8
+- Row: Ran python instead of uv run, 4 times Ignored CLAUDE.md 3 17.3 points Open
+- Row: One city runs with make run-city Ignored docs/run.md 1 7.7 points Open
+- Row: Python runs with uv run Ignored CLAUDE.md 1 7.7 points Open
+- Row: The tests run with uv run pytest Out of date docs/testing.md 1 7.7 points Open
+- Row: The data folder is never committed You explained CLAUDE.md 1 7.7 points Open
+- Row: The pipeline uses public records as sources only Not found docs/sources.md 1 7.7 points Open
+- Row: City names come from a list of cities You explained CLAUDE.md 1 7.7 points Open
+- Row: Each city has its own make target You explained docs/run.md 1 7.7 points Open
 
-> The tests run with uv run pytest You had to tell it Where it is written and where it happened Not a problem −7.7 points Suggest a fix Where it is written docs/testing.md · line 3 Open the file Run the tests with npm test. You said this is no longer true. Where it happened Run the pipeline for Madrid. Open the session 1 Dec, message 5 The agent said before: Running it now. You The tests run with uv run pytest now, not npm test.
+One opened row (Out of date), its panel:
+
+> The tests run with uv run pytest Close Out of date Status Open Costs 7.7 points Seen in Run the pipeline for Madrid. Handbook file docs/testing.md What happened You had to tell it. Where it happened Run the pipeline for Madrid. Open the session 1 Dec, message 5 The agent said before: Running it now. You The tests run with uv run pytest now, not npm test. Where it is written docs/testing.md · line 3 Show on Map Run the tests with npm test. Show surrounding lines From the reconstructed file for this session. Run the tests with npm test. You said this is no longer true. Proposed change docs/testing.md · line 3 - Run the tests with npm test. + The tests run with uv run pytest. Apply change Edit Not a problem Apply writes this line and saves a version. You can undo it. No model call.
 
 ## Problems: Apply and Undo
 
-- ok: The fix panel: the file and line, Now, the editable New line, the hint, Ask the AI with its cost, Review the change (id="pb-fix-rule:CLAUDE.md:3" data-fix="rule:CLAUDE.md:3" data-step="edit"> The change Step 1 of 2 Change the line The agent broke this rule. Saying it more exactly makes it hard to miss. CLAUDE.md · line 3 Now - Run Python with uv run. New - Run every Python command with uv run, never python. Type in the green line to change it. What you see is exactly what gets written. Or ask the AI to change it)
+- ok: The panel: the change, read only, with Apply change, Edit, Not a problem, and what Apply does (Proposed change CLAUDE.md · line 3 - - Run Python with uv run. + - Run every Python command with uv run, never python. Apply change Edit Not a problem Apply writes this line and saves a version. You can undo it. No model call.)
+- ok: Edit: the file and line, the line it replaces, the editable new line, the hint, Ask the AI with its cost, Apply, Send as a proposal, Cancel (The agent broke this rule. Saying it more exactly makes it hard to miss. CLAUDE.md · line 3 - - Run Python with uv run. + - Run every Python command with uv run, never python. Type in the green line to change it. What you see is exactly what gets written. Or ask the AI to change it Ask the AI to rewrite it 1 model call (Sonnet) Apply Send as a proposal Cancel Apply saves a new version now, and you)
 - ok: Apply writes exactly the typed line on line 3 of CLAUDE.md, and nothing else (200, CLAUDE.md)
 - ok: It saves the files from before as a version, and a new version with the fix by its title, in the project now (0 to 2 versions)
 - ok: The row waits in Fixed, waiting to see, with +17.3 pending, and the score stays 29 (waiting, 17.3, score 29)
-- ok: The page: the group Fixed, waiting to see, the row with +17.3 pending, Fix applied, and its strip with Undo (Fixed, waiting to see A later session will show if the fix worked. If the problem happens again, it comes back. <div class="pb-rows" > Ran python instead of uv run, 4 times It did the wrong thing, in 3 sessions Where it is written and where it happened +17.3 pending Fix applied Applied on 11 Dec. CL)
+- ok: The page: the row Fixed, waiting on its filter, its panel with the typed line, the result line with Undo and the points it gives back, and Home with the fix that waits (Ran python instead of uv run, 4 times Ignored CLAUDE.md 3 17.3 points Fixed, waiting | Ran python instead of uv run, 4 times Close Ignored Status Fixed, waiting Costs 17.3 points Seen in Session r3r3r3r3 Session r2r2r2r2 Session r1r1r1r1 Handbook file CLAUDE.md What happened It did the wrong thing, in 3 sessions. Where it happened Session r3r3r3r3 Open the session 4 Dec The agent ran )
 - ok: Undo gives back the file as it was, and the row is open again
 - ok: Apply refuses when the line of Now changed since the check, and writes nothing (docs/testing.md changed: line 3 no longer says what the page shows. Check again first.)
 - ok: Apply refuses an empty line and a line with a line break (Write the new line first. | Write the new line as one line.)
@@ -657,8 +722,8 @@ The project after Apply of the rule fix with the edited line (then undone):
 
 The versions after Apply:
 
-- Version of 11 Dec, 19:24 (in the project), fixes: Ran python instead of uv run, 4 times
-- Version of 11 Dec, 19:24
+- Version of 16 Dec, 23:15 (in the project), fixes: Ran python instead of uv run, 4 times
+- Version of 16 Dec, 23:15
 
 ## Problems: Ask the AI to rewrite it, and Send as a proposal
 
@@ -669,7 +734,7 @@ The versions after Apply:
 - ok: An answer for another file shows an error, and the change before stays (failed: The AI picked another file (docs/run.md). The change above stays.)
 - ok: An empty line shows an error, and the change before stays (The AI gave an empty line. The change above stays., 3 calls in all)
 - ok: Send as a proposal changes no file of the project, and saves a draft with the fix
-- ok: The row says Proposal sent, Sent as a proposal, and leads to the draft; the score stays (The pipeline uses public records as sources only You had to tell it Where it is written and where it happened Not a problem −7.7 points Proposal sent Sent as a proposal. Nothing changed yet. It waits as a draft in Versions. Open the draft Where it is written docs/sources.md · line 3 Open the file Th)
+- ok: The panel says Sent as a proposal, leads to the draft, and offers no Apply change; the score stays (The pipeline uses public records as sources only Close Not found Status Open Costs 7.7 points Seen in Run the pipeline for Madrid. Handbook file docs/sources.md What happened You had to tell it. Where it happened Run the pipeline for Madrid. Open the session 1 Dec, message 7 The agent said before: R)
 - ok: Using the draft writes the line, and the row waits in Fixed, waiting to see (200, waiting)
 - ok: No en dash or em dash
 
@@ -685,7 +750,7 @@ The proposal: draft "Fix: The pipeline uses public records as sources only", fix
 
 - ok: A later session that judged the fixed rule obeyed gives the points back: held, score 29 to 53 (held, 29 to 53)
 - ok: A later verdict still confirms the fixed rule after an inserted line moved it down (rule:CLAUDE.md:3, line 4, held)
-- ok: The page: the group Fixed and confirmed, +15 back, Confirmed, and the points that came back (Your score 53 of 100 Your agent had a rule or needed a fact 15 times in 7 sessions. Each time is worth 6.7 points. A problem takes away what it cost you. You stepped in 7 × 6.7 = 46.9 points It did the wrong thing 0 × 5 = 0 points Confirmed fixes gave back +15 points . 4 sessions are still open. They are checked when they end, or after 30 minutes with no new message. Check each session when it ends: on . Turn off Check now Ignored 2 Your notes say it. The agent did something else. Out of date 1 )
+- ok: The page: the row Confirmed on its filter, its panel with the points that came back, and Home with them (Ran python instead of uv run, 4 times Ignored CLAUDE.md 3 15 points Confirmed | Ran python instead of uv run, 4 times Close Ignored Status Confirmed Costs Gave back 15 points Seen in Session r3r3r3r3 Session r2r2r2r2 Session r1r1r1r1 Handbook file CLAUDE.md What happened It did the wrong thing, in 3 sessions. Where it happened Session r3r3r3r3 Open the session 4 Dec The agent ran python instead of uv run. python pipeline.py Session r2r2r2r2 Open the session 3 Dec The agent ra)
 - ok: A later session that breaks it opens the row again, with 4 times, and the score follows: 41 (open, 4 times, score 41)
 - ok: A later session that never met the fixed line keeps the fix waiting ( waiting, score 29)
 - ok: A later session that read the fixed file, with no repeat, confirms the told fix: score 29 to 37 (held, score 37)
@@ -705,6 +770,6 @@ The score before the fix, after Apply, and after the later checks:
 - after a later session that read it with no repeat 37
 - after a later session that had to tell it again 27
 
-All checks pass.
+5 checks failed.
 
 Repeat: `npm run e2e:project-screen`
