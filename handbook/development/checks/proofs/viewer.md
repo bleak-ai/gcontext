@@ -18,3 +18,5 @@ Run the proof of each part that you changed. No proof makes a model call.
 | Folder visuals | `e2e:visuals` |
 | Capture details when the saved folder is missing | Set `GCONTEXT_TEST_DOM` to the Happy DOM entry point and run `node tests/e2e/missing-capture.mjs`. It restores the folder and presses Try again in the mounted inspection. |
 | The steps of a session in the viewer | `viewer-inspection.ts` ([run it with node](other.md)) |
+
+Many viewer proofs assert UI strings and rendered markup word for word (for example `e2e:shell-pages`, and `e2e:view` through `setup-recent.ts`). Before you change copy or markup, search the tests for the old text. If a proof asserts it, update the proof to the same strictness, or leave the copy and note it as a suggestion. Commit only when the proof output is clean.

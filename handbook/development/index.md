@@ -9,6 +9,8 @@ In this folder:
 - [text-changes/](text-changes/index.md): which handbooks a change of a prompt, a template, or a rule reaches
 - [measure/](measure/index.md): how to measure a capture
 - [code/](code/index.md): where the code of a part is
+- [site.md](site.md): the gcontext.ai site: its repo, its story, and how its screenshots are made
+- [release.md](release.md): what the npm release needs, and how it is proved
 
 Where new information goes:
 

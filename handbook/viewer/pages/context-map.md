@@ -25,6 +25,8 @@ Beside the line is the quiet button **Check the files again**, the free check of
 
 The page is made of the shared pieces of the pages of a project (`page-panel`, `page-head`, `page-number`, `page-bar`, `page-grades`, `page-facts`, `page-list`, `page-two`, `PageError`, `Empty`; they are in [design/code.md](../design/code.md)), so it looks like the Dashboard: one card, the start on the left, the groups on the right as plain numbers with hairlines, like Routes to information. The color of a group says how far it is, in the colors of the Dashboard: ok at the start, a softer ok for 1 link and a still softer one for 2 links (the color of Found through extra links), warn for 3 or more, and bad for no link. Under the title the page says "Report of 24 Nov, 12:34", as the Dashboard does. An error has the form of every page: a sentence, Try again, and All projects; a project with no report folder has no Try again, because a new try can not fix it. Paths are in mono. The styles that only this page and the History have are `ctx-*` in `viewer/src/context-pages.css`, with the tokens of `inspection.css`.
 
+Saved reports get the current styles from the report server only when its look number is raised. A style change to this report must raise that number, now 3. A running report server keeps the old number in memory, so restart it to see the change.
+
 ## The proof
 
 `npm run e2e:context-pages` (`tests/e2e/context-pages.ts`): a report in the real form in a temporary folder, the actions, the static render of the page in each state, and the requests through the real route. It writes `tests/e2e/artifacts/context-pages.md`.

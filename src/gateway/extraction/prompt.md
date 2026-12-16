@@ -18,6 +18,7 @@ The input is one JSON object:
 A piece holds one fact or one decision, with its reason. Write it so a reader understands it without the session.
 
 - A keep line. The keep lines say what matters most to this handbook. Each piece names in `line` the keep line that fits best, or `null` when none fits. A piece with no keep line is still a piece when a later session needs it.
+- An ask of the user. When the user asks in the session to save or write down something for the handbook, it is a piece, also when no keep line fits. Take the last version of it that the user accepted. A ban still wins over the ask: then it is a discard.
 - One subject. A piece holds all that the source says about one subject, with the reason. The size follows the content: a subject with one line gives a short piece, a subject with five facts gives a long piece. Two subjects are two pieces.
 - The reason goes in the text, as a sentence, when the source gives one: "Munich stays an English page, because its readers are tourists." When the source gives no reason, write no reason and no note about it.
 - Present tense. The text is true at the end of the session. When the session changed something, write the state at the end.

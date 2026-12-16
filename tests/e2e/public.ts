@@ -183,8 +183,8 @@ import { makeTempRun } from "./tmp-run.mjs";
 // 74. The skill does not name seed-input as the first step, the offer, the tree at the end, or the dropped memory lines
 //     with their reasons, or it tells the agent to start a capture, or it names a step that an old handbook, or a gcontext
 //     with no seed-input, does not have. Or it loses the way for a new project.
-// 75. The start text of a local handbook does not give the command that works, or tells the agent to remember what the
-//     person did not ask for. Or the start text of an old handbook changes, or the guard lets a write through.
+// 75. The start text of a local handbook lets the agent offer a save, write a file, or run a command for a save ask,
+//     instead of saying the point in the chat. Or the start text of an old handbook changes, or the guard lets a write through.
 //
 // gcontext remember (item 9).
 // 76. The line is not in the file, or is at another place, changes another byte, joins the last line of a file with no
@@ -1965,8 +1965,8 @@ await check(74, (note) => {
 const keeps = new Handbook("keeps");
 await check(75, async (note) => {
   const start = async (h: Handbook) => { const result = await h.hook("SessionStart", `k-${++uuid}`); await h.idle(); return String(result.json.hookSpecificOutput.additionalContext); };
-  const text = await start(keeps), form = "gcontext remember keeps --file <path in the handbook> \"<line>\"";
-  ensure(text.includes(`\`${form}\``) && text.includes("Do not run it for something that the user did not ask to remember.") && text.includes("2. Do not write or change files in the handbook folder."), text);
+  const text = await start(keeps), form = "do not write a file and do not run a command";
+  ensure(text.includes(form) && text.includes("4. Do not offer to save anything in the handbook.") && !text.includes("gcontext remember") && text.includes("2. Do not write or change files in the handbook folder."), text);
   keeps.settings({ review: true }); ensure((await start(keeps)).includes(form), "review"); keeps.settings({ review: undefined });
   const old = new Handbook("keeps-old", "old");
   ensure(!(await start(old)).includes("gcontext remember"), "old");
@@ -1975,7 +1975,7 @@ await check(75, async (note) => {
   write(join(keeps.handbook, "index.md"), filled);
   const asks = await keeps.hook("PreToolUse", "g", { tool_name: "Write", tool_input: { file_path: join(keeps.handbook, "product/x.md"), content: "x" } });
   ensure(guard.out === "" && asks.json?.hookSpecificOutput?.permissionDecision === "ask", `${guard.out} ${asks.out}`);
-  note("The start text of a local handbook holds the command with the name, also with review. The start text of an old handbook does not (check 35: byte for byte). The guard asks as before.");
+  note("The start text of a local handbook says to repeat a save ask in the chat, with no write and no command, also with review. The start text of an old handbook does not (check 35: byte for byte). The guard asks as before.");
 });
 const told = (h: Handbook, ...args: string[]) => h.cli("remember", ...args);
 const LINE = "The tide cache keeps the data for 6 hours.";

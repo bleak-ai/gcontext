@@ -12,6 +12,8 @@ When a finished session has changed the handbook, **Latest handbook change** on 
 
 The project screen is the first page of a project (`#/project/<report folder>`, or `#/home/<handbook>/dashboard` for a handbook). It shows what the agent keeps having to learn again in this project, where the handbook did not help, and whether a change made it better. The approved form is the prototype project-screen-v5 ([design/choices/approved/project-screen.md](../design/choices/approved/project-screen.md)). Opening the page makes no model call.
 
+Open it with `/gcontext` in a Claude Code session: the page at http://127.0.0.1:47800 opens on Problems. To get a score and a fix list from past sessions, open the page, run the check over them, then read the score and the problems. Each button that calls a model shows its cost first.
+
 ## Handbook or project
 
 A project has a handbook only when gcontext is set up for it (a registration, and its state in `~/.gcontext/<name>/`). With a handbook, every sentence of the screen says "the handbook" for the files that the agent reads. With none, the same sentence says "the project": "In the project: Version of 4 Dec", "Where the project did not help the agent.", "Not written in the project.". One helper gives the word: `placeName` in `viewer/src/screen/kit.tsx`, and `place` in `health/src/screen-data.mjs` for the sentences that the health tool writes (it finds the registration like the viewer does). The examples below use the words with a handbook.
@@ -45,9 +47,13 @@ Problems, with the score, is the home of a project: `#/project/<key>` opens it (
 
 Map uses the displayed version to describe each intent file. It distinguishes a file missing from that map from one that no link reaches. If the file comparison fails, the saved map stays visible with a notice that its change markers are unavailable.
 
+Opening Map makes no model call. A file far to the right, or that no link reaches, is hard for the agent to find. The start is CLAUDE.md or AGENTS.md.
+
 Compare counts pairs checked by the same method with a pass or miss on both sides. A pass beats a miss, then lower tokens or time can distinguish two passes. A change of grade on identical files says "one run each". Earlier file checks, unresolved choices and failed checks have no winner.
 
 Before the first check, Intents and Problems explain how to start when automatic checks are on and there is no eligible session. Send the agent at least two messages in the same project session and finish it.
+
+Suggest tests works after the session check has run. An agent writes questions from the handbook and the sessions, each with the file that should hold the answer, and you keep the good ones. Run all reports for each test whether the agent found the answer in the right file, in another file, or missed it, with its steps and tokens.
 
 The check part of the Problems row changed in stage 1 of the one-trigger work. Check again is gone. Problems now shows one status: Running while a check works, open sessions, one failed check with Retry, "N finished sessions are not checked yet." (with Check now as a button), or "All sessions are checked." with the last check. A line counts the sessions with only one message, which are not checked, so the Sessions count and the checked count agree. It also shows the saved project switch. Retry reads the failed sessions after you confirm their count and expected calls. Check now starts a manual check when a recent interactive session has at least two user messages. It also works for a session checked before. Read them is shown once for sessions older than the first automatic check, with their count and expected model calls. A running check offers Watch it live. The rest of the Problems row above is unchanged.
 

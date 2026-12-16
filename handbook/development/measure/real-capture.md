@@ -9,3 +9,12 @@ To test a live behavior with no change to a live handbook (needs a yes for the c
 5. Run `gcontext capture`, then look at the proposal in the viewer with the same environment: `npx tsx src/cli/gcontext.ts viewer --port <n>`.
 
 A live viewer of another server does not show the copy. Start one with the environment of steps 1 to 3.
+
+## Prove a change of the start text or a capture prompt
+
+No test covers such a text, so the proof is a real run. It needs a yes for the calls.
+
+- Use a temporary project and a temporary data folder, so no real handbook is touched.
+- Put the test hook only in `.claude/settings.json` of the temporary project.
+- Run an Opus session over several turns. After each turn, check that the handbook files did not change.
+- Then run one real capture. The shortlist mode stops a session that started with `claude -p` as an automated run, so capture a renamed copy of the transcript.

@@ -10,6 +10,13 @@ The agent runs `gcontext setup` in the project and shows what it will read and w
 
 A new handbook starts from a preset: a named set of folders, each with one line on what goes there. The only preset now is code repo: product, architecture, connections, plans. Its file is [templates/presets/code-repo/index.md](../../../templates/presets/code-repo/index.md). Setup writes the root `index.md` from it and names the preset in step 1. A folder is made only with its first page. Until then its line in the root `index.md` has no link and the mark `(no pages yet)`. After setup, the capture makes the folder, its `index.md`, and the link the same way. A person cannot choose another preset yet.
 
+The setup check fails when a folder exists while its root line still says `(no pages yet)`, and tells the agent to fix the line. The setup brief tells the agent to make a folder only with its first page, and to add its own folder when knowledge fits none of the preset folders. After setup no code enforces this: capture follows it by model judgment, reading the root `index.md` each session.
+
+No background service runs on any system, macOS included. The session-end hook starts the worker itself. The worker checks every waiting session and stops after 10 minutes with nothing to do. A lock file stops two workers from running at once. This is the same on macOS, Linux and Windows. After a reboot, a waiting check runs at the next session, not at login.
+An install of 0.3.0 moves off launchd at its first session after the package update, with no new setup. The old launchd job is stopped and its file is moved aside, not deleted.
+
+A new preset is one more file under `templates/presets/`, with no code change.
+
 Start reading at `handbook/index.md`. Include a new handbook in your next commit. After each finished session, the helper adds what matters to the handbook. To see what a session added, type `/gcontext` in Claude Code or `$gcontext` in Codex.
 
 ## Older handbooks created with init

@@ -5,6 +5,8 @@ Do not propose these again without a new reason. Rejected designs of the viewer 
 | Idea | Why not |
 | --- | --- |
 | A hosted version, accounts, a paid version, self-hosting for companies | The goal is not money |
+
+| A background service of one system (launchd) as a requirement, so that gcontext works only on macOS | The maintainer wants gcontext to adapt to the system of the user |
 | The product structure plan of 2026-11-05 | "I don't think we are in the right direction, let's drop the plan completely" |
 | A plugin for all projects of the machine, or a list of suggested folders | It put a project of another kind on the card of a new handbook |
 | A command that the person types to capture | "This is again making it manual" |
