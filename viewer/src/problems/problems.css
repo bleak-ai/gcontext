@@ -12,6 +12,12 @@
 .pb-bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
 .pb-bar-row .kit-segmented { flex-wrap: wrap; }
 .pb-count { color: var(--gc-faint); font-variant-numeric: tabular-nums; }
+/* The search by title, at the right of the filter (Main.dc.html). */
+.pb-search { display: flex; align-items: center; gap: 8px; width: 280px; max-width: 100%; height: 32px; margin-left: auto; padding: 0 10px; border: 1px solid var(--gc-border); border-radius: 6px; background: var(--gc-page); color: var(--gc-faint); }
+.pb-search:focus-within { border-color: var(--gc-faint); }
+.pb-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--gc-text); font-size: 13px; outline: none; }
+.pb-search input::placeholder { color: var(--gc-faint); }
+.pb-search input:focus-visible { outline: none; }
 .pb-frame { margin-top: 12px; }
 .pb-table { min-width: 720px; }
 .pb-table .pb-title a { color: var(--gc-text); font-weight: 500; }
@@ -78,4 +84,5 @@
   .pb-facts { grid-template-columns: 1fr; gap: 2px; }
   .pb-facts dd + dt { margin-top: 8px; }
   .pb-acts .ps-btn { flex: 1 1 auto; text-align: center; }
+  .pb-search { width: 100%; margin-left: 0; }
 }

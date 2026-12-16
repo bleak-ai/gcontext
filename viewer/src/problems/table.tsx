@@ -1,7 +1,8 @@
 // The Problems page (#/project/<key>/problems): every problem of the checked sessions in one table, the costly first,
-// with a filter by status and the side panel of one row (panel.tsx). The approved prototype Main.dc.html (16 Dec
+// with a filter by status, a search by title, and the side panel of one row (panel.tsx). The approved prototype Main.dc.html (16 Dec
 // 2026). The score and the check of the sessions are on Home (project-home.tsx); this page links there.
 import { useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import { Segmented } from "../page-kit.tsx";
 import { PROBLEM_FILTERS, type ProblemFilter } from "../common.tsx";
 import { useScreen } from "../screen/index.tsx";
@@ -36,17 +37,22 @@ function ProblemsTable() {
   // after that: Apply or Not a problem leave the list as it is.
   const [first] = useState<ProblemFilter | null>(() => named ? STATUS[named.status].filter : null);
   const filter: ProblemFilter = place.show ?? first ?? "open";
-  const shown = rows.filter((row) => inFilter(row, filter));
+  // The search keeps the rows whose title has the words, in the status of the filter.
+  const [query, setQuery] = useState("");
+  const words = query.trim().toLowerCase();
+  const shown = rows.filter((row) => inFilter(row, filter) && (!words || row.title.toLowerCase().includes(words)));
   const count = (key: ProblemFilter) => rows.filter((row) => inFilter(row, key)).length;
   const score = data.problems.score;
   const home = href({ tab: undefined, open: undefined });
   const empty = !rows.length ? (score?.sessions ? "No problem in your checked sessions." : "No checked session yet. The check of your sessions is on Home.")
+    : words && rows.some((row) => inFilter(row, filter)) ? `No ${filter === "all" ? "" : `${FILTER_NAMES[filter].toLowerCase()} `}problem has "${query.trim()}" in its title.`
     : `No problem is ${FILTER_NAMES[filter].toLowerCase()}.`;
   return <div className="pb" data-filter={filter}>
     <p className="pb-checkline" data-home-check="">{score?.value != null ? <>Score {score.value} of 100. </> : null}The score and the check of your sessions are on <a href={home}>Home</a>.</p>
     <div className="pb-bar-row">
       <Segmented label="Show problems" value={filter} onChange={(next) => go({ tab: "problems", show: next })}
         options={PROBLEM_FILTERS.map((key) => ({ value: key, label: <>{FILTER_NAMES[key]} <span className="pb-count">{count(key)}</span></> }))} />
+      {rows.length > 0 && <label className="pb-search"><Search size={14} aria-hidden="true" /><input type="search" aria-label="Search problems" placeholder="Search problems" value={query} onChange={(event) => setQuery(event.target.value)} data-problem-search="" /></label>}
     </div>
     {shown.length ? <div className="kit-table-frame pb-frame">
       <table className="kit-table pb-table">
