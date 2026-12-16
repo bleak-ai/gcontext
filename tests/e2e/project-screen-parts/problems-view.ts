@@ -327,9 +327,9 @@ export default async function (ctx: Ctx): Promise<void> {
   const kit = readFileSync(join(ctx.repo, "viewer/src/app-shell.css"), "utf8");
   const media = (width: number) => css.match(new RegExp(`@media \\(max-width: ${width}px\\) \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? "";
   // The two tables keep a min-width, inside their frame that scrolls sideways. Every other width is small.
-  const widths = [...css.replace(/\.ps \.(pb-table|home-top) \{ min-width: \d+px; \}/g, "").matchAll(/(?<![-\w])(?:min-|max-)?width:\s*(\d+)px/g)].map((match) => Number(match[1]));
+  const widths = [...css.replace(/(?<![-\w])\.(pb-table|home-top) \{ min-width: \d+px; \}/g, "").matchAll(/(?<![-\w])(?:min-|max-)?width:\s*(\d+)px/g)].map((match) => Number(match[1]));
   ctx.check("The phone layout: the table scrolls inside its frame, the panel is a full page, the facts of the panel in one column, no fixed width",
-    /\.ps \.pb-table \{ min-width: 720px; \}/.test(css) && /\.kit-table-frame \{ overflow-x: auto;/.test(kit) && list.includes('class="kit-table-frame pb-frame"')
+    /(?<![-\w])\.pb-table \{ min-width: 720px; \}/.test(css) && /\.kit-table-frame \{ overflow-x: auto;/.test(kit) && list.includes('class="kit-table-frame pb-frame"')
     && /@media \(max-width: 560px\) \{ \.kit-side-pane \{ width: 100vw;/.test(kit) && /\.pb-facts \{ grid-template-columns: 1fr;/.test(media(560))
     && widths.every((width) => width <= 560) && !/#[0-9a-f]{3,8}\b/i.test(css), `widths ${widths.join(", ")}`);
 

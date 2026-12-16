@@ -1,57 +1,57 @@
 /* Home (project-home.tsx): the approved prototype A-Home.dc.html. The colors are the tokens of tokens.css. The numbers,
    the tables and the side panel are the kit-* pieces of app-shell.css. */
-.ps .home-page { margin-top: 20px; }
-.ps .home-page a { color: var(--gc-blue); text-decoration: none; }
-.ps .home-page a:hover { color: var(--gc-blue-hover); text-decoration: underline; }
-.ps .home-page .ps-btn, .ps .home-page .ps-btn:hover { color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
-.ps .home-page .ps-btn.ghost, .ps .home-page .ps-btn.ghost:hover { color: var(--fg); }
-.ps .home-link { padding: 0; border: 0; background: none; color: var(--gc-blue); font-size: 12px; cursor: pointer; }
-.ps .home-link:hover { color: var(--gc-blue-hover); text-decoration: underline; }
-.ps .home-cols { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 28px; }
-.ps .home-main { flex: 3 1 520px; min-width: 0; }
-.ps .home-side { flex: 2 1 300px; min-width: 0; }
-.ps .home-h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
-.ps .home-main .home-h2 + .home-card { margin-bottom: 28px; }
-.ps .home-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.ps .home-card { border: 1px solid var(--gc-border); border-radius: 8px; background: var(--gc-page); }
-.ps .home-todo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--gc-soft-line); }
-.ps .home-todo:last-child { border-bottom: 0; }
-.ps .home-todo > div { flex: 1 1 300px; min-width: 0; }
-.ps .home-todo-title { font-weight: 500; }
-.ps .home-todo-text { margin-top: 2px; color: var(--gc-muted); overflow-wrap: anywhere; }
-.ps .home-todo .ps-btn { padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 500; }
-.ps .home-none { margin: 0; padding: 14px 16px; color: var(--gc-muted); }
-.ps .home-checks { padding: 14px 16px; }
-.ps .home-checks .ps-check-status { margin: 0; padding: 0; border: 0; }
-.ps .home-checks .ps-text-btn, .ps .home-checks a.ps-text-btn { color: var(--gc-blue); text-decoration: none; }
-.ps .home-checks .ps-text-btn:hover { color: var(--gc-blue-hover); text-decoration: underline; }
-.ps .home-top { min-width: 520px; }
-.ps .home-row-title { color: var(--gc-text) !important; font-weight: 500; }
-.ps .home-nowrap { white-space: nowrap; }
-.ps .home-muted { color: var(--gc-muted); }
-.ps .home-feed { margin: 0; padding: 4px 16px; list-style: none; }
-.ps .home-feed li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gc-soft-line); overflow-wrap: anywhere; }
-.ps .home-feed li:last-child { border-bottom: 0; }
-.ps .home-feed li > div { flex: 1 1 auto; min-width: 0; }
-.ps .home-feed b { font-weight: 500; }
-.ps .home-when { margin-top: 1px; color: var(--gc-faint); font-size: 12px; }
-.ps .home-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 999px; background: var(--gc-control); }
-.ps .home-dot[data-kind=change], .ps .home-dot[data-kind=held] { background: var(--gc-ok); }
-.ps .home-dot[data-kind=fix] { background: var(--gc-warn); }
-.ps .home-dot[data-kind=back] { background: var(--gc-bad); }
-.ps .home-dot[data-kind=check] { background: var(--gc-muted); }
+.home-page { margin-top: 20px; }
+.home-page a { color: var(--gc-blue); text-decoration: none; }
+.home-page a:hover { color: var(--gc-blue-hover); text-decoration: underline; }
+.home-page .ps-btn, .home-page .ps-btn:hover { color: var(--primary-foreground); text-decoration: none; white-space: nowrap; }
+.home-page .ps-btn.ghost, .home-page .ps-btn.ghost:hover { color: var(--gc-text); }
+.home-link { padding: 0; border: 0; background: none; color: var(--gc-blue); font-size: 12px; cursor: pointer; }
+.home-link:hover { color: var(--gc-blue-hover); text-decoration: underline; }
+.home-cols { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 28px; }
+.home-main { flex: 3 1 520px; min-width: 0; }
+.home-side { flex: 2 1 300px; min-width: 0; }
+.home-h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.home-main .home-h2 + .home-card { margin-bottom: 28px; }
+.home-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.home-card { border: 1px solid var(--gc-border); border-radius: 8px; background: var(--gc-page); }
+.home-todo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--gc-soft-line); }
+.home-todo:last-child { border-bottom: 0; }
+.home-todo > div { flex: 1 1 300px; min-width: 0; }
+.home-todo-title { font-weight: 500; }
+.home-todo-text { margin-top: 2px; color: var(--gc-muted); overflow-wrap: anywhere; }
+.home-todo .ps-btn { padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 500; }
+.home-none { margin: 0; padding: 14px 16px; color: var(--gc-muted); }
+.home-checks { padding: 14px 16px; }
+.home-checks .ps-check-status { margin: 0; padding: 0; border: 0; }
+.home-checks .ps-text-btn, .home-checks a.ps-text-btn { color: var(--gc-blue); text-decoration: none; }
+.home-checks .ps-text-btn:hover { color: var(--gc-blue-hover); text-decoration: underline; }
+.home-top { min-width: 520px; }
+.home-row-title { color: var(--gc-text) !important; font-weight: 500; }
+.home-nowrap { white-space: nowrap; }
+.home-muted { color: var(--gc-muted); }
+.home-feed { margin: 0; padding: 4px 16px; list-style: none; }
+.home-feed li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gc-soft-line); overflow-wrap: anywhere; }
+.home-feed li:last-child { border-bottom: 0; }
+.home-feed li > div { flex: 1 1 auto; min-width: 0; }
+.home-feed b { font-weight: 500; }
+.home-when { margin-top: 1px; color: var(--gc-faint); font-size: 12px; }
+.home-feed .home-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 999px; background: var(--gc-control); }
+.home-feed .home-dot[data-kind=change], .home-feed .home-dot[data-kind=held] { background: var(--gc-ok); }
+.home-feed .home-dot[data-kind=fix] { background: var(--gc-warn); }
+.home-feed .home-dot[data-kind=back] { background: var(--gc-bad); }
+.home-feed .home-dot[data-kind=check] { background: var(--gc-muted); }
 
-.ps .home-noscore { margin: 10px 0 0; color: var(--gc-muted); }
+.home-noscore { margin: 10px 0 0; color: var(--gc-muted); }
 
 /* How it is computed */
-.ps .home-how { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--gc-border); border-radius: 8px; background: var(--gc-side); }
-.ps .home-how-sentence { margin: 0 0 10px; }
+.home-how { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--gc-border); border-radius: 8px; background: var(--gc-side); }
+.home-how-sentence { margin: 0 0 10px; }
 /* The bar is data: the points kept in the muted grey, each problem a light red piece. Not the blue of actions, not the
    green of done (color.md). */
-.ps .home-bar { display: flex; gap: 1px; max-width: 560px; height: 10px; overflow: hidden; border-radius: 5px; background: var(--gc-page); }
-.ps .home-bar i { display: block; height: 100%; background: var(--gc-bad-line); }
-.ps .home-bar i.ok { background: var(--gc-muted); }
-.ps .home-by { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--gc-muted); }
-.ps .home-by b { color: var(--gc-text); font-weight: 500; }
-.ps .home-how-note { margin: 8px 0 0; color: var(--gc-muted); }
-.ps .home-how-note b { color: var(--gc-text); font-weight: 600; }
+.home-bar { display: flex; gap: 1px; max-width: 560px; height: 10px; overflow: hidden; border-radius: 5px; background: var(--gc-page); }
+.home-bar i { display: block; height: 100%; background: var(--gc-bad-line); }
+.home-bar i.ok { background: var(--gc-muted); }
+.home-by { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--gc-muted); }
+.home-by b { color: var(--gc-text); font-weight: 500; }
+.home-how-note { margin: 8px 0 0; color: var(--gc-muted); }
+.home-how-note b { color: var(--gc-text); font-weight: 600; }
