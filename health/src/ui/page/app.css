@@ -33,7 +33,7 @@ button:focus:not(:focus-visible),#view:focus,.page-title:focus {outline:none}
 .skip-link:focus {top:8px}
 #bar {position:sticky;top:0;z-index:4;border-bottom:1px solid var(--line);background:var(--rail)}
 .page {width:min(100%,calc(var(--page-width) + var(--gutter)*2));margin-inline:auto;padding-inline:var(--gutter)}
-/* The bar has the form of the top bar of gcontext (.home-top): full width, 26 px gutters, a text brand. */
+/* The bar has the form of the old top bar of gcontext: full width, 26 px gutters, a text brand. */
 .mast {display:flex;align-items:center;gap:22px;min-height:62px;padding:0 26px}
 .brand {flex:none;text-decoration:none;color:var(--foreground);font-size:17px;font-weight:650;letter-spacing:-.6px;white-space:nowrap}
 #breadcrumb {border-left:1px solid var(--line-strong);padding-left:20px;min-width:0;font-size:13.5px}

@@ -25,7 +25,7 @@
 .home-checks .ps-check-status { margin: 0; padding: 0; border: 0; }
 .home-checks .ps-text-btn, .home-checks a.ps-text-btn { color: var(--gc-blue); text-decoration: none; }
 .home-checks .ps-text-btn:hover { color: var(--gc-blue-hover); text-decoration: underline; }
-.home-top { min-width: 520px; }
+.home-costly { min-width: 520px; }
 .home-row-title { color: var(--gc-text) !important; font-weight: 500; }
 .home-nowrap { white-space: nowrap; }
 .home-muted { color: var(--gc-muted); }

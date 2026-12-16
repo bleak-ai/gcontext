@@ -63,7 +63,7 @@ export function ProjectHome() {
         <div className="home-card home-checks"><CheckStatus /></div>
         <div className="home-head"><h2 className="home-h2">Problems that cost the most</h2>{open.length > 0 && <a href={href({ tab: "problems" })} data-all-problems="">All problems</a>}</div>
         {open.length ? <div className="kit-table-frame">
-          <table className="kit-table home-top" data-top-problems="">
+          <table className="kit-table home-costly" data-top-problems="">
             <thead><tr><th scope="col">Problem</th><th scope="col">Kind</th><th scope="col">Seen in</th><th scope="col" className="num">Costs</th></tr></thead>
             <tbody>{open.slice(0, 3).map((row) => <tr key={row.id} data-problem={row.id}>
               <td><a className="home-row-title" href={href({ tab: "problems", open: row.id })}>{row.title}</a></td>
