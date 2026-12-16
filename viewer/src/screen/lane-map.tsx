@@ -2,7 +2,7 @@
 // A card shows the folder, the name, the tokens, the intents whose home it is, a mark when an open problem names it,
 // and "Compared with the current files" when the person looks at another version. Pick an intent to light its home files.
 // Lines show only for the file under the pointer, or for the homes of the picked intent, or for a marked file.
-// The form came from viewer/src/simple-map.tsx (lanes by steps), drawn with cards as in the prototype.
+// Lanes by steps, drawn with cards as in the prototype.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { workspace } from "../workspace.tsx";
 import { useScreen, type ScreenApi } from "./index.tsx";

@@ -5,7 +5,6 @@
 - The shell of every page of a local project: `viewer/src/app-shell.tsx` and `app-shell.css`: `ProjectShell` (the sidebar `SideNav` with `ProjectSwitch` and the switch of the automatic check, the path bar `PathBar`, and the page), `PathTools` (a slot in the path bar, for the version chip), `rememberFacts` (a page tells the sidebar a count it loaded), and `BrandBar` (the bar outside a project). `gcontext serve` keeps `HandbookTopBar` of `inspection-workspace.tsx`.
 - The pages of a project (the Dashboard, a session, the Context map, the History, the Files page) share their pieces. The components are in `viewer/src/page-kit.tsx`, and the styles are the `page-*` rules of `inspection.css`, under the comment "The pages of a project: what they share". The table below lists them. A new page uses them first and adds only what is its own, with its own prefix (`dash-`, `ctx-`, `sess-`, `fp-` of the Files page in `files-page.css`). Why: the pages were built one by one, each with its own copy of a list, a panel, and an error, and they did not look like one product.
 - Small parts: `viewer/src/components/ui/`.
-- `viewer/.design-sync/` is the old sync of the components to claude.ai/design. It is stale and not a source for the look.
 
 ## The shared pieces of a page
 

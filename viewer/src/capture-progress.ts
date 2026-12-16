@@ -120,18 +120,6 @@ function since(iso: string | null, nowMs: number): string | null {
   return Number.isNaN(start) ? null : `${Math.max(0, Math.round((nowMs - start) / 1000))} s`;
 }
 
-// The running row of Sessions (plans/sessions-any-rows.md, D35): the step that runs, in the words of the capture page.
-//   Starting                     the lock has no capture folder yet
-//   Extraction                   the extraction has not ended
-//   Proposal                     the extraction ended; with the count of pieces so far: "Proposal, 12 of 59 pieces"
-export function runningStep(state: InstanceState): string {
-  if (state.state !== "running") return "Starting";
-  const extraction = state.stages?.find((stage) => stage.name === "extraction");
-  if (!extraction || extraction.status === "not reached") return "Extraction";
-  const done = state.addition?.done ?? 0;
-  return state.pieces !== null && done ? `Proposal, ${done} of ${state.pieces} pieces` : "Proposal";
-}
-
 // The time since the start of the capture, as "6 s" or "1m 12s". Empty with no time.
 export function runningTime(state: InstanceState, nowMs: number): string {
   const start = state.state === "running" ? state.startedAt : state.state === "starting" ? state.lockTime : null;

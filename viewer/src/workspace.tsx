@@ -1,6 +1,5 @@
 // The workspace call of the browser: POST /workspace/<action> with a JSON body. The server runs the action in a
 // separate process (server/command.ts) and answers its JSON. An answer with an error is thrown.
-// The sections of the instance page are records.tsx, handbook-mode.tsx, and captured.tsx.
 import { useEffect, useState } from "react";
 
 // The JSON of a server answer. An empty or broken body (the server restarts, or a proxy answers for it) becomes a

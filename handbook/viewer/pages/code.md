@@ -23,6 +23,6 @@
 | Agents, Start a handbook, Start box | `viewer/src/connection-page.tsx`, `agent-card.tsx`, `client-steps.tsx`, `client-actions.tsx` | `e2e:connection`, `e2e:start` |
 | Actions and jobs of the server | `viewer/server/route.ts`, `actions.ts` | `e2e:gate` |
 
-Some files draw old screens that the app does not open now: the older project screen `simple-items.tsx`, `simple-questions.tsx`, `simple-map.tsx`, `simple-types.ts`, `RecordsSection` of `records.tsx`, `rules-tab.tsx`, `texts-page.tsx`, `guided-queue.tsx`, and the Why column of `review-loop.tsx` (`WhyColumn`). A change there does not show. The address keys keep old names: the Agents page is `mode=connection`.
+Some files draw old screens that the app does not open now: the older Dashboard (`dashboard.tsx`, `dashboard-*.tsx`, `dashboard.css`), which `e2e:dashboard` still checks, and the Why column of the older Review (`WhyColumn` of `review-loop.tsx`), which `tests/e2e/viewer-inspection.ts` still draws. A change there does not show. The address keys keep old names: the Agents page is `mode=connection`.
 
 `node --import tsx tests/e2e/viewer-look.ts` starts the viewer on sample data in a temporary folder, with the stub runner. It is for a person to look, not a proof. Which proof goes with which change is in [development/checks/](../../development/checks/index.md).

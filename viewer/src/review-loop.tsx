@@ -1,14 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { X, ArrowLeft, ChevronRight, ListChecks, MessageCircleQuestion, RotateCcw } from "lucide-react";
 import { answerJson, workspace } from "./workspace.tsx";
 import { go } from "./common.tsx";
 import type { Job } from "../server/contract.ts";
 
-import type { ReviewContext, ReviewPrompt, ReviewSelection, RuleChange, ReviewExplanation as Explanation, ReviewProposal as RuleProposal } from "../server/contract.ts";
+import type { ReviewContext, ReviewPrompt, RuleChange, ReviewExplanation as Explanation, ReviewProposal as RuleProposal } from "../server/contract.ts";
 export type { ReviewContext, ReviewSelection } from "../server/contract.ts";
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
-const requestId = () => crypto.randomUUID();
 export function useReviewContext(instance: string, dir: string, status?: string) {
   const [savedContext, setContext] = useState<{ dir: string; value: ReviewContext } | null>(null), [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -120,7 +118,7 @@ export function RuleLines({ before, after }: { before: string; after: string }) 
   </pre>;
 }
 
-// The Why column: the selection, the prompt of Ask why, the answer, and the rule change. No state: ReviewPanel holds it.
+// The Why column: the selection, the prompt of Ask why, the answer, and the rule change. It draws the view that it gets and holds no state.
 export function WhyColumn({ view, act }: { view: WhyView; act: WhyActions }) {
   const id = useId(), keys = sendKeys();
   const { ask, propose, explanation, proposal, busy } = view;
@@ -178,120 +176,6 @@ export function WhyColumn({ view, act }: { view: WhyView; act: WhyActions }) {
   </div>;
 }
 
-// The Why column of one selection. Each call needs a click, or Cmd+Enter or Ctrl+Enter in its own field. An edited
-// prompt goes with that one call only. ruleChange: false for a locked review, which allows Ask why only. head: the
-// head of the Why pane, which holds the close button.
-export function ReviewPanel({ instance, dir, selection, onClose, onSaved, selectedText, ruleChange = true, head = null }: {
-  instance: string; dir: string; selection: ReviewSelection; onClose: () => void; onSaved: () => void; selectedText?: string; ruleChange?: boolean; head?: HTMLElement | null;
-}) {
-  const [askPrompt, setAskPrompt] = useState<ReviewPrompt | null>(null), [askText, setAskText] = useState(""), [askOpen, setAskOpen] = useState(false), [askUsed, setAskUsed] = useState<string | null>(null), [askError, setAskError] = useState<string | null>(null);
-  const [explanation, setExplanation] = useState<Explanation | null>(null);
-  const [proposePrompt, setProposePrompt] = useState<ReviewPrompt | null>(null), [proposeText, setProposeText] = useState(""), [proposeOpen, setProposeOpen] = useState(false), [proposeUsed, setProposeUsed] = useState<string | null>(null), [proposeError, setProposeError] = useState<string | null>(null);
-  const [comment, setComment] = useState(""), [usedComment, setUsedComment] = useState(""), [fixedOpen, setFixedOpen] = useState(false), [fixed, setFixed] = useState<{ key: string; text: string } | null>(null);
-  const [proposal, setProposal] = useState<RuleProposal | null>(null), [after, setAfter] = useState(""), [editing, setEditing] = useState(false), [answer, setAnswer] = useState("");
-  const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [round, setRound] = useState(0);
-  const [job, setJob] = useState<Job | null>(null), [savedFailure, setSavedFailure] = useState<RuleChange | null>(null);
-  const saveId = useRef(requestId()), lock = useRef(false), root = useRef<HTMLElement>(null);
-  const fixedKey = `${explanation?.id ?? ""}\n${comment}`;
-  useEffect(() => { root.current?.focus({ preventScroll: true }); }, []);
-  // The default prompt and the fixed part of Ask why. A read: no model call.
-  useEffect(() => {
-    let current = true;
-    setAskError(null);
-    workspace<ReviewPrompt>("review-prompt", { instance, dir, kind: "explain", selection }).then((value) => {
-      if (!current) return;
-      setAskPrompt(value); setAskText((text) => text || value.instructions);
-      window.setTimeout(() => { if (document.activeElement === root.current) root.current?.querySelector<HTMLTextAreaElement>("[data-prompt-field=ask]")?.focus({ preventScroll: true }); }, 0);
-    }).catch((problem) => { if (current) setAskError(`The prompt could not load: ${errorText(problem)}`); });
-    return () => { current = false; };
-  }, [instance, dir, JSON.stringify(selection), round]);
-  // The default prompt of the rule change, after each answer. A read: no model call.
-  useEffect(() => {
-    if (!explanation || !ruleChange) return;
-    let current = true;
-    setProposeError(null);
-    workspace<ReviewPrompt>("review-prompt", { instance, dir, kind: "propose", explanationId: explanation.id, comment: "" }).then((value) => {
-      if (!current) return;
-      setProposePrompt(value); setProposeText((text) => text || value.instructions); setFixed({ key: `${explanation.id}\n`, text: value.fixed });
-    }).catch((problem) => { if (current) setProposeError(`The prompt could not load: ${errorText(problem)}`); });
-    return () => { current = false; };
-  }, [explanation?.id, ruleChange, round]);
-  // The fixed part of the rule change holds the comment. While it is open, it loads again after the comment changes.
-  useEffect(() => {
-    if (!explanation || !ruleChange || !fixedOpen || fixed?.key === fixedKey) return;
-    let current = true;
-    const key = fixedKey;
-    const timer = window.setTimeout(() => workspace<ReviewPrompt>("review-prompt", { instance, dir, kind: "propose", explanationId: explanation.id, comment }).then((value) => { if (current) setFixed({ key, text: value.fixed }); })
-      .catch((problem) => { if (current) setProposeError(`The fixed part could not load: ${errorText(problem)}`); }), 400);
-    return () => { current = false; clearTimeout(timer); };
-  }, [fixedKey, fixedOpen, ruleChange]);
-  const run = async (label: string, action: () => Promise<void>) => {
-    if (lock.current) return;
-    lock.current = true; setBusy(label); setError(null);
-    try { await action(); } catch (problem) { setError(errorText(problem)); }
-    finally { lock.current = false; setBusy(null); window.dispatchEvent(new Event("review-model-finished")); }
-  };
-  const ask = () => {
-    if (!askPrompt || promptProblem(askText, askPrompt.max)) return;
-    const text = askText;
-    markAsked();
-    void run(ASKING, async () => {
-      const value = await workspace<Explanation>("review-explain", { instance, dir, selection, confirmed: true, requestId: requestId(), ...(text !== askPrompt.instructions && { instructions: text }) });
-      setExplanation(value); setAskUsed(text); setAskOpen(false);
-    });
-  };
-  const propose = (reply?: { proposalId: string; answer: string }) => {
-    const said = reply ? usedComment : comment;
-    if (!explanation || !proposePrompt || promptProblem(proposeText, proposePrompt.max) || !said.trim()) return;
-    const text = proposeText;
-    void run(PROPOSING, async () => {
-      const value = await workspace<RuleProposal>("review-propose", { instance, dir, explanationId: explanation.id, comment: said, confirmed: true, requestId: requestId(), ...(text !== proposePrompt.instructions && { instructions: text }), ...(reply && { reply }) });
-      setProposal(value); setProposeUsed(text); setUsedComment(said); setProposeOpen(false); setAfter(value.after ?? ""); setEditing(false); setAnswer(""); saveId.current = requestId();
-    });
-  };
-  const save = () => {
-    if (!proposal?.target) return;
-    void run(SAVING, async () => {
-      const value = await workspace<Job>("review-save", { instance, dir, proposalId: proposal.id, after, beforeHash: proposal.beforeHash, proposalHash: proposal.proposalHash, requestId: saveId.current, confirmed: true });
-      setJob(value); window.dispatchEvent(new Event("review-rule-saved"));
-    });
-  };
-  const view: WhyView = {
-    quote: selectedText, busy, error, ruleChange, explanation, proposal, after, editing, answer,
-    ask: { prompt: askPrompt, text: askText, open: askOpen, used: askUsed, error: askError },
-    propose: { prompt: proposePrompt, text: proposeText, open: proposeOpen, used: proposeUsed, error: proposeError, comment, usedComment, fixed: fixed?.key === fixedKey ? fixed.text : null },
-  };
-  const act: WhyActions = {
-    askText: setAskText, askReset: () => askPrompt && setAskText(askPrompt.instructions), askToggle: () => setAskOpen((open) => !open), ask,
-    comment: setComment, proposeText: setProposeText, proposeReset: () => proposePrompt && setProposeText(proposePrompt.instructions), proposeToggle: () => setProposeOpen((open) => !open), propose: () => propose(), proposeFixed: setFixedOpen,
-    after: setAfter, editing: () => setEditing((value) => !value), save, answer: setAnswer, send: () => { if (proposal?.question && answer.trim()) propose({ proposalId: proposal.id, answer: answer.trim() }); },
-    retry: () => setRound((value) => value + 1),
-  };
-  const closing = !!busy || job?.state === "running";
-  const close = <button type="button" className="inspect-icon" disabled={closing} title="Close" aria-label="Close review" onClick={onClose}><X size={17} /></button>;
-  return <aside className="review-selection-panel" ref={root} tabIndex={-1} aria-label="Ask why about the selected text" onKeyDown={(event) => {
-    if (event.key !== "Escape") return;
-    event.stopPropagation();
-    // Esc in a field leaves the field and keeps its text. Esc again closes the Why column.
-    const target = event.target as HTMLElement;
-    if (target.matches("input, textarea, select")) { target.blur(); root.current?.focus({ preventScroll: true }); return; }
-    if (!closing) onClose();
-  }}>
-    {head ? createPortal(close, head) : <header className="why-panel-head">{close}</header>}
-    {savedFailure || job ? <>
-      {selectedText && <blockquote className="why-quote">{selectedText}</blockquote>}
-      {savedFailure ? <PendingReview instance={instance} dir={dir} change={savedFailure} onChange={onSaved} /> : <ReviewJob instance={instance} dir={dir} initial={job!} onDone={onSaved} onFailed={async (failed) => {
-        setJob(failed);
-        try {
-          const context = await workspace<ReviewContext>("review-context", { instance, dir });
-          if (context.pending) setSavedFailure(context.pending);
-          else { saveId.current = requestId(); setError(failed.result?.error ?? "The rule change did not save."); }
-          setJob(null); onSaved();
-        } catch (problem) { setError(errorText(problem)); }
-      }} />}
-    </> : <WhyColumn view={view} act={act} />}
-  </aside>;
-}
 export function ReviewJob({ instance, dir, initial, onDone, onFailed }: { instance: string; dir: string; initial: Job; onDone: () => void; onFailed?: (job: Job) => void }) {
   const [job, setJob] = useState(initial), [error, setError] = useState<string | null>(null);
   const done = useRef(onDone); done.current = onDone;
