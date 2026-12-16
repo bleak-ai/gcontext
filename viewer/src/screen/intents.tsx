@@ -1,5 +1,5 @@
-// The first view of the project screen: what the agent had to learn again and again, in two groups ("What <project>
-// is", "How to work on it"). A row opens in place: the dated words of the person (each opens its session), one
+// Relearning (the address /i): what the agent had to learn again and again, in two groups ("What <project>
+// is", "How to work on it"), each a list with the head of a table. A row opens in place: the dated words of the person (each opens its session), one
 // sentence about the handbook, one button to where the work is (Problems or Tests), and small links.
 import { useScreen } from "./index.tsx";
 import { Act, Btn, CardList, CheckStatus, Links, Quotes, Row, WithCode, groupTitle, momentLine, placeName, plural, shortPath, useOpenRow, type QuoteLine } from "./kit.tsx";
@@ -18,7 +18,7 @@ export function IntentsView() {
     .filter(({ items }) => items.length);
   return <>{notice}{groups.map(({ group, items }) => <section key={group} data-group={group}>
     <h2 className="ps-h2">{groupTitle(group, data.name)}</h2>
-    <CardList>{items.map((intent) => <Row key={intent.id} id={intent.id} open={open === intent.id} onToggle={() => toggle(intent.id)}
+    <CardList><div className="ps-list-head" aria-hidden="true"><span>What the agent learned again</span><span>How often</span></div>{items.map((intent) => <Row key={intent.id} id={intent.id} open={open === intent.id} onToggle={() => toggle(intent.id)}
       title={intent.name} meta={intent.meaning} side={`asked in ${plural(intent.sessions, "session")}`}>
       <IntentDetail intent={intent} />
     </Row>)}</CardList>
