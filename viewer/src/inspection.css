@@ -110,8 +110,8 @@ select option { background: var(--popover); color: var(--foreground); }
 /* The Connection tab and New handbook: one template for every client, and
    the clients as cards. A picked block or card gets a full outline, never an accent bar. */
 .inspect-secondary.inspect-new, .inspect-connection { max-width: 820px; }
-.inspect-connection h1, .inspect-new h1 { font-size: 24px; font-weight: 500; letter-spacing: -.4px; margin: 0 0 24px; }
-.inspect-connection h2, .inspect-new h2 { font-size: 13px; font-weight: 500; color: var(--muted-foreground); margin: 26px 0 8px; }
+.inspect-connection h1, .inspect-new h1 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 18px; }
+.inspect-connection h2, .inspect-new h2 { font-size: 14px; font-weight: 600; color: var(--foreground); margin: 24px 0 8px; }
 .conn-calls { width: 100%; border-collapse: collapse; }
 .conn-calls td { padding: 5px 0; border-top: 1px solid var(--line); vertical-align: baseline; font-size: 13px; }
 .conn-calls td.m { width: 52px; color: var(--muted-foreground); font-family: var(--font-mono); font-size: 12px; }
@@ -126,10 +126,10 @@ select option { background: var(--popover); color: var(--foreground); }
 .conn-form input, .conn-form select { padding: 7px 10px; border: 1px solid var(--input); border-radius: 6px; background: var(--popover); color: var(--foreground); }
 .conn-form input { width: 200px; }
 .conn-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
-.conn-card { display: block; padding: 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--popover); color: var(--foreground); text-align: left; }
-.conn-card:hover, .conn-card.on { border-color: var(--foreground); }
-.conn-card.on { box-shadow: 0 0 0 1px var(--foreground) inset; }
-.conn-card .ic { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 10px; border-radius: 9px; background: var(--muted); font-size: 17px; }
+.conn-card { display: block; padding: 14px; border: 1px solid var(--gc-border); border-radius: 8px; background: var(--popover); color: var(--foreground); text-align: left; }
+.conn-card:hover { border-color: var(--gc-control); }
+.conn-card.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; background: var(--primary-soft); }
+.conn-card .ic { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 10px; border-radius: 6px; background: var(--muted); font-size: 17px; }
 .conn-card > .conn-mark { margin-bottom: 10px; }
 .conn-card b { display: block; margin-bottom: 8px; font-weight: 600; }
 .conn-card .ln { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 12.5px; }
@@ -155,12 +155,12 @@ select option { background: var(--popover); color: var(--foreground); }
 .inspect-new-link:hover { color: var(--foreground); }
 /* Start a handbook: the Start box on the Agents tab of a new
    handbook, the prompt for the agent on the left and the checks on the right, and the Rules page with no rules yet. */
-.conn-start { border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); padding: 16px 18px 18px; margin-bottom: 18px; }
-.inspect-connection .conn-start h2 { margin: 0 0 14px; font-size: 15px; font-weight: 550; color: var(--foreground); }
+.conn-start { border: 1px solid var(--gc-border); border-radius: 8px; background: var(--card); padding: 14px 16px 16px; margin-bottom: 16px; }
+.inspect-connection .conn-start h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--foreground); }
 .conn-start-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 22px; }
-.inspect-connection .conn-start h3 { margin: 0; font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); }
+.inspect-connection .conn-start h3 { margin: 0; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
 .conn-start-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; min-height: 30px; }
-.conn-start pre { margin: 0; height: 260px; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); color: var(--foreground);
+.conn-start pre { margin: 0; height: 260px; overflow: auto; padding: 10px 12px; border: 1px solid var(--gc-border); border-radius: 6px; background: var(--gc-side); color: var(--foreground);
   font: 12px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .conn-start-checks { list-style: none; margin: 0; padding: 0; }
 .conn-start-checks li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--foreground); }
@@ -515,7 +515,7 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .conn-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--wire); flex: none; animation: conn-pulse 1.4s ease-in-out infinite; }
 @keyframes conn-pulse { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .conn-pulse { animation: none; } }
-.conn-found { border: 1px solid var(--new); background: color-mix(in oklab, var(--new) 10%, var(--popover)); border-radius: 10px; padding: 12px 14px; margin-top: 4px; display: grid; gap: 8px; }
+.conn-found { border: 1px solid var(--gc-blue-line); background: var(--primary-soft); border-radius: 8px; padding: 12px 14px; margin-top: 4px; display: grid; gap: 8px; }
 .conn-found .row { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
 .conn-found .what b { font-weight: 600; overflow-wrap: anywhere; }
 .conn-found .what div { font-size: 13px; color: var(--muted-foreground); }
@@ -530,23 +530,23 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .conn-agents-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 18px; }
 .inspect-connection .conn-agents-head h1 { margin: 0; }
 .conn-agent-list { display: grid; gap: 12px; }
-.conn-agent { background: var(--popover); border: 1px solid var(--line-strong); border-radius: 12px; padding: 14px 18px 8px; display: grid; gap: 10px; min-width: 0; }
+.conn-agent { background: var(--popover); border: 1px solid var(--gc-border); border-radius: 8px; padding: 12px 16px 6px; display: grid; gap: 10px; min-width: 0; }
 .conn-agent-top { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .conn-agent-id { flex: 1; min-width: 0; }
-.conn-agent-id h3 { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.conn-agent-id h3 { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .conn-agent-id h3 .id { margin-left: 8px; font: 400 11.5px var(--font-mono); color: var(--faint); }
 /* Paused: both switches Read and Write of the agent are off. A small quiet chip after the name. */
-.conn-agent-id h3 .conn-chip { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--muted); color: var(--warn); font-size: 12px; font-weight: 500; vertical-align: 1px; }
+.conn-agent-id h3 .conn-chip { margin-left: 8px; padding: 2px 6px; border-radius: 4px; background: var(--gc-warn-soft); color: var(--warn); font-size: 12px; font-weight: 500; vertical-align: 1px; }
 /* What you allow (item 3 of the viewer review): a hairline, the small label, then one row for each switch. The name and
    on or off on one line, the line of what it does under it in faint, the error of a refused save in warn. */
 .conn-allow { border-top: 1px solid var(--line); padding-top: 10px; display: grid; }
-.conn-allow-label { font-size: 12.5px; color: var(--muted-foreground); }
-.conn-srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.conn-allow-label { font-size: 12px; color: var(--muted-foreground); }
+.conn-srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .conn-allow-label + .conn-srow, .edit-agents-line + .conn-srow { border-top: 0; padding-top: 4px; }
 .conn-srow .txt { min-width: 0; overflow-wrap: anywhere; }
-.conn-srow b { font-weight: 550; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.conn-srow b { font-weight: 500; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .conn-srow b em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--faint); }
-.conn-srow .st { display: block; font-size: 12.5px; color: var(--faint); margin-top: 2px; line-height: 1.5; }
+.conn-srow .st { display: block; font-size: 12px; color: var(--muted-foreground); margin-top: 2px; line-height: 1.5; }
 .conn-srow .err { display: block; font-size: 12.5px; color: var(--warn); margin-top: 3px; }
 .conn-hint { margin: 0; padding: 8px 0 4px; border-top: 1px solid var(--line); }
 .conn-older { margin-top: 8px; }
@@ -558,15 +558,15 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .conn-plain-body { padding-bottom: 8px; }
 .conn-inbox { margin: 0; font-size: 12px; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .conn-inbox code { font-size: 12px; }
-.conn-mark { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--muted); border: 1px solid var(--line); color: var(--muted-foreground); }
-.conn-mark svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.conn-mark { flex: none; width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; background: var(--gc-side); border: 1px solid var(--gc-border); color: var(--muted-foreground); }
+.conn-mark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .conn-rw { display: grid; }
-.conn-row, .conn-test-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.conn-row, .conn-test-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .conn-row .lab, .conn-test-row .lab { color: var(--muted-foreground); font-size: 13px; white-space: nowrap; }
 .conn-row .lab .a, .conn-test-row .lab .a { font-family: var(--font-mono); margin-right: 6px; color: var(--faint); }
 .conn-row .txt, .conn-test-row .txt { min-width: 0; overflow-wrap: anywhere; }
 .conn-row .txt.off { color: var(--faint); }
-.conn-row .via { display: block; font-size: 12.5px; color: var(--faint); margin-top: 1px; }
+.conn-row .via { display: block; font-size: 12px; color: var(--muted-foreground); margin-top: 1px; }
 .conn-row .last { font-size: 12.5px; color: var(--muted-foreground); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .conn-row .last.never { color: var(--faint); }
 /* The switches Read and Write: at the right of the row, after the time. A row that is off has its text in faint. */
@@ -588,8 +588,8 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .conn-menu-wrap { position: relative; flex: none; }
 .conn-menu-btn { width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); font-size: 17px; line-height: 1; display: grid; place-items: center; }
 .conn-menu-btn:hover, .conn-menu-btn[aria-expanded=true] { background: var(--muted); color: var(--foreground); }
-.conn-menu { position: absolute; right: 0; top: 32px; z-index: 5; min-width: 190px; padding: 4px; display: grid; background: var(--popover); border: 1px solid var(--line-strong); border-radius: 9px; box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
-.conn-menu button { border: 0; background: transparent; color: var(--foreground); text-align: left; padding: 7px 10px; border-radius: 6px; font-size: 13.5px; }
+.conn-menu { position: absolute; right: 0; top: 32px; z-index: 5; min-width: 190px; padding: 4px; display: grid; background: var(--popover); border: 1px solid var(--gc-border); border-radius: 8px; box-shadow: var(--gc-shadow-pop); }
+.conn-menu button { border: 0; background: transparent; color: var(--foreground); text-align: left; padding: 7px 10px; border-radius: 6px; font-size: 13px; }
 .conn-menu button:hover { background: var(--muted); }
 .conn-menu .danger { color: var(--bad); }
 .conn-agent-actions { border-top: 1px solid var(--line); padding-top: 4px; }
@@ -611,14 +611,14 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .conn-test-row code { font-family: var(--font-mono); font-size: 12.5px; }
 .conn-test-row .conn-cmd { margin-top: 6px; }
 .conn-spin { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--faint); border-top-color: transparent; animation: inspect-spin 1s linear infinite; }
-.conn-panel { background: var(--popover); border: 1px solid var(--line-strong); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; display: grid; gap: 12px; }
+.conn-panel { background: var(--popover); border: 1px solid var(--gc-border); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; display: grid; gap: 12px; }
 .conn-panel > div[data-client] { display: grid; gap: 12px; }
 .conn-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.conn-panel-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.conn-panel-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .conn-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
-.conn-kind { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; color: var(--foreground); text-align: left; }
+.conn-kind { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--gc-border); border-radius: 8px; background: transparent; color: var(--foreground); text-align: left; }
 .conn-kind:hover { background: var(--muted); }
-.conn-kind[aria-pressed=true] { border-color: var(--foreground); box-shadow: 0 0 0 1px var(--foreground) inset; }
+.conn-kind[aria-pressed=true] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; background: var(--primary-soft); }
 .conn-kind b { font-weight: 600; }
 .conn-kind > span:last-child { font-size: 12.5px; color: var(--muted-foreground); }
 .conn-calls td.seen .never { color: var(--faint); }

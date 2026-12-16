@@ -7,6 +7,8 @@ Each agent of a handbook has one card. It has these parts:
 - **You allow**: [the switches of the agent](switches.md).
 - The quiet menu "⋯": How it was set up (the steps or the command of the client, and the Details with the addresses and the times of all the calls), Test the connection, Remove agent.
 
+The card has the plain look of the viewer: a grey border, 8 px corners, no shadow, and the icon of the kind on a small square tile, its lines in the hue of the kind, dark enough for the white page (`oklch(0.52 0.12 <hue>)`).
+
 A card has no status word. The maintainer rejected "working", "not used yet", "quiet": "How do we know that they are updated?" The server sees only calls and their times, so the card shows only those. He also rejected too much information ("make it more minimal ... read action -> write action -> Simple") and rows that do not say the mechanism ("is it through mcp, api?").
 
 The texts come from the client file: [write-a-client/card.md](../write-a-client/client-file/card.md). An agent file that does not read is one plain line, and the other cards show.

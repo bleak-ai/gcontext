@@ -1416,7 +1416,7 @@ try {
       whereLine: "The bot in the kitchen", calls: [], rows: { read: { text: "The bot reads the board", via: "via a camera", kind: "read" }, write: { text: "The bot writes the list", via: "via a pen", kind: "send" } } };
     const html = await rendered((cards) => cardOf(cards, made));
     ensure(plainOf(html).includes("Bot The bot in the kitchen") && plainOf(html).includes("← Read The bot reads the board via a camera never → Write The bot writes the list via a pen never")
-      && html.includes("oklch(0.78 0.11 120)") && html.includes("d=\"M4 4h16v16H4z\""), `the card of a made-up client: ${plainOf(html)}`);
+      && html.includes("oklch(0.52 0.12 120)") && html.includes("d=\"M4 4h16v16H4z\""), `the card of a made-up client: ${plainOf(html)}`);
     const copy = join(run, "clients-cards");
     copyCatalogue(copy);
     const chatFile = json(join(copy, "chat-copy/client.json")); chatFile.write.call = "read"; write(join(copy, "chat-copy/client.json"), JSON.stringify(chatFile, null, 2));
