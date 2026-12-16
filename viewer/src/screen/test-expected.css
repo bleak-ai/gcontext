@@ -4,20 +4,20 @@
 /* The menu opens over the card: the card lets it show past its edge. */
 .ps-rc:has(.ps-xe-menu) { overflow: visible; }
 .ps-xe-head { position: relative; margin-left: auto; }
-.ps-xe-head-btn { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 10px; border: 1px solid var(--gc-border); border-radius: 7px; background: var(--gc-page); color: var(--gc-text); font: 500 12.5px var(--sans); cursor: pointer; }
+.ps-xe-head-btn { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 10px; border: 1px solid var(--gc-border); border-radius: 7px; background: var(--gc-page); color: var(--gc-text); font: 500 12px var(--sans); cursor: pointer; }
 .ps-xe-head-btn:hover { background: var(--gc-hover); }
 .ps-xe-head-btn .ps-icon { width: 12px; height: 12px; transform: rotate(90deg); }
-.ps-xe-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; display: flex; flex-direction: column; min-width: 300px; padding: 5px; border: 1px solid var(--gc-border); border-radius: 10px; background: var(--gc-hover); box-shadow: 0 14px 34px -10px rgb(0 0 0 / .85); font-weight: 400; }
-.ps-xe-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--gc-text); font: 14px var(--sans); text-align: left; cursor: pointer; }
+.ps-xe-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; display: flex; flex-direction: column; min-width: 300px; padding: 5px; border: 1px solid var(--gc-border); border-radius: 8px; background: var(--gc-page); box-shadow: var(--gc-shadow-pop); font-weight: 400; }
+.ps-xe-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--gc-text); font: 13px var(--sans); text-align: left; cursor: pointer; }
 .ps-xe-menu button:hover, .ps-xe-menu button:focus-visible { background: var(--gc-soft-line); }
 .ps-xe-menu span { white-space: nowrap; }
-.ps-xe-menu i { color: var(--gc-muted); font-size: 12.5px; font-style: normal; text-align: right; white-space: nowrap; }
+.ps-xe-menu i { color: var(--gc-muted); font-size: 12px; font-style: normal; text-align: right; white-space: nowrap; }
 
 /* the fields */
-.ps-xe-field { display: block; width: 100%; padding: 8px 10px; border: 1px solid var(--gc-border); border-radius: 8px; background: var(--gc-page); color: var(--gc-text); font: 14px/1.5 var(--sans); }
+.ps-xe-field { display: block; width: 100%; padding: 8px 10px; border: 1px solid var(--gc-control); border-radius: 6px; background: var(--gc-page); color: var(--gc-text); font: 13px/1.5 var(--sans); }
 textarea.ps-xe-field { min-height: 58px; resize: vertical; }
 .ps-xe-field:focus { outline: 2px solid var(--gc-blue); outline-offset: 0; border-color: transparent; }
-.ps-xe-file { margin: 10px 0 8px; font: 12.5px/1.5 var(--mono); }
+.ps-xe-file { margin: 10px 0 8px; font: 12px/1.5 var(--mono); }
 .ps-xe-words { margin-top: 10px; }
 .ps-xe-label { display: block; }
 .ps-xe-label + .ps-act, .ps-xe-label + .ps-working { margin-top: 10px; }
@@ -26,17 +26,17 @@ textarea.ps-xe-field { min-height: 58px; resize: vertical; }
 .ps-xe-icon-btn:hover { background: var(--gc-hover); color: var(--gc-text); }
 .ps-xe-icon-btn .ps-icon { width: 15px; height: 15px; }
 .ps-xe-seg { display: inline-flex; border: 1px solid var(--gc-border); border-radius: 8px; overflow: hidden; }
-.ps-xe-seg button { padding: 5px 11px; border: 0; background: none; color: var(--gc-muted); font: 13.5px var(--sans); cursor: pointer; }
+.ps-xe-seg button { padding: 5px 11px; border: 0; background: none; color: var(--gc-muted); font: 13px var(--sans); cursor: pointer; }
 .ps-xe-seg button + button { border-left: 1px solid var(--gc-border); }
 .ps-xe-seg button[aria-checked=true] { background: var(--gc-blue-soft); color: var(--gc-text); }
 .ps-xe-check { display: block; margin-top: 8px; }
 
 /* before and after */
 .ps-xe-brief { display: block; }
-.ps-xe-pts { margin: 6px 0 0; padding-left: 18px; list-style: disc; color: var(--gc-muted); font-size: 13.5px; }
+.ps-xe-pts { margin: 6px 0 0; padding-left: 18px; list-style: disc; color: var(--gc-muted); font-size: 13px; }
 .ps-xe-sub { display: block; margin-top: 6px; color: var(--gc-muted); font-size: 13px; }
-.ps-xe-sub code { font-size: 12.5px; }
-.ps-xe-note { display: block; color: var(--gc-muted); font-size: 13.5px; }
+.ps-xe-sub code { font-size: 12px; }
+.ps-xe-note { display: block; color: var(--gc-muted); font-size: 13px; }
 .ps-xe-note + .ps-trace { margin-top: 6px; }
 .ps-xe-cell-act { margin-top: 10px; }
 .ps-cell .ps-act + .ps-error, .ps-cell .ps-xe-label ~ .ps-error, .ps-cell .ps-xe-note + .ps-error { margin-top: 8px; }
@@ -49,4 +49,4 @@ textarea.ps-xe-field { min-height: 58px; resize: vertical; }
 }
 
 /* The status word of kit.tsx in the box of the page head (test-page.css .ps-status): the tone warn. */
-.ps-status.warn { color: var(--gc-warn); background: var(--warn-soft); border-color: oklch(0.8 0.13 65 / .45); }
+.ps-status.warn { color: var(--gc-warn); background: var(--gc-warn-soft); }

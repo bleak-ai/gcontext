@@ -2,7 +2,7 @@
 .ps-run-row { margin-top: 4px; }
 .ps-run-row .ps-confirm { margin-top: 16px; }
 .ps-done.ps-inline { margin: 0; }
-.ps-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-top: 24px; color: var(--gc-faint); font-size: 13px; text-decoration: none; }
+.ps-back { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin-top: 18px; color: var(--gc-faint); font-size: 13px; text-decoration: none; }
 .ps-back .ps-icon { width: 14px; height: 14px; }
 .ps-back:hover { color: var(--gc-text); }
 .ps-back + .ps-panel { margin-top: 14px; }
@@ -23,43 +23,42 @@
 }
 
 /* The list of tests (the prototype tests-v1, d-01, d-02, d-11, m-01). */
-.ps-tests-summary { margin-top: 16px; }
-.ps-tests-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 28px; margin: 18px 0 0; }
+.ps-tests-summary { margin-top: 14px; }
+.ps-tests-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 24px; margin: 14px 0 0; }
 .ps-tests-tools > * { min-width: 0; }
 .ps-tests-tools .ps-act { margin-top: 0; }
 .ps-tests-tools .ps-confirm { margin-top: 0; }
 .ps-tests-tools + .ps-done, .ps-tests-tools ~ .ps-undo-bar, .ps-tests-tools ~ .ps-error { margin-top: 18px; }
 .ps-tool .ps-working { margin: 8px 0 0; }
-/* The chips by kind. */
-.ps-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 28px 0 0; }
-.ps-kind { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px; border: 1px solid var(--gc-soft-line); border-radius: 8px; background: var(--gc-page); color: var(--gc-muted); font: inherit; font-size: 13.5px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
-.ps-kind:hover { border-color: var(--gc-border); color: var(--gc-text); }
-.ps-kind[aria-pressed=true] { border-color: var(--gc-blue); background: var(--gc-blue-soft); color: var(--gc-text); }
-.ps-kind i { font-style: normal; color: var(--gc-faint); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+/* The filter by kind: in the look of Segmented of page-kit (the filter of Problems). */
+.ps-kinds { display: inline-flex; flex-wrap: wrap; gap: 0; margin: 22px 0 0; padding: 2px; border: 1px solid var(--gc-border); border-radius: 6px; background: var(--gc-side); }
+.ps-kind { display: inline-flex; align-items: baseline; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: var(--gc-muted); font: inherit; font-size: 13px; line-height: 26px; cursor: pointer; transition: background .15s, color .15s; }
+.ps-kind:hover { color: var(--gc-text); }
+.ps-kind[aria-pressed=true] { background: var(--gc-page); color: var(--gc-text); font-weight: 500; box-shadow: var(--gc-shadow); }
+.ps-kind i { font-style: normal; color: var(--gc-faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .ps-kind[aria-pressed=true] i { color: var(--gc-muted); }
-.ps-kind-sep { width: 1px; margin: 4px 3px; background: var(--gc-soft-line); }
-.ps-kind-help { margin: 10px 0 0; color: var(--gc-muted); font-size: 13.5px; }
+.ps-kind-sep { width: 1px; margin: 5px 3px; background: var(--gc-border); }
+.ps-kind-help { margin: 8px 0 0; color: var(--gc-muted); font-size: 13px; }
 /* The groups by status. */
-.ps-group-head { display: flex; align-items: flex-start; gap: 10px; margin: 28px 0 10px; }
-.ps-group-head .ps-icon { margin-top: 3px; }
-.ps-group-name { font-size: 15px; font-weight: 550; }
+.ps-group-head { display: flex; align-items: flex-start; gap: 8px; margin: 22px 0 8px; }
+.ps-group-head .ps-icon { width: 15px; height: 15px; margin-top: 2px; }
+.ps-group-name { font-size: 14px; font-weight: 600; }
 .ps-group-count { margin-left: 6px; color: var(--gc-faint); font-weight: 400; font-variant-numeric: tabular-nums; }
-.ps-group-help { margin-top: 2px; color: var(--gc-muted); font-size: 13.5px; }
+.ps-group-help { margin-top: 2px; color: var(--gc-muted); font-size: 13px; }
 .ps-tone-bad { color: var(--gc-bad); }
 .ps-tone-ok { color: var(--gc-ok); }
 .ps-tone-muted { color: var(--gc-muted); }
 .ps-tone-faint { color: var(--gc-faint); }
 /* One row: the question, kind and work, and at its right the status and the cost of the run. */
-.ps-test-row .ps-row-title { font-size: 15.5px; line-height: 1.4; text-wrap: pretty; }
-.ps-test-row .ps-row-meta { font-size: 13px; }
+.ps-test-row .ps-row-title { text-wrap: pretty; }
 .ps-yours { color: var(--gc-text); }
 .ps-test-row > .ps-row-side { white-space: normal; }
-.ps-test-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 13.5px; }
-.ps-row-cost { color: var(--gc-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ps-test-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; }
+.ps-row-cost { color: var(--gc-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ps-row-cost.ps-heavy { color: var(--gc-warn); font-weight: 550; }
 /* The status of a result with its icon (StatusWord of kit.tsx). The page of one test uses it too. */
-.ps-status-word { display: inline-flex; align-items: center; gap: 6px; font-weight: 550; white-space: nowrap; }
-.ps-status-word .ps-icon { width: 15px; height: 15px; }
+.ps-status-word { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; white-space: nowrap; }
+.ps-status-word .ps-icon { width: 14px; height: 14px; }
 .ps-status-word.ok { color: var(--gc-ok); }
 .ps-status-word.bad { color: var(--gc-bad); }
 .ps-status-word.warn { color: var(--gc-warn); }
@@ -67,19 +66,19 @@
 .ps-status-word.none { color: var(--gc-faint); font-weight: 400; }
 /* The short form: expected next to actual, the reason, the actions. */
 .ps-short { padding-top: 4px; }
-.ps-mini { display: grid; grid-template-columns: 1fr 1fr; margin-top: 16px; border: 1px solid var(--gc-soft-line); border-radius: 10px; background: var(--gc-page); overflow: hidden; }
+.ps-mini { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; border: 1px solid var(--gc-border); border-radius: 8px; background: var(--gc-page); overflow: hidden; }
 .ps-mini-col { min-width: 0; padding: 11px 14px; overflow-wrap: anywhere; }
 .ps-mini-col + .ps-mini-col { border-left: 1px solid var(--gc-soft-line); }
 .ps-mini-col p { margin: 0; }
 .ps-mini-k { display: block; margin-bottom: 4px; color: var(--gc-faint); font: 500 12px var(--sans); }
 .ps-mini-k::first-letter { text-transform: uppercase; }
-.ps-mini-src { margin-top: 6px !important; color: var(--gc-muted); font-size: 13px; }
+.ps-mini-src { margin-top: 6px !important; color: var(--gc-muted); font-size: 12px; }
 .ps-mini-src q { quotes: "\201C" "\201D"; }
-.ps-mini-src .ps-file { font-size: 12.5px; }
-.ps-mini-col.miss { background: oklch(0.72 0.14 30 / .10); }
-.ps-mini-col.other { background: oklch(0.8 0.13 65 / .09); }
-.ps-mini-why { margin: 10px 0 0; color: var(--gc-muted); font-size: 13.5px; }
-.ps-short-act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; }
+.ps-mini-src .ps-file { font-size: 12px; }
+.ps-mini-col.miss { background: var(--gc-bad-soft); }
+.ps-mini-col.other { background: var(--gc-warn-soft); }
+.ps-mini-why { margin: 10px 0 0; color: var(--gc-muted); font-size: 13px; }
+.ps-short-act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
 .ps-short-act [data-run-one] { display: contents; }
 .ps-short-act [data-run-one] .ps-act { margin-top: 0; }
 .ps-short-act [data-run-one] .ps-confirm { flex-basis: 100%; margin-top: 0; order: 3; }
@@ -89,13 +88,13 @@
 .ps-short .ps-tp-bad { margin-top: 14px; } /* the card of test-page.tsx, under the short form */
 /* The review of the suggested tests. */
 .ps-review-group .ps-sub:first-child { margin-top: 0; }
-.ps-review-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; align-items: start; padding: 13px 16px; cursor: pointer; }
+.ps-review-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 16px; cursor: pointer; }
 .ps-review-row + .ps-review-row { border-top: 1px solid var(--gc-soft-line); }
 .ps-review-row input { margin-top: 4px; accent-color: var(--gc-blue); }
 @media (max-width: 640px) {
   .ps-tests-tools { gap: 14px; }
   .ps-tests-tools > * { width: 100%; }
-  .ps-kind { padding: 6px 9px; }
+  .ps-kind { padding: 0 9px; }
   .ps-kind-sep { display: none; }
   .ps-test-side { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
   .ps-mini { grid-template-columns: 1fr; }
