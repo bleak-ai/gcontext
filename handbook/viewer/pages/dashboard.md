@@ -26,7 +26,7 @@ The project screen sits in the shell of every page of a project ([home.md](home.
 
 On Tests, Versions and Map the path bar has the version chip at its right.
 
-- **The version chip** says which version of the handbook you look at, and lets you pick another one: "In the handbook: Version of 4 Dec", "Draft: <name>", or the name. When the files differ from every saved version, the first choice is "In the handbook: not saved yet" (the Versions tab says since which version). On a phone the start "In the handbook: " is left out. A version that the tool named ("Current files ...", "Original map") shows as "Version of 4 Dec", in local time, with the time when one day has two. Another version than the one in the handbook gets an amber border, and every tab shows that version.
+- **The version chip** says which version of the handbook you look at, and lets you pick another one: "In the handbook: Version of 4 Dec", "Draft: <name>", or the name. When the files differ from every saved version, the first choice is "In the handbook: not saved yet" (the Versions tab says since which version). On a phone the start "In the handbook: " is left out. A version that the tool named ("Current files ...", "Original map") shows as "Version of 4 Dec", in local time, with the time when one day has two. Another version than the one in the handbook gets a blue border, and every tab shows that version.
 
 
 Home is the first page of a project: `#/project/<key>` opens it (the plain redesign, 16 Dec 2026; before, Problems was the first page). Each page has its title (22 px) and one line under it that says what it shows. The page name of the intents is **Relearning**; one item is still an intent.
