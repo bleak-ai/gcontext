@@ -252,9 +252,6 @@ a.ps-text-btn:hover, .ps-text-btn:hover { color: var(--gc-text); }
 .ps-problem-mark .ps-icon { width: 13px; height: 13px; }
 .ps-file-card:is(:hover, :focus-within, .selected) .ps-problem-mark { opacity: 1; }
 .ps-map-note { margin: 0 0 14px; color: var(--gc-muted); }
-@media (min-width: 641px) {
-  .ps-map-scroll { width: min(1180px, calc(100vw - 64px - var(--shell-side, 0px))); position: relative; left: 50%; transform: translateX(-50%); }
-}
 /* On a laptop the five lanes keep their width with less space between them, so the last lane is not cut at 1024 px. */
 @media (min-width: 641px) and (max-width: 1100px) {
   .ps-lanes { gap: 32px; }

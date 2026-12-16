@@ -834,14 +834,16 @@ button.index-row:hover .index-path { color: var(--foreground); }
 /* The outline follows the corners of each control: no focus rule sets a radius, so a card, a pill, or a switch keeps its
    shape when it gets the keyboard. */
 /* A text field shows focus with a lighter grey border (Find a session: .session-search:focus-within), not a second ring. */
-.page-main { --page-gap: 40px; --ok-soft: color-mix(in srgb, var(--ok) 46%, var(--card)); padding: 28px 26px 120px; max-width: 1280px; margin: 0 auto; font-size: 13.5px; line-height: 1.5; }
-.page-main h1, .inspect-welcome[data-home-list="projects"] h1, .path-bar ~ * :is(.inspect-history, .rules-head, .inspect-connection) h1 { font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -.015em; }
+.page-main { --page-gap: 32px; --ok-soft: color-mix(in srgb, var(--ok) 46%, var(--card)); padding: 28px 26px 120px; max-width: 1280px; margin: 0 auto; font-size: 13px; line-height: 1.5; }
+/* In the shell, a page sits at the left of the space, 1160 px at most, as the pages of the project screen. */
+.path-bar ~ .page-main { max-width: 1160px; margin: 0; padding: 24px 28px 96px; }
+.page-main h1, .inspect-welcome[data-home-list="projects"] h1, .path-bar ~ * :is(.inspect-history, .rules-head, .inspect-connection) h1 { font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; }
 .page-main h1 { margin: 0; overflow-wrap: anywhere; }
 .page-main h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .page-main code { font: 12.5px var(--font-mono); overflow-wrap: anywhere; }
 .page-main ::selection { background: var(--primary-line); color: var(--foreground); }
 /* The line under the title: where the page is, the time of its data, and the ways to its other pages. */
-.page-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 4px 0 24px; color: var(--muted-foreground); }
+.page-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 4px 0 20px; color: var(--muted-foreground); }
 .page-where > code { color: var(--foreground); }
 /* A long folder path on one line, cut at its start: its end names the handbook. The whole path is in the tooltip and
    Copy path. */
@@ -852,13 +854,13 @@ button.index-row:hover .index-path { color: var(--foreground); }
 .page-back { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin-bottom: 6px; font-size: 12.5px; color: var(--faint); text-decoration: none; }
 .page-back:hover { color: var(--foreground); }
 /* Three buttons: the small one with a border, the one filled button of a state, and the quiet one of words only. */
-.page-act { flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; font-size: 13px; white-space: nowrap; }
+.page-act { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--gc-control); border-radius: 6px; font-size: 13px; white-space: nowrap; }
 .page-act:hover:not(:disabled) { background: var(--muted); }
 .page-act-link { display: inline-flex; align-items: center; color: var(--foreground); text-decoration: none; }
 /* The page of a project with no handbook: the sentence keeps the space under the title of every page, and the copy line
    comes after a gap. */
 .page-main[data-no-handbook] > p { max-width: 70ch; margin: 8px 0 18px; }
-.page-main-act { flex: none; height: 36px; padding: 0 16px; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 13.5px; font-weight: 550; white-space: nowrap; transition: background-color 120ms ease; }
+.page-main-act { flex: none; height: 32px; padding: 0 14px; border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color 120ms ease; }
 .page-main-act:hover { background: var(--primary-hover); }
 .page-quiet { min-height: 32px; font-size: 13px; color: var(--faint); text-align: left; }
 .page-quiet:hover:not(:disabled) { color: var(--foreground); }
@@ -874,7 +876,7 @@ button.index-row:hover .index-path { color: var(--foreground); }
 /* A small action in a head adds no height, so the lists of two columns start on one line. */
 .page-head > .page-act { align-self: center; margin: -6px 0; }
 /* The panel: the one card of a page, at its top. Its parts are divided by hairlines, with no card inside it. */
-.page-panel { border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); overflow: hidden; }
+.page-panel { border: 1px solid var(--gc-border); border-radius: 8px; background: var(--card); overflow: hidden; }
 /* The numbers: one very large number of a page, and the numbers of a row of facts, each with its words under it. */
 .page-number { margin: 18px 0 0; display: flex; align-items: baseline; gap: 8px; }
 .page-number b { font-size: 72px; line-height: .9; font-weight: 600; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
@@ -882,13 +884,13 @@ button.index-row:hover .index-path { color: var(--foreground); }
 .page-grades, .page-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 24px; margin: 18px 0 0; padding: 0; list-style: none; }
 .page-facts { grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); }
 .page-grades p { display: flex; align-items: baseline; gap: 8px; margin: 0; }
-.page-grades b, .page-facts b { font-size: 24px; line-height: 1.15; font-weight: 550; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.page-grades b, .page-facts b { font-size: 20px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .page-facts b { display: block; }
 .page-grades em { font-style: normal; font-size: 12.5px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .page-grades span { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; }
 .page-grades span i { flex: none; width: 8px; height: 8px; border-radius: 2px; }
 .page-grades small { display: block; margin-top: 2px; padding-left: 16px; font-size: 12px; line-height: 1.45; color: var(--faint); }
-.page-facts span { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.page-facts span { display: block; margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--muted-foreground); overflow-wrap: anywhere; }
 /* A fact that is a problem has a small warn dot before its words. */
 .page-facts li[data-problem] span i { display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--warn); vertical-align: 2px; }
 /* The bar of shares. Each page gives its parts their colors. */
@@ -954,7 +956,6 @@ button.index-row:hover .index-path { color: var(--foreground); }
 /* The pages of a handbook that were there before the Dashboard (Rules, Agents, the old Handbook page) stand in the
    same frame under the top bar of a project: the same left edge and the same place of the title. */
 .path-bar ~ main.inspect-secondary { max-width: 1160px; margin: 0; padding: 24px 28px 96px; }
-@media (max-width: 640px) { .path-bar ~ main.inspect-secondary { padding: 20px 16px 72px; } }
 .path-bar ~ main.inspect-secondary .rules-page { margin: 0; }
 .path-bar ~ main.inspect-secondary .rules-head { margin: -3px 0 28px; }
 .path-bar ~ main.inspect-secondary .handbook-tree-column { margin: 0; }
@@ -967,7 +968,7 @@ button.index-row:hover .index-path { color: var(--foreground); }
 .inspect-welcome[data-home-list="projects"] { margin-top: 0; padding: 28px 26px 120px; }
 .inspect-welcome[data-home-list="projects"] h1 { margin: 0 0 30px; }
 @media (max-width: 900px) {
-  .page-main, .path-bar ~ main.inspect-secondary, .inspect-welcome[data-home-list="projects"] { padding: 22px 16px 80px; }
+  .page-main, .path-bar ~ .page-main, .path-bar ~ main.inspect-secondary, .inspect-welcome[data-home-list="projects"] { padding: 22px 16px 80px; }
   .page-main { --page-gap: 36px; }
   .page-two { grid-template-columns: minmax(0, 1fr); }
   .page-grades, .page-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }

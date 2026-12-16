@@ -2,6 +2,8 @@
 
 The Context map of a project answers one question: what does my agent carry at the start of a session, and how far away is the rest? It is the second tab of a project, at `#/project/<report folder>/map`. Opening it makes no model call.
 
+The page sits in the shell of the project (the sidebar and the path bar), at the left of the space, in the plain light look. The explorer below is a frame of the companion tool context-health and keeps its own look: its dark surfaces are not a page of gcontext.
+
 The tab also contains the Context Health explorer. Choose a saved version or the current project files, search for a file, or inspect where a session looked. Dashboard links can open a specific version, file, or the full current report in this tab. The URL can also name a session in the map. The current project files view offers the following summary.
 
 The numbers come from the report that context-health saved for the folder of the project (`report.json` in its data folder). gcontext reads that report and stores nothing new. The server (`viewer/server/health-context.ts`, action `health-map`) sends the page only what it draws: a report can hold thousands of files and many megabytes of sessions.

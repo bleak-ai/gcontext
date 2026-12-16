@@ -1,6 +1,6 @@
 # The History
 
-The History of a project answers one question: is my context getting better? On this machine, open its saved address at `#/project/<report folder>/history`. Opening it makes no model call.
+The History of a project answers one question: is my context getting better? On this machine, open its saved address at `#/project/<report folder>/history`. Opening it makes no model call. It sits in the shell of the project, at the left of the space, with the plain look of the other pages: one panel with a grey border and 8 px corners, numbers of 20 px.
 
 The data is what context-health saved for the project, and gcontext stores nothing new (`viewer/server/health-context.ts`, action `health-history`):
 
