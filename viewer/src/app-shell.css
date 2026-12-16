@@ -92,7 +92,7 @@
 .kit-metric-value b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .kit-metric-value span { color: var(--gc-faint); font-size: 12px; }
 .kit-metric-more { font-size: 12px; }
-.kit-table-frame { overflow-x: auto; border: 1px solid var(--gc-border); border-radius: 8px; }
+.kit-table-frame { overflow-x: auto; position: relative; border: 1px solid var(--gc-border); border-radius: 8px; }
 .kit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .kit-table th { padding: 9px 12px; border-bottom: 1px solid var(--gc-border); background: var(--gc-side); color: var(--gc-muted); font-size: 12px; font-weight: 500; text-align: left; white-space: nowrap; }
 .kit-table td { padding: 10px 12px; border-bottom: 1px solid var(--gc-soft-line); vertical-align: top; }

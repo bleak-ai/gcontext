@@ -1,16 +1,16 @@
-// The list of projects (#/instances), in the look of the project screen (screen/screen.css, CardList of screen/kit.tsx).
+// The list of projects (#/instances): a plain table (kit-table of page-kit) under the bar with the brand only.
 // Each project has its score and its count of problems, and opens the project screen (screen/index.tsx). The rows come
 // from the action screen-projects (viewer/server/screen.ts). On a local viewer the list also has each handbook that no
 // project row names (a project that was just set up): it opens the first screen of the handbook. gcontext serve has no
 // projects: there the address shows the list of handbooks of inspection-workspace.tsx.
 import { useEffect, useState } from "react";
 import type { Workspace, WorkspaceInstance } from "../server/contract.js";
-import { routeHash, replaceRoute, type Route } from "./common.tsx";
+import { go, routeHash, replaceRoute, type Route } from "./common.tsx";
 import { BrandBar } from "./app-shell.tsx";
 import { InspectionWorkspace, removedNow } from "./inspection-workspace.tsx";
 import { CopyLine, PageLoading, message as errorText, shortName } from "./page-kit.tsx";
 import { SETUP } from "./project-health.tsx";
-import { CardList, Icon } from "./screen/kit.tsx";
+import { Icon } from "./screen/kit.tsx";
 import { workspace } from "./workspace.tsx";
 import "./screen/screen.css";
 import "./simple.css";
@@ -95,16 +95,15 @@ export function ProjectsScreen({ initial, route = { screen: "instances" } }: { i
           <p>No project yet. To add one, give this sentence to your agent in the folder of the project.</p>
           {setupLine}
         </div>
-        : <CardList className="s-rows">{listed.map((row) => <a key={row.id} className="s-row" href={routeHash(row.open)}
-            data-project-row={row.project} data-handbook-row={row.handbook}>
-          <span className="s-row-name"><span className="ps-row-title">{row.name}</span><small title={row.path}><bdi dir="ltr">{row.path}</bdi></small></span>
-          <span className="s-row-side">
-            {row.project && <span className="s-score" data-level={row.label ?? "none"}>{row.score == null ? "No score yet" : <>Score <b>{row.score}</b></>}</span>}
-            {row.open.screen === "project" ? row.score == null && <span>Open project</span> : <span>{row.open.screen === "instance" && row.open.mode !== "handbook" ? "Open sessions" : "Open handbook"}</span>}
-            {row.fact && <span className={row.tone === "bad" ? "s-fact s-bad" : "s-fact"}>{row.fact}</span>}
-          </span>
-          <Icon name="chev" className="ps-chev" />
-        </a>)}</CardList>}
+        : <div className="kit-table-frame s-rows"><table className="kit-table s-table">
+          <thead><tr><th scope="col">Project</th><th scope="col" className="num">Score</th><th scope="col">To do</th><th scope="col"><span className="visually-hidden">Open</span></th></tr></thead>
+          <tbody>{listed.map((row) => <tr key={row.id} onClick={(event) => { if (!(event.target as Element).closest("a")) go(row.open); }}>
+            <td><a className="s-row" href={routeHash(row.open)} data-project-row={row.project} data-handbook-row={row.handbook}><span className="s-row-name"><span className="ps-row-title">{row.name}</span><small title={row.path}><bdi dir="ltr">{row.path}</bdi></small></span></a></td>
+            <td className="num">{row.project && <span className="s-score" data-level={row.label ?? "none"}>{row.score == null ? "No score yet" : <b>{row.score}</b>}</span>}</td>
+            <td>{row.fact && <span className={row.tone === "bad" ? "s-fact s-bad" : "s-fact"}>{row.fact}</span>}</td>
+            <td className="s-open">{row.open.screen === "project" ? row.score == null && <span>Open project</span> : <span>{row.open.screen === "instance" && row.open.mode !== "handbook" ? "Open sessions" : "Open handbook"}</span>}<Icon name="chev" className="ps-chev" /></td>
+          </tr>)}</tbody>
+        </table></div>}
       {!!listed?.length && <details className="s-add-project">
         <summary>Add a project</summary>
         <p>Give this sentence to your agent in the project folder.</p>

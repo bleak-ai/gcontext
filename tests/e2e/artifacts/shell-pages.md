@@ -64,7 +64,7 @@ No model call, no server. Static renders of the shell (the sidebar and the path 
 - ok: Standalone handbook with 1 pending sessions opens sessions
 - ok: An unscored project names the project destination and its score status
 - ok: The first report updates the same project list row from Handbook to Project
-- ok: The list of projects has the look of the project screen: the title, the lede, and one card list
+- ok: The list of projects is a plain table: the title, the lede, and one kit table with the columns Project, Score and To do
 - ok: A project row says its score and its problems, or No problem
 - ok: A handbook that no project row names has its own row: its folder name, its destination, the sessions to review, and it opens the first screen of the handbook
 - ok: A populated local list offers the setup sentence under Add a project

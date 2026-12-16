@@ -1,32 +1,32 @@
-/* The list of projects (simple.tsx), in the look of the project screen: the tokens, the title, the lede, and the card
-   list of screen.css. Only the row is its own: the name with its path under it, the score and one fact at the
-   right, the chevron. Under 640 px the right part goes under the name. */
-.ps.s-list .ps-lede { margin-bottom: 28px; }
+/* The list of projects (simple.tsx): the title, the lede, and one plain table (kit-table of app-shell.css) under the bar
+   with the brand only. A row opens its project: the name is the link, and a click anywhere on the row follows it. Under
+   640 px the table scrolls sideways inside its frame. */
+.ps.s-list { max-width: 1160px; }
+.ps.s-list .ps-lede { margin-bottom: 18px; }
 /* The line after Remove handbook, between the lede and the rows. */
-.ps.s-list .inspect-removed { margin: -12px 0 20px; background: var(--gc-hover); color: var(--gc-text); }
-a.s-row { text-decoration: none; }
-.s-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; column-gap: 18px; align-items: center; padding: 16px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background .15s; }
-.s-row + .s-row { border-top: 1px solid var(--gc-soft-line); }
-.s-row:hover { background: var(--gc-hover); }
-.s-row > .ps-chev { color: var(--gc-faint); transition: transform .24s var(--ease), color .24s var(--ease); }
-/* The row opens a page: its chevron moves a little toward it under the pointer, as on the rows of Sessions. */
-@media (hover: hover) { .s-row:hover > .ps-chev { color: var(--gc-text); transform: translateX(2px); } }
+.ps.s-list .inspect-removed { margin: -6px 0 16px; background: var(--gc-hover); color: var(--gc-text); }
+.s-table { min-width: 560px; }
+.s-table tbody tr { cursor: pointer; }
+.s-table tbody tr:hover { background: var(--gc-side); }
+.s-table td { vertical-align: middle; }
+a.s-row { display: block; color: inherit; text-decoration: none; }
+a.s-row:hover .ps-row-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--gc-border); }
 .s-row-name { display: flex; flex-direction: column; min-width: 0; }
 /* A long path is cut at its start, so the end that tells two projects apart ("…/demo/tides", "…/handbooks/tides") stays. */
-.s-row-name small { margin-top: 3px; color: var(--gc-faint); font: 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
-.s-row-side { display: flex; align-items: baseline; justify-content: flex-end; gap: 16px; color: var(--gc-muted); font-size: 13.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.s-score b { color: var(--gc-text); font-size: 16px; font-weight: 600; }
-.s-fact { min-width: 92px; text-align: right; }
+.s-row-name small { max-width: 52ch; margin-top: 2px; color: var(--gc-muted); font: 12px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.s-score { color: var(--gc-muted); white-space: nowrap; }
+.s-score b { color: var(--gc-text); font-weight: 600; }
+.s-fact { color: var(--gc-muted); white-space: nowrap; }
 .s-bad { color: var(--gc-bad); }
-.s-empty { padding: 18px; border: 1px solid var(--gc-soft-line); border-radius: 12px; background: var(--gc-page); color: var(--gc-muted); }
+.s-open { width: 1%; color: var(--gc-muted); white-space: nowrap; text-align: right; }
+.s-open > span { margin-right: 8px; }
+.s-open .ps-chev { width: 14px; height: 14px; color: var(--gc-faint); vertical-align: -2px; }
+.s-table tbody tr:hover .ps-chev { color: var(--gc-text); }
+.s-empty { padding: 16px; border: 1px solid var(--gc-border); border-radius: 8px; background: var(--gc-side); color: var(--gc-muted); }
 .s-empty > p { margin: 0 0 12px; }
-.s-add-project { margin-top: 20px; }
+.s-add-project { margin-top: 16px; color: var(--gc-muted); }
 .s-add-project summary { cursor: pointer; }
 .s-add-project p { margin: 12px 0; }
 @media (max-width: 640px) {
-  .ps.s-list { padding: 32px 16px 72px; }
-  .s-row { grid-template-columns: minmax(0, 1fr) 16px; row-gap: 8px; }
-  .s-row > .ps-chev { grid-row: 1; grid-column: 2; }
-  .s-row-side { grid-column: 1; justify-content: flex-start; }
-  .s-fact { min-width: 0; text-align: left; }
+  .ps.s-list { padding: 20px 16px 72px; }
 }
