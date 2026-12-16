@@ -284,14 +284,14 @@
 
 /* Capture review keeps the selected passage and its rule in one reading row. */
 .review-toolbar { display:flex; flex-wrap:wrap; align-items:start; gap:16px; margin-bottom:20px; }
-.review-toolbar button, .review-selection-panel button, .review-passage-controls button, .review-pending button, .review-error button { min-height:44px; border:1px solid var(--line-strong); border-radius:7px; padding:9px 14px; background:var(--popover); cursor:pointer; font:inherit; }
-.review-toolbar button:focus-visible, .review-selection-panel button:focus-visible, .review-passage button:focus-visible, .review-selection-panel textarea:focus-visible, .review-rule-access summary:focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
-.review-toolbar button:disabled, .review-selection-panel button:disabled { opacity:.5; cursor:default; }
+.review-toolbar button, .review-pending button, .review-error button { min-height:44px; border:1px solid var(--line-strong); border-radius:7px; padding:9px 14px; background:var(--popover); cursor:pointer; font:inherit; }
+.review-toolbar button:focus-visible, .review-rule-access summary:focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
+.review-toolbar button:disabled { opacity:.5; cursor:default; }
 .review-rule-access { position:relative; display:flex; align-items:center; gap:12px; }
 .review-rules-popover { position:absolute; left:0; top:calc(100% + 8px); z-index:45; width:min(480px,calc(100vw - 48px)); max-height:70vh; overflow:auto; padding:20px; border:1px solid var(--line-strong); border-radius:12px; background:var(--popover); box-shadow:0 12px 36px rgb(16 24 40 / .1); }
-.review-rules-popover header, .review-selection-panel header { display:flex; align-items:start; justify-content:space-between; gap:12px; margin-bottom:20px; }
-.review-rules-popover h2, .review-selection-panel h2 { font-size:20px; font-weight:600; line-height:1.4; margin:0; letter-spacing:-.025em; }
-.review-rules-popover p, .review-selection-panel p { margin:0 0 16px; }
+.review-rules-popover header { display:flex; align-items:start; justify-content:space-between; gap:12px; margin-bottom:20px; }
+.review-rules-popover h2 { font-size:20px; font-weight:600; line-height:1.4; margin:0; letter-spacing:-.025em; }
+.review-rules-popover p { margin:0 0 16px; }
 .review-rules-popover pre, .review-comparison pre { font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; }
 .review-rule-item { padding:16px 0; border-bottom:1px solid var(--line); }
 .review-rule-item summary { cursor:pointer; font-weight:500; }
@@ -304,28 +304,13 @@
 .review-rule-source { margin:16px 0; color:var(--muted-foreground); font-size:13px; }
 .review-rule-source summary { cursor:pointer; }
 .review-rule-source code { display:block; padding-top:8px; overflow-wrap:anywhere; }
-.review-passage { position:relative; }
-.review-passage-content { min-width:0; }
-.review-passage-controls { display:flex; flex-wrap:wrap; gap:8px; font:13px/1.4 var(--font-sans, sans-serif); margin:6px 0 18px; }
-.review-passage-controls button { color:var(--muted-foreground); border:0; background:transparent; padding:5px 9px; }
-.review-passage-content .handbook-change { cursor:text; }
-.review-passage-content .handbook-change:hover { outline:1px solid var(--line-strong); outline-offset:5px; }
-.review-selection-panel { position:relative; min-width:0; align-self:start; margin:20px 0; padding:24px; background:var(--popover); border:1px solid var(--line-strong); border-radius:12px; font:14px/1.6 var(--font-sans, sans-serif); color:var(--foreground); }
-.review-selection-panel:focus { outline:none; }
-.review-selection-panel h3, .review-rules-popover h3 { font:500 13px/1.5 var(--font-sans, sans-serif); color:var(--muted-foreground); margin:0 0 10px; }
-.review-selection-panel .review-icon, .review-rules-popover .review-icon { display:flex; align-items:center; justify-content:center; padding:8px; border:0; background:transparent; min-width:44px; margin:-8px -8px 0 0; }
-.review-selection-panel .review-primary { display:block; background:var(--foreground); color:var(--background); border-color:var(--foreground); width:100%; margin-top:16px; }
-.review-selection-panel .review-plain, .review-toolbar .review-plain { display:inline-flex; align-items:center; gap:8px; border:0; background:transparent; padding:8px 0; color:var(--muted-foreground); }
-.review-selection-panel label { display:block; margin:24px 0 8px; font-weight:500; }
-.review-selection-panel textarea { display:block; resize:vertical; width:100%; min-height:100px; padding:12px; border:1px solid var(--line-strong); border-radius:7px; font:inherit; background:var(--background); }
-.review-matched-rule blockquote { margin:0; padding:0; border:0; font:16px/1.65 var(--font-sans, sans-serif); white-space:pre-wrap; }
-.review-answer { margin-top:20px !important; }
+.review-rules-popover h3 { font:500 13px/1.5 var(--font-sans, sans-serif); color:var(--muted-foreground); margin:0 0 10px; }
+.review-rules-popover .review-icon { display:flex; align-items:center; justify-content:center; padding:8px; border:0; background:transparent; min-width:44px; margin:-8px -8px 0 0; }
+.review-toolbar .review-plain { display:inline-flex; align-items:center; gap:8px; border:0; background:transparent; padding:8px 0; color:var(--muted-foreground); }
 .review-rule-diff > div { padding:16px 0; }
 .review-rule-diff p { white-space:pre-wrap; overflow-wrap:anywhere; }
 .review-rule-diff .review-rule-new { background:var(--handbook-added); border-radius:8px; padding:16px; margin:8px 0; }
 .review-rule-diff p:last-child { margin-bottom:0; }
-.review-selection-panel .review-scope { font-size:15px; color:var(--foreground); margin-top:20px; }
-.review-selection-mark { position:fixed; background:color-mix(in srgb, var(--primary) 22%, transparent); pointer-events:none; z-index:30; border-radius:2px; }
 .review-error { color:var(--bad); font:14px/1.5 var(--font-sans, sans-serif); margin:12px 0; }
 .review-version-note, .review-pending { margin:16px 0; padding:14px 0; color:var(--muted-foreground); }
 .review-comparison { min-width:0; }
@@ -335,14 +320,12 @@
 .review-proposal-columns > div { padding:16px; background:var(--popover); border:1px solid var(--line); border-radius:8px; }
 @container (min-width:1000px) {
   .review-passage-selected { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:30px; align-items:start; }
-  .review-selection-panel { margin:0; }
 }
-@media (max-width:650px) { .review-proposal-columns { grid-template-columns:1fr; } .review-selection-panel { padding:18px; } }
+@media (max-width:650px) { .review-proposal-columns { grid-template-columns:1fr; } }
 .review-rule-removed-line { background:var(--handbook-removed); text-decoration:line-through; text-decoration-color:var(--bad); }
 .review-rule-added-line { background:color-mix(in srgb, var(--ok) 18%, var(--background)); }
 .review-full-rule { font-size:13px; color:var(--muted-foreground); }
 .review-full-rule pre { font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; margin:12px 0; }
-@container (min-width:1000px) { .review-selection-panel { margin-top:var(--review-panel-top,0px); } }
 /* On a phone a wide Branches tree scrolls sideways in its own box; a soft fade at the right edge shows that more is there,
    so the last word ("guide") does not look cut. */
 @media (max-width: 600px) { .display-branches-scroll { padding-inline-end: 28px; mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); overscroll-behavior-x: contain; } }

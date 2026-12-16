@@ -208,7 +208,7 @@
 .pre-head .inspect-icon:last-child { margin-right: -10px; }
 .pre-head .inspect-icon + .inspect-icon { margin-left: -6px; }
 .preanalyse-section .preanalyse-summary { margin: 8px 0 14px; font-size: 15px; line-height: 1.6; font-weight: 450; letter-spacing: -.005em; color: var(--foreground); overflow-wrap: anywhere; }
-.preanalyse-section > .inspect-note, .preanalyse-section > .inspect-error, .preanalyse-section > .inspect-warning { margin: 8px 0 10px; }
+.preanalyse-section > .inspect-note, .preanalyse-section > .inspect-error { margin: 8px 0 10px; }
 .pre-lines { display: grid; grid-template-columns: 78px minmax(0, 1fr); margin: 0 -10px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13.5px; }
 .pre-row, .pre-line { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 7px; text-align: left; }
 .pre-line { width: 100%; border: 0; background: none; color: inherit; font-size: 13.5px; }
@@ -259,7 +259,7 @@
 .pane-proposal .pane-body { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .pane-proposal .pane-body > .inspect-error, .pane-proposal .pane-body > .inspect-error-block { margin: 0; padding: 12px 22px; }
 .proposal-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.proposal-pane > .inspect-error, .proposal-pane > .inspect-warning { padding: 12px 22px; margin: 0; }
+.proposal-pane > .inspect-error { padding: 12px 22px; margin: 0; }
 .proposal-controls { flex-shrink: 0; padding: 14px 22px 0; }
 .proposal-files-toggle { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 6px 0; border: 0; background: transparent; text-align: left; color: var(--muted-foreground); font-size: 12px !important; }
 .proposal-files-toggle > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -351,15 +351,9 @@
 .warn-line > ul { margin: 2px 0 4px 23px; padding: 0; list-style: none; max-height: 132px; overflow-y: auto; color: var(--warn); }
 .warn-line > ul > li { overflow-wrap: anywhere; }
 .proposal-pane .review-toolbar { gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-.proposal-pane .review-toolbar button, .proposal-pane .review-passage-controls button { min-height: 30px; background: transparent; border: 0; padding: 4px 0; font-size: 11px; color: var(--muted-foreground); }
+.proposal-pane .review-toolbar button { min-height: 30px; background: transparent; border: 0; padding: 4px 0; font-size: 11px; color: var(--muted-foreground); }
 .proposal-pane .review-toolbar button.review-rules-open { min-height: 28px; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: 7px; font-size: 12px; }
 .proposal-pane .review-toolbar button.review-rules-open:hover, .proposal-pane .review-toolbar button.review-rules-open[aria-expanded=true] { color: var(--foreground); background: var(--muted); }
-.proposal-pane .review-passage { display: block; }
-.proposal-pane .review-passage-content .handbook-change:hover { outline-color: var(--ok); }
-/* The keyboard way to Ask why about a whole change. It shows only while it has the focus. */
-.proposal-pane .review-passage-controls:not(:focus-within) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.proposal-pane .review-passage-controls { margin: 8px 0 18px; }
-.proposal-pane .review-selection-panel { display: block; }
 
 /* The walk through the changes: the stepper in the dock, the ring of the current change, the check of a seen change. */
 .change-stepper { display: inline-flex; align-items: center; gap: 2px; margin-left: -8px; }
@@ -367,8 +361,6 @@
 .change-position { min-width: 54px; text-align: center; font-size: 13.5px; color: var(--foreground); font-variant-numeric: tabular-nums; }
 .proposal-pane .handbook-change[data-change-id] { position: relative; padding-right: 36px; cursor: pointer; transition: box-shadow 150ms ease; }
 .proposal-pane .handbook-change[aria-current=true] { box-shadow: inset 0 0 0 1.5px var(--primary); }
-.proposal-pane .review-passage-content .handbook-change:hover { outline: 0; box-shadow: inset 0 0 0 1px var(--primary-line); }
-.proposal-pane .review-passage-content .handbook-change[aria-current=true]:hover { box-shadow: inset 0 0 0 1.5px var(--primary); }
 .change-seen { position: absolute; top: 12px; right: 12px; display: inline-flex; color: rgb(29 122 70 / .5); }
 .select-hint { display: inline-flex; align-items: center; gap: 7px; margin-right: 6px; min-width: 0; font-size: 12.5px; font-weight: 400; color: var(--faint); }
 .select-hint > span, .pane-lock-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -392,8 +384,6 @@ button.ask-popover:hover { background: var(--primary-hover); }
 
 /* The Why column. */
 .why-head-tools { display: contents; }
-.review-dock .review-selection-panel { position: static; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; font: 14px/1.6 var(--font-sans); }
-.why-panel-head { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .why-column { display: flex; flex-direction: column; }
 .why-quote { margin: 0 0 22px; padding: 13px 15px; border: 0; border-radius: 9px; background: var(--handbook-added); color: var(--foreground); font-size: 13.5px; line-height: 1.65; max-height: 220px; overflow: auto; white-space: pre-wrap; }
 .why-form { display: flex; flex-direction: column; margin: 0 0 18px; }
@@ -442,7 +432,6 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .review-rule-added-line { background: var(--handbook-added); }
 .review-rule-removed-line { background: var(--bad-soft); }
 .proposal-pane .review-rules-popover { position: fixed; inset: 100px 24px auto auto; width: min(500px, calc(100vw - 48px)); max-height: calc(100dvh - 130px); overflow: auto; z-index: 45; }
-.review-selection-mark { background: color-mix(in srgb, var(--primary) 22%, transparent); }
 
 @media (max-width: 1240px) {
   .pane-body { padding: 18px; }
@@ -560,7 +549,6 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
 .mark-k[data-k=w] { color: var(--ok); } .mark-k[data-k=t] { color: var(--bad); }
 .mark-warn { border-radius: 9px; padding: 10px 12px; background: var(--warn-soft); color: var(--warn); font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
 .mark-warn p { margin: 0; display: flex; gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
-.dock-of { font-weight: 450; opacity: .75; }
 @media (max-width: 600px) { .proposal-pane .handbook-change[data-markable] { padding-right: 12px; padding-top: 50px; } .mark-block[data-m]::after { display: none; } }
 /* A narrow proposal (the viewer review, item 9): the mark button sits above the text, not over it, so the text breaks
    by words. The width is the width of the proposal text, not of the window. The container is the document of one

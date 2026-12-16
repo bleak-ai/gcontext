@@ -1,6 +1,4 @@
 /* Tests and Versions of the project screen: the few rules that screen.css does not have. */
-.ps-run-row { margin-top: 4px; }
-.ps-run-row .ps-confirm { margin-top: 16px; }
 .ps-done.ps-inline { margin: 0; }
 .ps-back { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin-top: 18px; color: var(--gc-faint); font-size: 13px; text-decoration: none; }
 .ps-back .ps-icon { width: 14px; height: 14px; }
@@ -10,9 +8,6 @@
 .ps-cmp-head .ps-cmp-cell .ps-faint { font-size: 12px; font-weight: 400; }
 .ps-ver-meta-line { display: block; }
 .ps-detail .ps-confirm code { font-size: 12px; }
-.ps-opened { list-style: decimal; }
-.ps-opened li::marker { color: var(--gc-faint); font-variant-numeric: tabular-nums; }
-.ps-opened li span.ps-file { margin-left: 0; color: var(--gc-muted); }
 /* What the agent did: the agent-trace viewer under the result. */
 .ps-trace agent-trace { display: block; margin-top: 8px; }
 /* Its colors are the colors of this screen, so it is not a light box in the dark page. */
