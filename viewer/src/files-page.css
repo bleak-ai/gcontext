@@ -138,3 +138,11 @@
 .fp-page-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 20px; }
 .fp-page-head a, .fp-back { color: var(--gc-blue); }
 .fp-page-head a:hover, .fp-back:hover { color: var(--gc-blue-hover); }
+/* The start of Files with no file picked: the map of the handbook and its changes, as the Handbook page was. */
+.fp-overview { padding: 24px 28px 48px; max-width: 1160px; box-sizing: border-box; }
+.fp-overview-head h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.fp-overview-head p { margin: 4px 0 20px; color: var(--muted-foreground); }
+.home-two { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
+.home-map { min-width: 0; }
+@media (max-width: 900px) { .home-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .fp-overview { padding: 20px 16px 40px; } }

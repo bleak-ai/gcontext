@@ -82,10 +82,12 @@ function changedToday(view: HomeView, now: Date): Set<string> {
 
 // ---------- the page ----------
 
-export function FilesPage({ view, about, opened, now = new Date(), busy = null, problem = null, marks: given, onUndo, onOlder }: {
+export function FilesPage({ view, about, opened, now = new Date(), busy = null, problem = null, marks: given, onUndo, onOlder, overview = null }: {
   view: HomeView; about: FilesAbout | null; opened?: Opened; now?: Date; busy?: string | null; problem?: { id: string; text: string } | null;
   // marks: the text and marks of the shown file, for a proof that renders the page with no server.
   marks?: HomeMarks | null; onUndo: (change: HomeChange) => void; onOlder: () => void;
+  // overview: the start of Files with no file picked (the map of the handbook and its changes, from home.tsx).
+  overview?: ReactNode;
 }) {
   const shown = opened?.path ?? startFile(view.files);
   const [asking, setAsking] = useState(false);
@@ -95,13 +97,14 @@ export function FilesPage({ view, about, opened, now = new Date(), busy = null, 
     <h1 className="visually-hidden" tabIndex={-1}>Files</h1>
     <PathTools>
       <span className="fp-where"><ShortPath path={view.path} home={view.home} /><span className="fp-git" data-home-git="">{view.git ? "in your git" : "not in git"}</span><CopyPath path={view.handbook} /></span>
-      <a className="fp-tool" href={routeHash({ screen: "home", name: view.name, tab: "map", ...(opened && { opened: { path: opened.path } }) })} data-files-map="">Map</a>
+      {!(overview && !opened) && <a className="fp-tool" href={routeHash({ screen: "home", name: view.name, tab: "map", ...(opened && { opened: { path: opened.path } }) })} data-files-map="">Map</a>}
       <button type="button" className="fp-tool" onClick={() => setAsking(true)} data-ask-open="">Ask for a change</button>
     </PathTools>
     {asking && <AskBox instance={view.name} asked={asked} onClose={() => setAsking(false)} />}
     <Notice view={view} />
     {view.problem ? <p role="alert" className="page-problem fp-alone">{view.problem}</p>
       : !view.files.length || !shown ? <p className="fp-alone fp-muted" data-empty="">No handbook pages to show. Add a file such as <code>guide.md</code> to this folder. Files excluded from the handbook stay hidden.</p>
+      : overview && !opened ? overview
       : <div className="fp-body">
         <FileTree view={view} about={about} shown={shown} now={now} />
         <div className="fp-main">

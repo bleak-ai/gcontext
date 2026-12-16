@@ -135,6 +135,20 @@ export function MapPage({ view, opened }: { view: HomeView; opened?: Opened }) {
   </main>;
 }
 
+// The start of Files with no file picked: the whole handbook as a map (the Branches display) and its changes, with
+// Undo of the newest, as the Handbook page was before the plain redesign. A click on a file opens it in the Files view.
+function HandbookOverview({ view, now, busy, problem, onOpen, onUndo, onOlder }: { view: HomeView; now?: Date; busy?: string | null; problem?: { id: string; text: string } | null; onOpen: (change: HomeChange, path: string) => void; onUndo: (change: HomeChange) => void; onOlder: () => void }) {
+  const narrow = useNarrow(NARROW_MAP);
+  const Tree = narrow ? tree.Component : branches.Component;
+  return <div className="fp-overview" data-files-overview="">
+    <div className="fp-overview-head"><h2>Handbook</h2><p>Pick a file to read it, with its problems and its history.</p></div>
+    <div className="home-two">
+      <div className="home-map"><Tree files={view.files} all={view.files} filter="" clearFilter={() => undefined} shown={null} openFile={(path) => go({ screen: "home", name: view.name, opened: { path } })} name={view.name} marks={view.marks} calm /></div>
+      <ChangeList view={view} now={now} busy={busy} problem={problem} onOpen={onOpen} onUndo={onUndo} onOlder={onOlder} />
+    </div>
+  </div>;
+}
+
 // All the changes of the handbook, newest first, with the sessions that kept nothing, the failures, and Undo of the newest.
 export function ChangesPage({ view, now, busy, problem, onOpen, onUndo, onOlder }: { view: HomeView; now?: Date; busy?: string | null; problem?: { id: string; text: string } | null; onOpen: (change: HomeChange, path: string) => void; onUndo: (change: HomeChange) => void; onOlder: () => void }) {
   return <main className="page-main" data-home-changes-page="">
@@ -183,7 +197,8 @@ export function HomeScreen({ name, tab, opened }: { name: string; tab?: "rules" 
       : tab === "rules" ? <main className="inspect-secondary"><RulesPage instance={instance} version={0} capturing={view.running} shared={false} reader={view.reader} home={view.home} handbook={routeHash({ screen: "home", name })} /></main>
       : tab === "map" ? <MapPage view={view} opened={opened} />
       : tab === "changes" ? <ChangesPage view={view} busy={busy} problem={problem} onOpen={(change, path) => go({ screen: "home", name, opened: { path, change: change.id } })} onUndo={(change) => void undo(change)} onOlder={older} />
-      : <FilesPage view={view} about={about} opened={opened} busy={busy} problem={problem} onUndo={(change) => void undo(change)} onOlder={older} />}
+      : <FilesPage view={view} about={about} opened={opened} busy={busy} problem={problem} onUndo={(change) => void undo(change)} onOlder={older}
+        overview={<HandbookOverview view={view} busy={busy} problem={problem} onOpen={(change, path) => go({ screen: "home", name, opened: { path, change: change.id } })} onUndo={(change) => void undo(change)} onOlder={older} />} />}
   </>;
   return <div className="inspection-app home-app">
     {/* A handbook that did not open has no name and no items to show: the bar has the brand only, as while a project loads. */}
