@@ -2,7 +2,7 @@
    assert, as-band, as-row and as-cell, renamed ps-rc, ps-band, ps-cells and ps-cell. */
 
 /* ---------- the card parts: ReportCard, Band, Cells ---------- */
-.ps .ps-rc { margin-top: 22px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); overflow: hidden; box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 12px 32px -16px rgb(0 0 0 / .7); }
+.ps .ps-rc { margin-top: 22px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); overflow: hidden; box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 12px 32px -16px rgb(16 24 40 / .06); }
 .ps .ps-rc + .ps-rc { margin-top: 14px; }
 .ps .ps-rc > * + * { border-top: 1px solid var(--line); }
 .ps .ps-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 5px 14px; background: var(--bg); color: var(--muted); font: 500 12.5px/1.7 var(--sans); }

@@ -1,17 +1,18 @@
 # The look of the viewer in code
 
-- Tokens and all page styles: `viewer/src/inspection.css` (`--background #161719`, `--card #1c1d20`, `--popover #202125`, text `--foreground`, `--muted-foreground`, `--faint`, borders `--line`, `--line-strong`, state `--ok`, `--bad`, `--warn`, `--new`). It loads after `viewer/src/style.css` and wins. `style.css` still holds an old light set and a comment that says "One light theme". Do not use those values.
-- Font: Geist and Geist Mono. Base 14 px. Icons from lucide-react.
+- Tokens: `viewer/src/tokens.css`, the one light theme ([always/color.md](always/color.md)). `main.tsx` imports it last, so it wins over `style.css` and `inspection.css`. It holds the palette (`--gc-*`) and the job names that the pages, Tailwind and the project screen use (`--background`, `--foreground`, `--muted-foreground`, `--faint`, `--line`, `--line-strong`, `--primary`, `--ok`, `--bad`, `--warn`, and the others). A component never has its own hex. `style.css` maps the tokens to Tailwind; `screen/screen.css` maps its short `.ps` names (`--bg`, `--fg`, `--accent`) to the same tokens.
+- Font: Inter for text (`@fontsource-variable/inter`, bundled) and Geist Mono for mono. Base 13 px. Icons from lucide-react.
+- The shell of every page of a local project: `viewer/src/app-shell.tsx` and `app-shell.css`: `ProjectShell` (the sidebar `SideNav` with `ProjectSwitch` and the switch of the automatic check, the path bar `PathBar`, and the page), `PathTools` (a slot in the path bar, for the version chip), `rememberFacts` (a page tells the sidebar a count it loaded), and `BrandBar` (the bar outside a project). `gcontext serve` keeps `HandbookTopBar` of `inspection-workspace.tsx`.
 - The pages of a project (the Dashboard, a session, the Context map, the History, the first screen of a handbook) share their pieces. The components are in `viewer/src/page-kit.tsx`, and the styles are the `page-*` rules of `inspection.css`, under the comment "The pages of a project: what they share". The table below lists them. A new page uses them first and adds only what is its own, with its own prefix (`dash-`, `ctx-`, `sess-`). Why: the pages were built one by one, each with its own copy of a list, a panel, and an error, and they did not look like one product.
 - Small parts: `viewer/src/components/ui/`.
-- `viewer/.design-sync/` is the old sync of the components to claude.ai/design. Its `conventions.md` says light only, which is not true. It is not a source for the look.
+- `viewer/.design-sync/` is the old sync of the components to claude.ai/design. It is stale and not a source for the look.
 
 ## The shared pieces of a page
 
 | Piece | Class or component | Its form |
 | --- | --- | --- |
 | The frame | `page-main` | 1280 px at most, 28 px over the title, 26 px at the sides (16 px in a narrow window). `--page-gap` (40 px) is the space between two parts |
-| The title and the line under it | `h1`, `page-where` | The title is 24 px, weight 600. The line under it says where the page is (a path in mono), the time of its data, and the ways to its other pages |
+| The title and the line under it | `h1`, `page-where` | The title is 24 px (22 px on the project screen), weight 600. The line under it says where the page is (a path in mono), the time of its data, and the ways to its other pages |
 | The buttons | `page-act`, `page-main-act`, `page-quiet` | The small button with a border (32 px high), the one filled button of a state (36 px), and the quiet button of words only ("5 more", "Older", "Show the whole message") |
 | A link to another page | `ArrowLink`, `page-link`, `AllProjects`, `page-back` | Quiet words with an arrow that moves on hover. The way back is a small line over the title |
 | The head of a part | `page-head` | The name (14 px, weight 600) at the left, a few words or one small action at the right. The action adds no height |
@@ -28,7 +29,12 @@
 | A part with nothing | `Empty`, `page-empty` | One calm sentence. Never an empty frame |
 | An error of a page | `PageError`, `page-error` | The title of the page, one sentence, then Try again when a new try can help, and All projects |
 | A sentence for the agent | `CopyLine`, `page-copy`, `agentLine` | The sentence in mono in a frame, and "Copy for your agent". The words live in `viewer/src/agent-lines.md` (the setup sentence, the install sentences, the sentence that opens the viewer again), read by `agentLine` of `page-kit.tsx`: no sentence for the agent is written in code |
-| While a page loads | `PageLoading` | The title of the page and the spinner. The top bar of a project already has its five tabs |
+| While a page loads | `PageLoading` | The title of the page and the spinner. The sidebar of a project already has all its items |
+| A status | `Badge` | A small square word in a status color: Open, Fixed, waiting, Confirmed, Dismissed. Only for a status |
+| Two to four choices | `Segmented` | Buttons side by side in one frame, one of them on: a filter or a view of a list |
+| A row of numbers | `Metrics`, `Metric` | Each number with its label over it, a short note at its right, and a way to more under it. Tabular digits |
+| A table | `kit-table` in a `kit-table-frame` | A plain table: the header row on the side surface, soft lines between rows, `num` for a number column. The frame scrolls sideways on a phone |
+| A side panel | `SidePane` | A real panel at the right of the page with its title and Close, a full page on a phone. Not the centered modal `SidePanel` of `shell.tsx` |
 | Numbers and dates | `count`, `plural`, `reportTime` | 1,234. "24 Nov, 12:34", "today, 12:34" |
 | The word of a session that has not ended | `NOT_ENDED` | "Not ended yet", read from `viewer/src/session-states.md`: the same word in the list of Review, in its meta line, on the row of the Dashboard, and in the head of the page of a session |
 | The name of a handbook | `shortName` | The folder of the project. The long name (`local-<folder>-<12 hex>`) is an ID: it shows only in a tooltip and in the address. The browser tab names the folder too (`pageTitle` of `app.tsx`) |

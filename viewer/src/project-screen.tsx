@@ -1,9 +1,10 @@
-import { go, replaceRoute, routeHash, type NeedsHandbook, type ProjectPart, type Route } from "./common.tsx";
+import { go, replaceRoute, routeHash, type NeedsHandbook, type ProjectPart, type Route, type ScreenTab } from "./common.tsx";
 import { ContextMapPage, HistoryPage } from "./context-pages.tsx";
 import { SETUP, useHealth } from "./project-health.tsx";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
-import { AgentLine, HomeTop, type ProjectTab } from "./home.tsx";
+import { AgentLine } from "./home.tsx";
+import { ProjectShell, type NavItem } from "./app-shell.tsx";
 import { ProjectScreenView } from "./screen/index.tsx";
 import { SessionPage } from "./session-page.tsx";
 import { workspace } from "./workspace.tsx";
@@ -19,10 +20,11 @@ export function HandbookDashboard({ name }: { name: string }) {
     replaceRoute({ screen: "project", key: view.key });
     window.dispatchEvent(new Event("hashchange"));
   }, [view]);
-  // The bar of the handbook, with its five tabs, while the page looks for the project and when it finds none.
+  // The shell of the handbook, with all its items, while the page looks for the project and when it finds none.
   return <div className="inspection-app home-app">
-    <HomeTop name={name} tab="dashboard" dashboard running={false} />
-    {error ? <main className="page-main"><h1>Project</h1><OpenError error={error} retry={load} handbook={name} /></main> : <PageLoading />}
+    <ProjectShell name={name} current="problems" page="Problems" dashboard running={false}>
+      {error ? <main className="page-main"><h1>Problems</h1><OpenError error={error} retry={load} handbook={name} /></main> : <PageLoading />}
+    </ProjectShell>
   </div>;
 }
 
@@ -110,9 +112,15 @@ function MapFrame({ project, route }: { project: string; route: ProjectRoute }) 
     }} />;
 }
 
-// The tab that a page of a project marks in the bar. No tab: Handbook.
-const TABS: Record<ProjectPart, ProjectTab | undefined> = { map: "dashboard", history: "dashboard", session: "dashboard", handbook: undefined, rules: "rules", review: "review", agents: "agents" };
-const NEEDS: Record<NeedsHandbook, string> = { handbook: "Handbook", rules: "Rules", review: "Review", agents: "Agents" };
+// The item of the sidebar that a page of a project marks, and its name in the path bar. The pages by address only (the
+// Context map, the History, a session, the Map, the Sessions list) mark no item.
+const ITEMS: Record<ProjectPart, NavItem | null> = { map: null, history: null, session: null, handbook: "files", rules: "rules", review: "review", agents: "agents" };
+const PART_NAMES: Record<ProjectPart, string> = { map: "Context map", history: "History", session: "Session", handbook: "Files", rules: "Rules", review: "Review", agents: "Agents" };
+const TAB_ITEMS: Record<ScreenTab, NavItem | null> = { problems: "problems", score: "problems", intents: "relearning", tests: "tests", versions: "versions", lanes: null, sessions: null };
+const TAB_NAMES: Record<ScreenTab, string> = { problems: "Problems", score: "Problems", intents: "Relearning", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions" };
+export const projectPlace = (view?: ProjectPart, tab?: ScreenTab): { current: NavItem | null; page: string } =>
+  view ? { current: ITEMS[view], page: PART_NAMES[view] } : { current: TAB_ITEMS[tab ?? "problems"], page: TAB_NAMES[tab ?? "problems"] };
+const NEEDS: Record<NeedsHandbook, string> = { handbook: "Files", rules: "Rules", review: "Review", agents: "Agents" };
 const needsHandbook = (view?: ProjectPart): view is NeedsHandbook => !!view && view in NEEDS;
 // The real page of a tab of the handbook.
 const handbookRoute = (view: NeedsHandbook, handbook: string): Route => view === "handbook" ? { screen: "home", name: handbook }
@@ -126,17 +134,17 @@ export const NoHandbook = ({ title }: { title: string }) => <main className="pag
   <AgentLine text={SETUP} main />
 </main>;
 
-// The bar of every page of a project. It has its five tabs from the first view on. Until the answer of the server
+// The shell of every page of a project. It has all its items from the first view on. Until the answer of the server
 // (health) comes, it has what it showed last for this project, and the name of the folder from the key (the folder and
-// 6 hex). With a handbook its tabs lead to the handbook pages; with none, to the pages of the project that say so.
-export const ProjectBar = ({ project, health, view }: { project: string; health: { name: string; handbook: string | null } | null; view?: ProjectPart }) =>
-  <HomeTop name={health?.handbook ?? undefined} title={health?.name ?? project.replace(/-[0-9a-f]{6}$/, "")} traces={health?.handbook ?? undefined} project={project} dashboard running={false} tab={view ? TABS[view] : "dashboard"} />;
+// 6 hex). With a handbook its items lead to the handbook pages; with none, to the pages of the project that say so.
+export const ProjectBar = ({ project, health, view, tab, children }: { project: string; health: { name: string; handbook: string | null } | null; view?: ProjectPart; tab?: ScreenTab; children?: ReactNode }) =>
+  <ProjectShell name={health?.handbook ?? undefined} title={health?.name ?? project.replace(/-[0-9a-f]{6}$/, "")} traces={health?.handbook ?? undefined} project={project} dashboard running={false} {...projectPlace(view, tab)}>{children}</ProjectShell>;
 // The page of a tab of the handbook by the project, before it opens the real tab: the spinner until the server answers,
 // and NoHandbook when the project has none.
 export const HandbookPart = ({ view, health }: { view: NeedsHandbook; health: { handbook: string | null } | null }) =>
   health && !health.handbook ? <NoHandbook title={NEEDS[view]} /> : <main className="page-main"><h1>{NEEDS[view]}</h1><PageLoading /></main>;
 
-// Every page of a project: one top bar (HomeTop, the same as on the handbook pages), then the project screen
+// Every page of a project: the shell (the same as on the handbook pages), then the project screen
 // (screen/index.tsx) or one of its older views, by address only: the map explorer, the history, a session.
 export function ProjectScreen({ project, route }: { route: ProjectRoute; project: string }) {
   const { view, id, transcript, invalidLocator, readId, message, version, mapSession } = route;
@@ -148,8 +156,7 @@ export function ProjectScreen({ project, route }: { route: ProjectRoute; project
     replaceRoute(handbookRoute(view, handbook));
     window.dispatchEvent(new Event("hashchange"));
   }, [handbook, view]);
-  return <div className="inspection-app home-app">
-    <ProjectBar project={project} health={health} view={view} />
+  return <div className="inspection-app home-app"><ProjectBar project={project} health={health} view={view} tab={route.tab}>
     {/* The project screen shows its own error: it reads its data on its own. An address that names no project is
         the one error that it shares with the bar, and that a new try can not fix. */}
     {!view ? error && !health && lasting(error) ? <main className="page-main"><h1>Project</h1><OpenError error={error} retry={load} /></main>
@@ -174,5 +181,5 @@ export function ProjectScreen({ project, route }: { route: ProjectRoute; project
           : <SessionPage project={project} session={id} />)}
         {view === "history" && <HistoryPage project={project} />}
       </>}
-  </div>;
+  </ProjectBar></div>;
 }

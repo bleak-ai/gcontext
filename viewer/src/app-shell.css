@@ -1,0 +1,109 @@
+/* The shell of every page of a local project (app-shell.tsx): the sidebar, the path bar, and the page under it. The
+   approved prototype boards A-Home, D-Review and E-Handbook (handbook/viewer/design/choices/approved/plain-shell.md).
+   The colors are the tokens of tokens.css. */
+.app-shell { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100dvh; background: var(--background); }
+.app-body { min-width: 0; }
+
+/* ---------- the sidebar ---------- */
+.side-nav { position: sticky; top: 0; z-index: 30; display: flex; flex-direction: column; gap: 2px; height: 100dvh; overflow-y: auto; padding: 14px 10px; border-right: 1px solid var(--gc-border); background: var(--gc-side); box-sizing: border-box; }
+.side-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px 12px; }
+.side-brand { color: var(--gc-text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.side-brand:hover { color: var(--gc-text); text-decoration: none; }
+.side-close { display: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; border-radius: 6px; color: var(--gc-muted); }
+.side-close:hover { background: var(--gc-hover); color: var(--gc-text); }
+.side-switch { position: relative; display: block; margin: 0 0 14px; }
+.side-nav .side-switch select { appearance: none; width: 100%; padding: 7px 28px 7px 10px; border: 1px solid var(--gc-border); border-radius: 6px; background: var(--gc-page); color: var(--gc-text); font: 12px/1.4 var(--font-mono); text-overflow: ellipsis; cursor: pointer; }
+.side-switch::after { content: ""; position: absolute; top: 50%; right: 11px; width: 6px; height: 6px; margin-top: -5px; border-right: 1.5px solid var(--gc-faint); border-bottom: 1.5px solid var(--gc-faint); transform: rotate(45deg); pointer-events: none; }
+.side-nav .side-switch select:hover { border-color: var(--gc-control); }
+.side-groups { display: flex; flex-direction: column; gap: 2px; }
+/* The group labels are upper case: a named exception of the rules of type (handbook/viewer/design/always/color.md). */
+.side-label { margin: 0; padding: 14px 10px 4px; color: var(--gc-faint); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.side-label:first-child { padding-top: 0; }
+.side-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; padding: 6px 10px; border-radius: 6px; color: var(--gc-text-2); font-size: 13px; text-decoration: none; box-sizing: border-box; }
+.side-item:hover { background: var(--gc-hover); color: var(--gc-text); text-decoration: none; }
+.side-item[aria-current=page] { background: var(--gc-selected); color: var(--gc-text); font-weight: 500; }
+.side-count { color: var(--gc-faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.side-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--gc-border); color: var(--gc-muted); font-size: 12px; }
+.side-foot b { color: var(--gc-text); font-weight: 500; }
+.side-foot p { flex-basis: 100%; margin: 0; color: var(--gc-bad); }
+.side-toggle { position: relative; flex: none; width: 28px; height: 16px; border-radius: 8px; background: var(--gc-control); transition: background-color 150ms ease; }
+.side-toggle i { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--gc-page); box-shadow: var(--gc-shadow); transition: transform 150ms ease; }
+.side-toggle[aria-checked=true] { background: var(--gc-blue); }
+.side-toggle[aria-checked=true] i { transform: translateX(12px); }
+.side-nav :focus-visible { outline: 2px solid var(--gc-blue); outline-offset: 1px; }
+.side-scrim { display: none; }
+
+/* ---------- the path bar ---------- */
+.path-bar { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 28px; border-bottom: 1px solid var(--gc-border); background: var(--gc-page); box-sizing: border-box; }
+.path-menu { display: none; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; margin-left: -8px; border-radius: 6px; color: var(--gc-muted); }
+.path-menu:hover { background: var(--gc-hover); color: var(--gc-text); }
+.path-crumbs { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.path-project { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--gc-muted); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.path-project:hover { color: var(--gc-text); text-decoration: underline; }
+.path-slash { flex: none; color: var(--gc-faint); }
+.path-page { flex: none; color: var(--gc-text); font-weight: 500; white-space: nowrap; }
+.path-tools { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; }
+.path-tools:empty { display: none; }
+.path-bar .home-now { flex: none; margin-left: auto; }
+.path-tools:not(:empty) + .home-now { margin-left: 0; }
+.path-bar :focus-visible { outline: 2px solid var(--gc-blue); outline-offset: 2px; }
+.brand-bar { gap: 12px; }
+
+/* ---------- narrow windows: the sidebar is a drawer ---------- */
+@media (max-width: 1023px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .side-nav { position: fixed; top: 0; bottom: 0; left: 0; width: min(280px, 86vw); height: auto; box-shadow: var(--gc-shadow-pop); transform: translateX(-100%); visibility: hidden; transition: transform 180ms cubic-bezier(.23, 1, .32, 1), visibility 0s linear 180ms; }
+  .side-nav[data-open] { transform: none; visibility: visible; transition: transform 180ms cubic-bezier(.23, 1, .32, 1); }
+  .side-close { display: inline-flex; }
+  .side-scrim { display: block; position: fixed; inset: 0; z-index: 29; background: rgb(16 24 40 / .32); }
+  .path-menu { display: inline-flex; }
+  .path-bar { gap: 10px; padding: 0 16px; }
+  .path-crumbs { gap: 8px; }
+}
+@media (max-width: 560px) {
+  .path-tools .ps-ver-chip select { max-width: 150px; }
+}
+@media (prefers-reduced-motion: reduce) { .side-nav, .side-nav[data-open], .side-toggle, .side-toggle i { transition: none; } }
+
+/* ---------- the pages inside the shell ---------- */
+/* The fixed dock of Rules and the toast stay right of the sidebar. */
+@media (min-width: 1024px) {
+  .app-body .rules-dock { left: 216px; }
+}
+/* The width of the sidebar, for a page part that measures itself against the window (the Map of the project screen). */
+@media (min-width: 1024px) { .app-shell { --shell-side: 216px; } }
+/* The side surface goes down the whole page, also below the sticky sidebar of a long page. */
+@media (min-width: 1024px) { .app-shell { background: linear-gradient(to right, var(--gc-side) 215px, var(--gc-border) 215px 216px, var(--background) 216px); } }
+
+/* ---------- the shared pieces of page-kit.tsx: Badge, Segmented, Metric, the tables, SidePane ---------- */
+.kit-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px; background: var(--gc-hover); color: var(--gc-text-2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.kit-badge[data-tone=ok] { background: var(--gc-ok-soft); color: var(--gc-ok); }
+.kit-badge[data-tone=warn] { background: var(--gc-warn-soft); color: var(--gc-warn); }
+.kit-badge[data-tone=bad] { background: var(--gc-bad-soft); color: var(--gc-bad); }
+.kit-badge[data-tone=blue] { background: var(--gc-blue-soft); color: var(--gc-blue); }
+.kit-segmented { display: inline-flex; padding: 2px; border: 1px solid var(--gc-border); border-radius: 6px; background: var(--gc-side); }
+.kit-segmented button { height: 26px; padding: 0 10px; border-radius: 4px; color: var(--gc-muted); font-size: 13px; }
+.kit-segmented button:hover { color: var(--gc-text); }
+.kit-segmented button[aria-pressed=true] { background: var(--gc-page); color: var(--gc-text); font-weight: 500; box-shadow: var(--gc-shadow); }
+.kit-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); overflow: hidden; border: 1px solid var(--gc-border); border-radius: 8px; }
+.kit-metric { margin-right: -1px; padding: 12px 16px; border-right: 1px solid var(--gc-border); }
+.kit-metric-label { color: var(--gc-muted); font-size: 12px; }
+.kit-metric-value { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+.kit-metric-value b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kit-metric-value span { color: var(--gc-faint); font-size: 12px; }
+.kit-metric-more { font-size: 12px; }
+.kit-table-frame { overflow-x: auto; border: 1px solid var(--gc-border); border-radius: 8px; }
+.kit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.kit-table th { padding: 9px 12px; border-bottom: 1px solid var(--gc-border); background: var(--gc-side); color: var(--gc-muted); font-size: 12px; font-weight: 500; text-align: left; white-space: nowrap; }
+.kit-table td { padding: 10px 12px; border-bottom: 1px solid var(--gc-soft-line); vertical-align: top; }
+.kit-table tr:last-child td { border-bottom: 0; }
+.kit-table :is(th, td):first-child { padding-left: 16px; }
+.kit-table :is(th, td):last-child { padding-right: 16px; }
+.kit-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kit-table tbody tr[tabindex]:hover { background: var(--gc-side); cursor: pointer; }
+.kit-side-pane { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; display: flex; flex-direction: column; width: min(480px, 100vw); border-left: 1px solid var(--gc-border); background: var(--gc-page); box-shadow: var(--gc-shadow-pop); }
+.kit-side-pane > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 52px; padding: 0 20px; border-bottom: 1px solid var(--gc-border); }
+.kit-side-pane > header h2 { margin: 0; overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.kit-side-close { color: var(--gc-blue); font-size: 13px; }
+.kit-side-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 32px; }
+@media (max-width: 560px) { .kit-side-pane { width: 100vw; border-left: 0; } }

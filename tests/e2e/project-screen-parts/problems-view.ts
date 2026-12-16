@@ -15,8 +15,9 @@
 //      written nowhere does not say "Not written anywhere on <day>".
 //   5. "Not a problem" through the real route does not take the problem out of the list and the score, the page does
 //      not show the fold "Not a problem", or Undo (the same route) does not bring it and the score back.
-//   6. The old Score tab is still reachable: /score parses to the Score tab, the score tab draws the old view, or the
-//      score chip does not show the new score and open Problems. The Problems card does not count the open rows.
+//   6. The old Score tab is still reachable: /score parses to the Score tab, or the score tab draws the old view. The
+//      head still has the score chip or the six cards (the shell of app-shell.tsx replaced them), or the Problems count
+//      that the page tells the sidebar is not the count of the open rows.
 //   7. The automatic check status misses the open-session sentence, the switch, or Check now, or still shows Check again.
 //   8. The phone layout scrolls sideways: the rules of problems.css for narrow screens are missing (the row head in two
 //      columns, the actions under the text, the kinds in two columns, the proof in one column), or a fixed width.
@@ -213,11 +214,13 @@ export default async function (ctx: Ctx): Promise<void> {
   const scoreTab = ctx.draw(data, { tab: "score" });
   ctx.check("/score opens Problems, with no part of the old Score tab", route.tab === "problems" && route.part === undefined && route.goal === undefined
     && scoreTab.includes('class="pb-score"') && !ctx.text(scoreTab).includes("Finds the file") && !ctx.text(scoreTab).includes("Checked by file"), JSON.stringify(route));
-  const chip = list.match(/<a class="ps-score-chip"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
-  const card = ctx.text(list.match(/<a class="ps-nav-card"[^>]*data-card="problems"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "");
-  ctx.note(`chip: ${chip}`);
-  ctx.check("The score chip shows the new score, Score 29, and opens Problems; the Problems card counts the open rows", ctx.text(chip) === "Score 29" && chip.includes(`href="#/project/${ctx.key}/problems"`)
-    && chip.includes('data-level="poor"') && card === `Problems ${data.problems.list.filter((row: { status: string }) => row.status === "open").length}`, `${ctx.text(chip)} | ${card} | ${data.problems.list.filter((row: { status: string }) => row.status === "open").length}`);
+  const { shellFacts, scoreLevel } = await ctx.load("/src/screen/index.tsx");
+  const open = data.problems.list.filter((row: { status: string }) => row.status === "open").length;
+  const told = shellFacts(data);
+  ctx.note(`sidebar facts: ${JSON.stringify(told)}`);
+  ctx.check("The score shows once, in the score block: 29 of 100, level poor; the head has no score chip and no cards; the Problems count of the sidebar is the count of open rows", scoreText.startsWith("Your score 29 of 100")
+    && scoreLevel(29) === "poor" && !list.includes("ps-score-chip") && !list.includes("ps-nav-card") && !list.includes("data-card=") && (list.match(/<h1 class="ps-title">Problems<\/h1>/g) ?? []).length === 1
+    && told.problems === open && told.tests === data.tests.list.length && told.versions === data.versions.list.length && told.auto === data.check.on, `${JSON.stringify(told)} | ${open}`);
 
   // 7. the automatic check status
   ctx.check("The check status names the open sessions, shows the switch, and offers quiet Check now", data.check.waiting === 4

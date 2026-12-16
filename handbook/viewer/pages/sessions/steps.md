@@ -1,6 +1,6 @@
 # The steps and the states of a session
 
-A session has three steps in one page: Session, Capture, Review. The pane of the current step is wide. The other panes are narrow columns or strips. One dock at the bottom holds the actions of the state. Under about 1000 px the page shows one pane and the others as strips.
+A session has three steps in one page: Session, Capture, Review. The pane of the current step is wide. The other panes are narrow columns or strips. One dock at the bottom holds the actions of the state. Under about 1000 px the page shows one pane and the others as strips. The list of sessions starts as its strip of glyphs under 1000 px, and on a local handbook under 1280 px, because the sidebar of the shell takes 216 px; the key [ opens it. That start is not saved.
 
 | State | What the dock or the page offers |
 | --- | --- |

@@ -15,13 +15,13 @@ import { ProjectsScreen } from "./simple.tsx";
 // The title of the browser tab: the project and the page. A page that knows a better name sets it after its data
 // loads (the project screen sets the name of the folder of its project). The key of a project is the name of its folder and
 // a dash with 6 signs of a hash.
-const PROJECT_PAGES = { map: "Context map", history: "History", session: "Session", handbook: "Handbook", rules: "Rules", review: "Review", agents: "Agents" } as const;
-const SCREEN_PAGES = { intents: "Intents", problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Score" } as const;
+const PROJECT_PAGES = { map: "Context map", history: "History", session: "Session", handbook: "Files", rules: "Rules", review: "Review", agents: "Agents" } as const;
+const SCREEN_PAGES = { intents: "Relearning", problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Score" } as const;
 export function pageTitle(route: Route): string {
-  if (route.screen === "project") return `${route.key.replace(/-[0-9a-f]{6}$/, "")} · ${route.view ? PROJECT_PAGES[route.view] : route.tab ? SCREEN_PAGES[route.tab] : "Project"}`;
+  if (route.screen === "project") return `${route.key.replace(/-[0-9a-f]{6}$/, "")} · ${route.view ? PROJECT_PAGES[route.view] : route.tab ? SCREEN_PAGES[route.tab] : "Problems"}`;
   if (route.screen === "capture") return `${shortName(instanceLabel(route.instance))} · Capture details`;
   if (route.screen === "home" && (route.change || route.receipt)) return `${shortName(route.name)} · Handbook changes`;
-  if (route.screen === "home") return `${shortName(route.name)} · ${route.tab === "rules" ? "Rules" : route.tab === "dashboard" ? "Project" : "Handbook"}`;
+  if (route.screen === "home") return `${shortName(route.name)} · ${route.tab === "rules" ? "Rules" : route.tab === "dashboard" ? "Problems" : "Files"}`;
   if (route.screen === "instance") return `${instanceLabel(route.instance)} · ${INSTANCE_PAGE_TITLE[route.mode ?? "sessions"]}`;
   if (route.screen === "new") return "Start a handbook · gcontext";
   return "Your projects · gcontext";

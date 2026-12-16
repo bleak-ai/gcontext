@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import type { Workspace, WorkspaceInstance } from "../server/contract.js";
 import { routeHash, replaceRoute, type Route } from "./common.tsx";
-import { BrandBar } from "./home.tsx";
+import { BrandBar } from "./app-shell.tsx";
 import { InspectionWorkspace, removedNow } from "./inspection-workspace.tsx";
 import { CopyLine, PageLoading, message as errorText, shortName } from "./page-kit.tsx";
 import { SETUP } from "./project-health.tsx";

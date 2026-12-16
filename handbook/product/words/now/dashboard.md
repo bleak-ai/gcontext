@@ -51,7 +51,10 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | Capture, Discard | The two buttons of the dock of a session. "Capture reads this session and uses your handbook rules to propose changes for review. Discard leaves the session out." |
 | N sessions that your agents sent from this project | The line over the list All of Review on a local handbook, with "also the N that have not ended yet" |
 | sessions that start with the same message | The sessions of Review that start with the same first message as three or more others: an agent that starts other agents sends them. All folds them at its end: "Show N sessions that start with the same message". A session to do never folds |
-| Projects | The link before the name of the project in the top bar of every page of a project. It leads to the list of projects |
+| gcontext, the brand | The top of the sidebar of every page of a project, and the bar of the list of projects. It leads to the list of projects |
+| Files | The page of the handbook files of a local project, an item of the sidebar (2026-12-16) |
+| Relearning | The page of the intents: the things the agent had to learn again and again, an item of the sidebar. The address stays `#/project/<key>/i` (2026-12-16) |
+| Automatic checks: On, Off | The line at the bottom of the sidebar with its switch: gcontext checks each session when it ends (2026-12-16) |
 | Newest session | The label of the time on the card Sessions on this Mac of the Agents page |
 | for your files now | The words at the right of Suggested changes on the Dashboard: the changes are the ones of the report, for the files as they are |
 | left out | What the copy for the agent does with a change or a row that no longer fits: it is not in the copy, and one line says how many |
@@ -81,7 +84,7 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | asked in N sessions | The count beside an intent: the sessions where it came back. Approved in the prototype on 2026-12-05 |
 | N things the agent had to learn again and again | The line under the title of the project screen, with the count of intents. Approved in the prototype on 2026-12-05 |
 | problem | A need that went wrong in a real session, with what it cost you and its fix. Four kinds: Ignored, Out of date, You explained, Not found. Approved in the prototype problems-v1 on 2026-12-08. The five types of 2026-12-05 (Not followed, Out of date, Contradicts, Missing, Hard to find) are gone with the old view |
-| Your score | The score on top of Problems, of 100: each need is worth 100 divided by the needs, and a problem takes away what it cost you. The score chip shows the same number. Approved in the prototype problems-v1 on 2026-12-08 |
+| Your score | The score on top of Problems, of 100: each need is worth 100 divided by the needs, and a problem takes away what it cost you. Approved in the prototype problems-v1 on 2026-12-08 |
 | You stepped in, It did the wrong thing, It took the long way | What a problem cost you: a full need (you had to correct, remind or explain), 3/4 of a need (it went against your notes and you did not have to step in), 1/4 of a need (it searched or read the code; not found yet by the checks). Approved in the prototype problems-v1 on 2026-12-08 |
 | Ignored | A kind of problem: "Your notes say it. The agent did something else." Approved in the prototype problems-v1 on 2026-12-08 |
 | Out of date | A kind of problem: "Your notes say it, but it is no longer true." Approved in the prototype problems-v1 on 2026-12-08 |
@@ -109,14 +112,14 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 
 ## Names that wait for Bernat
 
-These names changed with the one top bar of a project with a handbook (2026-12-01). Bernat has not picked them. Each has the options for his choice.
+These names changed with the one top bar of a project with a handbook (2026-12-01). The bar became the sidebar and the path bar on 2026-12-16. Bernat has not picked them. Each has the options for his choice.
 
 | Name now | Was | What it names | Other options |
 | --- | --- | --- | --- |
 | Review | Sessions, in the bar of a local handbook | The page where the person looks at what gcontext captured from each session, and at the proposals that wait. Its count is the To do of the home row | Captures, To do |
-| Agents | Advanced (a link to the old Sessions page), and Agents of the old bar | The Agents page of the handbook, now a tab of the one bar | Connections |
-| the name of the project in the bar | the long name `local-<folder>-<12 hex>` | The folder of the project. The long name is only in the tooltip. The first line of Rules and the tree of the Handbook show the folder name too | |
-| Find and change | no way to the older Handbook page from the bar | The link under the title of Handbook, to the page with the search, the displays, Change, and the fact index | Search and change, More of the handbook, Tools |
+| Agents | Advanced (a link to the old Sessions page), and Agents of the old bar | The Agents page of the handbook, now an item of the sidebar | Connections |
+| the name of the project in the path bar | the long name `local-<folder>-<12 hex>` | The folder of the project. The long name is only in the tooltip. The first line of Rules and the tree of the Handbook show the folder name too | |
+| Find and change | no way to the older Handbook page from the bar | The link under the title of Files, to the page with the search, the displays, Change, and the fact index | Search and change, More of the handbook, Tools |
 | Review, in two sentences of the Agents page | Sessions | "Open it in Review to capture it." and "The sessions it sent stay in Review.", on a local handbook only | |
 | Not ended yet | Open, and Open now on the page of a session | The state of a session that has not ended: in Review of a local handbook (the list and the meta line), on the row of the Dashboard, and in the head of the page of a session. One word in `viewer/src/session-states.md`. It is not to do: only Not captured is | Still running, In progress |
 | Capture history | History, the link in the head of a session | The list of captures of the handbook, on a local handbook and on `gcontext serve` | Captures |
@@ -124,7 +127,6 @@ These names changed with the one top bar of a project with a handbook (2026-12-0
 | Model calls | AI calls, the pane of a session | The calls to the model of a capture, on a local handbook and on `gcontext serve`. Model calls is the word of the product | AI calls |
 | Summarize the session, Summary | Run Preanalyse, Preanalyse | The first read of a session that says what happened, on a local handbook only. Proposal stays: it is a product word | Overview |
 | Sessions on this Mac | Package inbox, a card of the Agents page | Where gcontext keeps the sessions of the agents of the project, on a local handbook only | Session inbox |
-| Projects, in the top bar | only the brand gcontext led back | The way back to the list of projects, before the name of the project | All projects, Home |
 | sessions that start with the same message | no fold | The fold at the end of All in Review for the sessions that another agent started | Worker sessions, Background sessions |
 
 Two clashes stay open for him. Review is also the name of the third step of a session (Session, Capture, Review). History is the page of the reports of a project, and Capture history is the list of captures under Review. On `gcontext serve` the tab keeps its name Sessions.

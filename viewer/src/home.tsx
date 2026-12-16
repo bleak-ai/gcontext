@@ -1,21 +1,22 @@
 import { useSetupCopy } from "./client-steps.tsx";
 import { useLive } from "./lib/live.ts";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { HomeChange, HomeFile, HomeText, HomeView, WorkspaceInstance } from "../server/contract.js";
-import { go, plural, routeHash, type NeedsHandbook } from "./common.tsx";
+import { go, plural, routeHash } from "./common.tsx";
 import { branches } from "./displays/branches.tsx";
 import { tree } from "./displays/tree.tsx";
 import { SETUP, useHealthRows } from "./project-health.tsx";
 import { emptyHandbook, FileView } from "./handbook-mode.tsx";
 import { ArrowLink, CopyLine, Empty, PageError, PageLoading, agentLine, distinctResultLabels, message, reportTime, shortName, useHandbookTodo } from "./page-kit.tsx";
 import { RulesPage } from "./rules-page.tsx";
+import { BrandBar, ProjectShell, rememberFacts } from "./app-shell.tsx";
 import { SidePanel } from "./shell.tsx";
 import { workspace } from "./workspace.tsx";
 
 // The first screen of a handbook of the local version (option B): where
 // the handbook is, the map on the left (the Branches display), and the changes on the right, each with its files and Undo.
 // It is live: the server sends an event when something changed (server/events.ts), and the screen reads again. Every
-// page of a project has the one top bar HomeTop: Project, and with a handbook Handbook, Rules, Review and Agents.
+// page of a project sits in the shell of app-shell.tsx: the sidebar and the path bar.
 
 const PAGE = 10;
 
@@ -131,110 +132,9 @@ function CopyPath({ path }: { path: string }) {
 // The short name of a handbook and its count of To do are pieces of every page of a project (page-kit.tsx).
 export { shortName, useHandbookTodo };
 
-// The tabs of a project, in one order on each of its pages (home.tsx, project-screen.tsx, and the review
-// pages of inspection-workspace.tsx). No tab: Handbook.
-export type ProjectTab = "dashboard" | "map" | "history" | "review" | "rules" | "agents";
-
-// The one top bar of a project, on every page of it: the project screen, its older views, and the handbook pages. It
-// always has the same five tabs, also while the page loads and for a project with no handbook: a tab never depends on
-// what the bar knows. name: the handbook, when the bar knows it. With no name a tab of the handbook leads to its page by
-// the project (#/project/<key>/rules), and that page opens the real one or says how to set up a handbook. title: the
-// name of the folder of the project, when the Dashboard knows it. project: the report folder of the project, for the ways to its context map and its history. dashboard: the
-// Dashboard pages exist (a local viewer), with or without context-health on this machine. todo: the count
-// on Review; with no todo the bar reads it. The bar has the same parts in the same place on each page, so nothing moves
-// when the person goes from one tab to the next.
-export function HomeTop(props: { noProjectFolder?: boolean; pageTitle?: string; name?: string; title?: string; traces?: string; tab?: ProjectTab; running: boolean; dashboard?: boolean; project?: string; todo?: number | null; stamp?: string }) {
-  // Each tab is another page, and each page gets the parts of the bar from its own requests, so a new page would draw
-  // the bar in two or three forms. The bar draws what it showed last for the project until the page knows better.
-  const known = props.noProjectFolder ? null : topOf(props);
-  const { tab, running, stamp } = props;
-  const name = props.name ?? known?.name, title = props.title ?? known?.title, project = props.project ?? known?.project;
-  const traces = props.traces ?? known?.traces, dashboard = props.dashboard || !!known?.dashboard, todo = props.todo;
-  const projectName = title ?? shortName(name ?? "");
-  useEffect(() => {
-    if (props.pageTitle && projectName) document.title = `${projectName} · ${props.pageTitle}`;
-  }, [projectName, props.pageTitle]);
-  const inspectionInstance = traces || name;
-  const read = useHandbookTodo(todo === undefined && traces && name ? name : null, stamp);
-  const count = (todo === undefined ? read : todo) ?? known?.todo ?? null;
-  useEffect(() => {
-    if (props.noProjectFolder && name) {
-      const previous = tops.get("h:" + name);
-      if (previous?.project && tops.get("p:" + previous.project) === previous) tops.delete("p:" + previous.project);
-      tops.delete("h:" + name);
-    } else {
-      rememberTop({ name, title, project, traces, dashboard, todo: count });
-    }
-  }, [props.noProjectFolder, name, title, project, traces, dashboard, count]);
-  // A tab of the handbook that the bar can not name yet: its page by the project, else the first screen of the handbook.
-  const by = (view: NeedsHandbook) => routeHash(project ? { screen: "project", key: project, view } : name ? { screen: "home", name } : { screen: "instances" });
-  const link = (label: ReactNode, href: string, on: boolean, data: Record<`data-${string}`, string> = {}) => <a href={href} aria-current={on ? "page" : undefined} {...data}>{label}</a>;
-  // In a narrow window the tabs scroll sideways: the current tab is in view, and a fade shows at each side that has
-  // more tabs, from the first view on (a scroll timeline of CSS shows nothing in a browser that does not know it).
-  const tabs = useRef<HTMLElement>(null);
-  const edges = useTabEdges(tabs, `${tab} ${dashboard} ${project} ${traces} ${count}`);
-  useEffect(() => {
-    const nav = tabs.current, on = nav?.querySelector<HTMLElement>("[aria-current]");
-    if (nav && on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
-  }, [tab, dashboard, project]);
-  return <header className="home-top">
-    <a className="inspect-brand" href={routeHash({ screen: "instances" })}>gcontext</a>
-    <span className="home-where"><ProjectsLink /><a className="home-name" href={routeHash(project && (dashboard || !name) ? { screen: "project", key: project } : { screen: "home", name: name ?? "" })} title={name ?? title} data-project-name="">{projectName}</a></span>
-    <nav aria-label="Main navigation" ref={tabs} data-more-left={edges.left ? "" : undefined} data-more-right={edges.right ? "" : undefined}>
-      {/* Five tabs, always the same ones in the same place: the project screen, the handbook, its rules, Review with
-          the count to review when there is one, and Agents. */}
-      {link("Project", routeHash(project ? { screen: "project", key: project } : { screen: "home", name: name ?? "", tab: "dashboard" }), tab === "dashboard" || tab === "map" || tab === "history", { "data-dashboard-link": "" })}
-      {link("Handbook", name ? routeHash({ screen: "home", name }) : by("handbook"), !tab, { "data-handbook-link": "" })}
-      {link("Rules", name ? routeHash({ screen: "home", name, tab: "rules" }) : by("rules"), tab === "rules", { "data-rules-link": "" })}
-      {link(<>Review{count ? <span className="inspect-count" data-todo-count=""><span className="visually-hidden">, </span>{count}<span className="visually-hidden"> to do</span></span> : null}</>, inspectionInstance ? routeHash({ screen: "instance", instance: inspectionInstance }) : by("review"), tab === "review", { "data-review-link": "" })}
-      {link("Agents", inspectionInstance ? routeHash({ screen: "instance", instance: inspectionInstance, mode: "connection" }) : by("agents"), tab === "agents", { "data-agents-link": "" })}
-    </nav>
-    <span className="inspect-spacer" />
-    <span className="home-now" role="status">{running && <><i aria-hidden="true" />Reading your last session</>}</span>
-  </header>;
-}
-
-// What the top bar of a project showed last, by project (its report folder) and by handbook.
-type TopFacts = { name?: string; title?: string; project?: string; traces?: string; dashboard: boolean; todo: number | null };
-const tops = new Map<string, TopFacts>();
-const topOf = ({ name, project }: { name?: string; project?: string }) => (project && tops.get(`p:${project}`)) || (name && tops.get(`h:${name}`)) || null;
-function rememberTop(facts: TopFacts) {
-  if (!facts.title || !(facts.project || facts.name)) return;
-  const before = topOf(facts);
-  const next = { ...before, ...Object.fromEntries(Object.entries(facts).filter(([, value]) => value !== undefined && value !== null)) } as TopFacts;
-  if (next.project) tops.set(`p:${next.project}`, next);
-  if (next.name) tops.set(`h:${next.name}`, next);
-}
-
-// The way back to the list of projects, on every page of a project: the word Projects before the name of the project,
-// with a slash after it. The brand leads there too, but a first person does not know that.
-export const ProjectsLink = () => <><a className="home-crumb" href={routeHash({ screen: "instances" })} data-projects="">Projects</a><span className="home-slash" aria-hidden="true">/</span></>;
-// Which sides of the tabs have more tabs out of view: the nav then fades at that side (inspection.css). shown: a value
-// that changes when the nav comes into the page or gets other tabs, so the sides are measured again then (the box of
-// the nav keeps its size, so the watch of its size does not see new tabs).
-export function useTabEdges(tabs: { current: HTMLElement | null }, shown: unknown = true) {
-  const [edges, setEdges] = useState({ left: false, right: false });
-  useEffect(() => {
-    const nav = tabs.current;
-    if (!nav) return;
-    const update = () => {
-      const left = nav.scrollLeft > 2, right = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2;
-      setEdges((before) => before.left === left && before.right === right ? before : { left, right });
-    };
-    update();
-    // The web font changes the width of the tabs when it arrives.
-    void document.fonts?.ready.then(update);
-    nav.addEventListener("scroll", update, { passive: true });
-    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    watch?.observe(nav);
-    return () => { nav.removeEventListener("scroll", update); watch?.disconnect(); };
-  }, [tabs, shown]);
-  return edges;
-}
-
-// The top bar with the brand only, outside a project: the list of projects, and a handbook that is not on this machine.
-// It has the way back to the list of projects too. A page of a project always has HomeTop, with its five tabs.
-export const BrandBar = () => <header className="home-top"><a className="inspect-brand" href={routeHash({ screen: "instances" })}>gcontext</a><span className="home-where"><a className="home-crumb" href={routeHash({ screen: "instances" })} data-projects="">Projects</a></span><span className="inspect-spacer" /></header>;
+// The shell of every page of a project (the sidebar and the path bar) is in app-shell.tsx. BrandBar is the bar of a page
+// outside a project.
+export { BrandBar };
 
 // A sentence for the agent with its copy button, in place of a command for the person.
 // main: the copy is the one action of the page (no handbook yet, a handbook not on this machine), so it is the filled button.
@@ -258,7 +158,7 @@ export function HomePage({ view, now, busy, problem, shown, onFile, onOpen, onUn
   const narrow = useNarrow(NARROW_MAP);
   const Tree = narrow ? tree.Component : branches.Component;
   return <main className="page-main" data-home="">
-    <h1 tabIndex={-1}>Handbook</h1>
+    <h1 tabIndex={-1}>Files</h1>
     <div className="page-where"><code className="page-path" title={view.path}><bdi dir="ltr">{view.path}</bdi></code><span className="page-dim" data-home-git="">{view.git ? "in your git" : "not in git"}</span><CopyPath path={view.handbook} />
       {/* The older Handbook page has no tab of its own: its search, its other displays of the files, Change, and the fact index are one click from here. */}
       <ArrowLink href={routeHash({ screen: "instance", instance: view.traces, mode: "handbook" })} data-home-tools="">Find and change</ArrowLink></div>
@@ -300,16 +200,21 @@ export function HomeScreen({ name, tab, opened }: { name: string; tab?: "rules";
   // The folder of the project and its report folder, for the name in the top bar and the ways to the context pages.
   const registry = useHealthRows(!!view?.dashboard);
   const mine = registry.handbooks[name];
-  return <div className="inspection-app home-app">
-    {/* A handbook that did not open has no name and no tabs to show: the bar has the brand only, as while a project loads. */}
-    {!view && error ? <BrandBar /> : <HomeTop noProjectFolder={registry.received && !mine} name={name} title={mine?.project} project={mine?.key} traces={view?.traces} tab={tab} running={!!view?.running && !lost} dashboard={!!view?.dashboard} stamp={view?.stamp} />}
+  // The Files count of the sidebar.
+  useEffect(() => { if (view) rememberFacts({ name, project: mine?.key }, { files: view.files.length }); }, [view, name, mine?.key]);
+  const body = <>
     {view && (lost ? <div className="home-lost" role="alert"><p>{STOPPED}</p><AgentLine text={REOPEN} /></div> : error && <p className="home-lost" role="alert">{error}</p>)}
-    {!view || !instance ? <main className="page-main"><h1>{tab === "rules" ? "Rules" : "Handbook"}</h1>{error ? <Missing error={error} /> : lost ? <div className="home-lost-first" role="alert"><p>{STOPPED}</p><AgentLine text={REOPEN} /></div> : <PageLoading />}</main>
+    {!view || !instance ? <main className="page-main"><h1>{tab === "rules" ? "Rules" : "Files"}</h1>{error ? <Missing error={error} /> : lost ? <div className="home-lost-first" role="alert"><p>{STOPPED}</p><AgentLine text={REOPEN} /></div> : <PageLoading />}</main>
       : tab === "rules" ? <main className="inspect-secondary"><RulesPage instance={instance} version={0} capturing={view.running} shared={false} reader={view.reader} home={view.home} handbook={routeHash({ screen: "home", name })} /></main>
       : <HomePage view={view} busy={busy} problem={problem} shown={opened?.path} onFile={(path) => show({ path })} onOpen={(change, path) => show({ path, change: change.id })} onUndo={(change) => void undo(change)} onOlder={older} />}
     <SidePanel open={panelOpen} title={opened?.path ?? ""} onClose={close} width={760} bare>
       {opened && view && <FileWindow key={`${opened.change ?? ""} ${opened.path}`} name={name} traces={view.traces} opened={opened} stamp={view.stamp} onOpen={(path) => show({ path })} onClose={close} />}
     </SidePanel>
+  </>;
+  return <div className="inspection-app home-app">
+    {/* A handbook that did not open has no name and no items to show: the bar has the brand only, as while a project loads. */}
+    {!view && error ? <><BrandBar />{body}</> : <ProjectShell noProjectFolder={registry.received && !mine} pageTitle={tab === "rules" ? "Rules" : "Files"} name={name} title={mine?.project} project={mine?.key} traces={view?.traces}
+      current={tab === "rules" ? "rules" : "files"} page={tab === "rules" ? "Rules" : "Files"} running={!!view?.running && !lost} dashboard={!!view?.dashboard} stamp={view?.stamp}>{body}</ProjectShell>}
   </div>;
 }
 // The words when the server of the page does not answer, and the sentence that the agent gets to open it again.

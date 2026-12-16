@@ -104,7 +104,7 @@ export function Filter({ options, value, onChange, text, optional }: { options: 
     <div role="radiogroup" aria-label="filter the list" className="flex items-center gap-0.5 rounded-[9px] bg-muted p-[3px]" data-list-filter>
       {options.map((item) => (
         <button key={item.value} type="button" role="radio" aria-checked={value === item.value} onClick={() => pick(item.value)} data-filter={item.value}
-          className={cn("h-7 cursor-pointer rounded-[7px] px-3 text-[13px] text-muted-foreground hover:text-foreground", value === item.value && "bg-popover text-foreground shadow-[0_1px_2px_rgba(31,29,26,0.08)]")}>
+          className={cn("h-7 cursor-pointer rounded-[7px] px-3 text-[13px] text-muted-foreground hover:text-foreground", value === item.value && "bg-popover text-foreground shadow-[0_1px_2px_rgba(16,24,40,0.08)]")}>
           {item.label}{item.count !== undefined && <span className={cn("ml-1.5 tabular-nums", item.tone === "warn" ? "text-warn" : "text-faint")}>{item.count}</span>}
         </button>
       ))}

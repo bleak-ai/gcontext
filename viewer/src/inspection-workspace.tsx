@@ -18,7 +18,7 @@ import { browserReader } from "./browser-reader.ts";
 import { loadInstance, resultWords } from "./loader.ts";
 import { useRunning } from "./captured.tsx";
 import { ConnectionPage, StartHandbookPage, removedLine } from "./connection-page.tsx";
-import { HomeTop, type ProjectTab } from "./home.tsx";
+import { ProjectShell, type NavItem } from "./app-shell.tsx";
 import { SessionsName } from "./client-actions.tsx";
 import type { InstanceState } from "./capture-progress.ts";
 
@@ -75,6 +75,8 @@ export function repeatedRows(rows: RecordItem[]): Set<RecordItem> {
   return new Set(rows.filter(row => (counts.get(sessionTitle(row)) ?? 0) >= REPEATED));
 }
 const SIDEBAR_KEY = "gcontext.viewer.sidebar";
+// The width under which the list of sessions of a local Review starts as its strip: the half screen plus the sidebar of the shell.
+const SHELL_NARROW = "(max-width: 1279px)";
 const SIDEBAR_MIN = 192, SIDEBAR_MAX = 520, SIDEBAR_DEFAULT = 252;
 // The saved sidebar: its width and whether it is collapsed to the strip of glyphs. An older saved "hidden" opens as the strip.
 function savedSidebar() {
@@ -221,12 +223,13 @@ export const reviewLine = (todo: number, proposed = 0) => {
 
 function HandbookWorkspace({ route, catalog, instance, removed }: { route: HandbookRoute; catalog: Workspace; instance: WorkspaceInstance; removed: (reply: HandbookRemoveReply) => void }) {
   const [round, setRound] = useState(0), [mobile, setMobile] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
-  // In a half screen (under about 1000 px) the sidebar starts collapsed to its strip. That start is not saved, so a
-  // wide window opens the sidebar as the person left it.
+  // In a half screen (under about 1000 px) the sidebar starts collapsed to its strip. A local handbook has the 216 px
+  // sidebar of the shell too, so there the list starts as its strip under 1280 px. That start is not saved, so a wide
+  // window opens the sidebar as the person left it.
   const narrowStart = useRef(false);
   const [sidebar, setSidebar] = useState(() => {
     const saved = savedSidebar();
-    narrowStart.current = !saved.collapsed && typeof window.matchMedia === "function" && window.matchMedia(NARROW).matches;
+    narrowStart.current = !saved.collapsed && typeof window.matchMedia === "function" && window.matchMedia(instance.local ? SHELL_NARROW : NARROW).matches;
     return narrowStart.current ? { ...saved, collapsed: true } : saved;
   }), [resizing, setResizing] = useState(false);
   // The filter that the person chose. Until then Review opens on To do when a session is to do, so the person who came
@@ -317,9 +320,9 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [mode, toggleSidebar]);
-  // A handbook of the local version is one project: the review pages have the top bar of its other pages (home.tsx), with
-  // its folder name and its tabs. A handbook of gcontext serve keeps its own bar. The button that folds the list of
-  // sessions is in that list on a local handbook, so the brand and the tabs keep their place from page to page.
+  // A handbook of the local version is one project: the review pages sit in the shell of its other pages (app-shell.tsx),
+  // with the sidebar and the path bar. A handbook of gcontext serve keeps its own bar. The button that folds the list of
+  // sessions is in that list on a local handbook, so the sidebar and the path bar keep their place from page to page.
   const registry = useHealthRows(!!catalog.dashboard && !!instance.local);
   const project = registry.handbooks[instance.name];
   const workspaceView = mode === "sessions" && <div className={`inspect-workspace${mobile ? " sessions-visible" : ""}${sidebar.collapsed ? " sidebar-collapsed" : ""}${resizing ? " sidebar-resizing" : ""}`} style={{ "--session-rail-width": `${sidebar.width}px` } as CSSProperties}>
@@ -343,11 +346,10 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
     <div className="page-main review-band"><h1>Review</h1>{list.length > 0 && <p data-review-todo="">{reviewLine(todo, proposed)}</p>}</div>
     {workspaceView}
   </div> : workspaceView;
-  return <>
-    {instance.local ? <HomeTop noProjectFolder={registry.received ? !project : instance.noProjectFolder} pageTitle={route.screen === "capture" ? "Capture details" : mode === "sessions" ? "Review" : INSTANCE_PAGE_TITLE[mode]} name={instance.name} title={project?.project} project={project?.key} traces={instance.traces} dashboard={!!catalog.dashboard} tab={projectTab(mode)}
-      todo={rows.data ? todo : null} running={running?.state === "running"} />
-    : <HandbookTopBar mode={mode} collapsed={sidebar.collapsed} toggle={toggleSidebar} catalog={catalog} instance={instance} todo={rows.data ? todo : null} refresh={refresh}
-      settings={settings} settingsOpen={settingsOpen} setSettingsOpen={setSettingsOpen} />}
+  // The name of the page in the path bar, and in the title of the browser tab (there an opened capture is Capture details).
+  const pageName = mode === "sessions" ? "Review" : mode === "handbook" ? "Files" : INSTANCE_PAGE_TITLE[mode];
+  const tabTitle = route.screen === "capture" ? "Capture details" : pageName;
+  const body = <>
     {mode === "sessions" ? reviewView : <main className="inspect-secondary">
       {mode === "handbook" && <HandbookMode changeFilter={route.screen === "instance" ? route.changeFilter : undefined} changes={route.screen === "instance" && route.changes} instance={instance} traces={instance.traces} file={route.screen === "instance" ? route.file : undefined} display={route.screen === "instance" ? route.display : undefined} round={round} home={catalog.home} asked={onAsked} />}
       {mode === "history" && <CaptureHistory instance={instance} version={round} rows={list} retry={refresh} />}
@@ -357,6 +359,13 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
         reader={settings.data?.reader.name ?? null} readerError={settings.error} retryReader={refresh} home={catalog.home} />}
     </main>}
   </>;
+  return instance.local ? <ProjectShell noProjectFolder={registry.received ? !project : instance.noProjectFolder} pageTitle={tabTitle} name={instance.name} title={project?.project} project={project?.key} traces={instance.traces} dashboard={!!catalog.dashboard}
+      current={projectTab(mode)} page={pageName} todo={rows.data ? todo : null} running={running?.state === "running"}>{body}</ProjectShell>
+    : <>
+      <HandbookTopBar mode={mode} collapsed={sidebar.collapsed} toggle={toggleSidebar} catalog={catalog} instance={instance} todo={rows.data ? todo : null} refresh={refresh}
+        settings={settings} settingsOpen={settingsOpen} setSettingsOpen={setSettingsOpen} />
+      {body}
+    </>;
 }
 
 // The settings.json of a handbook on the server: next to its traces folder, in its state folder.
@@ -368,8 +377,8 @@ export const INSTANCE_PAGE_TITLE = { sessions: "Sessions", history: "Capture his
 const NEW_OPTION = "new";
 // The top bar of a handbook: the sessions button, the handbook switch with Start a handbook, the pages with the to do count
 // on Sessions, Refresh, and Settings.
-// The tab of the top bar of a local handbook for a page of this shell: the sessions and their captures are Review.
-export const projectTab = (mode: string): ProjectTab | undefined => mode === "handbook" ? undefined : mode === "rules" || mode === "gcontext" ? "rules" : mode === "connection" ? "agents" : "review";
+// The item of the sidebar of a local handbook for a page of this shell: the sessions and their captures are Review.
+export const projectTab = (mode: string): NavItem => mode === "handbook" ? "files" : mode === "rules" || mode === "gcontext" ? "rules" : mode === "connection" ? "agents" : "review";
 // The button that folds the list of sessions to its strip of glyphs.
 function SidebarToggle({ collapsed, toggle }: { collapsed: boolean; toggle: () => void }) {
   const label = collapsed ? "Show sessions" : "Collapse sessions";

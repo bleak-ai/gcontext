@@ -2,10 +2,11 @@
 
 | Page or part | Code | Proof |
 | --- | --- | --- |
-| Frame, home, sidebar, top bar | `viewer/src/inspection-workspace.tsx`, the one top bar of a local handbook `HomeTop` in `viewer/src/home.tsx` | `e2e:automatic`, `e2e:speed`, `e2e:dashboard` (the bar) |
-| The pieces that the pages of a project share (buttons, lists, the panel, the error, the copy line, numbers and dates) | `viewer/src/page-kit.tsx`, the `page-*` rules of `viewer/src/inspection.css` ([design/code.md](../design/code.md)) | `e2e:dashboard`, `e2e:context-pages`, `e2e:session-page` |
+| The shell of a local project: the sidebar, the path bar, the drawer under 1024 px | `viewer/src/app-shell.tsx`, `viewer/src/app-shell.css`, the tokens in `viewer/src/tokens.css` | `e2e:shell-pages`, `e2e:dashboard` (the sidebar) |
+| Frame, home, the list of sessions, the top bar of `gcontext serve` | `viewer/src/inspection-workspace.tsx` | `e2e:automatic`, `e2e:speed` |
+| The pieces that the pages of a project share (buttons, lists, the panel, the error, the copy line, numbers and dates, Badge, Segmented, Metric, the table, SidePane) | `viewer/src/page-kit.tsx`, the `page-*` rules of `viewer/src/inspection.css` and the `kit-*` rules of `viewer/src/app-shell.css` ([design/code.md](../design/code.md)) | `e2e:dashboard`, `e2e:context-pages`, `e2e:session-page` |
 | Dashboard launch and project scores | `viewer/src/app.tsx`, `viewer/server/route.ts`, `src/local/health-tool.ts`, `viewer/src/project-health.tsx` | `e2e:dashboard` |
-| The project screen: the head, the six cards, Intents, Problems, Tests, Versions, Map, Sessions, Score | `viewer/src/screen/*` (the shell and `useScreen` in `index.tsx`, the shared parts in `kit.tsx`, one file per tab, the look in `screen.css`), mounted by `viewer/src/project-screen.tsx`; the data of `viewer/server/screen.ts` and `health/src/screen*.mjs` | `e2e:project-screen`, and the fixture `tests/e2e/fixtures/project-screen/screen.json` |
+| The project screen: Relearning (the intents), Problems, Tests, Versions, Map, Sessions, Score, the counts it tells the sidebar (`shellFacts`) | `viewer/src/screen/*` (the shell and `useScreen` in `index.tsx`, the shared parts in `kit.tsx`, one file per tab, the look in `screen.css`), mounted by `viewer/src/project-screen.tsx`; the data of `viewer/server/screen.ts` and `health/src/screen*.mjs` | `e2e:project-screen`, and the fixture `tests/e2e/fixtures/project-screen/screen.json` |
 | The list of projects, with the handbooks that no project names | `viewer/src/simple.tsx` (`ProjectsScreen`, `listRows`), `viewer/src/simple.css`, the look of `viewer/src/screen/screen.css` | `e2e:shell-pages` |
 | Context map, History | `viewer/src/context-pages.tsx`, `viewer/server/health-context.ts` | `e2e:context-pages` |
 | Session | `viewer/src/session-page.tsx`, `viewer/server/session-data.ts` | `e2e:session-page` |

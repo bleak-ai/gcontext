@@ -225,3 +225,37 @@ export function distinctResultLabels(labels: string[]) {
     return total > 1 ? `${label}, ${position} of ${total}` : label;
   });
 }
+
+// ---------- the pieces of the plain shell (handbook/viewer/design/choices/approved/plain-shell.md) ----------
+// Their styles are the kit-* rules of app-shell.css. The tables use the class kit-table on a plain <table>, in a
+// kit-table-frame that scrolls sideways on a phone.
+
+// A small square word for a status only: Open, Fixed, waiting, Confirmed, Dismissed. tone picks its color.
+export const Badge = ({ tone = "plain", children, ...data }: { tone?: "plain" | "ok" | "warn" | "bad" | "blue"; children: ReactNode } & Data) =>
+  <span className="kit-badge" data-tone={tone} {...data}>{children}</span>;
+
+// Two to four choices side by side, one of them on: a filter or a view of a list.
+export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<{ value: T; label: ReactNode }>; onChange: (value: T) => void }) {
+  return <div className="kit-segmented" role="group" aria-label={label}>
+    {options.map((option) => <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>)}
+  </div>;
+}
+
+// One number of a row of numbers: its label, the number, a short note at its right, and a way to more.
+export const Metric = ({ label, value, note, more }: { label: ReactNode; value: ReactNode; note?: ReactNode; more?: ReactNode }) =>
+  <div className="kit-metric"><div className="kit-metric-label">{label}</div><div className="kit-metric-value"><b>{value}</b>{note && <span>{note}</span>}</div>{more && <div className="kit-metric-more">{more}</div>}</div>;
+export const Metrics = ({ children }: { children: ReactNode }) => <div className="kit-metrics">{children}</div>;
+
+// A real side panel at the right of the page, with its title and a Close button. On a phone it is a full page. It is not
+// the centered modal of shell.tsx.
+export function SidePane({ title, onClose, children, ...data }: { title: ReactNode; onClose: () => void; children: ReactNode } & Data) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return <aside className="kit-side-pane" aria-label={typeof title === "string" ? title : undefined} {...data}>
+    <header><h2>{title}</h2><button type="button" className="kit-side-close" onClick={onClose}>Close</button></header>
+    <div className="kit-side-body">{children}</div>
+  </aside>;
+}

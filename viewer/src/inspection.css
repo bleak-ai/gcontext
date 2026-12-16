@@ -1,19 +1,4 @@
-/* The approved B workspace. One amber accent marks actions and selected content, the same as on the project screen
-   (screen.css). Green (--ok) is only for done and added. */
-:root {
-  color-scheme: dark;
-  --background: #161719; --foreground: #eeefed; --rail: #131416;
-  --card: #1c1d20; --card-foreground: #eeefed; --popover: #202125; --popover-foreground: #eeefed;
-  --primary: oklch(0.83 0.13 85); --primary-foreground: #1a1609; --secondary: #25272a; --secondary-foreground: #eeefed;
-  --muted: #25272a; --muted-foreground: #b0b2b3; --faint: #969b9e;
-  --accent: #292c29; --accent-foreground: #eeefed; --line-strong: #34363a; --line: #2c2e32;
-  --wire: #6c7270; --input: #45484c; --ok: #b7d0a6; --bad: #e5a69b; --warn: oklch(0.8 0.13 65); --new: #b9c9d7; --ring: oklch(0.83 0.13 85);
-  --handbook-paper: #1a1c1e; --handbook-header: #1a1c1e; --handbook-added: #24302a; --handbook-removed: #382725;
-  --handbook-context: #202225; --handbook-context-ink: #a0a6a2;
-  /* Two soft steps of the accent, for marks on dark surfaces. A soft step of ok, and the ink on a filled ok dot. */
-  --primary-soft: oklch(0.83 0.13 85 / .12); --primary-line: oklch(0.83 0.13 85 / .38); --primary-hover: oklch(0.88 0.11 85);
-  --ok-tint: rgba(183, 208, 166, .12); --ok-ink: #172016;
-}
+/* The tokens are in tokens.css: one light theme, one blue for actions. Green (--ok) is only for done and added. */
 body { margin: 0; }
 button, summary, select { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), summary, select { cursor: pointer; }
@@ -23,10 +8,10 @@ button:disabled { cursor: default; opacity: .45; }
 :is(.page-act, .page-main-act, .conn-act, .conn-create, .rules-button, .dock-button, .display-button, .mark-primary, .why-send, [data-slot=button]) { transition-property: background-color, border-color, color, opacity, transform; transition-duration: 120ms; transition-timing-function: cubic-bezier(.23, 1, .32, 1); }
 :is(.page-act, .page-main-act, .conn-act, .conn-create, .rules-button, .dock-button, .display-button, .mark-primary, .why-send, [data-slot=button]):active:not(:disabled) { transform: translateY(1px); }
 @media (prefers-reduced-motion: reduce) { :is(.page-act, .page-main-act, .conn-act, .conn-create, .rules-button, .dock-button, .display-button, .mark-primary, .why-send, [data-slot=button]):active:not(:disabled) { transform: none; } }
-/* A filled action that cannot run yet is a plain grey button, not a dim amber that reads as another color. */
+/* A filled action that cannot run yet is a plain grey button, not a dim blue that reads as another color. */
 :is(.page-main-act, .conn-act.main, .conn-create, .dock-primary, .inspect-primary, .rules-primary, .mark-primary, .why-send):disabled, .review-page .action-dock .dock-primary:disabled,
 .action-dock[data-dim] .dock-primary:disabled, .review-page .action-dock[data-dim] .dock-primary:disabled { background: var(--secondary); border-color: var(--line-strong); color: var(--faint); opacity: 1; }
-.dock-primary:disabled kbd, .review-page .action-dock .dock-primary:disabled kbd { background: rgba(255, 255, 255, .07); color: var(--faint); }
+.dock-primary:disabled kbd, .review-page .action-dock .dock-primary:disabled kbd { background: rgb(16 24 40 / .05); color: var(--faint); }
 [hidden] { display: none !important; }
 .inspection-app { min-height: 100dvh; }
 .inspection-app button, .inspection-app input, .inspection-app select, .inspection-app textarea { font: inherit; }
@@ -63,7 +48,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .session-filter button { flex: 1; height: 36px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--muted-foreground); }
 .session-filter button:hover { color: var(--foreground); }
 .session-filter button[aria-pressed=true] { background: var(--secondary); color: var(--foreground); }
-.session-search { display: flex; align-items: center; gap: 9px; height: 36px; margin: 0 4px 6px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); background: #18191b; color: var(--faint); }
+.session-search { display: flex; align-items: center; gap: 9px; height: 36px; margin: 0 4px 6px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--background); color: var(--faint); }
 .session-search:focus-within { border-color: var(--faint); }
 .session-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--foreground); font-size: 13px; outline: none; }
 .session-search input::placeholder { color: var(--faint); }
@@ -71,28 +56,28 @@ select option { background: var(--popover); color: var(--foreground); }
 .session-list { overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
 .session-list h2 { padding: 16px 10px 6px; margin: 0; font-size: 11.5px; font-weight: 400; color: var(--faint); }
 .session-item { width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 11px; align-items: start; text-align: left; background: transparent; border: 0; padding: 10px; border-radius: 8px; }
-.session-item:hover { background: #1c1e20; }
-.session-item[aria-current] { background: #26292b; }
-.session-item-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13.5px; line-height: 1.45; color: #8f9496; overflow-wrap: anywhere; }
-.session-item[data-todo] .session-item-title { color: #dcdfdd; }
+.session-item:hover { background: var(--muted); }
+.session-item[aria-current] { background: var(--gc-selected); }
+.session-item-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13.5px; line-height: 1.45; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.session-item[data-todo] .session-item-title { color: var(--foreground); }
 .session-item[aria-current] .session-item-title { color: var(--foreground); }
 .request-mark { display: inline-block; margin-right: 6px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 11px; line-height: 16px; color: var(--muted-foreground); vertical-align: 1px; }
 .session-item time { padding-top: 2px; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The work of gcontext by itself: "auto" after the time, and the message of a failed automatic capture under the title. */
 .auto-mark { display: inline-block; margin-left: 5px; padding: 0 4px; border: 1px solid var(--primary-line); border-radius: 4px; font-size: 10.5px; line-height: 15px; color: var(--primary); vertical-align: 1px; }
 .session-item-note { grid-column: 2 / 4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 11.5px; line-height: 1.4; color: var(--bad); overflow-wrap: anywhere; }
-.session-glyph { height: 20px; display: flex; align-items: center; justify-content: center; color: #747a78; }
+.session-glyph { height: 20px; display: flex; align-items: center; justify-content: center; color: var(--faint); }
 .glyph-dot { display: block; width: 10px; height: 10px; border-radius: 50%; }
-[data-glyph=ready] .glyph-dot { border: 1.5px solid #8d9391; }
-[data-glyph=open] .glyph-dot { border: 1.5px solid #8d9391; background: conic-gradient(#8d9391 0 50%, transparent 50% 100%); }
+[data-glyph=ready] .glyph-dot { border: 1.5px solid var(--faint); }
+[data-glyph=open] .glyph-dot { border: 1.5px solid var(--faint); background: conic-gradient(var(--faint) 0 50%, transparent 50% 100%); }
 [data-glyph=review] .glyph-dot { background: var(--primary); }
 [data-glyph=failed] .glyph-dot { background: var(--bad); }
 [data-glyph=run] .glyph-dot { width: 12px; height: 12px; border: 2px solid var(--line-strong); border-top-color: var(--primary); animation: inspect-spin .9s linear infinite; }
-[data-glyph=accepted] { color: #8fa682; }
+[data-glyph=accepted] { color: var(--ok); }
 .rail-history { display: flex; align-items: center; gap: 10px; height: 38px; margin-top: 8px; padding: 0 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted-foreground); text-decoration: none; }
 .rail-history:hover { color: var(--foreground); }
 .active-capture { display: flex; align-items: center; gap: 10px; margin: 0 4px 12px; padding: 8px 6px; border-radius: 8px; color: var(--primary); font-size: 12.5px; text-decoration: none; }
-.active-capture:hover { background: #1c1e20; }
+.active-capture:hover { background: var(--muted); }
 @media (min-width: 721px) {
   /* Collapsed sessions: a strip of glyphs, with the to do count on top. */
   .inspect-workspace.sidebar-collapsed { grid-template-columns: 58px minmax(0, 1fr); }
@@ -131,7 +116,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .step[data-running] .step-dot { border-color: var(--line-strong); border-top-color: var(--primary); animation: inspect-spin .9s linear infinite; }
 .step[data-running] .step-dot::after { display: none; }
 .step[data-state=failed] { color: var(--bad); font-weight: 550; }
-.step[data-state=failed] .step-dot, .step[data-outcome=rejected] .step-dot { background: #4a302c; border-color: #4a302c; color: var(--bad); }
+.step[data-state=failed] .step-dot, .step[data-outcome=rejected] .step-dot { background: var(--bad-soft); border-color: var(--bad-soft); color: var(--bad); }
 .step[data-outcome=nochange] .step-dot { background: var(--secondary); border-color: var(--line-strong); color: var(--muted-foreground); }
 .step-track[data-faint] { opacity: .4; }
 
@@ -145,7 +130,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .inspection-pane[data-mode=rail] { flex: 0 0 52px; }
 .inspection-pane[data-mode=rail] > .pane-full { display: none; }
 .pane-strip { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 16px; color: var(--muted-foreground); }
-.pane-strip:hover { background: #1e2023; color: var(--foreground); }
+.pane-strip:hover { background: var(--muted); color: var(--foreground); }
 .pane-strip-label { writing-mode: vertical-rl; font-size: 12.5px; }
 .pane-full { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pane-heading { display: flex; align-items: center; gap: 10px; flex-shrink: 0; height: 50px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--line); }
@@ -157,9 +142,9 @@ select option { background: var(--popover); color: var(--foreground); }
 .pane-body { overflow: auto; min-height: 0; padding: 22px; flex: 1; overscroll-behavior: contain; overflow-wrap: anywhere; }
 .inspection-pane[data-mode=focus]:not(.pane-proposal) .pane-body { padding: 28px max(28px, calc((100% - 740px) / 2)); }
 .pane-empty { margin: 30vh 0 0; text-align: center; font-size: 13px; color: var(--faint); }
-.pane-calls, .pane-source[data-mode=rail] { background: #18191b; }
-.pane-why { background: #1a1b1e; }
-.pane-proposal { background: #1a1c1e; }
+.pane-calls, .pane-source[data-mode=rail] { background: var(--rail); }
+.pane-why { background: var(--rail); }
+.pane-proposal { background: var(--background); }
 .pane-resize { position: absolute; top: 0; bottom: 0; width: 10px; z-index: 5; cursor: col-resize; touch-action: none; }
 .inspection-pane[data-edge=left] > .pane-resize { left: -5px; }
 .inspection-pane[data-edge=right] > .pane-resize { right: -5px; }
@@ -178,11 +163,11 @@ select option { background: var(--popover); color: var(--foreground); }
 .capture-progress li[data-state=next] .progress-mark { border: 1.5px solid var(--line-strong); }
 /* A failed capture: the mark, the stage that stopped, and the error, always open. */
 .failed-view { max-width: 560px; width: calc(100% - 44px); margin: 11vh auto 24px; text-align: center; }
-.failed-mark { width: 46px; height: 46px; margin: 0 auto 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #4a302c; color: var(--bad); }
+.failed-mark { width: 46px; height: 46px; margin: 0 auto 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--bad-soft); color: var(--bad); }
 .failed-view h3 { margin: 0 0 14px; font-size: 16px; font-weight: 550; color: var(--foreground); }
 .failed-note { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
 .failed-errors { display: flex; flex-direction: column; gap: 8px; text-align: left; }
-.inspection-app .failed-errors pre { margin: 0; padding: 12px 14px; border-radius: 9px; background: #141517; font: 12px/1.7 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--handbook-context-ink); max-height: 360px; overflow: auto; }
+.inspection-app .failed-errors pre { margin: 0; padding: 12px 14px; border-radius: 9px; background: var(--rail); font: 12px/1.7 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--handbook-context-ink); max-height: 360px; overflow: auto; }
 .pane-proposal .pane-body > .failed-view { flex-shrink: 0; }
 .pane-proposal .pane-body:has(> .failed-view) { overflow: auto; }
 /* A rerun: one row under the head of the proposal pane, and the comparison with the previous proposal. */
@@ -192,11 +177,11 @@ select option { background: var(--popover); color: var(--foreground); }
 .rerun-switch { display: inline-flex; align-items: center; gap: 9px; height: 32px; padding: 0 4px; font-size: 13px; color: var(--muted-foreground); white-space: nowrap; }
 .rerun-switch:hover { color: var(--foreground); }
 .rerun-track { position: relative; width: 28px; height: 16px; border-radius: 8px; background: var(--line-strong); transition: background 150ms ease; }
-.rerun-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #c9cccb; transition: transform 150ms ease; }
+.rerun-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--background); transition: transform 150ms ease; }
 .rerun-switch[aria-pressed=true] { color: var(--foreground); }
 .rerun-switch[aria-pressed=true] .rerun-track { background: var(--primary); }
 .rerun-switch[aria-pressed=true] .rerun-track::after { transform: translateX(12px); background: var(--primary-foreground); }
-.rerun-compare { flex-shrink: 0; max-height: 40vh; overflow: auto; padding: 14px 20px; border-bottom: 1px solid var(--line); background: #18191b; }
+.rerun-compare { flex-shrink: 0; max-height: 40vh; overflow: auto; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--rail); }
 .rerun-compare .inspect-note, .rerun-compare .inspect-error { margin: 0; font-size: 13px; }
 .rerun-compare .inspect-note + .inspect-note { margin-top: 8px; }
 .rerun-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; font: 12px/1.6 var(--font-mono); }
@@ -230,18 +215,18 @@ select option { background: var(--popover); color: var(--foreground); }
 .dock-outline:hover:not(:disabled) { background: var(--muted); }
 .dock-ghost { color: var(--muted-foreground); font-weight: 450; }
 .dock-ghost:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
-.dock-reject-outline:hover:not(:disabled) { color: var(--bad); border-color: #5b3d38; }
-.dock-reject { background: #4a302c; color: #f1c6be; }
-.dock-reject:hover:not(:disabled) { background: #573833; }
-.dock-button kbd { font: 500 11px/1 var(--font-mono); padding: 3px 6px; border-radius: 4px; background: rgba(255, 255, 255, .07); color: var(--faint); }
+.dock-reject-outline:hover:not(:disabled) { color: var(--bad); border-color: var(--bad-line); }
+.dock-reject { background: var(--bad-soft); color: var(--bad); }
+.dock-reject:hover:not(:disabled) { background: var(--bad-line); }
+.dock-button kbd { font: 500 11px/1 var(--font-mono); padding: 3px 6px; border-radius: 4px; background: rgb(16 24 40 / .05); color: var(--faint); }
 .dock-primary kbd { background: color-mix(in srgb, var(--primary-foreground) 12%, transparent); color: color-mix(in srgb, var(--primary-foreground) 75%, transparent); }
 .action-dock[data-dim] .dock-primary { background: none; border: 1px solid var(--line-strong); color: var(--foreground); }
-.action-dock[data-dim] .dock-primary kbd { background: rgba(255, 255, 255, .07); color: var(--faint); }
-.dock-reason { width: 300px; height: 44px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line-strong); background: #141517; color: var(--foreground); font-size: 13.5px; }
+.action-dock[data-dim] .dock-primary kbd { background: rgb(16 24 40 / .05); color: var(--faint); }
+.dock-reason { width: 300px; height: 44px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--background); color: var(--foreground); font-size: 13.5px; }
 /* A field on focus: a lighter grey border, never a colored one (the rule of the owner for every input). */
 .dock-reason:focus-visible { outline: none; border-color: var(--faint); }
-.done-mark { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(183, 208, 166, .14); color: var(--ok); }
-.done-mark[data-outcome=rejected] { background: rgba(229, 166, 155, .13); color: var(--bad); }
+.done-mark { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgb(29 122 70 / .14); color: var(--ok); }
+.done-mark[data-outcome=rejected] { background: rgb(180 35 24 / .13); color: var(--bad); }
 .done-mark[data-outcome=nochange] { background: var(--secondary); color: var(--muted-foreground); }
 .dock-spinner { display: block; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--primary); animation: inspect-spin .9s linear infinite; }
 .dock-row .review-job { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted-foreground); }
@@ -268,19 +253,19 @@ select option { background: var(--popover); color: var(--foreground); }
 .source-toolbar button:hover, .inspect-text-button:hover, .source-message > button:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* The Preanalyse block. The maintainer's layout of 2026-10-31: the description in full, then the lines Research, Changes,
    Topic, and Status with the labels in one column. A click on Research or Changes opens only the item texts. */
-.preanalyse-section { position: relative; margin-bottom: 28px; padding: 14px 20px 10px; border-radius: 12px; background: #1b1d20; }
+.preanalyse-section { position: relative; margin-bottom: 28px; padding: 14px 20px 10px; border-radius: 12px; background: var(--rail); }
 .pre-head { display: flex; align-items: center; gap: 8px; height: 26px; font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); }
 .pre-head > svg { color: var(--faint); flex-shrink: 0; }
 .pre-head h3 { margin: 0; font-size: 12.5px; font-weight: 500; }
 .pre-head .inspect-icon { width: 30px; height: 30px; }
 .pre-head .inspect-icon:last-child { margin-right: -10px; }
 .pre-head .inspect-icon + .inspect-icon { margin-left: -6px; }
-.preanalyse-section .preanalyse-summary { margin: 8px 0 14px; font-size: 15px; line-height: 1.6; font-weight: 450; letter-spacing: -.005em; color: #e6e9e6; overflow-wrap: anywhere; }
+.preanalyse-section .preanalyse-summary { margin: 8px 0 14px; font-size: 15px; line-height: 1.6; font-weight: 450; letter-spacing: -.005em; color: var(--foreground); overflow-wrap: anywhere; }
 .preanalyse-section > .inspect-note, .preanalyse-section > .inspect-error, .preanalyse-section > .inspect-warning { margin: 8px 0 10px; }
 .pre-lines { display: grid; grid-template-columns: 78px minmax(0, 1fr); margin: 0 -10px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13.5px; }
 .pre-row, .pre-line { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 7px; text-align: left; }
 .pre-line { width: 100%; border: 0; background: none; color: inherit; font-size: 13.5px; }
-.pre-line:hover, .pre-line[aria-expanded=true] { background: #24262a; }
+.pre-line:hover, .pre-line[aria-expanded=true] { background: var(--muted); }
 .pre-l { font-size: 12.5px; color: var(--faint); }
 .pre-v { min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--foreground); }
 .pre-first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -289,7 +274,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .pre-line:hover .pre-chev { color: var(--muted-foreground); }
 .pre-line[aria-expanded=true] .pre-chev { transform: rotate(180deg); color: var(--foreground); }
 .pre-topic { font-weight: 500; }
-.pre-pop { position: absolute; z-index: 30; left: 10px; right: 10px; padding: 4px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--popover); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); animation: pre-drop 140ms ease-out; }
+.pre-pop { position: absolute; z-index: 30; left: 10px; right: 10px; padding: 4px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--popover); box-shadow: 0 10px 28px rgb(16 24 40 / .12); animation: pre-drop 140ms ease-out; }
 .pre-pop ul { margin: 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.5; color: var(--foreground); }
 .pre-pop li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; padding: 9px 12px; overflow-wrap: anywhere; }
 .pre-pop li + li { border-top: 1px solid var(--line); }
@@ -300,7 +285,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .pre-none { margin: 0 0 26px; }
 .source-message { margin: 0 0 26px; }
 .source-message header { display: flex; justify-content: space-between; margin-bottom: 8px; gap: 14px; color: var(--faint); font-size: 10px; }
-.source-message header strong { font-weight: 500; color: #bac1be; }
+.source-message header strong { font-weight: 500; color: var(--foreground); }
 .source-text { font-size: 13px; line-height: 1.85; white-space: pre-wrap; color: var(--muted-foreground); }
 .source-text-short { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 10; overflow: hidden; }
 .source-message > button { margin-top: 7px; padding: 6px 0; color: var(--faint); font-size: 11px; }
@@ -342,7 +327,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .call-links { display: flex; gap: 15px; min-height: 38px; align-items: center; }
 .call-links button { font-size: 10px; color: var(--faint); padding: 7px 0; }
 .call-links button:hover { color: var(--foreground); }
-.call-text { color: #c9cdcb; margin: 6px 0 30px; tab-size: 2; }
+.call-text { color: var(--foreground); margin: 6px 0 30px; tab-size: 2; }
 .call-body > .inspect-error { margin: 14px 0; font-size: 12px; }
 .proposal-summary { color: var(--muted-foreground); font-size: 13px; line-height: 1.8; margin-bottom: 28px; }
 .proposal-change + .proposal-change { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
@@ -369,7 +354,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .proposal-files button { display: flex; align-items: baseline; gap: 14px; width: 100%; padding: 9px 8px; border: 0; border-radius: 5px; background: transparent; text-align: left; color: var(--muted-foreground); font-size: 12px !important; }
 .proposal-files button > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .proposal-files button:hover { background: var(--muted); }
-.proposal-files button[aria-current] { background: #272b28; color: var(--foreground); }
+.proposal-files button[aria-current] { background: var(--gc-selected); color: var(--foreground); }
 .proposal-file-counts { display: flex; flex-shrink: 0; gap: 8px; font: 11px/1.6 var(--font-mono); }
 .proposal-file-counts b { font-weight: 400; color: var(--ok); }
 .proposal-file-counts i { font-style: normal; color: var(--bad); }
@@ -380,12 +365,12 @@ select option { background: var(--popover); color: var(--foreground); }
 .pane-proposal[data-mode=focus] .proposal-document { padding-inline: max(22px, calc((100% - 900px) / 2)); }
 .proposal-diff { margin: 24px 0; color: var(--muted-foreground); }
 .proposal-diff span { display: block; min-height: 1em; }
-.diff-added { background: #24302a; color: #d2dfcc; }
-.diff-removed { background: #382725; color: #e5bdb6; }
+.diff-added { background: var(--handbook-added); color: var(--foreground); }
+.diff-removed { background: var(--bad-soft); color: var(--bad); }
 .capture-history-menu { position: relative; }
 .capture-history-menu > summary { list-style: none; }
 .capture-history-menu[open] > summary { margin: 0 !important; }
-.capture-history-menu > div { position: absolute; right: 0; top: 35px; width: 270px; max-height: 340px; overflow: auto; border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px; background: var(--popover); z-index: 40; box-shadow: 0 10px 40px #0005; }
+.capture-history-menu > div { position: absolute; right: 0; top: 35px; width: 270px; max-height: 340px; overflow: auto; border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px; background: var(--popover); z-index: 40; box-shadow: 0 10px 40px rgb(16 24 40 / .32); }
 .capture-history-menu a { display: flex; justify-content: space-between; gap: 12px; padding: 12px 9px; border-radius: 4px; font-size: 11px; }
 .capture-history-menu a[aria-current] { background: var(--muted); color: var(--foreground); }
 /* The parts of a conversation: "Part 1, 15 Nov 21:02" over who captured it and why. */
@@ -489,8 +474,8 @@ select option { background: var(--popover); color: var(--foreground); }
 .rules-none p { margin: 3px 0 0; font-size: 13.5px; color: var(--muted-foreground); }
 /* The Test of an agent (the views v-test and v-test-curl). */
 .inspect-page-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 35px; gap: 24px; }
-.inspect-overlay { position: fixed; inset: 0; background: #0009; z-index: 60; }
-.inspect-dialog { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(540px, calc(100vw - 32px)); max-height: 85dvh; overflow: auto; z-index: 61; border: 1px solid var(--line-strong); border-radius: 10px; padding: 28px; background: var(--popover); box-shadow: 0 30px 100px #0007; }
+.inspect-overlay { position: fixed; inset: 0; background: rgb(16 24 40 / .32); z-index: 60; }
+.inspect-dialog { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(540px, calc(100vw - 32px)); max-height: 85dvh; overflow: auto; z-index: 61; border: 1px solid var(--line-strong); border-radius: 10px; padding: 28px; background: var(--popover); box-shadow: 0 30px 100px rgb(16 24 40 / .32); }
 .inspect-dialog > header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
 .inspect-dialog h2 { font-size: 20px; font-weight: 500; }
 .mobile-session-control { display: none; }
@@ -506,14 +491,14 @@ select option { background: var(--popover); color: var(--foreground); }
 .proposal-pane .handbook-document { padding: 15px 0 24px; font: 14px/1.9 var(--font-sans); }
 .proposal-pane .handbook-document h2 { font: 550 20px/1.5 var(--font-sans); margin-bottom: 18px; }
 .proposal-pane .handbook-document h3 { font: 550 15px/1.6 var(--font-sans); }
-.proposal-pane .handbook-change { border-radius: 9px; color: #d7e0d2; background: var(--handbook-added); margin: 12px -8px; padding: 14px 12px 14px 30px; }
+.proposal-pane .handbook-change { border-radius: 9px; color: var(--foreground); background: var(--handbook-added); margin: 12px -8px; padding: 14px 12px 14px 30px; }
 /* The sign of a change at the start of its box: + for added or replaced text, a minus for removed text. Inside the box,
    it never touches the edge of the pane or of a phone screen. */
 .proposal-pane .handbook-change::before { content: "+"; display: block; position: absolute; top: 14px; left: 12px; font: 600 14px/1.75 var(--font-sans); color: var(--ok); }
 .proposal-pane .handbook-change.handbook-removal { background: var(--handbook-removed); }
 .proposal-pane .handbook-change.handbook-removal::before { content: "\2212"; color: var(--bad); }
-.proposal-pane .handbook-revised { color: #e4eeda; text-decoration-color: #95b186; text-underline-offset: 4px; }
-.proposal-pane .handbook-context { color: var(--muted-foreground); background: #202225; }
+.proposal-pane .handbook-revised { color: var(--foreground); text-decoration-color: var(--ok); text-underline-offset: 4px; }
+.proposal-pane .handbook-context { color: var(--muted-foreground); background: var(--rail); }
 .proposal-pane .handbook-source { padding: 14px; background: var(--rail); border-radius: 5px; margin-bottom: 10px; }
 .proposal-pane .handbook-source blockquote { background: transparent; color: var(--muted-foreground); font-size: 12px; padding: 0; }
 .proposal-pane .handbook-source cite { color: var(--faint); }
@@ -523,8 +508,8 @@ select option { background: var(--popover); color: var(--foreground); }
 .proposal-pane .handbook-prior > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; height: 28px; margin: 0; padding: 0; font-size: 13px; color: var(--faint); list-style: none; }
 .proposal-pane .handbook-prior[open] > summary { margin: 0; color: var(--muted-foreground); }
 .proposal-pane .handbook-prior > summary svg { transition: transform 150ms ease; }
-.proposal-pane .handbook-previous { margin-top: 2px; padding: 0; border-radius: 0; background: transparent; color: var(--handbook-context-ink); font: 13.5px/1.7 var(--font-sans); text-decoration: line-through; text-decoration-color: rgba(229, 166, 155, .55); }
-.proposal-pane .handbook-removed { background: transparent; color: #dab8b1; text-decoration: line-through; text-decoration-color: rgba(229, 166, 155, .6); }
+.proposal-pane .handbook-previous { margin-top: 2px; padding: 0; border-radius: 0; background: transparent; color: var(--handbook-context-ink); font: 13.5px/1.7 var(--font-sans); text-decoration: line-through; text-decoration-color: rgb(180 35 24 / .55); }
+.proposal-pane .handbook-removed { background: transparent; color: var(--bad); text-decoration: line-through; text-decoration-color: rgb(180 35 24 / .6); }
 /* The changes that could not be written, above the document: one compact line, closed by default. Show why opens one
    short line for each reason, in a box of limited height, so the proposal stays in view. */
 .proposal-pane > .warn-line { margin: 10px 22px 0; }
@@ -537,14 +522,14 @@ select option { background: var(--popover); color: var(--foreground); }
 .warn-line > summary:hover .warn-line-toggle { color: var(--foreground); text-decoration-color: currentColor; }
 .warn-line > summary:focus-visible { outline: 1.5px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 .warn-line:not([open]) .warn-line-hide, .warn-line[open] .warn-line-show { display: none; }
-.warn-line > ul { margin: 2px 0 4px 23px; padding: 0; list-style: none; max-height: 132px; overflow-y: auto; color: #d3c08a; }
+.warn-line > ul { margin: 2px 0 4px 23px; padding: 0; list-style: none; max-height: 132px; overflow-y: auto; color: var(--warn); }
 .warn-line > ul > li { overflow-wrap: anywhere; }
 .proposal-pane .review-toolbar { gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .proposal-pane .review-toolbar button, .proposal-pane .review-passage-controls button { min-height: 30px; background: transparent; border: 0; padding: 4px 0; font-size: 11px; color: var(--muted-foreground); }
 .proposal-pane .review-toolbar button.review-rules-open { min-height: 28px; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: 7px; font-size: 12px; }
 .proposal-pane .review-toolbar button.review-rules-open:hover, .proposal-pane .review-toolbar button.review-rules-open[aria-expanded=true] { color: var(--foreground); background: var(--muted); }
 .proposal-pane .review-passage { display: block; }
-.proposal-pane .review-passage-content .handbook-change:hover { outline-color: #52604e; }
+.proposal-pane .review-passage-content .handbook-change:hover { outline-color: var(--ok); }
 /* The keyboard way to Ask why about a whole change. It shows only while it has the focus. */
 .proposal-pane .review-passage-controls:not(:focus-within) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .proposal-pane .review-passage-controls { margin: 8px 0 18px; }
@@ -558,7 +543,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .proposal-pane .handbook-change[aria-current=true] { box-shadow: inset 0 0 0 1.5px var(--primary); }
 .proposal-pane .review-passage-content .handbook-change:hover { outline: 0; box-shadow: inset 0 0 0 1px var(--primary-line); }
 .proposal-pane .review-passage-content .handbook-change[aria-current=true]:hover { box-shadow: inset 0 0 0 1.5px var(--primary); }
-.change-seen { position: absolute; top: 12px; right: 12px; display: inline-flex; color: rgba(183, 208, 166, .5); }
+.change-seen { position: absolute; top: 12px; right: 12px; display: inline-flex; color: rgb(29 122 70 / .5); }
 .select-hint { display: inline-flex; align-items: center; gap: 7px; margin-right: 6px; min-width: 0; font-size: 12.5px; font-weight: 400; color: var(--faint); }
 .select-hint > span, .pane-lock-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pane-heading { min-width: 0; }
@@ -567,13 +552,13 @@ select option { background: var(--popover); color: var(--foreground); }
    and so do the quotes of a change under the pointer. A quote under the pointer lights up its change. */
 .source-quote { background: transparent; color: inherit; border-radius: 3px; box-shadow: inset 0 -1.5px 0 var(--primary-line); transition: background 150ms ease, box-shadow 150ms ease; }
 .source-quote[data-lit], .source-quote[data-hot] { background: var(--primary-soft); box-shadow: inset 0 -1.5px 0 var(--primary); }
-.source-message[data-lit] .source-text { color: #cfd3d1; }
+.source-message[data-lit] .source-text { color: var(--foreground); }
 .proposal-pane .handbook-change[data-hot] { box-shadow: inset 0 0 0 1px var(--primary-line); }
 .proposal-pane .handbook-change[aria-current=true][data-hot] { box-shadow: inset 0 0 0 1.5px var(--primary); }
 
 /* The small button at a text selection. */
 .ask-popover { position: fixed; z-index: 40; transform: translate(-50%, -100%); height: 38px; padding: 0 13px; border-radius: 9px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
-  font-size: 13.5px; font-weight: 550; background: var(--primary); color: var(--primary-foreground); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); animation: ask-rise 160ms ease-out; }
+  font-size: 13.5px; font-weight: 550; background: var(--primary); color: var(--primary-foreground); box-shadow: 0 6px 20px rgb(16 24 40 / .12); animation: ask-rise 160ms ease-out; }
 .ask-popover[data-below] { transform: translate(-50%, 0); }
 button.ask-popover:hover { background: var(--primary-hover); }
 .ask-popover-off { background: var(--popover); color: var(--muted-foreground); font-weight: 450; border: 1px solid var(--line-strong); }
@@ -584,16 +569,16 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .review-dock .review-selection-panel { position: static; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; font: 14px/1.6 var(--font-sans); }
 .why-panel-head { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .why-column { display: flex; flex-direction: column; }
-.why-quote { margin: 0 0 22px; padding: 13px 15px; border: 0; border-radius: 9px; background: var(--handbook-added); color: #e3e8e2; font-size: 13.5px; line-height: 1.65; max-height: 220px; overflow: auto; white-space: pre-wrap; }
+.why-quote { margin: 0 0 22px; padding: 13px 15px; border: 0; border-radius: 9px; background: var(--handbook-added); color: var(--foreground); font-size: 13.5px; line-height: 1.65; max-height: 220px; overflow: auto; white-space: pre-wrap; }
 .why-form { display: flex; flex-direction: column; margin: 0 0 18px; }
 .why-column .why-prompt-head { display: flex; align-items: center; margin-bottom: 8px; font-size: 13px; color: var(--muted-foreground); }
 .why-column .why-prompt-head label, .why-column .why-label { display: block; margin: 0; font-size: 13px; font-weight: 400; color: var(--muted-foreground); }
 .why-column .why-label { margin: 0 0 8px; }
 .why-column .why-prompt-head .inspect-icon { width: 30px; height: 30px; min-height: 0; margin-right: -6px; padding: 0; border: 0; background: transparent; }
 .why-column .why-prompt-head .inspect-icon:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
-.why-column textarea { display: block; width: 100%; min-height: 72px; margin: 0; padding: 12px 13px; border: 1px solid var(--line-strong); border-radius: 9px; background: #141517; color: var(--foreground); font: 13.5px/1.6 var(--font-sans); resize: vertical; }
+.why-column textarea { display: block; width: 100%; min-height: 72px; margin: 0; padding: 12px 13px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--background); color: var(--foreground); font: 13.5px/1.6 var(--font-sans); resize: vertical; }
 .why-column textarea:focus-visible { outline: none; border-color: var(--faint); }
-.why-column textarea.why-prompt { min-height: 190px; font: 12.5px/1.65 var(--font-mono); color: #d6dad7; }
+.why-column textarea.why-prompt { min-height: 190px; font: 12.5px/1.65 var(--font-mono); color: var(--foreground); }
 .why-column .why-comment + .why-prompt-head { margin-top: 18px; }
 .why-problem { margin: 8px 0 0 !important; font-size: 12.5px; color: var(--bad); }
 .why-fixed { margin-top: 10px; font-size: 13px; color: var(--muted-foreground); }
@@ -602,36 +587,36 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .why-fixed > summary svg { transition: transform 150ms ease; }
 .why-fixed[open] > summary svg { transform: rotate(90deg); }
 .inspection-app .why-fixed[open] > summary { margin-bottom: 6px; }
-.why-fixed pre { margin: 0; padding: 12px 13px; border-radius: 9px; background: #141517; font: 12px/1.7 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--handbook-context-ink); max-height: 320px; overflow: auto; }
+.why-fixed pre { margin: 0; padding: 12px 13px; border-radius: 9px; background: var(--rail); font: 12px/1.7 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--handbook-context-ink); max-height: 320px; overflow: auto; }
 .why-column .why-send { display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: 100%; height: 44px; min-height: 44px; margin-top: 14px; padding: 0 16px; border: 0; border-radius: 9px; background: var(--primary); color: var(--primary-foreground); font-size: 14px; font-weight: 550; }
 .why-column .why-send:hover:not(:disabled) { background: var(--primary-hover); }
-.why-send kbd { font: 500 11px/1 var(--font-mono); padding: 3px 6px; border-radius: 4px; background: rgba(23, 32, 22, .12); color: #3c4a37; }
+.why-send kbd { font: 500 11px/1 var(--font-mono); padding: 3px 6px; border-radius: 4px; background: rgb(255 255 255 / .18); color: var(--primary-foreground); }
 .why-column .why-fold { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; min-height: 36px; margin: 0 0 18px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted-foreground); font-size: 13px; text-align: left; }
-.why-column .why-fold:hover:not(:disabled) { background: #1f2124; color: var(--foreground); }
+.why-column .why-fold:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
 .why-fold svg { transition: transform 150ms ease; }
 .why-fold[aria-expanded=true] { margin-bottom: 14px; }
 .why-fold[aria-expanded=true] svg { transform: rotate(90deg); }
 .why-wait { display: flex; align-items: center; gap: 10px; margin: 0 0 18px !important; color: var(--muted-foreground); font-size: 13.5px; }
-.why-answer-text { margin: 0 0 18px !important; font-size: 14px; line-height: 1.7; color: #dfe2df; }
-.why-rule { margin: 0 0 24px; font-size: 13.5px; line-height: 1.6; color: #cfd3d1; }
+.why-answer-text { margin: 0 0 18px !important; font-size: 14px; line-height: 1.7; color: var(--foreground); }
+.why-rule { margin: 0 0 24px; font-size: 13.5px; line-height: 1.6; color: var(--foreground); }
 .why-rule p { margin: 0 !important; }
 .why-rule-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 12px; color: var(--muted-foreground); }
 .why-note { font-size: 13px; color: var(--faint); }
 .why-asked { margin: 0 0 10px !important; font-size: 13px; line-height: 1.6; color: var(--faint); }
 .why-result { margin: 4px 0 18px; }
 .why-result > .why-rule-head { margin-bottom: 8px; font-size: 13px; color: var(--foreground); }
-.why-diff { margin: 0 0 6px; padding: 14px 16px; border-radius: 9px; background: #141517; font: 12.5px/1.85 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--handbook-context-ink); }
-.why-diff-added { display: block; color: var(--ok); background: rgba(183, 208, 166, .07); }
-.why-diff-removed { display: block; color: var(--bad); background: rgba(229, 166, 155, .07); }
+.why-diff { margin: 0 0 6px; padding: 14px 16px; border-radius: 9px; background: var(--rail); font: 12.5px/1.85 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--handbook-context-ink); }
+.why-diff-added { display: block; color: var(--ok); background: rgb(29 122 70 / .07); }
+.why-diff-removed { display: block; color: var(--bad); background: rgb(180 35 24 / .07); }
 .why-diff-same { display: block; }
 .why-column .review-plain { min-height: 32px; padding: 6px 0; border: 0; background: transparent; font-size: 13px; color: var(--muted-foreground); }
 .why-model-question { margin: 0 0 16px; }
 .why-model-question p { margin: 0 !important; font-size: 14px; line-height: 1.65; color: var(--foreground); }
-.review-rule-diff .review-rule-new { background: #24302a; }
-.review-rule-added-line { background: #30422f; }
-.review-rule-removed-line { background: #4a302b; }
+.review-rule-diff .review-rule-new { background: var(--handbook-added); }
+.review-rule-added-line { background: var(--handbook-added); }
+.review-rule-removed-line { background: var(--bad-soft); }
 .proposal-pane .review-rules-popover { position: fixed; inset: 100px 24px auto auto; width: min(500px, calc(100vw - 48px)); max-height: calc(100dvh - 130px); overflow: auto; z-index: 45; }
-.review-selection-mark { background: #eac45555; }
+.review-selection-mark { background: color-mix(in srgb, var(--primary) 22%, transparent); }
 /* The Rules page, the Flow layout: the purpose as a
    sentence, then the stops of a capture on one line, each with a disc. A line shows its name and its text, and opens in place. */
 .rules-page { max-width: 1080px; margin: 0 auto; }
@@ -644,11 +629,11 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .rules-ghost, .rules-switch { height: 36px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted-foreground); }
 .rules-ghost:hover, .rules-ghost[aria-expanded=true], .rules-switch:hover { background: var(--card); color: var(--foreground); }
 .rules-switch { gap: 8px; color: var(--faint); }
-.rules-switch-track { position: relative; width: 24px; height: 14px; border-radius: 7px; background: var(--line-strong); }
-.rules-switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); transition: left 150ms ease-out; }
+.rules-switch-track { position: relative; width: 24px; height: 14px; border-radius: 7px; background: var(--input); }
+.rules-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--background); transition: left 150ms ease-out; }
 .rules-switch[aria-pressed=true] { color: var(--foreground); }
-.rules-switch[aria-pressed=true] .rules-switch-track { background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
-.rules-switch[aria-pressed=true] .rules-switch-track::after { left: 13px; background: var(--primary); }
+.rules-switch[aria-pressed=true] .rules-switch-track { background: var(--primary); }
+.rules-switch[aria-pressed=true] .rules-switch-track::after { left: 12px; }
 .rules-examples-error { margin: -24px 0 24px; font-size: 13px; }
 /* The versions: one button, and the versions in a popover. */
 .rules-versions-wrap { position: relative; }
@@ -662,7 +647,7 @@ button.ask-popover:hover { background: var(--primary-hover); }
   .rules-head > .inspect-spacer + * { margin-left: -8px; }
   .rules-head .rules-versions { left: 0; right: auto; }
 }
-.rules-versions { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: min(380px, calc(100vw - 40px)); max-height: 440px; overflow: auto; padding: 6px; border-radius: 12px; background: var(--popover); border: 1px solid var(--line-strong); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .65); }
+.rules-versions { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: min(380px, calc(100vw - 40px)); max-height: 440px; overflow: auto; padding: 6px; border-radius: 12px; background: var(--popover); border: 1px solid var(--line-strong); box-shadow: 0 18px 40px -12px rgb(16 24 40 / .14); }
 .rules-versions ol { list-style: none; margin: 0; padding: 0; }
 .rules-versions ol > li { padding: 11px 12px; }
 .rules-versions ol > li + li { border-top: 1px solid var(--line); }
@@ -728,7 +713,7 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .rules-line-open { display: grid; gap: 8px; margin: 0 -10px 6px; padding: 10px; border-radius: 10px; background: var(--card); }
 .rules-add { display: inline-flex; align-items: center; gap: 7px; height: 32px; margin: 8px 0 0 -10px; padding: 0 10px 0 8px; border-radius: 8px; font-size: 13px; color: var(--faint); }
 .rules-add:hover { color: var(--primary); background: var(--primary-soft); }
-.rules-writing-item { position: relative; display: block; width: calc(100% + 20px); margin: 0 -10px; padding: 10px 10px 10px 28px; border-radius: 6px; text-align: left; font-size: 14px; line-height: 1.55; color: #dcdfdd; }
+.rules-writing-item { position: relative; display: block; width: calc(100% + 20px); margin: 0 -10px; padding: 10px 10px 10px 28px; border-radius: 6px; text-align: left; font-size: 14px; line-height: 1.55; color: var(--foreground); }
 .rules-writing-item::before { content: ""; position: absolute; left: 12px; top: 19px; width: 5px; height: 5px; border-radius: 50%; background: var(--wire); }
 .rules-writing-item:hover { background: var(--card); }
 .rules-writing-lines > li[data-open] { padding: 6px 0; }
@@ -749,11 +734,11 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .rules-button { flex-shrink: 0; height: 30px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; color: var(--muted-foreground); }
 .rules-button:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
 .rules-primary { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
-.rules-primary:hover:not(:disabled) { background: oklch(0.87 0.12 85); color: var(--primary-foreground); }
+.rules-primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--primary-foreground); }
 .rules-remove { color: var(--faint); }
-.rules-remove:hover:not(:disabled) { background: rgba(229, 166, 155, .08); color: var(--bad); }
+.rules-remove:hover:not(:disabled) { background: rgb(180 35 24 / .08); color: var(--bad); }
 /* rules.md that does not read: one alert, one action. */
-.rules-alert { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 36px; padding: 18px 20px; border-radius: 12px; background: rgba(229, 166, 155, .08); border: 1px solid rgba(229, 166, 155, .28); }
+.rules-alert { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 36px; padding: 18px 20px; border-radius: 12px; background: rgb(180 35 24 / .08); border: 1px solid rgb(180 35 24 / .28); }
 .rules-alert > svg { flex-shrink: 0; margin-top: 2px; color: var(--bad); }
 .rules-alert-text { flex: 1; min-width: 0; }
 .rules-alert b { display: block; font-weight: 550; }
@@ -770,15 +755,15 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .rules-reads h4:first-child { margin-top: 0; }
 .rules-reads-purpose { margin: 0; font-size: 15px; line-height: 1.45; }
 .rules-reads ul { list-style: none; margin: 0; padding: 0; }
-.rules-reads li { padding: 4px 0; font-size: 13px; font-weight: 550; color: #d4d7d5; }
-.rules-read-note { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; background: rgba(229, 202, 123, .07); border: 1px solid rgba(229, 202, 123, .25); font-size: 13px; line-height: 1.5; color: #e8dcb6; overflow-wrap: anywhere; }
-.rules-read-note[data-blocks] { background: rgba(229, 166, 155, .08); border-color: rgba(229, 166, 155, .3); color: #eccac3; }
-.rules-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 14px 28px; border-top: 1px solid var(--line); background: rgba(19, 20, 22, .94); backdrop-filter: blur(8px); }
+.rules-reads li { padding: 4px 0; font-size: 13px; font-weight: 550; color: var(--foreground); }
+.rules-read-note { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; background: rgb(138 83 0 / .07); border: 1px solid rgb(138 83 0 / .25); font-size: 13px; line-height: 1.5; color: var(--warn); overflow-wrap: anywhere; }
+.rules-read-note[data-blocks] { background: rgb(180 35 24 / .08); border-color: rgb(180 35 24 / .3); color: var(--bad); }
+.rules-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 14px 28px; border-top: 1px solid var(--line); background: rgb(255 255 255 / .94); backdrop-filter: blur(8px); }
 .rules-dock-note { font-size: 13px; color: var(--faint); }
 .rules-dock-note[data-problem] { color: var(--bad); }
 /* Markdown: the files of the Handbook page, the prompts of How it works, and the rule
    texts. A tag of a text shows as its text, in mono. Raw is the exact text. */
-.md { max-width: 74ch; font-size: 14.5px; line-height: 1.72; color: #dfe1df; overflow-wrap: break-word; }
+.md { max-width: 74ch; font-size: 14.5px; line-height: 1.72; color: var(--foreground); overflow-wrap: break-word; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
 .md h1 { margin: 0 0 14px; font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -.02em; color: var(--foreground); }
@@ -796,8 +781,8 @@ button.ask-popover:hover { background: var(--primary-hover); }
 .md a, .md-inline a { color: var(--primary); text-decoration: underline; text-decoration-color: var(--primary-line); text-underline-offset: 3px; }
 .md a:hover, .md-inline a:hover { text-decoration-color: var(--primary); }
 .md-link-off { text-decoration: underline dotted var(--wire); text-underline-offset: 3px; }
-.md code, .md-inline code { font: .86em/1 var(--font-mono); background: rgba(255, 255, 255, .06); padding: 2px 5px; border-radius: 4px; }
-.inspection-app .md pre { margin: 4px 0 16px; padding: 14px 16px; border-radius: 9px; background: var(--rail); border: 1px solid var(--line); overflow: auto; font: 12.5px/1.65 var(--font-mono); color: #d4d7d5; }
+.md code, .md-inline code { font: .86em/1 var(--font-mono); background: rgb(16 24 40 / .05); padding: 2px 5px; border-radius: 4px; }
+.inspection-app .md pre { margin: 4px 0 16px; padding: 14px 16px; border-radius: 9px; background: var(--rail); border: 1px solid var(--line); overflow: auto; font: 12.5px/1.65 var(--font-mono); color: var(--foreground); }
 .md pre code { background: none; padding: 0; font: inherit; }
 .md blockquote { margin: 0 0 14px; padding: 2px 0 2px 14px; border-left: 2px solid var(--line-strong); color: var(--muted-foreground); }
 .md table { width: 100%; border-collapse: collapse; margin: 6px 0 20px; font-size: 13.5px; line-height: 1.5; }
@@ -809,7 +794,7 @@ div.md-tag { margin: 0 0 13px; }
 .md-task { margin-right: 6px; color: var(--faint); }
 .md-image { color: var(--muted-foreground); font-style: italic; }
 .inspection-app .md-front { margin: 0 0 18px; padding: 10px 14px; border-radius: 8px; background: var(--rail); font: 12px/1.6 var(--font-mono); color: var(--faint); }
-.inspection-app .md-raw { margin: 0; font: 12.5px/1.7 var(--font-mono); color: #d4d7d5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.inspection-app .md-raw { margin: 0; font: 12.5px/1.7 var(--font-mono); color: var(--foreground); white-space: pre-wrap; overflow-wrap: anywhere; }
 .md-raw-blank { color: var(--primary); }
 .md-switch button { height: 26px; padding: 0 10px; font-size: 12.5px; }
 /* The file panel of the Handbook page: the path, Read and Raw, and the file as a page. */
@@ -847,7 +832,7 @@ div.md-tag { margin: 0 0 13px; }
 .loop-step { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 40px; align-items: start; }
 .loop-side { position: sticky; top: 16px; }
 .loop-side h2 { margin: 0 0 10px; font-size: 20px; font-weight: 550; letter-spacing: -.02em; }
-.loop-does { margin: 0 0 24px; font-size: 14.5px; line-height: 1.55; color: #dcdfdd; text-wrap: pretty; }
+.loop-does { margin: 0 0 24px; font-size: 14.5px; line-height: 1.55; color: var(--foreground); text-wrap: pretty; }
 .loop-side h3 { margin: 0 0 6px; font-size: 12.5px; font-weight: 500; color: var(--faint); }
 .loop-flow { list-style: none; margin: 0 0 20px; padding: 0; }
 .loop-flow li { display: flex; align-items: flex-start; gap: 9px; padding: 5px 0; font-size: 13.5px; line-height: 1.45; color: var(--muted-foreground); }
@@ -858,7 +843,7 @@ div.md-tag { margin: 0 0 13px; }
 .loop-calls { margin: 4px 0 18px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--faint); }
 .loop-calls p { margin: 0 0 6px; }
 /* The prompt: a page to read, in a card. */
-.loop-doc { min-width: 0; border-radius: 14px; background: #191a1d; border: 1px solid var(--line); }
+.loop-doc { min-width: 0; border-radius: 14px; background: var(--rail); border: 1px solid var(--line); }
 .loop-doc-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 14px 12px 22px; border-bottom: 1px solid var(--line); }
 .loop-doc-head > svg { flex-shrink: 0; color: var(--faint); }
 .loop-file { font: 12.5px/1.3 var(--font-mono); color: var(--faint); overflow-wrap: anywhere; }
@@ -880,13 +865,13 @@ div.md-tag { margin: 0 0 13px; }
 .loop-also-body { padding: 4px 2px 18px 26px; }
 /* A blank of a prompt: a mark with its name in words. Your rules in the accent, a part of gcontext in grey, a value that
    code fills dashed, and a known value as the value. An open blank shows its text in place. */
-.slot { display: inline-flex; align-items: center; gap: 5px; height: 22px; margin: 0 1px; padding: 0 8px; border-radius: 6px; vertical-align: 1px; font: 500 12px/1 var(--font-sans); color: var(--muted-foreground); background: #222427; border: 1px solid var(--line-strong); white-space: nowrap; }
+.slot { display: inline-flex; align-items: center; gap: 5px; height: 22px; margin: 0 1px; padding: 0 8px; border-radius: 6px; vertical-align: 1px; font: 500 12px/1 var(--font-sans); color: var(--muted-foreground); background: var(--rail); border: 1px solid var(--line-strong); white-space: nowrap; }
 button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .slot[data-kind=yours] { color: var(--primary); background: var(--primary-soft); border-color: var(--primary-line); }
 .slot[data-kind=data] { border-style: dashed; background: none; }
 .slot[data-kind=value] { height: auto; padding: 0; border: 0; background: none; vertical-align: baseline; color: var(--foreground); font: inherit; font-weight: 550; white-space: normal; }
-.slot-fill { display: block; margin: 10px 0 16px; padding: 12px 16px 4px; border-radius: 10px; background: #1e2023; border: 1px solid var(--line); }
-.slot-fill[data-kind=yours] { background: oklch(0.83 0.13 85 / .05); border-color: oklch(0.83 0.13 85 / .22); }
+.slot-fill { display: block; margin: 10px 0 16px; padding: 12px 16px 4px; border-radius: 10px; background: var(--muted); border: 1px solid var(--line); }
+.slot-fill[data-kind=yours] { background: var(--primary-soft); border-color: var(--primary-line); }
 .slot-fill-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .slot-fill-head .slot { margin: 0; }
 .slot-src { margin-left: auto; font: 11.5px/1 var(--font-mono); color: var(--faint); }
@@ -896,7 +881,7 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .md > .slot { margin: 0 1px 13px; }
 .slot-fill.slot-fill-inline { display: inline; margin: 0; padding: 2px 6px; border-radius: 6px; }
 .slot-lines { list-style: none; margin: 0 0 8px; padding: 0; }
-.slot-lines li { padding: 3px 0; font-size: 13.5px; color: #dcdfdd; }
+.slot-lines li { padding: 3px 0; font-size: 13.5px; color: var(--foreground); }
 .slot-lines li > svg { margin-right: 6px; vertical-align: -1px; color: var(--faint); }
 .slot-lines b { font-weight: 550; color: var(--foreground); }
 .slot-note { font-size: 13px; color: var(--muted-foreground); }
@@ -964,9 +949,8 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 
 /* The marks of a review (review-marks.tsx): one button for each file and each change, one bar at the cursor, one panel
    at the same place. The button carries the mark: Out, Good, or "2 of 6 lines out". */
-:root { --bad-soft: rgba(229, 166, 155, .10); --bad-line: rgba(229, 166, 155, .45); --warn-soft: oklch(0.8 0.13 65 / .10); --hold: rgba(185, 201, 215, .6); }
 .mark-trigger { height: 32px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; font: 450 12.5px/1 var(--font-sans); color: var(--faint); background: transparent; border: 1px solid transparent; white-space: nowrap; }
-.mark-trigger:hover, .mark-trigger[aria-expanded=true] { color: var(--foreground); background: rgba(255, 255, 255, .05); border-color: var(--line-strong); }
+.mark-trigger:hover, .mark-trigger[aria-expanded=true] { color: var(--foreground); background: rgb(16 24 40 / .05); border-color: var(--line-strong); }
 .mark-trigger[data-m=good] { color: var(--ok); background: var(--ok-tint); }
 .mark-trigger[data-m=bad] { color: var(--bad); background: var(--bad-soft); }
 .mark-trigger[data-m=mixed] { color: var(--warn); background: var(--warn-soft); }
@@ -981,7 +965,7 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 /* While the Mark button shows on a line, the seen check steps aside so it never sits on the word Mark. */
 .handbook-change[data-markable] > .change-seen { transition: opacity 120ms ease; }
 .handbook-change[data-markable]:is(:hover, :focus-within, [aria-current=true]) > .change-seen, .handbook-change[data-markable]:has(> .mark-trigger:is([data-m], [aria-expanded=true])) > .change-seen { opacity: 0; }
-.proposal-pane .handbook-change[data-m=bad] { background: #222322; }
+.proposal-pane .handbook-change[data-m=bad] { background: var(--rail); }
 .proposal-pane .handbook-change[data-m=bad]::before { content: "\2212"; color: var(--bad); }
 .proposal-pane .handbook-change[data-hold] { box-shadow: inset 0 0 0 1.5px var(--hold); }
 .handbook-paper[data-hold] { box-shadow: 0 0 0 1.5px var(--hold); border-radius: 6px; }
@@ -989,14 +973,14 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .mark-block > :first-child { margin-top: 0; }
 .mark-block + .mark-block { margin-top: 6px; }
 .mark-block ul, .mark-block ol { margin-top: 0; margin-bottom: 0; }
-.mark-block[data-m=bad] { color: #8d8f8f; text-decoration: line-through; text-decoration-color: var(--bad); text-decoration-thickness: 1.5px; }
+.mark-block[data-m=bad] { color: var(--faint); text-decoration: line-through; text-decoration-color: var(--bad); text-decoration-thickness: 1.5px; }
 .mark-block[data-m]::after { content: ""; position: absolute; left: -16px; top: .75em; width: 6px; height: 6px; border-radius: 50%; }
 .mark-block[data-m=good]::after { background: var(--ok); }
 .mark-block[data-m=bad]::after { background: var(--bad); }
-.mark-block[data-hold] { background: rgba(185, 201, 215, .16); }
-.handbook-removed .mark-block[data-m=bad] { color: #dab8b1; text-decoration: none; }
+.mark-block[data-hold] { background: rgb(47 91 211 / .16); }
+.handbook-removed .mark-block[data-m=bad] { color: var(--bad); text-decoration: none; }
 
-.mark-float { position: fixed; z-index: 60; border-radius: 12px; background: var(--popover); color: var(--foreground); border: 1px solid var(--line-strong); box-shadow: 0 12px 32px rgba(0, 0, 0, .65); max-height: calc(100vh - 16px); overflow: auto; font: 14px/1.5 var(--font-sans); }
+.mark-float { position: fixed; z-index: 60; border-radius: 12px; background: var(--popover); color: var(--foreground); border: 1px solid var(--line-strong); box-shadow: 0 12px 32px rgb(16 24 40 / .14); max-height: calc(100vh - 16px); overflow: auto; font: 14px/1.5 var(--font-sans); }
 .mark-float[data-kind=bar] { border-radius: 10px; overflow: visible; }
 .mark-float button { font: inherit; }
 .mark-bar { display: flex; gap: 2px; padding: 4px; align-items: center; }
@@ -1015,7 +999,7 @@ button.slot:hover { color: var(--foreground); border-color: var(--wire); }
 .mark-quote-bad { text-decoration: line-through; text-decoration-color: var(--bad); }
 .mark-text { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--muted-foreground); }
 .mark-answer { margin: 0; font-size: 13.5px; line-height: 1.6; }
-.mark-field { width: 100%; height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line-strong); background: #141517; color: var(--foreground); font: 13px var(--font-sans); }
+.mark-field { width: 100%; height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line-strong); background: var(--background); color: var(--foreground); font: 13px var(--font-sans); }
 .mark-field::placeholder { color: var(--faint); }
 textarea.mark-field { height: auto; min-height: 60px; padding: 8px 10px; resize: vertical; }
 /* The prompt grows with its text. It scrolls only when it is longer than 40% of the window. */
@@ -1062,7 +1046,7 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
 .conn-between { color: var(--muted-foreground); font-size: 12.5px; padding: 2px 0 8px 34px; margin: -6px 0 0; }
 .conn-act { padding: 5px 12px; border: 1px solid var(--input); border-radius: 6px; background: var(--popover); color: var(--foreground); font-size: 13px !important; white-space: nowrap; }
 /* Under the top bar of a project the buttons have the radius of the other pages. */
-.home-top ~ * .conn-act, .home-app .conn-act { border-radius: 8px; }
+.path-bar ~ * .conn-act, .home-app .conn-act { border-radius: 8px; }
 .conn-act:hover { border-color: var(--muted-foreground); }
 .conn-act.main { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
 .conn-act.main:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
@@ -1145,12 +1129,12 @@ textarea.mark-prompt { min-height: 90px; max-height: 40vh; field-sizing: content
 /* The switch Automatic capture of a card: a small neutral track and knob, the color of the text when on. */
 /* The switch of a row: 34 x 20, an off track with a border that reads on the card (5:1), and a hit area of 40 px
    around it for a finger. */
-.conn-switch { position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px; border: 1px solid var(--faint); background: var(--muted); align-self: center; transition: background-color .15s, border-color .15s; }
+.conn-switch { position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px; border: 1px solid var(--input); background: var(--input); align-self: center; transition: background-color .15s, border-color .15s; }
 .conn-switch::after { content: ""; position: absolute; inset: -11px -6px; }
-.conn-switch .knob { position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted-foreground); transition: transform .15s, background-color .15s; }
-/* On: the calm amber of the Examples switch of Rules, so every switch of the app says on the same way. */
-.conn-switch[aria-checked="true"] { background: var(--primary-soft); border-color: var(--primary); }
-.conn-switch[aria-checked="true"] .knob { transform: translateX(14px); background: var(--primary); }
+.conn-switch .knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--background); box-shadow: 0 1px 2px rgb(16 24 40 / .12); transition: transform .15s, background-color .15s; }
+/* On: the filled blue track of every switch of the app (the Examples switch of Rules, Automatic checks of the sidebar). */
+.conn-switch[aria-checked="true"] { background: var(--primary); border-color: var(--primary); }
+.conn-switch[aria-checked="true"] .knob { transform: translateX(14px); }
 .conn-switch:disabled { opacity: .5; cursor: default; }
 .conn-switch:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .conn-menu-wrap { position: relative; flex: none; }
@@ -1293,7 +1277,7 @@ button.index-row:hover .index-path { color: var(--foreground); }
 /* Changes (item 2 of the viewer review): one list of what changed, with who, the files, and the session. */
 .changes-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .changes-filter button { padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 12px; color: var(--muted-foreground); background: transparent; }
-/* The chosen filter of Changes: the amber edge of what is selected, as the filters of Tests. */
+/* The chosen filter of Changes: the blue edge of what is selected, as the filters of Tests. */
 .changes-filter button[aria-pressed=true] { border-color: var(--primary); color: var(--foreground); }
 .handbook-changes .handbook-change-row { display: grid; grid-template-columns: 44px 150px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .handbook-change-row .time { color: var(--faint); font-variant-numeric: tabular-nums; font-size: 12px; }
@@ -1349,28 +1333,9 @@ button.index-row:hover .index-path { color: var(--foreground); }
 .session-change details, .session-change-more { margin-top: 24px; }
 .home-entry-top a, .ps-latest-change a { text-decoration: underline; text-underline-offset: 3px; }
 
-/* The first screen of a handbook of the local version (home.tsx), and the one top bar of a project. */
+/* The first screen of a handbook of the local version (home.tsx). */
 .home-app h2:focus { outline: none; }
-.home-top { min-height: 62px; padding: 0 26px; display: flex; align-items: center; gap: 22px; border-bottom: 1px solid var(--line); background: var(--rail); }
-/* Where the page is: Projects, a slash, and the name of the project. Projects leads back to the list of projects. */
-.home-where { display: flex; align-items: baseline; gap: 8px; min-width: 0; border-left: 1px solid var(--line-strong); padding-left: 20px; font-size: 13.5px; }
-.home-crumb { flex: none; color: var(--muted-foreground); text-decoration: none; }
-.home-crumb:hover { color: var(--foreground); }
-.home-slash { flex: none; color: var(--faint); }
-.home-name { color: var(--muted-foreground); font-size: 13.5px; overflow-wrap: anywhere; }
-a.home-name { text-decoration: none; }
-a.home-name:hover { color: var(--foreground); }
-.home-top nav { position: relative; display: flex; align-self: stretch; gap: 24px; margin-left: 12px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.home-top nav::-webkit-scrollbar { display: none; }
-/* A short line between the name of the project and the tabs, as between the brand and Projects: at a narrow width the
-   name and the first tab ran together ("tides Project"). Under 720 px the tabs have their own row and no line. */
-.home-top nav::before { content: ""; flex: none; align-self: center; width: 1px; height: 20px; margin-right: 10px; background: var(--line-strong); }
-.home-top nav a { display: flex; flex: none; align-items: center; min-height: 44px; font-size: 13px; color: var(--muted-foreground); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; }
-.home-top nav a:hover { color: var(--foreground); }
-.home-top .inspect-brand, .home-where { flex: none; }
 .home-now { flex: none; }
-.home-top nav a[aria-current] { color: var(--foreground); border-color: var(--primary); }
-.home-top nav a .inspect-count { margin-left: 8px; }
 /* The button that folds the list of sessions is in that list, at the right of its filter: the bar keeps its form. */
 .session-filter > .sidebar-toggle { flex: none; width: 34px; height: 36px; border-radius: 8px; }
 .sidebar-collapsed .session-filter:has(> .sidebar-toggle) { flex-direction: column; align-items: center; gap: 6px; }
@@ -1409,30 +1374,9 @@ a.home-name:hover { color: var(--foreground); }
 .md-added { border-radius: 4px; background: var(--handbook-added); box-shadow: 0 0 0 4px var(--handbook-added); }
 .md tr.md-added { box-shadow: none; }
 .md-raw .md-added { display: block; box-shadow: none; }
-/* The tabs keep one line: when the window is too narrow for them, they scroll sideways. Under 720 px the bar is two
-   rows: the brand, the name, and the status, then the tabs. */
-@media (max-width: 1100px) {
-  .home-top { gap: 0 16px; padding: 0 16px; }
-  .home-top nav { gap: 20px; margin-left: 0; }
-  .home-top nav::before { margin-right: -4px; }
-}
-@media (max-width: 720px) {
-  .home-top { flex-wrap: wrap; }
-  .home-top > .inspect-brand, .home-where { line-height: 52px; }
-  .home-now { min-height: 52px; }
-  .home-top nav { order: 1; flex: 0 0 calc(100% + 32px); margin: 0 -16px; padding: 0 16px; }
-  .home-top nav::after { content: ""; flex: none; width: 1px; }
-  .home-top nav::before { display: none; }
-  .home-top nav a { min-height: 40px; }
-}
 @media (max-width: 900px) {
   .home-two { grid-template-columns: minmax(0, 1fr); }
   .home-lost { padding: 10px 16px; }
-}
-@media (max-width: 560px) {
-  .home-where { flex: 0 1 auto; padding-left: 12px; }
-  .home-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .home-top { gap: 0 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .home-now i { animation: none; } }
 
@@ -1442,13 +1386,13 @@ a.home-name:hover { color: var(--foreground); }
    with hairlines, the closed part, the sentence of an empty part, the error, and the line to copy. A new page uses
    these and adds only what is its own. The rules with dash-, ctx-, and sess- are what only that page has.
    One keyboard outline on each page of a project, and on the list of projects: 2 px, light grey. */
-.home-app :focus-visible, .home-top :focus-visible, .home-top ~ * :focus-visible, .inspect-welcome :focus-visible, .inspect-top:has(~ .inspect-welcome) :focus-visible,
-.home-app .display-branches button:focus-visible, .home-top ~ * .display-branches button:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
+.home-app :focus-visible, .path-bar :focus-visible, .path-bar ~ * :focus-visible, .inspect-welcome :focus-visible, .inspect-top:has(~ .inspect-welcome) :focus-visible,
+.home-app .display-branches button:focus-visible, .path-bar ~ * .display-branches button:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px; }
 /* The outline follows the corners of each control: no focus rule sets a radius, so a card, a pill, or a switch keeps its
    shape when it gets the keyboard. */
 /* A text field shows focus with a lighter grey border (Find a session: .session-search:focus-within), not a second ring. */
 .page-main { --page-gap: 40px; --ok-soft: color-mix(in srgb, var(--ok) 46%, var(--card)); padding: 28px 26px 120px; max-width: 1280px; margin: 0 auto; font-size: 13.5px; line-height: 1.5; }
-.page-main h1, .inspect-welcome[data-home-list="projects"] h1, .home-top ~ * :is(.inspect-history, .rules-head, .inspect-connection) h1 { font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -.015em; }
+.page-main h1, .inspect-welcome[data-home-list="projects"] h1, .path-bar ~ * :is(.inspect-history, .rules-head, .inspect-connection) h1 { font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -.015em; }
 .page-main h1 { margin: 0; overflow-wrap: anywhere; }
 .page-main h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .page-main code { font: 12.5px var(--font-mono); overflow-wrap: anywhere; }
@@ -1566,20 +1510,20 @@ a.home-name:hover { color: var(--foreground); }
 .page-two { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--page-gap) 56px; align-items: start; margin-top: var(--page-gap); }
 /* The pages of a handbook that were there before the Dashboard (Rules, Agents, the old Handbook page) stand in the
    same frame under the top bar of a project: the same left edge and the same place of the title. */
-.home-top ~ main.inspect-secondary { max-width: 1280px; padding: 28px 26px 120px; }
-.home-top ~ main.inspect-secondary .rules-page { margin: 0; }
-.home-top ~ main.inspect-secondary .rules-head { margin: -3px 0 28px; }
-.home-top ~ main.inspect-secondary .handbook-tree-column { margin: 0; }
-.home-top ~ main.inspect-secondary [data-handbook] > header { align-items: flex-start; margin-bottom: 24px; }
-.home-top ~ main.inspect-secondary [data-handbook] > header h2 { font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -.015em; }
-.home-top ~ main.inspect-secondary [data-handbook] > header h2 > span { font-size: 13.5px; font-weight: 400; letter-spacing: 0; color: var(--muted-foreground); }
-.home-top ~ main.inspect-secondary [data-handbook] > header h2 + p { margin-top: 4px; font-size: 12.5px; color: var(--foreground); }
-.home-top ~ main.inspect-secondary [data-handbook] > header > div:last-child { flex-wrap: wrap; }
+.path-bar ~ main.inspect-secondary { max-width: 1280px; padding: 28px 26px 120px; }
+.path-bar ~ main.inspect-secondary .rules-page { margin: 0; }
+.path-bar ~ main.inspect-secondary .rules-head { margin: -3px 0 28px; }
+.path-bar ~ main.inspect-secondary .handbook-tree-column { margin: 0; }
+.path-bar ~ main.inspect-secondary [data-handbook] > header { align-items: flex-start; margin-bottom: 24px; }
+.path-bar ~ main.inspect-secondary [data-handbook] > header h2 { font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -.015em; }
+.path-bar ~ main.inspect-secondary [data-handbook] > header h2 > span { font-size: 13.5px; font-weight: 400; letter-spacing: 0; color: var(--muted-foreground); }
+.path-bar ~ main.inspect-secondary [data-handbook] > header h2 + p { margin-top: 4px; font-size: 12.5px; color: var(--foreground); }
+.path-bar ~ main.inspect-secondary [data-handbook] > header > div:last-child { flex-wrap: wrap; }
 /* The list of projects has the same place of its title. The list of handbooks of gcontext serve keeps its own look. */
 .inspect-welcome[data-home-list="projects"] { margin-top: 0; padding: 28px 26px 120px; }
 .inspect-welcome[data-home-list="projects"] h1 { margin: 0 0 30px; }
 @media (max-width: 900px) {
-  .page-main, .home-top ~ main.inspect-secondary, .inspect-welcome[data-home-list="projects"] { padding: 22px 16px 80px; }
+  .page-main, .path-bar ~ main.inspect-secondary, .inspect-welcome[data-home-list="projects"] { padding: 22px 16px 80px; }
   .page-main { --page-gap: 36px; }
   .page-two { grid-template-columns: minmax(0, 1fr); }
   .page-grades, .page-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1623,15 +1567,15 @@ a.home-name:hover { color: var(--foreground); }
   .inspect-welcome[data-home-list="projects"] .inspect-handbooks button { padding: 18px 2px; }
   /* A card with a sentence and a time (Sessions on this Mac): the time goes under the words, so the words keep the
      width of the card. */
-  .home-top ~ main .conn-agent-top:has(> .last) { flex-wrap: wrap; row-gap: 6px; }
-  .home-top ~ main .conn-agent-top > .last { flex-basis: 100%; padding-left: 46px; white-space: normal; }
+  .path-bar ~ main .conn-agent-top:has(> .last) { flex-wrap: wrap; row-gap: 6px; }
+  .path-bar ~ main .conn-agent-top > .last { flex-basis: 100%; padding-left: 46px; white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .inspect-welcome[data-home-list="projects"] .inspect-handbooks button svg { transition: none; } }
 
 /* Review of a local handbook (inspection-workspace.tsx): a page of the project, with the title Review and the count of
    sessions to do in one band over the list and the session. The buttons of its dock have the form of the buttons of the
    other pages of a project: the main one 36 px and filled, the others 32 px. gcontext serve keeps its own dock. */
-.review-page { display: flex; flex-direction: column; height: calc(100dvh - 62px); }
+.review-page { display: flex; flex-direction: column; height: calc(100dvh - 52px); }
 .review-page > .review-band { flex: none; width: 100%; max-width: none; margin: 0; padding: 18px 26px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; border-bottom: 1px solid var(--line); }
 .review-band > p { margin: 0; color: var(--muted-foreground); }
 .review-page > .inspect-workspace { flex: 1; min-height: 0; height: auto; }
@@ -1642,9 +1586,9 @@ a.home-name:hover { color: var(--foreground); }
 .review-page .action-dock .dock-primary kbd { background: color-mix(in srgb, var(--primary-foreground) 12%, transparent); color: var(--primary-foreground); }
 .review-page .session-list > [data-no-match] { padding: 4px 8px; }
 /* Agents of a local handbook: the page has the width of the other pages of a project, and its buttons their form. */
-.home-top ~ main .inspect-connection { max-width: none; }
-.home-top ~ main .conn-act { height: 32px; padding: 0 12px; }
-.home-top ~ main .conn-act.main { height: 36px; padding: 0 16px; font-weight: 550; }
+.path-bar ~ main .inspect-connection { max-width: none; }
+.path-bar ~ main .conn-act { height: 32px; padding: 0 12px; }
+.path-bar ~ main .conn-act.main { height: 36px; padding: 0 16px; font-weight: 550; }
 @media (max-width: 720px) {
   .review-page { display: block; height: auto; }
   .review-page > .review-band { padding: 18px 16px 14px; }
@@ -1655,11 +1599,11 @@ a.home-name:hover { color: var(--foreground); }
   .review-page .sessions-visible .action-dock { position: static; }
   /* A short session still has its dock at the bottom of the window: the page fills the window down to the dock. The
      dock stays sticky for a long session, and the open list keeps its own layout. */
-  .inspection-app:has(> .review-page) { display: flex; flex-direction: column; }
-  .inspection-app > .review-page { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .app-body:has(> .review-page) { display: flex; flex-direction: column; min-height: 100dvh; }
+  .app-body > .review-page { flex: 1 0 auto; display: flex; flex-direction: column; }
   .review-page > .inspect-workspace:not(.sessions-visible) { flex: 1 0 auto; display: flex; flex-direction: column; }
-  .review-page > .inspect-workspace:not(.sessions-visible) > .inspection-main { flex: 1 0 auto; display: flex; flex-direction: column; }
-  .review-page > .inspect-workspace:not(.sessions-visible) > .inspection-main > .inspection-content { flex: 1 0 auto; }
+  .review-page > .inspect-workspace:not(.sessions-visible) > .inspection-main { flex: 1 0 auto; display: flex; flex-direction: column; height: auto; }
+  .review-page > .inspect-workspace:not(.sessions-visible) > .inspection-main > .inspection-content { flex: 1 0 auto; height: auto; }
   .review-page > .inspect-workspace:not(.sessions-visible) .inspection-content > .action-dock { margin-top: auto; }
   /* The panes grow with their text on a phone, so the page scrolls as one: the proposal is never in a small box of its
      own under the dock ("this has to be 100% viewable"). */
@@ -1667,11 +1611,6 @@ a.home-name:hover { color: var(--foreground); }
   .review-page .proposal-document, .review-page .pane-body { overflow: visible; }
   /* The open list on a phone: the filter keeps one row, also when the sidebar starts collapsed. */
   .sessions-visible .session-filter:has(> .sidebar-toggle) { flex-direction: row; align-items: center; }
-  /* The tabs scroll sideways: a fade shows on a side that has more tabs, from the first view on. The page marks the
-     sides (useTabEdges of home.tsx), so it works in every browser. */
-  .home-top nav { --fade-left: 0px; --fade-right: 0px; mask-image: linear-gradient(to right, transparent 0, black var(--fade-left), black calc(100% - var(--fade-right)), transparent 100%); }
-  .home-top nav[data-more-left] { --fade-left: 40px; }
-  .home-top nav[data-more-right] { --fade-right: 56px; }
 }
 /* On a touch screen a tapped row of Review or of Rules does not keep the hover highlight; the open session keeps its own. */
 @media (hover: none) {

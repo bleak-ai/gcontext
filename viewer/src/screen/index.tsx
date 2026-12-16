@@ -1,8 +1,8 @@
-// The project screen: the first page of a project (#/project/<key>), under the one top bar of project-screen.tsx.
-// The approved form is the prototype project-screen-v5 (handbook/viewer/design/choices/approved/project-screen.md).
-// This file is the shell: it loads the data of `context-health screen` (the action `screen`, viewer/server/screen.ts),
-// draws the head (the project, the version chip, the score chip), the six cards, the title and the line of the tab,
-// and gives each view its data and its place through useScreen(). Each tab is one file of this folder.
+// The project screen: the first page of a project (#/project/<key>), in the shell of app-shell.tsx (the sidebar and the
+// path bar, handbook/viewer/design/choices/approved/plain-shell.md). It loads the data of `context-health screen` (the
+// action `screen`, viewer/server/screen.ts), draws the title and the line of the tab, puts the version chip in the path
+// bar on Tests, Versions and Map, tells the sidebar its counts, and gives each view its data and its place through
+// useScreen(). Each tab is one file of this folder.
 //
 // In development, ?fixture=1 before the hash shows the made-up project of tests/e2e/fixtures/project-screen/screen.json
 // instead of a real answer: http://127.0.0.1:4332/?fixture=1#/project/tides-abc123
@@ -10,7 +10,8 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { go as goRoute, redrawRoute, routeHash, type Route, type ScreenPlace, type ScreenTab } from "../common.tsx";
 import { PageError, PageLoading, message as errorText } from "../page-kit.tsx";
 import { workspace } from "../workspace.tsx";
-import { Icon, day, placeName, plural, type IconName } from "./kit.tsx";
+import { Icon, day, placeName, plural } from "./kit.tsx";
+import { PathTools, rememberFacts, type ProjectFacts } from "../app-shell.tsx";
 import { IntentsView } from "./intents.tsx";
 import { ProblemsView } from "./problems.tsx";
 import { TestsView } from "./tests.tsx";
@@ -18,7 +19,7 @@ import { TestPage } from "./test-page.tsx";
 import { VersionsView } from "./versions.tsx";
 import { LaneMapView } from "./lane-map.tsx";
 import { SessionsView } from "./sessions.tsx";
-import { done, resultOn, totals } from "./test-run.tsx";
+import { done, resultOn } from "./test-run.tsx";
 import type { Expected, ProblemsPart, ScreenData, Test, TestResult, TestsPart, Version } from "./types.ts";
 import "./screen.css";
 
@@ -63,16 +64,7 @@ export function useScreen(): ScreenApi {
 
 type ProjectRoute = Extract<Route, { screen: "project" }>;
 
-// The six cards, in the order of the prototype.
-const CARDS: Array<{ tab: ScreenTab; icon: IconName; name: string }> = [
-  { tab: "problems", icon: "problems", name: "Problems" },
-  { tab: "intents", icon: "intents", name: "Intents" },
-  { tab: "tests", icon: "tests", name: "Tests" },
-  { tab: "versions", icon: "versions", name: "Versions" },
-  { tab: "lanes", icon: "map", name: "Map" },
-  { tab: "sessions", icon: "sessions", name: "Sessions" },
-];
-const VIEW_NAMES: Record<ScreenTab, string> = { intents: "Intents", problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Problems" };
+const VIEW_NAMES: Record<ScreenTab, string> = { intents: "Relearning", problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Problems" };
 
 // The line under the title of each tab.
 function lede(tab: ScreenTab | null, data: ScreenData): string | null {
@@ -96,6 +88,14 @@ function lede(tab: ScreenTab | null, data: ScreenData): string | null {
   return `How well the agent finds what it needs in the ${placeName(data)}.`;
 }
 
+// What the screen tells the sidebar (app-shell.tsx): the open problems, the things relearned, the tests, the versions,
+// and the switch of the automatic check.
+export const shellFacts = (data: ScreenData): ProjectFacts => ({
+  problems: data.problems.list.filter((row) => row.status === "open").length,
+  relearning: data.intents.status === "ok" ? data.intents.list.length : undefined,
+  tests: data.tests.list.length, versions: data.versions.list.length, auto: data.check.on,
+});
+
 export function currentFilesUnavailable(data: ScreenData, viewed: string | null) {
   return !viewed && (data.check.folderAvailable === false || data.versions.comparisonUnavailable === true);
 }
@@ -110,13 +110,6 @@ export function testedOf(data: ScreenData, viewed: string | null): { id: string 
   if (near && ran(near)) return { id: near, other: true };
   const newest = data.versions.list.filter((version) => !version.draft && ran(version.id)).sort((a, b) => b.at.localeCompare(a.at))[0];
   return newest ? { id: newest.id, other: true } : { id: null, other: false };
-}
-
-// The pass line of the tests on one version for the Tests card: always out of all the tests, so two versions can be
-// compared. The short form of passLine (test-run.tsx), with no "not run" part.
-export function passFact(data: ScreenData, versionId: string | null): string {
-  const { run, found } = totals(data.tests.list, versionId);
-  return run ? `${found} of ${data.tests.list.length} pass` : "Not tested";
 }
 
 // The data of an older server, or of a server that does not have a part yet: each missing part gets its empty form,
@@ -212,6 +205,19 @@ export function ProjectScreenView({ project, route, initial }: { project: string
     return () => window.clearInterval(timer);
   }, [running, load]);
 
+  // The counts of the sidebar and its switch of the automatic check (app-shell.tsx). The switch there tells this page.
+  useEffect(() => {
+    if (data) rememberFacts({ project, name: data.handbook }, shellFacts(data));
+  }, [data, project]);
+  useEffect(() => {
+    const onAuto = (event: Event) => {
+      const { project: key, on } = (event as CustomEvent<{ project: string; on: boolean }>).detail;
+      if (key === project) setData((current) => current ? { ...current, auto: on, check: { ...current.check, on } } : current);
+    };
+    window.addEventListener("gcontext-auto", onAuto);
+    return () => window.removeEventListener("gcontext-auto", onAuto);
+  }, [project]);
+
   const place: Place = useMemo(() => {
     const { tab, open, sub, a, b, fix, intent, mark, v, full, part, session, goal } = route;
     return Object.fromEntries(Object.entries({ tab, open, sub, a, b, fix, intent, mark, v, full, part, session, goal }).filter(([, value]) => value !== undefined)) as Place;
@@ -265,18 +271,16 @@ export function ProjectScreenView({ project, route, initial }: { project: string
 }
 
 function Shell() {
-  const { data, place, href } = useScreen();
+  const { data, place } = useScreen();
   // Problems, with the score, is the home of a project: an address with no tab shows it.
   const tab: ScreenTab = place.tab ?? "problems";
   const title = VIEW_NAMES[tab];
   const line = place.full ? null : lede(tab, data);
+  // The version chip sits in the path bar on the pages that show one version: Tests, Versions, and the Map.
+  const versioned = tab === "tests" || tab === "versions" || tab === "lanes";
   return <main className="ps" data-project-screen={tab}>
-    <div className="ps-top">
-      <a className="ps-project" href={href({})}>{data.name}</a>
-      <div className="ps-top-right"><VersionChip /><ScoreChip /></div>
-    </div>
-    <Cards />
-    <h1 className="ps-title sr">{title}</h1>
+    {versioned && <PathTools><VersionChip /></PathTools>}
+    <h1 className="ps-title">{title}</h1>
     {line && <p className="ps-lede">{line}</p>}
     {tab === "problems" && data.latestQuiet && data.handbook && <p className="ps-latest-change">Latest session <a href={routeHash({ screen: "home", name: data.handbook, receipt: data.latestQuiet.id })}>{data.latestQuiet.title}</a> · Nothing added to the handbook.</p>}
     {tab === "problems" && data.latestChange && data.handbook && <p className="ps-latest-change">Latest handbook change <a href={routeHash({ screen: "home", name: data.handbook, change: data.latestChange.id })}>{data.latestChange.title}</a></p>}
@@ -294,28 +298,6 @@ function View({ tab, place }: { tab: ScreenTab; place: Place }): ReactNode {
   if (tab === "sessions") return <SessionsView />;
   // The old Score tab is drawn no more: its address shows Problems, with the score on top.
   return <ProblemsView />;
-}
-
-function Cards() {
-  const { data, place, href, viewed } = useScreen();
-  const active = place.tab === "score" ? "problems" : place.tab ?? "problems";
-  const facts: Record<string, string> = {
-    intents: data.intents.status === "ok" ? String(data.intents.list.length) : "None yet",
-    problems: String(data.problems.list.filter((row) => row.status === "open").length),
-    tests: data.tests.list.length ? passFact(data, testedOf(data, viewed).id) : "None yet",
-    versions: String(data.versions.list.length),
-    map: data.map ? plural(data.map.files.length, "file") : data.check.folderAvailable === false ? "Current files unavailable" : "No map yet",
-    sessions: String(data.sessions.you + data.sessions.agents),
-  };
-  return <nav className="ps-nav" aria-label="Parts of the project">
-    {CARDS.map((card) => {
-      const on = active === card.tab;
-      return <a key={card.name} className="ps-nav-card" href={href(card.tab === "problems" ? {} : { tab: card.tab })} aria-current={on ? "page" : undefined} data-card={card.tab}>
-        <span className="ps-nav-name"><Icon name={card.icon} />{card.name}</span>
-        <span className="ps-nav-fact">{facts[card.icon]}</span>
-      </a>;
-    })}
-  </nav>;
 }
 
 // True under 640 px, and it follows the window.
@@ -380,13 +362,5 @@ function VersionChip() {
   </label>;
 }
 
-// The score of the Problems view (problems.mjs), for the files in the handbook. Another version has no score: the
-// score comes from sessions. It opens Problems, where the score is on top. Good from 75, Mixed from 50, else Poor.
+// The level of a score of the Problems view (problems.mjs): Good from 75, Mixed from 50, else Poor.
 export const scoreLevel = (value: number | null | undefined) => value == null ? "none" : value >= 75 ? "good" : value >= 50 ? "mixed" : "poor";
-function ScoreChip() {
-  const { data, atHandbook, href } = useScreen();
-  const value = atHandbook ? data.problems.score?.value ?? null : null;
-  return <a className="ps-score-chip" data-level={scoreLevel(value)} data-score={value ?? "none"} href={href({ tab: "problems" })} title="Your score: what the problems of your sessions cost. It opens Problems.">
-    {value == null ? "No score yet" : <>Score <b>{value}</b></>}
-  </a>;
-}

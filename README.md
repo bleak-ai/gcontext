@@ -48,14 +48,16 @@ context 67 · 5 problems · early, 4 sessions · view and fix
 
 The score goes from 0 to 100. "early, 4 sessions" means the score comes from few sessions and can still move a lot. Click **view and fix** to open the project screen, or type `/gcontext` in Claude Code or `$gcontext` in Codex. Opening it makes no model call.
 
-- **Intents**: the things the agent had to learn again and again, each with the number of sessions where it came back.
+The sidebar of each page leads to the parts of the project:
+
+- **Relearning**: the things the agent had to learn again and again, each with the number of sessions where it came back.
 - **Problems** shows the score and the sessions behind it. Open a problem to see what happened, review a fix, or choose **Not a problem**. After you apply a fix, its points stay pending until a later checked session uses the change and confirms it worked.
 - **Tests**: questions that a fresh agent answers from your context files, with the file we expect.
 - **Versions**: saved copies of your context files. Compare two, or use one again.
-- **Map**: each context file, by how many links the agent follows from the files loaded at the start.
-- **Sessions**: your sessions and the sessions of your agents, by day.
+- **Map**: each context file, by how many links the agent follows from the files loaded at the start. It opens from Tests and Versions.
+- **Sessions**: your sessions and the sessions of your agents, by day. It opens from the page of a session.
 
-In the handbook edition, open **Latest handbook change** on the project screen. You can see the lines a finished session added or removed, the source quote, and why gcontext saved them. If the edit is wrong, use **Undo this change** or run `gcontext undo` for the latest change. A linked problem opens its evidence and suggested fix. For an older session, choose its title under **Handbook** > **Changes**.
+In the handbook edition, open **Latest handbook change** on the project screen. You can see the lines a finished session added or removed, the source quote, and why gcontext saved them. If the edit is wrong, use **Undo this change** or run `gcontext undo` for the latest change. A linked problem opens its evidence and suggested fix. For an older session, choose its title under **Files** > **Changes**.
 
 **Rules** holds the capture rules in `handbook/rules.md`. **Review** shows sessions waiting for a decision, and **Agents** shows the agents connected to the handbook.
 

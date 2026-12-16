@@ -2,7 +2,7 @@
 
 | Design | Why |
 | --- | --- |
-| Light paper theme, white page (first viewer), and any light prototype now | No contrast. The viewer is dark |
+| Warm light paper theme (first viewer) | No contrast. On 2026-12-16 the owner chose a plain light look with strong contrast instead ([plain-shell.md](approved/plain-shell.md)); the warm paper tone stays rejected |
 | shadcn defaults: cards in cards, uppercase labels, a badge for each value, saturated fills, blue underlined IDs | Bloat and noise |
 | Preanalyse as chips with a popover, columns, a side panel, or a fixed detail line | The names of the parts hide |
 | A page of rule names with counts, and the "No line" signal | "what is it? a real example??" The signal was code refusals, not a gap of a rule |

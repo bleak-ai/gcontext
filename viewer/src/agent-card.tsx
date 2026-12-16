@@ -35,7 +35,7 @@ export function Seen({ seen }: { seen?: SeenTime }) {
 // gets a plain ring.
 const RING = ["M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z"];
 export function KindMark({ mark }: { mark?: Client["mark"] }) {
-  return <span className="conn-mark" aria-hidden="true" style={mark?.hue === undefined ? undefined : { color: `oklch(0.78 0.11 ${mark.hue})` }}>
+  return <span className="conn-mark" aria-hidden="true" style={mark?.hue === undefined ? undefined : { color: `oklch(0.52 0.12 ${mark.hue})` }}>
     <svg viewBox="0 0 24 24">{(mark?.paths ?? RING).map((d, i) => <path key={i} d={d} />)}</svg>
   </span>;
 }

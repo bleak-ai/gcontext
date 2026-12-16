@@ -75,7 +75,7 @@
 .ctx-moves b { font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ctx-moves span { color: var(--muted-foreground); }
 .ctx-grid { stroke: var(--line); stroke-width: 1; }
-/* Data in the charts is drawn in the text greys: amber is kept for actions and what is selected. */
+/* Data in the charts is drawn in the text greys: blue is kept for actions and what is selected. */
 .ctx-line { fill: none; stroke: var(--muted-foreground); stroke-width: 2; stroke-linejoin: round; }
 .ctx-point { fill: var(--card); stroke: var(--muted-foreground); stroke-width: 2; }
 .ctx-value { fill: var(--foreground); font: 600 13px var(--font-sans); font-variant-numeric: tabular-nums; }
@@ -167,8 +167,8 @@
 .ctx-start .ctx-nowwas { display: block; margin: 0 0 4px; }
 .ctx-files > li[data-gone] > code { color: var(--muted-foreground); }
 
-.project-companion > iframe { display: block; width: 100%; height: calc(100dvh - 63px); border: 0; background: var(--background); }
-.project-companion[hidden] { display: block; position: fixed; inset: 63px 0 auto; visibility: hidden; pointer-events: none; }
+.project-companion > iframe { display: block; width: 100%; height: calc(100dvh - 53px); border: 0; background: var(--background); }
+.project-companion[hidden] { display: block; position: fixed; inset: 53px 0 auto; visibility: hidden; pointer-events: none; }
 .transcript-summary { display: flex; align-items: center; gap: 10px; }
 .transcript-summary .page-back { margin-bottom: 0; min-height: 20px; }
 .transcript-sep { color: var(--faint); font-size: 12.5px; }
@@ -178,8 +178,5 @@
    gutter of clamp(16px, 4vw, 60px)), not at the edge of the window. */
 .project-map-summary { --map-gutter: clamp(16px, 4vw, 60px); width: min(100%, calc(1184px + var(--map-gutter) * 2)); margin-inline: auto; padding-inline: var(--map-gutter); }
 .project-map-summary > summary { cursor: pointer; color: var(--muted-foreground); }
-:is(.transcript-summary, .project-map-summary) + .project-companion > iframe { height: calc(100dvh - 103px); }
-@media (max-width: 700px) {
-  .project-companion > iframe { height: calc(100dvh - 98px); }
-  :is(.transcript-summary, .project-map-summary) + .project-companion > iframe { height: calc(100dvh - 138px); }
-}
+/* The frame fills the window under the path bar of the shell (52 px and its line). */
+:is(.transcript-summary, .project-map-summary) + .project-companion > iframe { height: calc(100dvh - 93px); }

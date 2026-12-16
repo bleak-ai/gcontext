@@ -1,5 +1,7 @@
 # Approved: the project screen
 
+Replaced on 2026-12-16 by [plain-shell.md](plain-shell.md): the head, its score chip, the six cards and the dark `.ps` tokens are gone. The sidebar and the path bar of the shell hold the navigation, and the version chip sits in the path bar on Tests, Versions and Map. The rows below that are not about the head, the cards, or the look still hold until the later phases of the plain redesign change them.
+
 The maintainer approved this form on 2026-12-05, after many rounds. The reference is the prototype `gcontext-prototypes/project-screen-v5/` (`prototype.html`, the screenshots `d-*.png`, the briefs v3, v4, v5, and `intent-brief-v2.md`). Build to match it. The code is `viewer/src/screen/` ([pages/dashboard.md](../../../pages/dashboard.md)).
 
 | Part | The approved form | Why |

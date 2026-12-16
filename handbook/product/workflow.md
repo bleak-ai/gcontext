@@ -84,8 +84,8 @@ Mark: **loop** = needed for the loop, **extra** = adds mental load without helpi
 | "Added since your last session" at session start | loop (handbook) | Kept. |
 | Handbook page: changes list with undo, find and change | loop (handbook) | Kept: "Your handbook" on the project screen opens it. |
 | Rules page (purpose, keep, drop, writing) | loop (handbook) | Kept: "Your handbook" opens it. |
-| Review pane: marks, review loop, guided queue, proposal diff, call inspector, keys | extra | Review, a tab of the top bar of a local handbook, always there. Its count shows only when there is something to review. |
-| Agents tab, add agent, test connection, switches | extra | Agents, the last tab of the top bar of a local handbook. |
+| Review pane: marks, review loop, guided queue, proposal diff, call inspector, keys | extra | Review, an item of the sidebar of a local project, always there. Its count shows only when there is something to review. |
+| Agents tab, add agent, test connection, switches | extra | Agents, the last item of the sidebar of a local project. |
 | Displays (6 built in, paste React code), folder visuals, branches settings | extra | On the Handbook page: only on the older handbook page, through **Find and change**. |
 | Fact index button and its panel | extra | On the Handbook page: only on the older handbook page, through **Find and change**. Still open: it should just run. |
 | `gcontext log`, `undo`, `on`, `off`, `doctor`, `uninstall` | loop (handbook) | Kept. |

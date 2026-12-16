@@ -50,16 +50,16 @@ export function IconButton({ label, onClick, children, className, ...rest }: { l
   );
 }
 
-// An on and off switch with its label on the right. pill: the label first, then a 28 by 16 pill. On is the calm amber of
-// every switch of the app (a soft amber track with an amber edge and knob).
+// An on and off switch with its label on the right. pill: the label first, then a 28 by 16 pill. On is the filled blue
+// track of every switch of the app, with a white knob. Off is a grey track.
 export function Switch({ on, onChange, label, pill }: { on: boolean; onChange: (on: boolean) => void; label: string; pill?: boolean }) {
   if (pill) {
     return (
       <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} data-switch={label}
         className="inline-flex h-7 cursor-pointer items-center gap-2 rounded-sm px-1 text-[13px] text-muted-foreground select-none hover:text-foreground">
         {label}
-        <i aria-hidden className={cn("relative h-4 w-7 rounded-full transition-colors duration-150", on ? "bg-primary/15 shadow-[inset_0_0_0_1px_var(--primary)]" : "bg-line-strong")}>
-          <i className={cn("absolute top-[2px] size-3 rounded-full transition-[left] duration-150", on ? "left-[14px] bg-primary" : "left-[2px] bg-popover")} />
+        <i aria-hidden className={cn("relative h-4 w-7 rounded-full transition-colors duration-150", on ? "bg-primary" : "bg-input")}>
+          <i className={cn("absolute top-[2px] size-3 rounded-full transition-[left] duration-150", on ? "left-[14px] bg-background" : "left-[2px] bg-background")} />
         </i>
       </button>
     );
@@ -67,8 +67,8 @@ export function Switch({ on, onChange, label, pill }: { on: boolean; onChange: (
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} data-switch={label}
       className="inline-flex cursor-pointer items-center gap-2 rounded-sm text-muted-foreground select-none hover:text-foreground">
-      <i aria-hidden className={cn("relative h-4 w-7 rounded-full border transition-colors", on ? "border-primary bg-primary/15" : "bg-muted")}>
-        <i className={cn("absolute top-[2px] size-2.5 rounded-full transition-[left]", on ? "left-[14px] bg-primary" : "left-[2px] bg-muted-foreground")} />
+      <i aria-hidden className={cn("relative h-4 w-7 rounded-full border transition-colors", on ? "border-primary bg-primary" : "border-input bg-input")}>
+        <i className={cn("absolute top-[2px] size-2.5 rounded-full transition-[left]", on ? "left-[14px] bg-background" : "left-[2px] bg-background")} />
       </i>
       {label}
     </button>
@@ -129,11 +129,11 @@ export function SidePanel({ open, title, onClose, children, actions, heading, wi
   }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(31,29,26,.32)] p-4" data-scrim
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(16,24,40,.32)] p-4" data-scrim
       onPointerDown={(event) => { downOnScrim.current = event.target === event.currentTarget; }}
       onClick={(event) => { if (downOnScrim.current && event.target === event.currentTarget) onClose(); downOnScrim.current = false; }}>
       <div ref={card} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} data-side-panel style={{ width }}
-        className={cn("modal-in max-h-[86vh] max-w-[92vw] rounded-xl border border-line-strong bg-popover shadow-[0_24px_64px_rgba(31,29,26,.18)] outline-none",
+        className={cn("modal-in max-h-[86vh] max-w-[92vw] rounded-xl border border-line-strong bg-popover shadow-[0_24px_64px_rgba(16,24,40,.18)] outline-none",
           bare ? "flex flex-col overflow-y-auto" : "flex flex-col")}>
         {bare ? children : (
           <>

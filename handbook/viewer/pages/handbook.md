@@ -1,6 +1,6 @@
 # The Handbook page
 
-In a project with a handbook on this machine, the Handbook tab opens the first screen of the handbook ([home.md](home.md)), and **Find and change** in the line under its title opens this page.
+In a project with a handbook on this machine, the Files item of the sidebar opens the first screen of the handbook ([home.md](home.md)), and **Find and change** in the line under its title opens this page.
 
 The page shows the handbook in one display, in the full width. **Find a file** filters by name and title. A click on a file opens it in the side panel, as a page (Read) or as text (Raw). The header has:
 

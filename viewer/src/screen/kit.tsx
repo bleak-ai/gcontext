@@ -8,13 +8,13 @@
 //                    It is OpenRow + Detail in a row block. Use it for intents, problems, tests, versions.
 //   OpenRow, Detail  the two halves of Row, for a row with another shape. Detail animates its height (240 ms grid).
 //   useOpenRow       the row that is open in a list: starts from the address (place.open) and toggles on click.
-//   Btn              the main button (amber), or ghost. With href it is a link.
+//   Btn              the main button (blue), or ghost. With href it is a link.
 //   TextBtn          a quiet button or link with an underline ("Dismiss", "Try it in a new version").
 //   Act, ActEnd      the line of a button, its cost, and the quiet buttons at its end.
 //   Cost             the cost line beside a button: what runs, the model calls, what happens after.
 //   Diff             a unified diff (fix.diff) or a list of lines, with the file as head.
 //   Panel            a raised box that opens over a list (Add a test, Suggest tests).
-//   Confirm          the amber box that asks before a write ("This writes N files ...").
+//   Confirm          the blue box that asks before a write ("This writes N files ...").
 //   UndoBar, Notice  the bar with Undo after a remove, and the green line after a write.
 //   Working          a waiting line that pulses while a job runs.
 //   FileLink         a path in mono: a link to the lane map when the map has the file.

@@ -9,7 +9,7 @@ function DropdownMenuContent({ className, align = "start", sideOffset = 4, ...pr
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Content data-slot="dropdown-menu-content" align={align} sideOffset={sideOffset}
-        className={cn("z-50 min-w-[220px] rounded-lg border border-line-strong bg-popover p-1 text-[13px] text-popover-foreground shadow-[0_4px_16px_rgba(31,29,26,0.08)] animate-in fade-in-0 zoom-in-95", className)}
+        className={cn("z-50 min-w-[220px] rounded-lg border border-line-strong bg-popover p-1 text-[13px] text-popover-foreground shadow-[0_4px_16px_rgba(16,24,40,0.08)] animate-in fade-in-0 zoom-in-95", className)}
         {...props} />
     </MenuPrimitive.Portal>
   );

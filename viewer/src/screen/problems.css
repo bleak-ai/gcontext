@@ -1,8 +1,8 @@
 /* Problems (problems.tsx): the approved prototype problems-v1 (gcontext-prototypes/problems-v1/prototype.html), with
    each of its classes renamed with a pb- start and its colours taken from the tokens of screen.css. One colour per
-   kind, amber for actions only, green for fixed. Every rule is under .ps .pb. */
+   kind, blue for actions only, green for fixed. Every rule is under .ps .pb. */
 .ps .pb {
-  --k-ignored: oklch(0.74 0.15 25); --k-out-of-date: oklch(0.76 0.12 300); --k-you-explained: oklch(0.78 0.1 240); --k-not-found: oklch(0.8 0.1 195);
+  --k-ignored: oklch(0.52 0.17 27); --k-out-of-date: oklch(0.5 0.14 300); --k-you-explained: oklch(0.5 0.13 255); --k-not-found: oklch(0.52 0.09 200);
   --del: oklch(0.74 0.15 25 / .13); --add: oklch(0.78 0.13 150 / .12);
 }
 .ps .pb [data-kind="ignored"] { --k: var(--k-ignored); }
@@ -45,9 +45,9 @@
 .ps .pb-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 22px 0 10px; }
 .ps .pb-kind { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 13px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--faint); text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
 .ps .pb-kind:hover { background: var(--surface); border-color: var(--line-strong); }
-/* The open kind: a raised neutral card with the amber border of what is selected, as the six cards above. Its kind color
+/* The open kind: a raised neutral card with the blue border of what is selected. Its kind color
    stays in its icon and its name, never a filled slab. */
-.ps .pb-kind[aria-selected=true] { background: var(--surface-2); border-color: var(--accent); color: var(--muted); box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 8px 20px -14px rgb(0 0 0 / .8); }
+.ps .pb-kind[aria-selected=true] { background: var(--surface-2); border-color: var(--accent); color: var(--muted); box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 8px 20px -14px rgb(16 24 40 / .06); }
 .ps .pb-kh { display: flex; align-items: center; gap: 8px; color: var(--k); }
 .ps .pb-kl { flex: 1; font-size: 15px; font-weight: 600; }
 .ps .pb-kn { color: var(--fg); font-size: 22px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }

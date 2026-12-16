@@ -49,4 +49,4 @@
 }
 
 /* The status word of kit.tsx in the box of the page head (test-page.css .ps-status): the tone warn. */
-.ps .ps-status.warn { color: var(--warn); background: oklch(0.8 0.13 65 / .10); border-color: oklch(0.8 0.13 65 / .45); }
+.ps .ps-status.warn { color: var(--warn); background: var(--warn-soft); border-color: oklch(0.8 0.13 65 / .45); }

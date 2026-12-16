@@ -1,43 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* One light theme: warm paper. There is no dark theme and no theme switch.
-   background: the page. rail: the rail. card: a raised surface and a hover. muted: a selected row and a track.
-   popover: the side panel, menus, popovers, and inputs. border (line-strong): the edge of a surface.
-   line: the line between rows. foreground, muted-foreground, faint: three text strengths. */
-:root {
-  --background: #f6f4ef;
-  --foreground: #1f1d1a;
-  --rail: #f1eee8;
-  --card: #efece5;
-  --card-foreground: #1f1d1a;
-  --popover: #fbfaf7;
-  --popover-foreground: #1f1d1a;
-  --primary: #1f1d1a;
-  --primary-foreground: #fbfaf7;
-  --secondary: #ece8e0;
-  --secondary-foreground: #1f1d1a;
-  --muted: #ece8e0;
-  --muted-foreground: #6b665e;
-  --faint: #9a948a;
-  --accent: #ece8e0;
-  --accent-foreground: #1f1d1a;
-  --line-strong: #e6e2da;
-  /* The color of a drawn line, such as a wire between rows. It is not one of the four job colors. */
-  --wire: #b3ada2;
-  --line: #e9e5dd;
-  --border: var(--line-strong);
-  --input: #ddd8ce;
-  /* Four colors, each with one job: ok, bad, warn, new. */
-  --ok: oklch(0.62 0.11 155);
-  --bad: oklch(0.60 0.13 25);
-  --warn: oklch(0.66 0.10 80);
-  --new: oklch(0.60 0.12 260);
-  --ring: var(--new);
-  --radius: 0.5rem;
-  color-scheme: light;
-}
-
+/* The tokens of the one light theme are in tokens.css. This file maps them to the colors of Tailwind. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -69,7 +33,7 @@
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, Menlo, monospace;
 }
 
@@ -79,8 +43,8 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: 13px;
+    line-height: 1.45;
   }
   /* The keyboard outline of what renders outside the pages (dialogs, menus, and popovers in a portal): the light grey
      2 px outline of the pages of a project, not the old blue. */
@@ -105,25 +69,17 @@
   .modal-in { animation: none; }
 }
 
-/* The approved capture review reads as handbook pages. All proposed content uses one green. */
-:root {
-  --handbook-paper: #fffefa;
-  --handbook-header: #f9f9f4;
-  --handbook-added: #e7f1e5;
-  --handbook-removed: #f7e9e5;
-  --handbook-context: #f5f5f0;
-  --handbook-context-ink: #72786e;
-}
+/* The approved capture review reads as handbook pages. All proposed content uses one green (--handbook-added, tokens.css). */
 .handbook-review { container-type: inline-size; margin-top: 28px; }
 .handbook-file-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; align-items: start; margin-bottom: 30px; }
 .handbook-file-row.handbook-source-open { grid-template-columns: minmax(170px, .7fr) minmax(0, 2fr); }
-.handbook-paper { min-width: 0; overflow: hidden; border-radius: 10px; background: var(--handbook-paper); box-shadow: 0 1px 2px #25292312, 0 8px 30px #25292304; }
+.handbook-paper { min-width: 0; overflow: hidden; border-radius: 10px; background: var(--handbook-paper); box-shadow: 0 1px 2px rgb(16 24 40 / .06), 0 8px 30px rgb(16 24 40 / .02); }
 .handbook-file-bar { display: flex; align-items: center; gap: 14px; padding: 14px 26px; border-bottom: 1px solid var(--line-strong); background: var(--handbook-header); }
 .handbook-source-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 44px; margin-left: -10px; border-radius: 6px; color: var(--muted-foreground); cursor: pointer; }
 .handbook-source-toggle:hover, .handbook-source-toggle[aria-expanded=true] { background: var(--card); color: var(--foreground); }
 .handbook-file-icon { flex-shrink: 0; color: var(--handbook-context-ink); }
-.handbook-file-icon.handbook-created { color: #244f34; }
-.handbook-file-icon.handbook-file-removed { color: #7a2e2e; }
+.handbook-file-icon.handbook-created { color: var(--ok); }
+.handbook-file-icon.handbook-file-removed { color: var(--bad); }
 .handbook-file-location { min-width: 0; }
 .handbook-file-location p { margin: 0 0 3px; color: var(--muted-foreground); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .handbook-file-location h2 { margin: 0; color: var(--foreground); font-size: 14px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
@@ -144,11 +100,11 @@
 .handbook-reference { font-weight: 500; }
 .handbook-link-target { font: .8em/1.6 var(--font-mono); }
 .handbook-change { position: relative; margin: 8px -15px; padding: 16px 18px; background: var(--handbook-added); border-radius: 6px; }
-.handbook-change[data-handbook-change=addition]::before { content: '+'; position: absolute; top: 18px; left: -16px; color: #244f34; font: 600 13px/1.5 var(--font-sans); }
+.handbook-change[data-handbook-change=addition]::before { content: '+'; position: absolute; top: 18px; left: -16px; color: var(--ok); font: 600 13px/1.5 var(--font-sans); }
 .handbook-change.handbook-removal { background: var(--handbook-removed); }
 .handbook-removal::before { content: '−'; position: absolute; left: -16px; top: 17px; color: var(--bad); font: 600 13px/1.5 var(--font-sans); }
 .handbook-removed { color: color-mix(in oklch, var(--bad) 80%, var(--foreground)); text-decoration: line-through; }
-.handbook-revised { text-decoration-color: #638264; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-skip-ink: auto; }
+.handbook-revised { text-decoration-color: var(--ok); text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-skip-ink: auto; }
 .handbook-prior { margin-top: 12px; font: 13px/1.6 var(--font-sans); color: var(--muted-foreground); }
 .handbook-prior summary { display: flex; align-items: center; gap: 5px; min-height: 34px; width: fit-content; list-style: none; cursor: pointer; }
 .handbook-prior summary::-webkit-details-marker { display: none; }
@@ -197,15 +153,14 @@
 .handbook-tree-count { margin-left: auto; flex: none; font: 12px/1.5 var(--font-mono); color: var(--muted-foreground); }
 .handbook-tree-pending { display: block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--new); }
 .handbook-tree-children { margin-left: 17px; padding-left: 14px; border-left: 1px solid var(--line-strong); }
-.handbook-tree-back { position: fixed; z-index: 20; bottom: 26px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; max-width: calc(100% - 32px); padding: 8px 8px 8px 17px; border-radius: 99px; background: var(--foreground); color: var(--popover); box-shadow: 0 10px 30px #1f1d1a35; font: 13px/1.5 var(--font-sans); }
+.handbook-tree-back { position: fixed; z-index: 20; bottom: 26px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; max-width: calc(100% - 32px); padding: 8px 8px 8px 17px; border-radius: 99px; background: var(--foreground); color: var(--popover); box-shadow: 0 10px 30px rgb(16 24 40 / .2); font: 13px/1.5 var(--font-sans); }
 .handbook-tree-back > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--line-strong); }
 .handbook-tree-back button { flex: none; min-height: 30px; padding: 5px 12px; border-radius: 99px; background: var(--popover); color: var(--foreground); cursor: pointer; }
 .handbook-tree-back kbd { margin-left: 7px; font: 11px/1.5 var(--font-mono); color: var(--muted-foreground); }
 @media (prefers-reduced-motion: reduce) { .handbook-tree-row, .handbook-tree-preview { transition: none; } }
 
 /* The displays of the Handbook page (src/displays/). The Tree keeps the column of 760px; the other displays get 1080px.
-   map-1 to map-4: the hues of the top folders on the Map, quiet next to the four job colors. */
-:root { --map-1: oklch(0.62 0.07 250); --map-2: oklch(0.64 0.08 150); --map-3: oklch(0.64 0.07 60); --map-4: oklch(0.60 0.06 320); }
+   map-1 to map-4 (tokens.css): the hues of the top folders on the Map, quiet next to the four job colors. */
 .handbook-wide { max-width: 1080px; }
 .display-button { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--popover); font-size: 13px; cursor: pointer; }
 .display-button:hover, .display-button[data-state=open] { border-color: var(--faint); }
@@ -333,7 +288,7 @@
 .review-toolbar button:focus-visible, .review-selection-panel button:focus-visible, .review-passage button:focus-visible, .review-selection-panel textarea:focus-visible, .review-rule-access summary:focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
 .review-toolbar button:disabled, .review-selection-panel button:disabled { opacity:.5; cursor:default; }
 .review-rule-access { position:relative; display:flex; align-items:center; gap:12px; }
-.review-rules-popover { position:absolute; left:0; top:calc(100% + 8px); z-index:45; width:min(480px,calc(100vw - 48px)); max-height:70vh; overflow:auto; padding:20px; border:1px solid var(--line-strong); border-radius:12px; background:var(--popover); box-shadow:0 12px 36px #1f1d1a15; }
+.review-rules-popover { position:absolute; left:0; top:calc(100% + 8px); z-index:45; width:min(480px,calc(100vw - 48px)); max-height:70vh; overflow:auto; padding:20px; border:1px solid var(--line-strong); border-radius:12px; background:var(--popover); box-shadow:0 12px 36px rgb(16 24 40 / .1); }
 .review-rules-popover header, .review-selection-panel header { display:flex; align-items:start; justify-content:space-between; gap:12px; margin-bottom:20px; }
 .review-rules-popover h2, .review-selection-panel h2 { font-size:20px; font-weight:600; line-height:1.4; margin:0; letter-spacing:-.025em; }
 .review-rules-popover p, .review-selection-panel p { margin:0 0 16px; }
@@ -367,10 +322,10 @@
 .review-answer { margin-top:20px !important; }
 .review-rule-diff > div { padding:16px 0; }
 .review-rule-diff p { white-space:pre-wrap; overflow-wrap:anywhere; }
-.review-rule-diff .review-rule-new { background:#e7f1e5; border-radius:8px; padding:16px; margin:8px 0; }
+.review-rule-diff .review-rule-new { background:var(--handbook-added); border-radius:8px; padding:16px; margin:8px 0; }
 .review-rule-diff p:last-child { margin-bottom:0; }
 .review-selection-panel .review-scope { font-size:15px; color:var(--foreground); margin-top:20px; }
-.review-selection-mark { position:fixed; background:#eac45555; pointer-events:none; z-index:30; border-radius:2px; }
+.review-selection-mark { position:fixed; background:color-mix(in srgb, var(--primary) 22%, transparent); pointer-events:none; z-index:30; border-radius:2px; }
 .review-error { color:var(--bad); font:14px/1.5 var(--font-sans, sans-serif); margin:12px 0; }
 .review-version-note, .review-pending { margin:16px 0; padding:14px 0; color:var(--muted-foreground); }
 .review-comparison { min-width:0; }
@@ -383,8 +338,8 @@
   .review-selection-panel { margin:0; }
 }
 @media (max-width:650px) { .review-proposal-columns { grid-template-columns:1fr; } .review-selection-panel { padding:18px; } }
-.review-rule-removed-line { background:#f7e9e5; text-decoration:line-through; text-decoration-color:#a26857; }
-.review-rule-added-line { background:#cfe4ca; }
+.review-rule-removed-line { background:var(--handbook-removed); text-decoration:line-through; text-decoration-color:var(--bad); }
+.review-rule-added-line { background:color-mix(in srgb, var(--ok) 18%, var(--background)); }
 .review-full-rule { font-size:13px; color:var(--muted-foreground); }
 .review-full-rule pre { font:inherit; white-space:pre-wrap; overflow-wrap:anywhere; margin:12px 0; }
 @container (min-width:1000px) { .review-selection-panel { margin-top:var(--review-panel-top,0px); } }

@@ -1,6 +1,6 @@
 import { exitTempRun, makeTempRun } from "./tmp-run.mjs";
-// The proof of the shell around the pages of a project, for what the proof of the Context map can not hold: the top bar
-// (the way back to the list of projects, the fade of the tabs on a phone), the list of projects, Review of a local
+// The proof of the shell around the pages of a project, for what the proof of the Context map can not hold: the shell
+// of app-shell.tsx (the sidebar with its items, counts and switch, the path bar, the drawer under 1024 px), the list of projects, Review of a local
 // handbook (the filter it opens on, the line under its title, the list with its days, its line on All, and the fold of the
 // repeated sessions), the line of the dock where the person decides, the card of the sessions on the Agents page, the
 // one form of dates, and the words file. It makes no model call and starts no server: static renders with vite
@@ -20,12 +20,13 @@ process.env.GCONTEXT_DATA_DIR = join(run, "data");
 const read = (path: string) => readFileSync(join(repo, path), "utf8");
 
 let failed = 0;
-const lines: string[] = ["# Proof of the shell of the pages of a project", "", "No model call, no server. Static renders of the top bar, the list of projects, Review of a local handbook, and reads of the source.", ""];
+const lines: string[] = ["# Proof of the shell of the pages of a project", "", "No model call, no server. Static renders of the shell (the sidebar and the path bar), the list of projects, Review of a local handbook, and reads of the source.", ""];
 const check = (name: string, ok: boolean, detail = "") => { if (!ok) failed += 1; lines.push(`- ${ok ? "ok" : "FAILED"}: ${name}${detail ? ` (${detail})` : ""}`); console.log(`${ok ? "ok    " : "FAILED"} ${name}${detail ? ` (${detail})` : ""}`); };
 
 const vite = await createServer({ root: join(repo, "viewer"), configFile: join(repo, "viewer/vite.config.ts"), server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "silent" });
 try {
   const kit = await vite.ssrLoadModule("/src/page-kit.tsx");
+  const appShell = await vite.ssrLoadModule("/src/app-shell.tsx");
   const home = await vite.ssrLoadModule("/src/home.tsx");
   const shell = await vite.ssrLoadModule("/src/inspection-workspace.tsx");
   const screen = await vite.ssrLoadModule("/src/project-screen.tsx");
@@ -85,32 +86,64 @@ try {
   const list = renderToStaticMarkup(h(shell.HomePage, { instances: [{ name: "local-tides-0123456789ab", traces: "/d/t", handbook: "/h/t", inputs: [], local: true, todo: 3, last: last.last }], dashboard: true, health: false, now }));
   check("A row of the list of projects says the sessions to review and the time in that form", list.includes(">3 sessions to review. Last change today, 21:03, automatic.<"), list.match(/data-home-line="">[^<]*/)?.[0]);
 
-  // ---------- the top bar: the way back, and the fade of the tabs ----------
-  const bar = renderToStaticMarkup(h(home.HomeTop, { name: "local-tides-0123456789ab", title: "tides", traces: "/d", running: false, dashboard: true, project: "tides-abc123", tab: "review", todo: 3 }));
-  const plainBar = renderToStaticMarkup(h(home.HomeTop, { name: "tides", traces: "/d", running: false }));
-  const missingChangeBar = renderToStaticMarkup(h(home.HomeTop, { name: "tides", running: false, dashboard: true }));
-  check("A handbook name without a project key opens its home while Project keeps its lookup",
-    missingChangeBar.includes('class="home-name" href="#/home/tides"') && missingChangeBar.includes('href="#/home/tides/dashboard" data-dashboard-link'));
+  // ---------- the shell: the sidebar and the path bar ----------
+  const bar = renderToStaticMarkup(h(appShell.ProjectShell, { name: "local-tides-0123456789ab", title: "tides", traces: "/d", running: false, dashboard: true, project: "tides-abc123", current: "review", page: "Review", todo: 3 }));
+  const plainBar = renderToStaticMarkup(h(appShell.ProjectShell, { name: "tides", traces: "/d", running: false, current: "files", page: "Files" }));
+  const missingChangeBar = renderToStaticMarkup(h(appShell.ProjectShell, { name: "tides", running: false, dashboard: true, current: "files", page: "Handbook changes" }));
+  check("A handbook name without a project key opens its home while Problems keeps its lookup",
+    missingChangeBar.includes('class="path-project" href="#/home/tides"') && missingChangeBar.includes('href="#/home/tides/dashboard" data-dashboard-link'));
   check("Review opens the handbook by name while its change details are unavailable", missingChangeBar.includes('href="#/instance?instance=tides" data-review-link=""'));
-  check("Every bar of a project with a handbook has Projects before the name, as a link to the list of projects", /<span class="home-where"><a class="home-crumb" href="#\/instances" data-projects="">Projects<\/a><span class="home-slash" aria-hidden="true">\/<\/span><a class="home-name" href="#\/project\/tides-abc123" title="local-tides-0123456789ab" data-project-name="">tides<\/a><\/span>/.test(bar) && plainBar.includes('data-projects="">Projects<'));
+  check("Every page of a project has the brand gcontext at the top of the sidebar as the way to the list of projects, and the path bar project / page",
+    /<a class="side-brand" href="#\/instances" data-projects="">gcontext<\/a>/.test(bar) && /<nav class="path-crumbs" aria-label="Where you are"><a class="path-project" href="#\/project\/tides-abc123" title="local-tides-0123456789ab" data-project-name="">tides<\/a><span class="path-slash" aria-hidden="true">\/<\/span><span class="path-page" aria-current="page">Review<\/span><\/nav>/.test(bar) && plainBar.includes('data-projects="">gcontext<'));
   const tabsOf = (markup: string) => [...markup.matchAll(/<a href="[^"]*"(?: aria-current="page")? data-(\w+)-link=""/g)].map((found) => found[1]).join(",");
-  check("Projects is not one of the tabs: the tabs stay Project, Handbook, Rules, Review, Agents", tabsOf(bar) === "dashboard,handbook,rules,review,agents", tabsOf(bar));
-  const calm = renderToStaticMarkup(h(home.HomeTop, { name: "tides", traces: "/d", running: false, todo: 0 }));
-  check("With nothing to review the bar keeps Review and Agents in their place, with no count", tabsOf(calm) === "dashboard,handbook,rules,review,agents" && calm.includes('data-review-link="">Review</a>') && calm.includes('href="#/instance?instance=%2Fd&amp;mode=connection"') && !calm.includes("data-todo-count"), tabsOf(calm));
+  // All the items of a project: Review, Problems (data-dashboard-link), Relearning, Tests, then Files (data-handbook-link),
+  // Versions, Rules, Agents. With no project key yet the shell has the items of the handbook only.
+  const allItems = "review,dashboard,relearning,tests,handbook,versions,rules,agents", book = "review,dashboard,handbook,rules,agents";
+  check("The sidebar has Review, Problems, Relearning, Tests under Work, then Files, Versions, Rules, Agents under Handbook, in this order", tabsOf(bar) === allItems
+    && /<h2 class="side-label">Work<\/h2><a href="[^"]*" aria-current="page" data-review-link=""/.test(bar) && /data-tests-link=""[^]*?<h2 class="side-label">Handbook<\/h2><a href="[^"]*" data-handbook-link=""/.test(bar)
+    && !/>(Home|Settings|Sessions|Advanced|Intents)</.test(bar), tabsOf(bar));
+  check("Review has the To do count of the home row", /aria-current="page" data-review-link="" class="side-item"><span>Review<\/span><span class="side-count" data-todo-count=""><span class="visually-hidden">, <\/span>3<span class="visually-hidden"> to do<\/span><\/span><\/a>/.test(bar));
+  const calm = renderToStaticMarkup(h(appShell.ProjectShell, { name: "tides", traces: "/d", running: false, todo: 0, current: "files", page: "Files" }));
+  check("With nothing to review the sidebar keeps Review and Agents in their place, with no count; with no project key it has no Relearning, Tests or Versions", tabsOf(calm) === book && calm.includes('data-review-link="" class="side-item"><span>Review</span></a>') && calm.includes('href="#/instance?instance=%2Fd&amp;mode=connection"') && !calm.includes("data-todo-count"), tabsOf(calm));
   const loading = renderToStaticMarkup(h(screen.ProjectScreen, { project: "tides-abc123", route: parseRoute("#/project/tides-abc123") }));
-  check("While a project loads the bar has Projects, the name of the folder (never the raw key), and its five tabs", loading.includes('data-projects="">Projects<') && loading.includes('data-project-name="">tides</a>') && !loading.includes(">tides-abc123<") && tabsOf(loading) === "dashboard,handbook,rules,review,agents", tabsOf(loading));
+  check("While a project loads the shell has the brand, the name of the folder (never the raw key), all its items, and Problems marked", loading.includes('data-projects="">gcontext<') && loading.includes('data-project-name="">tides</a>') && !loading.includes(">tides-abc123<") && tabsOf(loading) === allItems && /aria-current="page" data-dashboard-link=""/.test(loading) && loading.includes('<span class="path-page" aria-current="page">Problems</span>'), tabsOf(loading));
+  // The counts of the sidebar: only what the shell already knows. The ways it can fail: a count from no source (a number
+  // on Tests with no loaded screen), the cheap list winning over the loaded screen, the switch with no known state, a call
+  // of the slow screen action to fill the sidebar.
+  const countsOf = (markup: string) => [...markup.matchAll(/data-(\w+)-link="" class="side-item"><span>[^<]+<\/span>(?:<span class="side-count"(?: data-todo-count="")?><span class="visually-hidden">, <\/span>(\d+))?/g)].map((found) => `${found[1]}=${found[2] ?? "-"}`).join(" ");
+  const shellProps = { name: "local-tides-0123456789ab", title: "tides", traces: "/d", dashboard: true, project: "tides-abc123", current: "tests", page: "Tests", todo: 0 };
+  const listRow = { key: "tides-abc123", name: "tides", path: "~/code/tides", handbook: "local-tides-0123456789ab", score: 68, label: "mixed", toFix: 4, sample: "", at: null };
+  appShell.seedShell(null);
+  const bare0 = renderToStaticMarkup(h(appShell.ProjectShell, shellProps));
+  appShell.seedShell([listRow, { ...listRow, key: "calm-abc123", name: "calm", handbook: null }]);
+  const cheap = renderToStaticMarkup(h(appShell.ProjectShell, shellProps));
+  appShell.seedShell([listRow], [[{ project: "tides-abc123" }, { problems: 7, relearning: 2, tests: 3, versions: 2, auto: true }], [{ name: "local-tides-0123456789ab" }, { files: 20 }]]);
+  const loaded = renderToStaticMarkup(h(appShell.ProjectShell, shellProps));
+  appShell.seedShell([listRow], [[{ project: "tides-abc123" }, { auto: false }]]);
+  const off = renderToStaticMarkup(h(appShell.ProjectShell, shellProps));
+  appShell.seedShell(null);
+  check("With nothing known the sidebar has no count and no switch", countsOf(bare0) === "review=- dashboard=- relearning=- tests=- handbook=- versions=- rules=- agents=-" && !bare0.includes("data-side-auto"), countsOf(bare0));
+  check("The cheap list of projects gives the Problems count and fills the project switcher, with All projects last", countsOf(cheap) === "review=- dashboard=4 relearning=- tests=- handbook=- versions=- rules=- agents=-"
+    && /<select data-project-switch=""><option value="tides-abc123" selected="">tides<\/option><option value="calm-abc123">calm<\/option><option value="\*">All projects<\/option><\/select>/.test(cheap), countsOf(cheap));
+  check("The counts a page loaded win, and the switch shows Automatic checks: On or Off", countsOf(loaded) === "review=- dashboard=7 relearning=2 tests=3 handbook=20 versions=2 rules=- agents=-"
+    && /data-side-auto="on"><span>Automatic checks: <b>On<\/b><\/span><button type="button" role="switch" aria-checked="true" aria-label="Automatic checks"/.test(loaded)
+    && /data-side-auto="off"><span>Automatic checks: <b>Off<\/b><\/span><button type="button" role="switch" aria-checked="false"/.test(off), countsOf(loaded));
+  const shellSource = read("viewer/src/app-shell.tsx"), screenSource = read("viewer/src/screen/index.tsx");
+  check("The shell never calls the slow screen action: it reads screen-projects, and the switch calls screen-auto; the project screen tells it its counts",
+    !/workspace(?:<[^>]*>)?\("screen"/.test(shellSource) && /workspace<\{ projects: ProjectRow\[\] \}>\("screen-projects"\)/.test(shellSource) && /workspace\("screen-auto", \{ project, on: !on \}\)/.test(shellSource)
+    && /rememberFacts\(\{ project, name: data\.handbook \}/.test(screenSource));
 
-  // ---------- the bar of a project with no handbook: five tabs, always ----------
-  // The ways it can fail, written before the code: a tab shows only when the bar knows the handbook (the old rule), so
-  // a project with no handbook, a page that loads, or the page of a handbook that looks for its project has fewer tabs;
-  // a tab of the handbook leads nowhere when there is no handbook; the page of that tab is empty or invents a command;
-  // the address of that page does not come back from routeHash; the real tab does not open when there is a handbook.
-  const five = "dashboard,handbook,rules,review,agents";
+  // ---------- the shell of a project with no handbook: all its items, always ----------
+  // The ways it can fail, written before the code: an item shows only when the shell knows the handbook (the old rule), so
+  // a project with no handbook, a page that loads, or the page of a handbook that looks for its project has fewer items;
+  // an item of the handbook leads nowhere when there is no handbook; the page of that item is empty or invents a command;
+  // the address of that page does not come back from routeHash; the real page does not open when there is a handbook.
+  const five = allItems;
   const bare = { name: "faithmap", handbook: null };
   const noneBar = renderToStaticMarkup(h(screen.ProjectBar, { project: "faithmap-0a1b2c", health: bare }));
-  check("A project with no handbook has the five tabs, in the same order", tabsOf(noneBar) === five, tabsOf(noneBar));
+  check("A project with no handbook has all the items, in the same order", tabsOf(noneBar) === five, tabsOf(noneBar));
   const hrefOf = (markup: string, tab: string) => new RegExp(`<a href="([^"]*)"(?: aria-current="page")? data-${tab}-link=""`).exec(markup)?.[1];
-  check("Its tabs of the handbook lead to the pages of the project that say there is no handbook", ["handbook", "rules", "review", "agents"].every((tab) => hrefOf(noneBar, tab) === `#/project/faithmap-0a1b2c/${tab}`), ["handbook", "rules", "review", "agents"].map((tab) => hrefOf(noneBar, tab)).join(" "));
+  check("Its items of the handbook lead to the pages of the project that say there is no handbook", ["handbook", "rules", "review", "agents"].every((tab) => hrefOf(noneBar, tab) === `#/project/faithmap-0a1b2c/${tab}`), ["handbook", "rules", "review", "agents"].map((tab) => hrefOf(noneBar, tab)).join(" "));
   check("The addresses of those pages come back from routeHash, and mark their tab", ["handbook", "rules", "review", "agents"].every((tab) => routeHash(parseRoute(`#/project/faithmap-0a1b2c/${tab}`)) === `#/project/faithmap-0a1b2c/${tab}` && parseRoute(`#/project/faithmap-0a1b2c/${tab}`).view === tab));
   for (const name of ["local-tides-0123456789ab", "local-harbor-fedcba987654"]) {
     const handbook = renderToStaticMarkup(h(home.HomeScreen, { name }));
@@ -172,27 +205,30 @@ try {
     }
   }
   const ruled = renderToStaticMarkup(h(screen.ProjectBar, { project: "faithmap-0a1b2c", health: bare, view: "rules" }));
-  check("On the Rules page of a project with no handbook the bar has the five tabs and marks Rules", tabsOf(ruled) === five && /aria-current="page" data-rules-link=""/.test(ruled), tabsOf(ruled));
+  check("On the Rules page of a project with no handbook the shell has all the items and marks Rules", tabsOf(ruled) === five && /aria-current="page" data-rules-link=""/.test(ruled), tabsOf(ruled));
   const withBook = renderToStaticMarkup(h(screen.ProjectBar, { project: "tides-abc123", health: { name: "tides", handbook: "local-tides-0123456789ab" } }));
-  check("A project with a handbook has the same five tabs, and they lead to the handbook pages", tabsOf(withBook) === five && hrefOf(withBook, "rules") === "#/home/local-tides-0123456789ab/rules" && hrefOf(withBook, "agents") === "#/instance?instance=local-tides-0123456789ab&amp;mode=connection", `${hrefOf(withBook, "rules")} ${hrefOf(withBook, "agents")}`);
+  check("A project with a handbook has the same items, and they lead to the handbook pages", tabsOf(withBook) === five && hrefOf(withBook, "rules") === "#/home/local-tides-0123456789ab/rules" && hrefOf(withBook, "agents") === "#/instance?instance=local-tides-0123456789ab&amp;mode=connection", `${hrefOf(withBook, "rules")} ${hrefOf(withBook, "agents")}`);
   const loadingRules = renderToStaticMarkup(h(screen.ProjectScreen, { project: "faithmap-0a1b2c", route: parseRoute("#/project/faithmap-0a1b2c/rules") }));
-  check("While the Rules page of a project loads, the bar already has the five tabs and the page waits", tabsOf(loadingRules) === five && loadingRules.includes("<h1>Rules</h1>") && loadingRules.includes('aria-label="Loading"') && !loadingRules.includes("data-no-handbook"), tabsOf(loadingRules));
+  check("While the Rules page of a project loads, the shell already has all the items and the page waits", tabsOf(loadingRules) === five && loadingRules.includes("<h1>Rules</h1>") && loadingRules.includes('aria-label="Loading"') && !loadingRules.includes("data-no-handbook"), tabsOf(loadingRules));
   const lookup = renderToStaticMarkup(h(screen.HandbookDashboard, { name: "local-tides-0123456789ab" }));
-  check("The page of a handbook that looks for its project has the five tabs too, not the brand only", tabsOf(lookup) === five, tabsOf(lookup));
+  check("The page of a handbook that looks for its project has the items of the handbook and Problems marked, not the brand only", tabsOf(lookup) === book && /aria-current="page" data-dashboard-link=""/.test(lookup), tabsOf(lookup));
   const setup = /^## setup\n(.+)$/m.exec(read("viewer/src/agent-lines.md"))?.[1] ?? "";
   const plain = ["handbook", "rules", "review", "agents"].map((view) => renderToStaticMarkup(h(screen.HandbookPart, { view, health: bare })));
-  check("Each tab of a project with no handbook opens one plain page: it says so, and gives the sentence of the README to set one up", setup.length > 0 && read("README.md").includes(setup) && plain.every((page, at) => page.includes("data-no-handbook") && page.includes(`<h1>${["Handbook", "Rules", "Review", "Agents"][at]}</h1>`) && page.includes("This project has no handbook yet.") && page.includes(setup.replace(/&/g, "&amp;"))), setup);
-  check("No text of the bar or of that page has an en dash or an em dash", ![noneBar, ruled, loadingRules, lookup, ...plain].some((markup) => /[\u2013\u2014]/.test(markup)));
+  check("Each tab of a project with no handbook opens one plain page: it says so, and gives the sentence of the README to set one up", setup.length > 0 && read("README.md").includes(setup) && plain.every((page, at) => page.includes("data-no-handbook") && page.includes(`<h1>${["Files", "Rules", "Review", "Agents"][at]}</h1>`) && page.includes("This project has no handbook yet.") && page.includes(setup.replace(/&/g, "&amp;"))), setup);
+  check("No text of the shell or of that page has an en dash or an em dash", ![bar, loaded, noneBar, ruled, loadingRules, lookup, ...plain].some((markup) => /[\u2013\u2014]/.test(markup)));
   const id = "98000001-0000-0000-0000-000000000000";
   const hash = "#/project/tides-abc123/session/" + id + "?transcript=1&read=" + "a".repeat(64);
   const map = "#/project/tides-abc123/map?session=" + id + "&files=1&version=v1&file=docs%2Fstart.md";
   check("The focused transcript and saved map routes reopen from the gcontext address", [hash, map].every((link) => routeHash(parseRoute(link)) === link));
   check("The older registered dashboard address remains a valid bookmark", routeHash(parseRoute("#/home/local-tides/dashboard")) === "#/home/local-tides/dashboard");
-  const projectSource = read("viewer/src/project-screen.tsx"), barSource = read("viewer/src/home.tsx");
-  check("The bar of a project with no handbook is the same bar: Projects before its name, and the fade of its tabs", /<HomeTop /.test(projectSource) && /<span className="home-where"><ProjectsLink \/><a className="home-name"/.test(barSource) && /data-more-right=\{edges\.right/.test(barSource));
-  const css = read("viewer/src/inspection.css");
-  check("On a phone the tabs fade at each side that has more tabs, from the first view on: the page marks the sides, so no browser needs a scroll timeline", /\.home-top nav\[data-more-right\] \{ --fade-right: \d+px; \}/.test(css) && /\.home-top nav\[data-more-left\] \{ --fade-left: \d+px; \}/.test(css) && !/animation-timeline/.test(css) && /export function useTabEdges/.test(read("viewer/src/home.tsx")) && /data-more-right=\{edges\.right/.test(read("viewer/src/home.tsx")));
-  check("At 400 wide the name of the project can shorten, and Projects keeps its place", /\.home-where \{ flex: 0 1 auto; padding-left: 12px; \}/.test(css) && /\.home-crumb \{ flex: none;/.test(css));
+  const projectSource = read("viewer/src/project-screen.tsx"), homeSource = read("viewer/src/home.tsx"), sessionChange = read("viewer/src/session-change.tsx"), review = read("viewer/src/inspection-workspace.tsx");
+  check("Every page of a local project sits in the one shell: the project screen, the handbook pages, the changes of a session and Review", [projectSource, homeSource, sessionChange, review].every((source) => /<ProjectShell /.test(source)) && ![projectSource, homeSource, sessionChange, review].some((source) => /HomeTop/.test(source)));
+  const css = read("viewer/src/app-shell.css");
+  const narrow = css.match(/@media \(max-width: 1023px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+  check("At 1024 px and wider the sidebar is fixed at 216 px; under 1024 px it is a drawer behind the menu button of the path bar", /\.app-shell \{ display: grid; grid-template-columns: 216px minmax\(0, 1fr\);/.test(css) && /\.side-nav \{ position: sticky; top: 0;/.test(css)
+    && /\.app-shell \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(narrow) && /\.side-nav \{ position: fixed;[^}]*transform: translateX\(-100%\); visibility: hidden;/.test(narrow) && /\.side-nav\[data-open\] \{ transform: none; visibility: visible;/.test(narrow) && /\.path-menu \{ display: inline-flex; \}/.test(narrow)
+    && bar.includes('<button type="button" class="path-menu" aria-label="Menu" aria-expanded="false" aria-controls="side-nav">') && bar.includes('<aside class="side-nav" id="side-nav" aria-label="Project">'));
+  check("The group labels are the one named exception of upper case, and the shell takes its colors from the tokens", /\.side-label \{[^}]*text-transform: uppercase;/.test(css) && (css.match(/uppercase/g) ?? []).length === 1 && !/#[0-9a-f]{3,8}\b/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
 
   // ---------- the list of projects, and a page of a project that did not open ----------
   const simple = await vite.ssrLoadModule("/src/simple.tsx");

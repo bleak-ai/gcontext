@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { SessionProblems } from "../server/session-problems.js";
 import type { HomeChangeDetail } from "../server/home.js";
 import { routeHash } from "./common.tsx";
-import { HomeTop } from "./home.tsx";
+import { ProjectShell } from "./app-shell.tsx";
 import { ArrowLink, message, PageError, PageLoading, reportTime } from "./page-kit.tsx";
 import { workspace } from "./workspace.tsx";
 
@@ -100,9 +100,9 @@ export function SessionChangeScreen({ name, id, receipt }: { name: string; id?: 
     }, failure => { if (live) setError(message(failure)); });
     return () => { live = false; };
   }, [name, id, receipt, attempt]);
-  return <div className="inspection-app home-app"><HomeTop noProjectFolder={!!view && !view.project} pageTitle="Handbook changes" name={name} project={view?.project} traces={view?.traces} running={false} dashboard />
+  return <div className="inspection-app home-app"><ProjectShell noProjectFolder={!!view && !view.project} pageTitle="Handbook changes" name={name} project={view?.project} traces={view?.traces} running={false} dashboard current="files" page="Handbook changes">
     {view ? <SessionChangePage view={view} onUndo={time => setView({ ...view, undone: time })} /> : <main className="page-main"><h1>Handbook changes</h1>{error
       ? <PageError actions={<><a className="page-act page-act-link" href={routeHash({ screen: "home", name })}>Open handbook changes</a><button className="page-quiet" onClick={() => { setError(""); setAttempt(a => a + 1); }}>Try again</button></>}>{error}</PageError>
       : <PageLoading />}</main>}
-  </div>;
+  </ProjectShell></div>;
 }
