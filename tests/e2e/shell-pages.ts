@@ -629,6 +629,37 @@ try {
   check("The dock of a local handbook says in one line what Capture and Discard do, in the words of the product", inspect.DECIDE === "Capture reads this session and uses your handbook rules to propose changes for review. Discard leaves the session out." && /const explain = instance\.local && preview && !note && !decided && !autoFailed && !gate \?/.test(source) && /\{noteSpan\}\{explain\}/.test(source));
   check("The line explains the actions without naming model calls or prices", !/model|call|\$|price|cost/i.test(inspect.DECIDE));
 
+  // ---------- the Problems tab of Review (review-problems.tsx) ----------
+  const rp = await vite.ssrLoadModule("/src/review-problems.tsx");
+  const problem = (id: string, status: string, points: number) => ({ id, kind: "you-explained", check: "told", title: `Problem ${id}`, why: "You had to tell it",
+    need: { text: "", proof: [] }, where: { state: "nowhere", file: null, line: null, text: null, seen: null, at: null },
+    happened: [{ session: "claude-1", sessionTitle: null, at: null, message: null, what: null, you: null }], ended: "", cost: "stepped-in", occurrences: 1, points, tags: [],
+    fix: { file: "docs/run.md", line: null, now: null, new: "One city runs with make run-city.", how: "append" }, status, pending: null });
+  const saved = { project: "tides-1", problems: [problem("p1", "open", 4), problem("p2", "open", 9), problem("p3", "waiting", 2)], sessions: { a: ["p1", "p2", "p3"] }, checked: ["a", "b"] };
+  const tabOf = (session: string | null, value: object | null = { data: saved, error: null, reload: () => {} }) =>
+    renderToStaticMarkup(h(rp.ReviewProblemsContext.Provider, { value }, h(rp.ReviewProblemsTab, { session })));
+  const tabList = tabOf("a");
+  const cards = [...tabList.matchAll(/data-review-problem="([^"]+)"/g)].map((found) => found[1]);
+  check("The Problems tab shows the problems of the session, the costliest first, each with its kind and what it costs", cards.join() === "p2,p1,p3" && tabList.includes(">You explained<") && tabList.includes(">Costs 9 points<") && !/\$|price|Impact|Findings/i.test(tabList), cards.join());
+  check("An open problem has Apply change and Not a problem, and no Edit; a fixed one says Fixed, waiting", (tabList.match(/data-apply="/g) ?? []).length === 2 && (tabList.match(/data-dismiss="/g) ?? []).length === 2 && !tabList.includes("data-edit=") && tabList.includes(">Fixed, waiting<"));
+  check("Each card opens the same problem on the Problems page", tabList.includes('href="#/project/tides-1/problems/p2"'));
+  const unchecked = tabOf("c");
+  check("A session that the check has not read says Not checked yet, with a link to Home, and never that the check runs with the capture",
+    unchecked.includes('data-review-problems="unchecked"') && unchecked.includes("Not checked yet.") && unchecked.includes('href="#/project/tides-1"') && !/runs with the capture/i.test(unchecked));
+  check("A checked session with no problem says so", tabOf("b").includes(">No problems in this session.<"));
+  check("The count of the tab and of the row: the open problems of a checked session, nothing for a session with no check",
+    rp.problemsCount({ data: saved }, "a") === 2 && rp.problemsCount({ data: saved }, "b") === 0 && rp.problemsCount({ data: saved }, "c") === null && rp.problemsNote({ data: saved }, "a") === "2 problems" && rp.problemsNote({ data: saved }, "b") === null);
+  const tabbed = renderToStaticMarkup(h(TooltipProvider, null, h(rp.ReviewProblemsContext.Provider, { value: { data: saved, error: null, reload: () => {} } }, h(inspect.SessionScreen, {
+    row: { ...rows[0], name: "a" }, instance: { name: localBook.name, traces: localBook.traces, local: true }, preview: null, map: null, actions: {}, loading: false,
+  }))));
+  check("Review of a local handbook has the tabs Proposal and Problems on the right pane, with the open count on Problems, and opens on Proposal",
+    /data-pane-tab="proposal"[^>]*>Proposal</.test(tabbed) && /aria-selected="true" data-pane-tab="proposal"/.test(tabbed) && /data-pane-tab="problems">Problems<span class="pane-count" data-problem-count="">2</.test(tabbed));
+  check("Without the saved checks (gcontext serve, or a proof with no data) the right pane keeps its one title", !missingPreview.includes("data-pane-tab"));
+  const problemsServer = read("viewer/server/session-problems.ts"), routeText = read("viewer/server/route.ts");
+  check("review-problems only reads: problemsNow and the saved checks, in process, never on gcontext serve, with no model call or write",
+    /actions\.add\("review-problems"\); IN_PROCESS\.add\("review-problems"\)/.test(routeText) && /action === "review-problems"\)\) return send\(404/.test(routeText)
+    && !/writeFile|mkdir|spawn|claude -p|confirmed/.test(problemsServer));
+
   // ---------- the card of the sessions on the Agents page ----------
   const agents = read("viewer/src/connection-page.tsx");
   check("Sessions on this Mac says where the sessions are, with the folder in mono, and its time has a label", agents.includes("gcontext saves each session of your agents in this project in its own folder on this Mac, not in your project. Each one shows in Review.") && /<p className="conn-inbox" data-inbox=""><code>\{short\(inbox\)\}<\/code><\/p>/.test(agents) && /<span data-newest="">Newest session <Seen/.test(agents) && /inbox=\{instance\.local \? instance\.inputs\.find\(input => input\.adapter\.startsWith\("package"\)\)\?\.location : undefined\}/.test(read("viewer/src/inspection-workspace.tsx")));

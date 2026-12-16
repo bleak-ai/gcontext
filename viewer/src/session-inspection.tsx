@@ -21,6 +21,7 @@ import { ProposalDecision } from "./capture-page.tsx";
 import { ReadState, sessionTitle } from "./inspection-workspace.tsx";
 import { FirstIndexGate } from "./fact-index.tsx";
 import { NOT_ENDED, clockTime, fullTime, reportTime } from "./page-kit.tsx";
+import { ReviewProblemsTab, problemsCount, useReviewProblems } from "./review-problems.tsx";
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const openCapture = (instance: WorkspaceInstance, dir: string) => go({ screen: "capture", instance: instance.traces, dir, piece: null, step: null });
@@ -341,7 +342,7 @@ export function SessionScreen({ row, instance, settings, preview, map, mapError,
         ? <button type="button" className="dock-button dock-primary dock-large" onClick={() => actions.openCapture(preview.previous!.dir)}>Open capture<ArrowRight size={17} aria-hidden="true" /></button>
         : <button type="button" className="dock-button dock-primary dock-large" data-capture disabled={working || !preview || waiting || !!edit || decided} onClick={actions.capture}>Capture<ArrowRight size={17} aria-hidden="true" /></button>}
     </div>;
-  return <InspectionLayout title={sessionTitle(row)} instance={instance} phase={phase} calls={preanalyseCalls(map)}
+  return <InspectionLayout title={sessionTitle(row)} session={row.name} instance={instance} phase={phase} calls={preanalyseCalls(map)}
     meta={<SessionMeta time={row.started ?? row.time} messages={preview?.source.paragraphs.length ?? row.parts} reader={preview?.adapter} agent={row.agent} traces={instance.traces} last={openSince(row)} local={instance.local} />}
     actions={<>{preview?.previous && !decided && <button type="button" onClick={() => actions.openCapture(preview.previous!.dir)}>Open previous capture</button>}<a href={routeHash({ screen: "instance", instance: instance.traces, mode: "history" })}><History size={15} aria-hidden="true" />Capture history</a></>}
     sourceCount={preview?.source.paragraphs.length}
@@ -456,7 +457,7 @@ export function CaptureScreen({ initialCall, dir, instance, data, loading, readE
     ? <RerunRow instance={instance.name} dir={dir} context={context} files={data.capture.addition?.files.map(file => file.path) ?? []} /> : null;
   // The marks of the review (review-marks.tsx): open on a proposal to review, read only after the decision.
   const markable = !!data?.capture.addition && (phase === "review" || phase === "locked");
-  return <ChangeFocusContext.Provider value={focus}><MarksProvider instance={instance.name} dir={dir} changes={changes} editable={phase === "review" && !context?.superseded} enabled={markable}><InspectionLayout initialCall={initialCall} title={(row && sessionTitle(row)) || data?.capture.title || data?.capture.firstMessage || "Capture"} instance={instance} phase={phase} outcome={outcome} showSteps={!!data} calls={calls} callsError={data?.inspection.error}
+  return <ChangeFocusContext.Provider value={focus}><MarksProvider instance={instance.name} dir={dir} changes={changes} editable={phase === "review" && !context?.superseded} enabled={markable}><InspectionLayout initialCall={initialCall} title={(row && sessionTitle(row)) || data?.capture.title || data?.capture.firstMessage || "Capture"} session={row?.name ?? null} instance={instance} phase={phase} outcome={outcome} showSteps={!!data} calls={calls} callsError={data?.inspection.error}
     meta={data && <><SessionMeta time={row?.started ?? data.capture.startedAt} messages={source?.paragraphs?.length} reader={data.capture.adapter ?? undefined} part={place} agent={row?.agent} traces={instance.traces} last={row ? openSince(row) : null} local={instance.local} />
       {/* The trace of the capture in Phoenix, when the server knows its address (GCONTEXT_PHOENIX_URL). */}
       {data.inspection.trace && <a className="session-agent" href={data.inspection.trace} target="_blank" rel="noreferrer" title="The trace of this capture in Phoenix" data-open-trace="">Open trace</a>}</>}
@@ -536,8 +537,10 @@ function CaptureHistoryMenu({ session, dir, instance, row = null }: { session: S
 
 // ---------- the layout ----------
 
-export function InspectionLayout({ initialCall, title, meta, instance, phase, outcome = null, showSteps = true, source, sourceTools, sourceCount, calls, callsError, proposal, proposalTools, proposalSub, actions, dock }: {
-  initialCall?: string; title: string; meta?: ReactNode; instance: WorkspaceInstance; phase: Phase; outcome?: Outcome | null; showSteps?: boolean;
+// session: the row name of the session, for the Problems tab of a local Review (review-problems.tsx). The tab shows only
+// inside Review of a local handbook, where ReviewProblemsContext holds the saved checks.
+export function InspectionLayout({ initialCall, title, session, meta, instance, phase, outcome = null, showSteps = true, source, sourceTools, sourceCount, calls, callsError, proposal, proposalTools, proposalSub, actions, dock }: {
+  initialCall?: string; title: string; session?: string | null; meta?: ReactNode; instance: WorkspaceInstance; phase: Phase; outcome?: Outcome | null; showSteps?: boolean;
   source: (inspect: () => void) => ReactNode; sourceTools?: ReactNode; sourceCount?: number;
   calls: InspectorCall[]; callsError?: string | null; proposal: ReactNode; proposalTools?: ReactNode; proposalSub?: ReactNode; actions?: ReactNode; dock: ReactNode;
 }) {
@@ -547,10 +550,17 @@ export function InspectionLayout({ initialCall, title, meta, instance, phase, ou
   const [override, setOverride] = useState<{ phase: Phase; values: Partial<PaneModes> }>({ phase, values: {} });
   const [widths, setWidths] = useState(() => paneWidthsFrom(readStorage(PANES_KEY))), [dragging, setDragging] = useState(false);
   const panes = useRef<HTMLDivElement>(null);
+  // The right pane of a local Review has two tabs: Proposal and Problems. A new session starts on Proposal.
+  const review = useReviewProblems();
+  const [rightTab, setRightTab] = useState<"proposal" | "problems">("proposal");
+  const tabs = review && instance.local && session !== undefined ? { at: rightTab, set: setRightTab, count: problemsCount(review, session) } : undefined;
   const values = override.phase === phase ? override.values : {};
   const narrow = useNarrow();
   const initialModes: Partial<PaneModes> = initialCall ? { calls: "focus", source: "rail", proposal: "rail" } : {};
-  const modes = onePane(paneModes(phase, !!why, { ...initialModes, ...values }), narrow);
+  // With the tabs, a session with no proposal yet still shows the right pane as a column, not a strip: its Problems tab
+  // can hold what the check found.
+  const tabModes: Partial<PaneModes> = tabs && PANE_MODES[phase].proposal === "rail" ? { proposal: "side" } : {};
+  const modes = onePane(paneModes(phase, !!why, { ...tabModes, ...initialModes, ...values }), narrow);
   const change = (next: Partial<PaneModes>) => setOverride({ phase, values: { ...values, ...next } });
   const expand = (name: PaneName) => { const focus = PANE_ORDER.find(item => modes[item] === "focus"); change({ ...(focus && { [focus]: "side" }), [name]: "focus" }); };
   const setWidth = (name: PaneName, value: number | null) => setWidths(current => ({ ...current, [name]: value === null ? PANE_DEFAULT[name] : clampPaneWidth(value) }));
@@ -587,8 +597,8 @@ export function InspectionLayout({ initialCall, title, meta, instance, phase, ou
   const focusName = PANE_ORDER[focusAt];
   const swapTo: PaneName | null = !narrow || !focusName || focusName === "why" ? null : focusName === "proposal" ? "source" : "proposal";
   const swap = swapTo && modes[swapTo] !== "hidden" ? swapTo : null;
-  const pane = (name: PaneName, label: string, icon: ReactNode, content: ReactNode, extra: { count?: number; tools?: ReactNode; end?: ReactNode; sub?: ReactNode; collapse?: boolean } = {}) => <Pane name={name} label={label} icon={icon} mode={modes[name]}
-    edge={PANE_ORDER.indexOf(name) < focusAt ? "right" : "left"} width={widths[name]} count={extra.count} tools={extra.tools} end={extra.end} sub={extra.sub}
+  const pane = (name: PaneName, label: string, icon: ReactNode, content: ReactNode, extra: { count?: number; tools?: ReactNode; end?: ReactNode; sub?: ReactNode; collapse?: boolean; tabs?: PaneTabs } = {}) => <Pane name={name} label={label} icon={icon} mode={modes[name]}
+    edge={PANE_ORDER.indexOf(name) < focusAt ? "right" : "left"} width={widths[name]} count={extra.count} tools={extra.tools} end={extra.end} sub={extra.sub} tabs={extra.tabs}
     onOpen={() => narrow ? expand(name) : change({ [name]: "side" })} onCollapse={extra.collapse === false ? undefined : () => change({ [name]: "rail" })} onExpand={() => expand(name)}
     swap={name === focusName && swap ? { label: swap === "source" ? "source" : "proposal", go: () => expand(swap) } : undefined}
     onWidth={value => setWidth(name, value)} onDrag={setDragging}>{content}</Pane>;
@@ -601,7 +611,8 @@ export function InspectionLayout({ initialCall, title, meta, instance, phase, ou
     <div className="inspection-panes" ref={panes}>
       {pane("source", "Source", <MessageSquare size={17} aria-hidden="true" />, source(inspect), { count: sourceCount, tools: sourceTools })}
       {pane("why", why === "rule" ? "Rule change" : "Why", why === "rule" ? <ListChecks size={17} aria-hidden="true" /> : <MessageCircleQuestion size={17} aria-hidden="true" />, <div className="review-dock" ref={setTarget} />, { collapse: false, end: <span className="why-head-tools" ref={setHead} /> })}
-      {pane("proposal", "Proposal", <FileText size={17} aria-hidden="true" />, proposal, { tools: proposalTools, sub: proposalSub })}
+      {pane("proposal", "Proposal", <FileText size={17} aria-hidden="true" />, tabs?.at === "problems" ? <ReviewProblemsTab session={session} /> : proposal,
+        tabs?.at === "problems" ? { tabs } : { tools: proposalTools, sub: proposalSub, tabs })}
       {pane("calls", "Model calls", <SquareTerminal size={17} aria-hidden="true" />, callsError ? <ReadState error={callsError} /> : <CallInspector calls={calls} selected={selected} onSelect={setSelected} />, { count: calls.length })}
     </div>
     <footer className="action-dock" aria-label="Actions" data-dim={why ? "" : undefined}>{dock}</footer>
@@ -642,8 +653,11 @@ function useQuoteHover(root: { current: HTMLElement | null }) {
 // end: controls after the expand icon, such as the close button of the Why column. sub: a row under the head, such as
 // the rerun row of the proposal.
 // swap: in one pane mode, the switch of the main pane to the other main pane.
-function Pane({ name, label, icon, mode, edge, width, count, tools, end, sub, swap, onOpen, onCollapse, onExpand, onWidth, onDrag, children }: {
-  name: PaneName; label: string; icon: ReactNode; mode: PaneMode; edge: "left" | "right"; width: number; count?: number; tools?: ReactNode; end?: ReactNode; sub?: ReactNode;
+// tabs: the two tabs of the right pane of a local Review, Proposal and Problems, in place of the title of the pane. count:
+// the open problems of the session, null when the check has not read it.
+type PaneTabs = { at: "proposal" | "problems"; set: (tab: "proposal" | "problems") => void; count: number | null };
+function Pane({ name, label, icon, mode, edge, width, count, tools, end, sub, tabs, swap, onOpen, onCollapse, onExpand, onWidth, onDrag, children }: {
+  name: PaneName; label: string; icon: ReactNode; mode: PaneMode; edge: "left" | "right"; width: number; count?: number; tools?: ReactNode; end?: ReactNode; sub?: ReactNode; tabs?: PaneTabs;
   swap?: { label: string; go: () => void }; onOpen: () => void; onCollapse?: () => void; onExpand: () => void; onWidth: (value: number | null) => void; onDrag: (value: boolean) => void; children: ReactNode;
 }) {
   const lower = label.toLowerCase();
@@ -651,7 +665,10 @@ function Pane({ name, label, icon, mode, edge, width, count, tools, end, sub, sw
     {mode === "side" && <ResizeHandle label={lower} width={width} edge={edge} onWidth={onWidth} onDrag={onDrag} />}
     {mode === "rail" && <button type="button" className="pane-strip" title={`Show ${lower}`} aria-label={`Show ${lower}`} onClick={onOpen}>{icon}{count !== undefined && <span className="inspect-count">{count}</span>}<span className="pane-strip-label">{label}</span></button>}
     <div className="pane-full">
-      <header className="pane-heading">{icon}<h2>{label}</h2>{count !== undefined && <span className="pane-count">{count}</span>}<span className="inspect-spacer" />{tools}
+      <header className="pane-heading" data-tabs={tabs ? "" : undefined}>{icon}{tabs ? <div className="pane-tabs" role="tablist" aria-label="What this session adds">
+        {(["proposal", "problems"] as const).map(tab => <button key={tab} type="button" role="tab" aria-selected={tabs.at === tab} data-pane-tab={tab} onClick={() => tabs.set(tab)}>
+          {tab === "proposal" ? label : "Problems"}{tab === "problems" && tabs.count !== null && <span className="pane-count" data-problem-count="">{tabs.count}</span>}</button>)}
+      </div> : <h2>{label}</h2>}{count !== undefined && <span className="pane-count">{count}</span>}<span className="inspect-spacer" />{tools}
         {mode === "side" && <button type="button" className="inspect-icon" title="Make this the main pane" aria-label={`Make the ${lower} the main pane`} onClick={onExpand}><Maximize2 size={16} /></button>}
         {mode === "side" && onCollapse && <button type="button" className="inspect-icon" title="Collapse" aria-label={`Collapse the ${lower}`} onClick={onCollapse}>{edge === "right" ? <ChevronLeft size={17} /> : <ChevronRight size={17} />}</button>}
         {swap && <button type="button" className="inspect-icon" title={`Make the ${swap.label} the main pane`} aria-label={`Make the ${swap.label} the main pane`} onClick={swap.go} data-pane-swap=""><ArrowLeftRight size={16} /></button>}

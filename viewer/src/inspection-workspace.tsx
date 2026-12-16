@@ -21,6 +21,8 @@ import { ConnectionPage, StartHandbookPage, removedLine } from "./connection-pag
 import { ProjectShell, type NavItem } from "./app-shell.tsx";
 import { SessionsName } from "./client-actions.tsx";
 import type { InstanceState } from "./capture-progress.ts";
+import type { ReviewProblems } from "../server/session-problems.ts";
+import { ReviewProblemsContext, problemsNote, type ReviewProblemsState } from "./review-problems.tsx";
 
 import sessionWords from "./session-states.md?raw";
 const localWords = new Map(Array.from(sessionWords.matchAll(/^\| (\w+) \| (.+?) \|$/gm), match => [match[1], match[2]!]));
@@ -254,6 +256,11 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
   const rows = useInspectionData(`records:${instance.name}:${session ?? ""}`, round, () => workspace<RecordItem[]>("records", { instance: instance.name, session }));
   const maps = useInspectionData(`maps:${instance.name}`, round, () => workspace<RecordMap[]>("maps", { instance: instance.name }));
   const settings = useInspectionData(`settings:${instance.name}`, round, () => workspace<Settings>("viewer-settings", { instance: instance.name }));
+  // The saved problems of the sessions, for the Problems tab and the line of each row (review-problems.tsx). A read of
+  // the saved checks: no model call. Only a local handbook of a viewer with the Dashboard has them.
+  const withProblems = !!instance.local && !!catalog.dashboard;
+  const problems = useInspectionData(`review-problems:${instance.name}`, round, () => withProblems ? workspace<ReviewProblems>("review-problems", { instance: instance.name }) : Promise.resolve(null));
+  const problemState: ReviewProblemsState | null = withProblems ? { data: problems.data, error: problems.error, reload: refresh } : null;
   const mode = route.screen === "capture" ? "sessions" : route.mode ?? "sessions";
   const row = route.screen === "instance" ? rows.data?.find(item => isCurrentSession(route, item)) : null;
   const list = rows.data ?? [];
@@ -327,7 +334,7 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
   const project = registry.handbooks[instance.name];
   const workspaceView = mode === "sessions" && <div className={`inspect-workspace${mobile ? " sessions-visible" : ""}${sidebar.collapsed ? " sidebar-collapsed" : ""}${resizing ? " sidebar-resizing" : ""}`} style={{ "--session-rail-width": `${sidebar.width}px` } as CSSProperties}>
       <aside className="session-rail" id="session-sidebar" aria-label="Sessions">{running?.state === "running" && <a className="active-capture" title="Capture is running" aria-label="Capture is running" href={routeHash({ screen: "capture", instance: instance.traces, dir: running.dir, step: null, piece: null })}><span className="session-glyph" data-glyph="run" aria-hidden="true"><span className="glyph-dot" /></span><span className="rail-text">Capture is running</span><ArrowUpRight size={13} className="rail-text" aria-hidden="true" /></a>}
-        <SessionList local={!!instance.local} noMatch={noMatch(list, filter, query)} fold={instance.local ? <SidebarToggle collapsed={sidebar.collapsed} toggle={toggleSidebar} /> : undefined} rows={shown} total={list.length} todo={todo} filter={filter} onFilter={setFilter} query={query} onQuery={setQuery} maps={maps.data ?? []} route={route} open={open} loading={rows.loading && !rows.data} error={rows.error} retry={refresh} running={running} />
+        <SessionList local={!!instance.local} note={problemState ? row => problemsNote(problemState, row.name) : undefined} noMatch={noMatch(list, filter, query)} fold={instance.local ? <SidebarToggle collapsed={sidebar.collapsed} toggle={toggleSidebar} /> : undefined} rows={shown} total={list.length} todo={todo} filter={filter} onFilter={setFilter} query={query} onQuery={setQuery} maps={maps.data ?? []} route={route} open={open} loading={rows.loading && !rows.data} error={rows.error} retry={refresh} running={running} />
         {!sidebar.collapsed && <div className="sidebar-resize" role="separator" tabIndex={0} aria-label="Resize sidebar" aria-orientation="vertical" aria-controls="session-sidebar" aria-valuemin={SIDEBAR_MIN} aria-valuemax={SIDEBAR_MAX} aria-valuenow={sidebar.width}
           onPointerDown={event => { if (event.button !== 0) return; event.preventDefault(); event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); drag.current = { id: event.pointerId, x: event.clientX, width: event.currentTarget.parentElement!.getBoundingClientRect().width }; setResizing(true); }}
           onPointerMove={event => { if (drag.current?.id === event.pointerId) resizeSidebar(drag.current.width + event.clientX - drag.current.x); }}
@@ -359,8 +366,9 @@ function HandbookWorkspace({ route, catalog, instance, removed }: { route: Handb
         reader={settings.data?.reader.name ?? null} readerError={settings.error} retryReader={refresh} home={catalog.home} />}
     </main>}
   </>;
+  const provided = problemState ? <ReviewProblemsContext.Provider value={problemState}>{body}</ReviewProblemsContext.Provider> : body;
   return instance.local ? <ProjectShell noProjectFolder={registry.received ? !project : instance.noProjectFolder} pageTitle={tabTitle} name={instance.name} title={project?.project} project={project?.key} traces={instance.traces} dashboard={!!catalog.dashboard}
-      current={projectTab(mode)} page={pageName} todo={rows.data ? todo : null} running={running?.state === "running"}>{body}</ProjectShell>
+      current={projectTab(mode)} page={pageName} todo={rows.data ? todo : null} running={running?.state === "running"}>{provided}</ProjectShell>
     : <>
       <HandbookTopBar mode={mode} collapsed={sidebar.collapsed} toggle={toggleSidebar} catalog={catalog} instance={instance} todo={rows.data ? todo : null} refresh={refresh}
         settings={settings} settingsOpen={settingsOpen} setSettingsOpen={setSettingsOpen} />
@@ -432,9 +440,12 @@ export function SessionGlyph({ status }: { status: string }) {
 // fold: the button that folds the list, at the right of the filter (a local handbook). local: a handbook of the local
 // version: the days and times have the form of the other pages of a project, All says in one line what the list holds,
 // and the sessions that start with the same message as three or more others fold at the end (repeatedRows).
-export function SessionList({ rows, total, todo, filter, onFilter, query, onQuery, maps, route, open, loading, error, retry, running = null, fold, noMatch: none = false, local = false }: {
+// note: more words for the state line of a row, such as "2 problems" (review-problems.tsx). A local list shows the state
+// line under every row; gcontext serve keeps it for a proposal to review.
+export function SessionList({ rows, total, todo, filter, onFilter, query, onQuery, maps, route, open, loading, error, retry, running = null, fold, noMatch: none = false, local = false, note }: {
   rows: RecordItem[]; total: number; todo: number; filter: SessionFilter; onFilter: (value: SessionFilter) => void; query: string; onQuery: (value: string) => void;
   maps: RecordMap[]; route: HandbookRoute; open: (row: RecordItem) => void; loading: boolean; error: string | null; retry: () => void; running?: InstanceState | null; fold?: ReactElement; noMatch?: boolean; local?: boolean;
+  note?: (row: RecordItem) => string | null;
 }) {
   const repeated = local && filter === "all" && !query.trim() ? repeatedRows(rows) : new Set<RecordItem>();
   const folded = rows.filter(row => repeated.has(row) && !pendingSession(row) && !isCurrentSession(route, row));
@@ -452,10 +463,11 @@ export function SessionList({ rows, total, todo, filter, onFilter, query, onQuer
     const time = start && !Number.isNaN(Date.parse(start)) ? local ? localClock(start) : new Date(start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
     // auto: gcontext captured the last part of the session by itself. A failed automatic capture shows its message.
     const auto = !!row.captures?.at(-1)?.automatic || !!row.automatic;
+    const extra = note?.(row) ?? null;
     return <button type="button" className="session-item" key={`${row.input}:${row.path}`} data-todo={pendingSession(row) ? "" : undefined} data-status={status} aria-current={selected ? "true" : undefined}
       aria-label={`${row.request ? "Request: " : ""}${title}, ${status}${auto ? ", automatic" : ""}${row.automatic ? `, automatic capture failed: ${row.automatic.error}` : ""}`} title={`${title}: ${status}${auto ? ", automatic" : ""}`} onClick={() => open(row)}>
       <SessionGlyph status={row.automatic && status === "Ready" ? "Failed" : status} /><span className="session-item-title">{row.request && <span className="request-mark" data-request-mark="">Request</span>}{title}</span><time>{time}{auto && <span className="auto-mark" data-auto-mark="">auto</span>}</time>
-      {(row.localSession || status === "To review") && <span className="session-item-note local-session-state">{status}</span>}
+      {(row.localSession || status === "To review" || local) && <span className="session-item-note local-session-state">{status}{extra && <span className="session-item-more" data-row-problems="">{` · ${extra}`}</span>}</span>}
       {row.automatic && <span className="session-item-note" data-automatic-failed="" title={row.automatic.error}>{`Automatic capture failed. ${row.automatic.error}`}</span>}
       {row.request && (status === "Capturing" || status === "Ready") && <span className="session-item-note request-note" data-request-note="">Your request. The proposal comes here.</span>}
     </button>;
@@ -467,7 +479,7 @@ export function SessionList({ rows, total, todo, filter, onFilter, query, onQuer
   return <>
     <div className="session-filter" role="group" aria-label="Filter sessions">
       <button type="button" aria-pressed={filter === "todo"} title="To do" aria-label={`To do: ${todo}`} onClick={() => onFilter("todo")}><span className="rail-text">To do</span><span className="inspect-count" data-todo-count data-zero={todo === 0 ? "" : undefined}>{todo}</span></button>
-      <button type="button" className="rail-text" aria-pressed={filter === "all"} onClick={() => onFilter("all")}>All</button>
+      <button type="button" className="rail-text" aria-pressed={filter === "all"} onClick={() => onFilter("all")}>All{local && <span className="session-all-count" data-all-count="">{total}</span>}</button>
       {fold}
     </div>
     <label className="session-search"><Search size={15} aria-hidden="true" /><input aria-label="Search sessions" placeholder="Find a session" value={query} onChange={event => onQuery(event.target.value)} /></label>

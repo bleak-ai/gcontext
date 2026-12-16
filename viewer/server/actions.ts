@@ -47,6 +47,7 @@ import type { StartView } from "./contract.js";
 import { addAgent } from "./agent-add.js";
 import { handbookFiles } from "./handbook-files.js";
 import { hasHome, homeChange, homeFile, homeStamp, homeUndo, homeView } from "./home.js";
+import { reviewProblems } from "./session-problems.js";
 import { companionsMissing, healthAuto, healthCheck, healthEstimate, healthProjects, healthRoot, healthView, sessionRead } from "./health.js";
 import { healthHistory, healthMap } from "./health-context.js";
 import { sessionView } from "./session-data.js";
@@ -365,6 +366,7 @@ export async function workspaceAction(action: string, body: unknown, onOutput?: 
   // The first screen of a handbook of the local version (home.ts). Reads, but home-undo: gcontext undo of the newest change.
   if (action === "home") return homeView(body);
   if (action === "home-change") return homeChange(body);
+  if (action === "review-problems") return reviewProblems(body);
   if (action === "home-file") return homeFile(body);
   if (action === "home-stamp") {
     const request = Listing.extend({ sync: z.boolean().optional() }).parse(body);

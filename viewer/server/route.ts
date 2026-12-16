@@ -106,6 +106,9 @@ actions.add("handbook-changes"); IN_PROCESS.add("handbook-changes");
 // refuses while a capture runs, so it takes no gate. gcontext serve has none of them.
 const HOME = new Set(["home", "home-change", "home-file", "home-stamp", "home-undo"]);
 for (const action of HOME) { actions.add(action); if (action !== "home-undo") IN_PROCESS.add(action); }
+// review-problems: the Problems tab of Review (session-problems.ts). It reads the saved checks once, in process. No model
+// call and no write. gcontext serve has no projects, so it has none.
+actions.add("review-problems"); IN_PROCESS.add("review-problems");
 // The Dashboard of a project (health.ts): health and health-projects read the report of context-health, in process.
 for (const action of ["health", "health-projects", "health-auto", "health-map", "health-history", "session-view"]) { actions.add(action); IN_PROCESS.add(action); }
 // health-root reads where a run of a project goes, in process. health-estimate asks the context-health command what an
@@ -373,7 +376,7 @@ export function workspaceRoute(repoRoot: string, options: {
       const refusal = await events.open(url.searchParams.get("instance") ?? "", res);
       return refusal === undefined ? undefined : send(404, { error: refusal });
     }
-    if (!actions.has(action) || served && (HOME.has(action) || HEALTH.has(action) || BENCH.has(action))) return send(404, { error: "Unknown workspace action." });
+    if (!actions.has(action) || served && (HOME.has(action) || HEALTH.has(action) || BENCH.has(action) || action === "review-problems")) return send(404, { error: "Unknown workspace action." });
     // The workspace middleware can run before Vite checks Host.
     if (action === "health-bench-inspect-requests" && !acceptsInspectHost(req.headers.host)) {
       return send(403, { error: "Open the Dashboard on this machine to inspect model requests." });

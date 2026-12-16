@@ -60,6 +60,7 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | How it is computed | The way from the score on Home to the sentence of the needs, the bar and the weights (2026-12-16) |
 | Problems | The page with the table of the problems, an item of the sidebar. Never "Findings" (2026-12-16) |
 | Open, Fixed, waiting, Confirmed, Dismissed, All | The statuses of a problem in its small badge, and the filters of Problems. The button that dismisses one stays "Not a problem" (2026-12-16) |
+| Proposal, Problems (the tabs of Review) | The two tabs of the right pane of Review on a local handbook. Problems lists the saved problems of the session with Apply change, Not a problem and Open in Problems. A session that the check has not read: "Not checked yet." with "Check the sessions on Home". A checked session with none: "No problems in this session." On a row of the list: "Not captured · 1 problem" (2026-12-16) |
 | Costs N points | What a problem costs the score, in its panel. The column of the table is Costs ("9 points"). Never "Impact" (2026-12-16) |
 | Apply change, Edit | The buttons under the change in the panel of a problem. Edit makes the new line a box, with Ask the AI to rewrite it, Apply, Send as a proposal and Cancel (2026-12-16) |
 | Automatic checks: On, Off | The line at the bottom of the sidebar with its switch: gcontext checks each session when it ends (2026-12-16) |

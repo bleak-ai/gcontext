@@ -135,6 +135,15 @@ No model call, no server. Static renders of the shell (the sidebar and the path 
 - ok: Without a preview the session offers Capture history and omits the Capture and Discard instructions
 - ok: The dock of a local handbook says in one line what Capture and Discard do, in the words of the product
 - ok: The line explains the actions without naming model calls or prices
+- ok: The Problems tab shows the problems of the session, the costliest first, each with its kind and what it costs (p2,p1,p3)
+- ok: An open problem has Apply change and Not a problem, and no Edit; a fixed one says Fixed, waiting
+- ok: Each card opens the same problem on the Problems page
+- ok: A session that the check has not read says Not checked yet, with a link to Home, and never that the check runs with the capture
+- ok: A checked session with no problem says so
+- ok: The count of the tab and of the row: the open problems of a checked session, nothing for a session with no check
+- ok: Review of a local handbook has the tabs Proposal and Problems on the right pane, with the open count on Problems, and opens on Proposal
+- ok: Without the saved checks (gcontext serve, or a proof with no data) the right pane keeps its one title
+- ok: review-problems only reads: problemsNow and the saved checks, in process, never on gcontext serve, with no model call or write
 - ok: Sessions on this Mac says where the sessions are, with the folder in mono, and its time has a label
 - ok: The pages of this proof name no other tool in a sentence
 - ok: The words file holds the words of the pages, and the names that wait for Bernat

@@ -14,6 +14,8 @@ import { makeTempRun } from "./tmp-run.mjs";
 // plus two older sessions for the intents, an analysis for the intents and the Map, one applied fix, three tests run
 // on the files before and after the fix, and one recorded check run. The score and the counts come from the product
 // code: nothing here types a score.
+// The handbook "tides" has two captures, and two sessions of Claude Code that Review links to the Problems of the
+// project (one with nothing added, one Not captured), so its Problems tab has data.
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -256,6 +258,19 @@ try {
   write(join(dir, "automatic.json"), `${JSON.stringify({ reason: "ended", agent: "notes", mark: "demo", at: new Date().toISOString() })}\n`);
   await act("addition-accept", { instance: "tides", dir });
   change = dir.split("/").at(-1) ?? "";
+  // Two sessions of Claude Code in the project folder, as the hooks of gcontext setup leave them (src/local): the package
+  // in the inbox, then a result for Madrid (session B: gcontext added nothing) and an end that failed eight times for
+  // Lisbon (session F: Not captured, so it is to do). Review links each one to its session of Claude Code, so its
+  // Problems tab shows the saved problems of that session.
+  const lane = registration(p.root), inbox = join(instancePaths("tides").root, "inbox");
+  const R1 = "0b0b0b0b-0000-4000-8000-000000000001", R2 = "0f0f0f0f-0000-4000-8000-000000000002";
+  const claudeSession = async (id: string, title: string, parts: string[], ago: number) => writePackage(inbox, { schema: 1, handbook: "tides", session: id, agent: { name: "notes" },
+    sentAt: minutes(ago), startedAt: minutes(ago + 20), title, ended: true, quietMinutes: 30, parts: parts.map((text, i) => ({ text, origin: "text", at: minutes(ago + 20 - i * 5) })) });
+  await claudeSession(R1, "Run the pipeline for Madrid", ["Run the pipeline for Madrid.", "No, run one city with make run-city, it is in the docs.", "The tests run with uv run pytest now, not npm test."], 90);
+  write(join(lane, "results", `${R1}.json`), JSON.stringify({ id: R1, host: "claude", session: B, title: "Run the pipeline for Madrid", time: minutes(90), capture: `${R1}/capture-demo`, items: [], left: [] }));
+  await claudeSession(R2, "Run the pipeline for Lisbon", ["Run the pipeline for Lisbon.", "Use uv run, not python directly."], 25);
+  write(join(lane, "queue", `${R2}.json`), JSON.stringify({ host: "claude", session: F, id: R2, time: minutes(25), start: minutes(45), error: "The model did not answer.", attempts: 8,
+    parts: [{ text: "Run the pipeline for Lisbon.", origin: "text", at: minutes(45) }] }));
 } catch (error) {
   log(`handbook: ${String(error)}`);
 }
