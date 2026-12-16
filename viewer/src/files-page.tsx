@@ -55,6 +55,16 @@ export function changeHref(view: Pick<HomeView, "name" | "traces">, change: Home
   return routeHash({ screen: "home", name: view.name, ...(change.receipt ? { receipt: change.receipt } : { change: change.id }) });
 }
 const fileRoute = (name: string, path: string): Route => ({ screen: "home", name, opened: { path } });
+
+// The folder of the handbook in the path bar: ~ for the home folder, and cut in the middle when it does not fit (the start
+// shrinks with an ellipsis, the last two folders stay). The full path is the tooltip.
+export function ShortPath({ path, home }: { path: string; home?: string }) {
+  const short = home && (path === home || path.startsWith(`${home}/`)) ? `~${path.slice(home.length)}` : path;
+  const parts = short.split("/");
+  const cut = parts.length > 3 ? parts.length - 2 : parts.length;
+  const start = parts.slice(0, cut).join("/") + (cut < parts.length ? "/" : ""), end = parts.slice(cut).join("/");
+  return <code className="fp-path" title={path}><span className="fp-path-start">{start}</span>{end && <span className="fp-path-end">{end}</span>}</code>;
+}
 const problemHref = (project: string, id: string) => routeHash({ screen: "project", key: project, tab: "problems", open: id });
 
 // The open problems of each file.
@@ -84,7 +94,7 @@ export function FilesPage({ view, about, opened, now = new Date(), busy = null, 
   return <main className="fp" data-home="" data-files-page="" data-picked={opened ? "" : undefined}>
     <h1 className="visually-hidden" tabIndex={-1}>Files</h1>
     <PathTools>
-      <span className="fp-where"><code className="fp-path" title={view.path}><bdi dir="ltr">{view.path}</bdi></code><span className="fp-git" data-home-git="">{view.git ? "in your git" : "not in git"}</span><CopyPath path={view.handbook} /></span>
+      <span className="fp-where"><ShortPath path={view.path} home={view.home} /><span className="fp-git" data-home-git="">{view.git ? "in your git" : "not in git"}</span><CopyPath path={view.handbook} /></span>
       <a className="fp-tool" href={routeHash({ screen: "home", name: view.name, tab: "map", ...(opened && { opened: { path: opened.path } }) })} data-files-map="">Map</a>
       <button type="button" className="fp-tool" onClick={() => setAsking(true)} data-ask-open="">Ask for a change</button>
     </PathTools>
@@ -155,7 +165,7 @@ function FileTree({ view, about, shown, now }: { view: HomeView; about: FilesAbo
               <span className="fp-file-name">{shownName(file.path)}</span>
               {isGuide(file.path) && <span className="fp-guide" data-tag="guide">guide</span>}
               {count > 0 && <Badge tone="warn" data-tag="problems">{plural(count, "problem", "problems")}</Badge>}
-              {today.has(file.path) && <Badge tone="ok" data-tag="changed">changed today</Badge>}
+              {today.has(file.path) && <Badge tone="ok" title="Changed today" data-tag="changed">changed today</Badge>}
             </a></li>;
           })}</ul>
         </div>;

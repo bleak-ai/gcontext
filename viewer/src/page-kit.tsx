@@ -230,9 +230,10 @@ export function distinctResultLabels(labels: string[]) {
 // Their styles are the kit-* rules of app-shell.css. The tables use the class kit-table on a plain <table>, in a
 // kit-table-frame that scrolls sideways on a phone.
 
-// A small square word for a status only: Open, Fixed, waiting, Confirmed, Dismissed. tone picks its color.
-export const Badge = ({ tone = "plain", children, ...data }: { tone?: "plain" | "ok" | "warn" | "bad" | "blue"; children: ReactNode } & Data) =>
-  <span className="kit-badge" data-tone={tone} {...data}>{children}</span>;
+// A small square word for a status only: Open, Fixed, waiting, Confirmed, Dismissed. tone picks its color. title: a
+// tooltip, for a badge that a narrow column shows as a dot.
+export const Badge = ({ tone = "plain", title, children, ...data }: { tone?: "plain" | "ok" | "warn" | "bad" | "blue"; title?: string; children: ReactNode } & Data) =>
+  <span className="kit-badge" data-tone={tone} title={title} {...data}>{children}</span>;
 
 // Two to four choices side by side, one of them on: a filter or a view of a list.
 export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<{ value: T; label: ReactNode }>; onChange: (value: T) => void }) {

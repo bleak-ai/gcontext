@@ -44,6 +44,8 @@
 .path-page { flex: none; color: var(--gc-text); font-weight: 500; white-space: nowrap; }
 .path-tools { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; }
 .path-tools:empty { display: none; }
+/* Wider than a phone, the tools of a page (the path of the Files page) shrink first: the name of the project keeps its place. */
+@media (min-width: 561px) { .path-crumbs { flex-shrink: 0; max-width: 45%; } }
 .path-bar .home-now { flex: none; margin-left: auto; }
 .path-tools:not(:empty) + .home-now { margin-left: 0; }
 .path-bar :focus-visible { outline: 2px solid var(--gc-blue); outline-offset: 2px; }

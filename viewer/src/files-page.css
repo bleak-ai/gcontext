@@ -12,7 +12,10 @@
 
 /* ---------- the path bar ---------- */
 .fp-where { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 8px; }
-.fp-path { min-width: 0; overflow: hidden; color: var(--gc-muted); font: 12px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.fp-path { display: flex; min-width: 0; color: var(--gc-muted); font: 12px var(--font-mono); white-space: nowrap; }
+/* The start of the path shrinks with an ellipsis, the last two folders stay: a cut in the middle. */
+.fp-path-start { min-width: 1.5em; overflow: hidden; text-overflow: ellipsis; }
+.fp-path-end { flex: none; }
 .fp-git { flex: none; color: var(--gc-faint); font-size: 12px; }
 .fp-copy { flex: none; color: var(--gc-blue); font-size: 12px; }
 .fp-copy:hover { color: var(--gc-blue-hover); text-decoration: underline; }
@@ -107,6 +110,11 @@
   .fp-file .file-body { overflow: visible; }
   .fp-about { border-left: 0; border-top: 1px solid var(--gc-border); padding: 20px 32px 40px; }
   .fp-where .fp-path, .fp-where .fp-git { display: none; }
+  /* The tree is narrow: a row stays on one line. The name shrinks first, and changed today is a green dot with its words
+     as the tooltip and for a screen reader. */
+  .fp-file-link { flex-wrap: nowrap; }
+  .fp-file-name { flex: 1 1 auto; min-width: 0; }
+  .fp-file-link .kit-badge[data-tag=changed] { flex: none; width: 8px; height: 8px; padding: 0; overflow: hidden; border-radius: 50%; background: var(--gc-ok); font-size: 0; }
 }
 @media (max-width: 1023px) {
   .fp-notice { padding: 9px 16px; }
