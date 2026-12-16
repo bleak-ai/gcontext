@@ -123,8 +123,8 @@ select option { background: var(--popover); color: var(--foreground); }
 .conn-copy { flex: none; padding: 1px 7px; border: 1px solid var(--input); border-radius: 5px; background: var(--popover); color: var(--foreground); font-size: 11px !important; }
 .conn-line { margin: 6px 0 10px; font-size: 13px; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .conn-form { display: flex; flex-wrap: wrap; gap: 10px; }
-.conn-form input, .conn-form select { padding: 7px 10px; border: 1px solid var(--input); border-radius: 6px; background: var(--popover); color: var(--foreground); }
-.conn-form input { width: 200px; }
+.conn-form input, .conn-form select { height: 32px; padding: 0 10px; border: 1px solid var(--input); border-radius: 6px; background: var(--popover); color: var(--foreground); }
+.conn-form input { width: 240px; max-width: 100%; }
 .conn-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .conn-card { display: block; padding: 14px; border: 1px solid var(--gc-border); border-radius: 8px; background: var(--popover); color: var(--foreground); text-align: left; }
 .conn-card:hover { border-color: var(--gc-control); }
@@ -149,7 +149,7 @@ select option { background: var(--popover); color: var(--foreground); }
 .conn-card.on .conn-card-check { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
 .conn-card .src { display: block; margin-top: 10px; font-size: 11px; color: var(--faint); }
 .conn-actions { margin-top: 22px; }
-.conn-create { padding: 7px 14px; border: 1px solid var(--primary); border-radius: 6px; background: var(--primary); color: var(--primary-foreground); }
+.conn-create { height: 32px; padding: 0 14px; border: 1px solid var(--primary); border-radius: 6px; background: var(--primary); color: var(--primary-foreground); font-size: 13px; font-weight: 500; }
 .conn-new-note { margin: 12px 0 0; font-size: 13px; color: var(--muted-foreground); }
 .inspect-new-link { display: block; padding: 20px 4px; font-size: 14px; color: var(--muted-foreground); text-decoration: none; }
 .inspect-new-link:hover { color: var(--foreground); }

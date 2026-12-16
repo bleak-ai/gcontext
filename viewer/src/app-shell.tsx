@@ -270,5 +270,6 @@ function PathBar({ projectName, projectHref, projectTitle, page, running, open, 
   </header>;
 }
 
-// The bar with the brand only, outside a project: the list of projects, and a handbook that is not on this machine.
-export const BrandBar = () => <header className="path-bar brand-bar"><a className="side-brand" href={routeHash({ screen: "instances" })} data-projects="">gcontext</a><span className="path-slash" aria-hidden="true">/</span><span className="path-page">Projects</span></header>;
+// The bar with the brand only, outside a project: the list of projects, Start a handbook, and a handbook that is not on
+// this machine. page: the name of the page after the brand.
+export const BrandBar = ({ page = "Projects" }: { page?: string }) => <header className="path-bar brand-bar"><a className="side-brand" href={routeHash({ screen: "instances" })} data-projects="">gcontext</a><span className="path-slash" aria-hidden="true">/</span><span className="path-page">{page}</span></header>;

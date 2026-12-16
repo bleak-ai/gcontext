@@ -18,7 +18,7 @@ import { browserReader } from "./browser-reader.ts";
 import { loadInstance, resultWords } from "./loader.ts";
 import { useRunning } from "./captured.tsx";
 import { ConnectionPage, StartHandbookPage, removedLine } from "./connection-page.tsx";
-import { ProjectShell, type NavItem } from "./app-shell.tsx";
+import { BrandBar, ProjectShell, type NavItem } from "./app-shell.tsx";
 import { SessionsName } from "./client-actions.tsx";
 import type { InstanceState } from "./capture-progress.ts";
 import type { ReviewProblems } from "../server/session-problems.ts";
@@ -117,7 +117,7 @@ export function InspectionWorkspace({ route }: { route: Exclude<Route, { screen:
     {!catalog.data ? <><header className="inspect-top"><a className="inspect-brand" href="#/instances">gcontext</a></header><main className="inspect-startup"><ReadState loading={catalog.loading} error={catalog.error} retry={() => setRound(value => value + 1)} /></main></>
       : route.screen === "instances" ? <><header className="inspect-top"><a className="inspect-brand" href="#/instances">gcontext</a><span className="inspect-spacer" /><button className="inspect-icon" type="button" aria-label={catalog.data.dashboard ? "Refresh projects" : "Refresh handbooks"} onClick={() => setRound(value => value + 1)}><RefreshCw size={17} /></button></header>
         <HomePage instances={catalog.data.instances} dashboard={!!catalog.data.dashboard} health={!!catalog.data.health} missing={catalog.data.missing} removedText={removedText} /></>
-      : route.screen === "new" ? <><header className="inspect-top"><a className="inspect-brand" href="#/instances">gcontext</a></header>
+      : route.screen === "new" ? <><BrandBar page="Start a handbook" />
         <StartHandbookPage created={created} /></>
         : selected ? <HandbookWorkspace key={selected.name} route={route} catalog={catalog.data} instance={selected} removed={removed} />
           : <><header className="inspect-top"><a className="inspect-brand" href="#/instances">gcontext</a></header>

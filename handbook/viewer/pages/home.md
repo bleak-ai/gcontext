@@ -31,7 +31,7 @@ The link in the next session opens the same page. A session that kept nothing op
 
 ## Start a handbook
 
-**Start a handbook** asks only a name. The agent asks the purpose and saves the rules, because that is a conversation and not a form. Then the Agents page of the new handbook opens with the Start box. The way from there is in [handbook/start/](../../handbook/start/index.md).
+**Start a handbook** (`#/new`) asks only a name, under the bar with the brand only (`BrandBar`, with the page name Start a handbook), at the left like the other pages. The agent asks the purpose and saves the rules, because that is a conversation and not a form. Then the Agents page of the new handbook opens with the Start box. The way from there is in [handbook/start/](../../handbook/start/index.md).
 
 If Agents cannot load its setup data, Try again repeats the read. A failed refresh keeps the last setup instructions visible.
 
