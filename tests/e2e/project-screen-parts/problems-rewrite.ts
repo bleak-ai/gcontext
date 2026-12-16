@@ -6,8 +6,8 @@
 //   2. Asking with no words makes a call, or one ask makes more than one call, or not with the model Sonnet.
 //   3. The answer of the AI does not replace the New line of the change, or a reload loses it.
 //   4. A bad answer (another file, an empty line) replaces the change, or shows no error: the change before must stay.
-//   5. Send as a proposal changes a file of the project, makes no draft version with the fix, or the row does not say
-//      "Sent as a proposal" with the way to the draft. The score moves.
+//   5. Send as a proposal changes a file of the project, makes no draft version with the fix, or the panel does not say
+//      "Sent as a proposal" with the way to the draft, or still offers Apply change. The score moves.
 //   6. Using the draft (Use this version) does not move the row to "Fixed, waiting to see".
 //   7. A rendered text has an en dash or an em dash.
 import { createHash } from "node:crypto";
@@ -80,12 +80,13 @@ export default async function (ctx: Ctx): Promise<void> {
   const row5 = rowOf(s3, F5);
   const page3 = ctx.draw(s3, { tab: "problems", open: F5 });
   ctx.rendered.push({ name: "problems-rewrite, a proposal", html: page3 });
-  const text5 = ctx.text(page3.match(new RegExp(`<article[^>]*data-problem="${F5.replace(/[.:]/g, "\\$&")}"[\\s\\S]*?</article>`))?.[0] ?? "");
+  const side5 = page3.includes(`data-problem-panel="${F5}"`) ? page3.match(/<aside class="kit-side-pane"[\s\S]*?<\/aside>/)?.[0] ?? "" : "";
+  const text5 = ctx.text(side5);
   ctx.check("Send as a proposal changes no file of the project, and saves a draft with the fix", sent.status === 200 && files() === snapshot && draft?.draft === true
     && JSON.stringify(draft?.fixes?.map((fix: { id: string }) => fix.id)) === JSON.stringify([F5]) && s3.versions.list.length > versions, sent.body?.error ?? "");
-  ctx.check("The row says Proposal sent, Sent as a proposal, and leads to the draft; the score stays", row5?.status === "open" && row5?.proposed?.versionId === draft?.id
-    && text5.includes("Proposal sent") && text5.includes("Sent as a proposal. Nothing changed yet. It waits as a draft in Versions.")
-    && page3.includes(`/versions/${draft?.id}`) && s3.problems.score.value === s2.problems.score.value, text5.slice(0, 300));
+  ctx.check("The panel says Sent as a proposal, leads to the draft, and offers no Apply change; the score stays", row5?.status === "open" && row5?.proposed?.versionId === draft?.id
+    && text5.includes("Sent as a proposal. Nothing changed yet. It waits as a draft in Versions. Open the draft") && !side5.includes("data-apply=") && side5.includes(`data-dismiss="${F5}"`)
+    && side5.includes(`/versions/${draft?.id}`) && s3.problems.score.value === s2.problems.score.value, text5.slice(0, 300));
 
   // 6. Use this version: the draft is in the project, and the fix waits
   const shown = (await ctx.post("screen-version-diff", { project: p.key, a: "handbook", b: draft?.id })).body?.changes?.map((change: { path: string }) => change.path) ?? [];

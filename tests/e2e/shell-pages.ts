@@ -90,23 +90,26 @@ try {
   const bar = renderToStaticMarkup(h(appShell.ProjectShell, { name: "local-tides-0123456789ab", title: "tides", traces: "/d", running: false, dashboard: true, project: "tides-abc123", current: "review", page: "Review", todo: 3 }));
   const plainBar = renderToStaticMarkup(h(appShell.ProjectShell, { name: "tides", traces: "/d", running: false, current: "files", page: "Files" }));
   const missingChangeBar = renderToStaticMarkup(h(appShell.ProjectShell, { name: "tides", running: false, dashboard: true, current: "files", page: "Handbook changes" }));
-  check("A handbook name without a project key opens its home while Problems keeps its lookup",
-    missingChangeBar.includes('class="path-project" href="#/home/tides"') && missingChangeBar.includes('href="#/home/tides/dashboard" data-dashboard-link'));
+  check("A handbook name without a project key opens its home while Home and Problems keep its lookup",
+    missingChangeBar.includes('class="path-project" href="#/home/tides"') && missingChangeBar.includes('href="#/home/tides/dashboard" data-home-link') && missingChangeBar.includes('href="#/home/tides/dashboard" data-dashboard-link'));
   check("Review opens the handbook by name while its change details are unavailable", missingChangeBar.includes('href="#/instance?instance=tides" data-review-link=""'));
   check("Every page of a project has the brand gcontext at the top of the sidebar as the way to the list of projects, and the path bar project / page",
     /<a class="side-brand" href="#\/instances" data-projects="">gcontext<\/a>/.test(bar) && /<nav class="path-crumbs" aria-label="Where you are"><a class="path-project" href="#\/project\/tides-abc123" title="local-tides-0123456789ab" data-project-name="">tides<\/a><span class="path-slash" aria-hidden="true">\/<\/span><span class="path-page" aria-current="page">Review<\/span><\/nav>/.test(bar) && plainBar.includes('data-projects="">gcontext<'));
   const tabsOf = (markup: string) => [...markup.matchAll(/<a href="[^"]*"(?: aria-current="page")? data-(\w+)-link=""/g)].map((found) => found[1]).join(",");
-  // All the items of a project: Review, Problems (data-dashboard-link), Relearning, Tests, then Files (data-handbook-link),
-  // Versions, Rules, Agents. With no project key yet the shell has the items of the handbook only.
-  const allItems = "review,dashboard,relearning,tests,handbook,versions,rules,agents", book = "review,dashboard,handbook,rules,agents";
-  check("The sidebar has Review, Problems, Relearning, Tests under Work, then Files, Versions, Rules, Agents under Handbook, in this order", tabsOf(bar) === allItems
+  // All the items of a project: Home under Overview, then Review, Problems (data-dashboard-link), Relearning, Tests, then
+  // Files (data-handbook-link), Versions, Rules, Agents. With no project key yet the shell has the items of the handbook only.
+  const allItems = "home,review,dashboard,relearning,tests,handbook,versions,rules,agents", book = "home,review,dashboard,handbook,rules,agents";
+  check("The sidebar has Home under Overview, Review, Problems, Relearning, Tests under Work, then Files, Versions, Rules, Agents under Handbook, in this order", tabsOf(bar) === allItems
+    && /<h2 class="side-label">Overview<\/h2><a href="#\/project\/tides-abc123" data-home-link=""/.test(bar) && bar.includes('href="#/project/tides-abc123/problems" data-dashboard-link=""')
     && /<h2 class="side-label">Work<\/h2><a href="[^"]*" aria-current="page" data-review-link=""/.test(bar) && /data-tests-link=""[^]*?<h2 class="side-label">Handbook<\/h2><a href="[^"]*" data-handbook-link=""/.test(bar)
-    && !/>(Home|Settings|Sessions|Advanced|Intents)</.test(bar), tabsOf(bar));
+    && !/>(Settings|Sessions|Advanced|Intents)</.test(bar), tabsOf(bar));
   check("Review has the To do count of the home row", /aria-current="page" data-review-link="" class="side-item"><span>Review<\/span><span class="side-count" data-todo-count=""><span class="visually-hidden">, <\/span>3<span class="visually-hidden"> to do<\/span><\/span><\/a>/.test(bar));
   const calm = renderToStaticMarkup(h(appShell.ProjectShell, { name: "tides", traces: "/d", running: false, todo: 0, current: "files", page: "Files" }));
   check("With nothing to review the sidebar keeps Review and Agents in their place, with no count; with no project key it has no Relearning, Tests or Versions", tabsOf(calm) === book && calm.includes('data-review-link="" class="side-item"><span>Review</span></a>') && calm.includes('href="#/instance?instance=%2Fd&amp;mode=connection"') && !calm.includes("data-todo-count"), tabsOf(calm));
   const loading = renderToStaticMarkup(h(screen.ProjectScreen, { project: "tides-abc123", route: parseRoute("#/project/tides-abc123") }));
-  check("While a project loads the shell has the brand, the name of the folder (never the raw key), all its items, and Problems marked", loading.includes('data-projects="">gcontext<') && loading.includes('data-project-name="">tides</a>') && !loading.includes(">tides-abc123<") && tabsOf(loading) === allItems && /aria-current="page" data-dashboard-link=""/.test(loading) && loading.includes('<span class="path-page" aria-current="page">Problems</span>'), tabsOf(loading));
+  check("While a project loads the shell has the brand, the name of the folder (never the raw key), all its items, and Home marked", loading.includes('data-projects="">gcontext<') && loading.includes('data-project-name="">tides</a>') && !loading.includes(">tides-abc123<") && tabsOf(loading) === allItems && /aria-current="page" data-home-link=""/.test(loading) && loading.includes('<span class="path-page" aria-current="page">Home</span>'), tabsOf(loading));
+  const loadingProblems = renderToStaticMarkup(h(screen.ProjectScreen, { project: "tides-abc123", route: parseRoute("#/project/tides-abc123/problems") }));
+  check("While the Problems page loads, Problems is marked and the path bar says Problems", tabsOf(loadingProblems) === allItems && /aria-current="page" data-dashboard-link=""/.test(loadingProblems) && loadingProblems.includes('<span class="path-page" aria-current="page">Problems</span>'), tabsOf(loadingProblems));
   // The counts of the sidebar: only what the shell already knows. The ways it can fail: a count from no source (a number
   // on Tests with no loaded screen), the cheap list winning over the loaded screen, the switch with no known state, a call
   // of the slow screen action to fill the sidebar.
@@ -122,10 +125,10 @@ try {
   appShell.seedShell([listRow], [[{ project: "tides-abc123" }, { auto: false }]]);
   const off = renderToStaticMarkup(h(appShell.ProjectShell, shellProps));
   appShell.seedShell(null);
-  check("With nothing known the sidebar has no count and no switch", countsOf(bare0) === "review=- dashboard=- relearning=- tests=- handbook=- versions=- rules=- agents=-" && !bare0.includes("data-side-auto"), countsOf(bare0));
-  check("The cheap list of projects gives the Problems count and fills the project switcher, with All projects last", countsOf(cheap) === "review=- dashboard=4 relearning=- tests=- handbook=- versions=- rules=- agents=-"
+  check("With nothing known the sidebar has no count and no switch", countsOf(bare0) === "home=- review=- dashboard=- relearning=- tests=- handbook=- versions=- rules=- agents=-" && !bare0.includes("data-side-auto"), countsOf(bare0));
+  check("The cheap list of projects gives the Problems count and fills the project switcher, with All projects last", countsOf(cheap) === "home=- review=- dashboard=4 relearning=- tests=- handbook=- versions=- rules=- agents=-"
     && /<select data-project-switch=""><option value="tides-abc123" selected="">tides<\/option><option value="calm-abc123">calm<\/option><option value="\*">All projects<\/option><\/select>/.test(cheap), countsOf(cheap));
-  check("The counts a page loaded win, and the switch shows Automatic checks: On or Off", countsOf(loaded) === "review=- dashboard=7 relearning=2 tests=3 handbook=20 versions=2 rules=- agents=-"
+  check("The counts a page loaded win, and the switch shows Automatic checks: On or Off", countsOf(loaded) === "home=- review=- dashboard=7 relearning=2 tests=3 handbook=20 versions=2 rules=- agents=-"
     && /data-side-auto="on"><span>Automatic checks: <b>On<\/b><\/span><button type="button" role="switch" aria-checked="true" aria-label="Automatic checks"/.test(loaded)
     && /data-side-auto="off"><span>Automatic checks: <b>Off<\/b><\/span><button type="button" role="switch" aria-checked="false"/.test(off), countsOf(loaded));
   const shellSource = read("viewer/src/app-shell.tsx"), screenSource = read("viewer/src/screen/index.tsx");
@@ -211,7 +214,7 @@ try {
   const loadingRules = renderToStaticMarkup(h(screen.ProjectScreen, { project: "faithmap-0a1b2c", route: parseRoute("#/project/faithmap-0a1b2c/rules") }));
   check("While the Rules page of a project loads, the shell already has all the items and the page waits", tabsOf(loadingRules) === five && loadingRules.includes("<h1>Rules</h1>") && loadingRules.includes('aria-label="Loading"') && !loadingRules.includes("data-no-handbook"), tabsOf(loadingRules));
   const lookup = renderToStaticMarkup(h(screen.HandbookDashboard, { name: "local-tides-0123456789ab" }));
-  check("The page of a handbook that looks for its project has the items of the handbook and Problems marked, not the brand only", tabsOf(lookup) === book && /aria-current="page" data-dashboard-link=""/.test(lookup), tabsOf(lookup));
+  check("The page of a handbook that looks for its project has the items of the handbook and Home marked, not the brand only", tabsOf(lookup) === book && /aria-current="page" data-home-link=""/.test(lookup), tabsOf(lookup));
   const setup = /^## setup\n(.+)$/m.exec(read("viewer/src/agent-lines.md"))?.[1] ?? "";
   const plain = ["handbook", "rules", "review", "agents"].map((view) => renderToStaticMarkup(h(screen.HandbookPart, { view, health: bare })));
   check("Each tab of a project with no handbook opens one plain page: it says so, and gives the sentence of the README to set one up", setup.length > 0 && read("README.md").includes(setup) && plain.every((page, at) => page.includes("data-no-handbook") && page.includes(`<h1>${["Files", "Rules", "Review", "Agents"][at]}</h1>`) && page.includes("This project has no handbook yet.") && page.includes(setup.replace(/&/g, "&amp;"))), setup);

@@ -9,7 +9,7 @@
 //   5. A later session where the user had to tell the same fact again does not bring the problem back, or shows it as
 //      a second row instead of one more time of the same row.
 //   6. The score does not follow the hand count below, or moves at Apply.
-//   7. The page does not show the group "Fixed and confirmed", the points that came back, or "It came back".
+//   7. The page does not show the status Confirmed, the points that came back (in the panel and on Home), or "It came back".
 //   8. Inserting a line above a fixed rule makes its later verdict miss the fix because only the old line number matches.
 //   9. The original broken verdict leaving the newest-session window makes an applied fix vanish from every group and
 //      removes its pending points from the score.
@@ -62,16 +62,19 @@ export default async function (ctx: Ctx): Promise<void> {
     && held?.applied?.line === 3 && held?.status === "held", `${held?.id}, line ${held?.where?.line}, ${held?.status}`);
   const heldPage = ctx.draw(r2, { tab: "problems", open: RULE });
   ctx.rendered.push({ name: "problems-confirm, a confirmed fix", html: heldPage });
-  const heldGroup = ctx.text(heldPage);
-  ctx.check("The page: the group Fixed and confirmed, +15 back, Confirmed, and the points that came back", heldGroup.includes("Fixed and confirmed A later session met the fix")
-    && heldGroup.includes("+15 back Confirmed") && /Confirmed on \d+ \w+\. A later session met the fix, and the problem did not happen again\./.test(heldGroup)
-    && ctx.text(heldPage).includes("Confirmed fixes gave back +15 points"), heldGroup.slice(heldGroup.indexOf("Your score"), heldGroup.indexOf("Your score") + 500));
+  const heldGroup = ctx.text(heldPage.match(/<aside class="kit-side-pane"[\s\S]*?<\/aside>/)?.[0] ?? "");
+  const heldRow = ctx.text(heldPage.match(/<tr [^>]*data-status="held"[\s\S]*?<\/tr>/)?.[0] ?? "");
+  const heldHome = ctx.text(ctx.draw(r2, { tab: "score" }));
+  ctx.check("The page: the row Confirmed on its filter, its panel with the points that came back, and Home with them", heldPage.includes('data-filter="held"') && heldRow.endsWith("Confirmed")
+    && heldGroup.includes("Gave back 15 points") && /Confirmed on \d+ \w+\. A later session met the fix, and the problem did not happen again\. It gave back 15 points\./.test(heldGroup)
+    && heldHome.includes("Confirmed fixes gave back +15 points") && heldHome.includes("Fix confirmed: Ran python instead of uv run"), `${heldRow} | ${heldGroup.slice(0, 400)}`);
   laterRule(5, "broken", 4);
   const r3 = await screenR();
   const back = rowOf(r3, RULE);
   scores.push(`after a later session that broke it ${r3.problems.score.value}`);
   ctx.check("A later session that breaks it opens the row again, with 4 times, and the score follows: 41", back?.status === "open" && back?.cameBack?.session?.startsWith("r5r5")
-    && back?.occurrences === 4 && r3.problems.score.value === 41 && ctx.text(ctx.draw(r3, { tab: "problems" })).includes("It came back. It happened again"),
+    && back?.occurrences === 4 && r3.problems.score.value === 41 && ctx.text(ctx.draw(r3, { tab: "problems", open: RULE })).includes("It came back. It happened again")
+    && ctx.text(ctx.draw(r3)).includes("Came back: Ran python instead of uv run"),
     `${back?.status}, ${back?.occurrences} times, score ${r3.problems.score.value}`);
 
   // ---------- a told fix ----------

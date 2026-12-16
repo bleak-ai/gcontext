@@ -214,6 +214,12 @@ try {
   const { writePackage } = await import("../../src/readers/package/write.js");
   const { instancePaths } = await import("../../src/gateway/state/paths.js");
   createHandbook({ name: "tides", purpose: "keep what a later session needs to build the tides pipeline", start: "coding", clients: ["curl"] });
+  // The handbook belongs to the demo project, as gcontext setup links them: the registration of the project folder
+  // names the handbook (src/local/registry.ts). Without it the handbook pages know no project, and the sidebar there
+  // has only the items of a handbook.
+  const { registration, record } = await import("../../src/local/registry.js");
+  record(join(registration(p.root), "project.json"), { project: p.root, name: "tides", phase: "active", since: new Date(Date.now() - 86_400_000).toISOString(),
+    session: "", host: "claude", yesAt: "", mode: "full", checks: 0, rounds: 0, preset: "code-repo" });
   const settingsFile = join(instancePaths("tides").root, "settings.json");
   write(settingsFile, `${JSON.stringify({ ...JSON.parse(readFileSync(settingsFile, "utf8")), since: new Date(Date.now() - 86_400_000).toISOString(), review: false }, null, 2)}\n`);
   write(join(instancePaths("tides").root, "agents", "notes.json"), `${JSON.stringify({ schema: 2, id: "notes", label: "Claude Code", client: "curl", does: "send" }, null, 2)}\n`);

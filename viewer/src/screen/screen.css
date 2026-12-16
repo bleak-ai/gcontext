@@ -14,6 +14,8 @@
   max-width: 860px; margin: 0 auto; padding: 28px 32px 96px;
   background: var(--bg); color: var(--fg); font: 13.5px/1.55 var(--sans); -webkit-font-smoothing: antialiased;
 }
+/* Home and Problems are wider pages, at the left of the space, as in the approved prototype. */
+.ps:is([data-project-screen=home], [data-project-screen=score], [data-project-screen=problems]) { max-width: 1160px; margin: 0; padding: 24px 28px 48px; }
 .ps *, .ps *::before, .ps *::after { box-sizing: border-box; }
 .ps ::selection { background: var(--accent-soft); }
 .ps a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
@@ -299,7 +301,7 @@
 .ps .ps-soon { margin: 20px 0 0; color: var(--faint); }
 
 @media (max-width: 640px) {
-  .ps { padding: 20px 16px 72px; }
+  .ps, .ps:is([data-project-screen=home], [data-project-screen=score], [data-project-screen=problems]) { padding: 20px 16px 72px; }
   .ps .ps-title { font-size: 20px; }
   .ps .ps-open-row { grid-template-columns: minmax(0, 1fr) 16px; column-gap: 10px; }
   .ps .ps-open-row > .ps-chev { grid-column: 2; grid-row: 1; }

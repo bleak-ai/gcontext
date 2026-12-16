@@ -51,9 +51,17 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | Capture, Discard | The two buttons of the dock of a session. "Capture reads this session and uses your handbook rules to propose changes for review. Discard leaves the session out." |
 | N sessions that your agents sent from this project | The line over the list All of Review on a local handbook, with "also the N that have not ended yet" |
 | sessions that start with the same message | The sessions of Review that start with the same first message as three or more others: an agent that starts other agents sends them. All folds them at its end: "Show N sessions that start with the same message". A session to do never folds |
+| Projects | The page name of the list of projects, in the bar after the brand gcontext |
 | gcontext, the brand | The top of the sidebar of every page of a project, and the bar of the list of projects. It leads to the list of projects |
 | Files | The page of the handbook files of a local project, an item of the sidebar (2026-12-16) |
 | Relearning | The page of the intents: the things the agent had to learn again and again, an item of the sidebar. The address stays `#/project/<key>/i` (2026-12-16) |
+| Home | The first page of a project, an item of the sidebar in the group Overview: the four numbers, Needs your attention, Checks, Problems that cost the most, and Activity (2026-12-16) |
+| Needs your attention, Problems that cost the most, Activity | The three parts of Home. Activity has only what the data has: Fix applied, Fix confirmed, Came back, Checked (the last check), Handbook change, Session ended. There is no page of all activity (2026-12-16) |
+| How it is computed | The way from the score on Home to the sentence of the needs, the bar and the weights (2026-12-16) |
+| Problems | The page with the table of the problems, an item of the sidebar. Never "Findings" (2026-12-16) |
+| Open, Fixed, waiting, Confirmed, Dismissed, All | The statuses of a problem in its small badge, and the filters of Problems. The button that dismisses one stays "Not a problem" (2026-12-16) |
+| Costs N points | What a problem costs the score, in its panel. The column of the table is Costs ("9 points"). Never "Impact" (2026-12-16) |
+| Apply change, Edit | The buttons under the change in the panel of a problem. Edit makes the new line a box, with Ask the AI to rewrite it, Apply, Send as a proposal and Cancel (2026-12-16) |
 | Automatic checks: On, Off | The line at the bottom of the sidebar with its switch: gcontext checks each session when it ends (2026-12-16) |
 | Newest session | The label of the time on the card Sessions on this Mac of the Agents page |
 | for your files now | The words at the right of Suggested changes on the Dashboard: the changes are the ones of the report, for the files as they are |
@@ -84,21 +92,21 @@ Use these words in text that a user sees. One thing has one name. Most of them a
 | asked in N sessions | The count beside an intent: the sessions where it came back. Approved in the prototype on 2026-12-05 |
 | N things the agent had to learn again and again | The line under the title of the project screen, with the count of intents. Approved in the prototype on 2026-12-05 |
 | problem | A need that went wrong in a real session, with what it cost you and its fix. Four kinds: Ignored, Out of date, You explained, Not found. Approved in the prototype problems-v1 on 2026-12-08. The five types of 2026-12-05 (Not followed, Out of date, Contradicts, Missing, Hard to find) are gone with the old view |
-| Your score | The score on top of Problems, of 100: each need is worth 100 divided by the needs, and a problem takes away what it cost you. Approved in the prototype problems-v1 on 2026-12-08 |
+| Your score | The score on Home (before 2026-12-16 on top of Problems), of 100: each need is worth 100 divided by the needs, and a problem takes away what it cost you. Approved in the prototype problems-v1 on 2026-12-08 |
 | You stepped in, It did the wrong thing, It took the long way | What a problem cost you: a full need (you had to correct, remind or explain), 3/4 of a need (it went against your notes and you did not have to step in), 1/4 of a need (it searched or read the code; not found yet by the checks). Approved in the prototype problems-v1 on 2026-12-08 |
 | Ignored | A kind of problem: "Your notes say it. The agent did something else." Approved in the prototype problems-v1 on 2026-12-08 |
 | Out of date | A kind of problem: "Your notes say it, but it is no longer true." Approved in the prototype problems-v1 on 2026-12-08 |
 | You explained | A kind of problem: "Your notes did not say it. You had to explain." Approved in the prototype problems-v1 on 2026-12-08 |
 | Not found | A kind of problem: "Your notes say it. The agent searched the code instead." Approved in the prototype problems-v1 on 2026-12-08 |
 | Not sure | The tag of a problem when code had to correct the answer of the model (a cite or a quote it rejected). Approved in the prototype problems-v1 on 2026-12-08 |
-| Where it is written and where it happened | The toggle of a row of Problems: the file, the line and its exact text (or "Not written anywhere on 3 Dec"), next to the session, the message, and your own words. Approved in the prototype problems-v1 on 2026-12-08 |
-| Not a problem | The button of a row of Problems: the problem leaves the list and the score (Undo). The fold "Not a problem" at the end keeps it, with "Put back". Added on 2026-12-08 by the build plan; the prototype has no such button |
-| Fixed and confirmed, It came back | A fix that a later session confirmed (its points came back: "+4 back"), and a fix after which the problem happened again (it is open again). Added on 2026-12-08 by the build of slice 7; the prototype has only "Fixed, waiting to see" |
+| Where it is written and where it happened | Two parts of the panel of a problem (before 2026-12-16 one toggle of a row): the file, the line and its exact text (or "Not written anywhere on 3 Dec"), next to the session, the message, and your own words. Approved in the prototype problems-v1 on 2026-12-08 |
+| Not a problem | The button in the panel of a problem: the problem leaves the score and becomes Dismissed, with "Put back" (before 2026-12-16 a fold at the end of the list). Added on 2026-12-08 by the build plan; the prototype has no such button |
+| Confirmed, It came back | A fix that a later session confirmed (its points came back: "It gave back 4 points"), and a fix after which the problem happened again (it is open again). Before 2026-12-16 the group "Fixed and confirmed". Added on 2026-12-08 by the build of slice 7; the prototype has only "Fixed, waiting to see" |
 | Send as a proposal | The second way to use a fix of Problems: a draft version with the change. "It waits as a draft in Versions." Approved in the prototype problems-v1 on 2026-12-08, with the text of decision 2 of the build plan |
 | Ask the AI to rewrite it | The button in the fix of a problem: the AI writes the new line from your words, 1 model call (Sonnet). Approved in the prototype problems-v1 on 2026-12-08 |
-| Fixed, waiting to see | The group of Problems for a fix that is applied: its points ("+4 pending") come back only when a later session confirms the fix. If the problem happens again, it comes back. Approved in the prototype problems-v1 on 2026-12-08 |
-| Check now | The quiet manual action in the check status of Problems. It reads the newest eligible sessions after one confirmation. |
-| Retry | The action after an automatic Problems check failed three times. It shows how many sessions failed and how many model calls to expect. Confirm once to retry those sessions. |
+| Fixed, waiting | The status of a problem whose fix is applied (before 2026-12-16 the group "Fixed, waiting to see"): its points come back only when a later session confirms the fix. If the problem happens again, it comes back. Approved in the prototype problems-v1 on 2026-12-08 |
+| Check now | The manual action in the check status on Home. It reads the newest eligible sessions after one confirmation. |
+| Retry | The action on Home after an automatic check failed three times. It shows how many sessions failed and how many model calls to expect. Confirm once to retry those sessions. |
 | Read them | The one-time action for sessions older than the first automatic check. The status names their count and expected model calls before one confirmation. |
 | test | A question an agent answers from saved project files. Its information check says Passed, Missed, Needs your decision or Could not check. |
 | expected answer | What the answer should say, its points and the source of those facts. The source can be a file or your words. |

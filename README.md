@@ -50,18 +50,19 @@ The score goes from 0 to 100. "early, 4 sessions" means the score comes from few
 
 The sidebar of each page leads to the parts of the project:
 
+- **Home**: the score, what needs you, the check of your sessions, the problems that cost the most, and what happened lately.
 - **Relearning**: the things the agent had to learn again and again, each with the number of sessions where it came back.
-- **Problems** shows the score and the sessions behind it. Open a problem to see what happened, review a fix, or choose **Not a problem**. After you apply a fix, its points stay pending until a later checked session uses the change and confirms it worked.
+- **Problems**: a table of the problems, by what they cost. Open a problem to see what happened, apply or edit its fix, or choose **Not a problem**. After you apply a fix, its points stay pending until a later checked session uses the change and confirms it worked.
 - **Tests**: questions that a fresh agent answers from your context files, with the file we expect.
 - **Versions**: saved copies of your context files. Compare two, or use one again.
 - **Map**: each context file, by how many links the agent follows from the files loaded at the start. It opens from Tests and Versions.
 - **Sessions**: your sessions and the sessions of your agents, by day. It opens from the page of a session.
 
-In the handbook edition, open **Latest handbook change** on the project screen. You can see the lines a finished session added or removed, the source quote, and why gcontext saved them. If the edit is wrong, use **Undo this change** or run `gcontext undo` for the latest change. A linked problem opens its evidence and suggested fix. For an older session, choose its title under **Files** > **Changes**.
+In the handbook edition, open a **Handbook change** in the Activity of **Home**. You can see the lines a finished session added or removed, the source quote, and why gcontext saved them. If the edit is wrong, use **Undo this change** or run `gcontext undo` for the latest change. A linked problem opens its evidence and suggested fix. For an older session, choose its title under **Files** > **Changes**.
 
 **Rules** holds the capture rules in `handbook/rules.md`. **Review** shows sessions waiting for a decision, and **Agents** shows the agents connected to the handbook.
 
-The check after each session makes model calls. You can turn it off in **Problems** and use **Check now** when you want to run it yourself. See [Cost and privacy](manual/cost-and-privacy.md) for what gets sent and how many calls to expect.
+The check after each session makes model calls. You can turn it off on **Home** and use **Check now** when you want to run it yourself. See [Cost and privacy](manual/cost-and-privacy.md) for what gets sent and how many calls to expect.
 
 ## Remove gcontext
 

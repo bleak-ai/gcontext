@@ -22,8 +22,8 @@ export function HandbookDashboard({ name }: { name: string }) {
   }, [view]);
   // The shell of the handbook, with all its items, while the page looks for the project and when it finds none.
   return <div className="inspection-app home-app">
-    <ProjectShell name={name} current="problems" page="Problems" dashboard running={false}>
-      {error ? <main className="page-main"><h1>Problems</h1><OpenError error={error} retry={load} handbook={name} /></main> : <PageLoading />}
+    <ProjectShell name={name} current="home" page="Home" dashboard running={false}>
+      {error ? <main className="page-main"><h1>Project</h1><OpenError error={error} retry={load} handbook={name} /></main> : <PageLoading />}
     </ProjectShell>
   </div>;
 }
@@ -116,10 +116,10 @@ function MapFrame({ project, route }: { project: string; route: ProjectRoute }) 
 // Context map, the History, a session, the Map, the Sessions list) mark no item.
 const ITEMS: Record<ProjectPart, NavItem | null> = { map: null, history: null, session: null, handbook: "files", rules: "rules", review: "review", agents: "agents" };
 const PART_NAMES: Record<ProjectPart, string> = { map: "Context map", history: "History", session: "Session", handbook: "Files", rules: "Rules", review: "Review", agents: "Agents" };
-const TAB_ITEMS: Record<ScreenTab, NavItem | null> = { problems: "problems", score: "problems", intents: "relearning", tests: "tests", versions: "versions", lanes: null, sessions: null };
-const TAB_NAMES: Record<ScreenTab, string> = { problems: "Problems", score: "Problems", intents: "Relearning", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions" };
+const TAB_ITEMS: Record<ScreenTab, NavItem | null> = { problems: "problems", score: "home", intents: "relearning", tests: "tests", versions: "versions", lanes: null, sessions: null };
+const TAB_NAMES: Record<ScreenTab, string> = { problems: "Problems", score: "Home", intents: "Relearning", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions" };
 export const projectPlace = (view?: ProjectPart, tab?: ScreenTab): { current: NavItem | null; page: string } =>
-  view ? { current: ITEMS[view], page: PART_NAMES[view] } : { current: TAB_ITEMS[tab ?? "problems"], page: TAB_NAMES[tab ?? "problems"] };
+  view ? { current: ITEMS[view], page: PART_NAMES[view] } : tab ? { current: TAB_ITEMS[tab], page: TAB_NAMES[tab] } : { current: "home", page: "Home" };
 const NEEDS: Record<NeedsHandbook, string> = { handbook: "Files", rules: "Rules", review: "Review", agents: "Agents" };
 const needsHandbook = (view?: ProjectPart): view is NeedsHandbook => !!view && view in NEEDS;
 // The real page of a tab of the handbook.

@@ -20,8 +20,8 @@ export default async function (ctx: Ctx): Promise<void> {
     suggest: { ready: false, next: "check", reason: "Suggest tests needs a project report.", draft: null } } };
   const missingReport = draw(beforeReport, { tab: "tests", v: "v1" });
   const statusLink = missingReport.match(/href="([^"]+)">View check status<\/a>/)?.[1];
-  check("Tests links a missing report to current check status even from a saved version",
-    !!statusLink && statusLink.endsWith("/problems") && missingReport.includes("Suggest tests needs a project report."));
+  check("Tests links a missing report to the current check status on Home even from a saved version",
+    !!statusLink && /^#\/project\/[^/?]+$/.test(statusLink) && missingReport.includes("Suggest tests needs a project report."));
 
   const beforeGuide = { ...beforeReport, tests: { ...beforeReport.tests, suggest: {
     ready: false, next: "map", reason: "The project has no context files yet.", draft: null } } };

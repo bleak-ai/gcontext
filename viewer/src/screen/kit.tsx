@@ -188,6 +188,11 @@ export const UndoBar = ({ children, onUndo }: { children: ReactNode; onUndo: () 
   <div className="ps-undo-bar" role="status"><span>{children}</span><TextBtn tight onClick={onUndo}>Undo</TextBtn></div>;
 export const Notice = ({ children }: { children: ReactNode }) => <p className="ps-undo-bar ps-notice" role="status">{children}</p>;
 
+// Finished sessions that no check has read yet: the queue, the newest 10 sessions with no saved check
+// (problems.unchecked), and the sessions newer than the last check. The counts can name the same session, so the largest
+// one counts. Home and the check status say the same number.
+export const uncheckedCount = (data: ScreenData) => Math.max(data.check.pending ?? 0, data.problems.unchecked ?? 0, data.score.recheck.sessions ?? 0);
+
 export function CheckStatus() {
   const { data, act } = useScreen();
   const [asking, setAsking] = useState<"check" | "retry" | "older" | null>(null);
@@ -219,8 +224,7 @@ export function CheckStatus() {
   const running = check.running;
   const manualSessions = Math.max(data.score.recheck.sessions ?? 0, data.problems.unchecked ?? 0);
   const manualCost = manualSessions ? `About ${plural(manualSessions * 3, "model call")} (${model}).` : "It may make no model call.";
-  // Finished sessions that no check has read yet. The counts can name the same session, so the largest one counts.
-  const notChecked = Math.max(check.pending ?? 0, data.problems.unchecked ?? 0, data.score.recheck.sessions ?? 0);
+  const notChecked = uncheckedCount(data);
   // A session with one message has nothing to check: say so, so the Sessions count and the checked count agree.
   const short = data.sessions.list.filter((row) => row.messages < 2).length;
   // The way to check now: the filled button when sessions wait (or Retry after a failure), else a quiet link at the end

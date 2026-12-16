@@ -32,16 +32,20 @@ export type Route =
 export type ProjectPart = "map" | "history" | "session" | NeedsHandbook;
 export type NeedsHandbook = "handbook" | "rules" | "review" | "agents";
 
-// The place on the project screen (viewer/src/screen/). No view and no tab is the intents. Addresses:
-// #/project/<key> (intents), /i/<intent id>, /problems/<problem id>, /tests/<test id>, /test/<test id> (the page of one
+// The place on the project screen (viewer/src/screen/). No view and no tab is Home. Addresses:
+// #/project/<key> (Home), /i (Relearning), /i/<intent id>, /problems, /problems/<problem id>, /tests/<test id>, /test/<test id> (the page of one
 // test: tab tests, open the test, full), /versions/<version id>,
 // /versions/new?fix=<problem id>, /versions/compare/<a>/<b>, /lanes?intent=<id> or /lanes?file=<path>, /sessions.
-// /problems?fix=<problem id> opens the fix of that problem. /score, the old Score tab, opens /problems.
+// /problems?fix=<problem id> opens the fix of that problem in Edit. /problems?show=<status> filters the table (show).
+// /score opens Home with the part "How it is computed" open.
 // ?v=<version id> on any of them: the version the person looks at. No v: the version in the handbook.
 // open: the row to open (an intent on /i/, else the item of the tab), encoded as one part of the address.
 // full: the item has its own page instead of a row opened in place (only a test, at /test/<id>).
 export type ScreenTab = "intents" | "problems" | "tests" | "versions" | "lanes" | "sessions" | "score";
-export type ScreenPlace = { tab?: ScreenTab; part?: string; session?: string; goal?: string; open?: string; sub?: "new" | "compare"; a?: string; b?: string; fix?: string; intent?: string; mark?: string; v?: string; full?: boolean };
+// show: the filter of the Problems table. No show: Open, or the status of the row that the address opens.
+export type ProblemFilter = "open" | "waiting" | "held" | "dismissed" | "all";
+export const PROBLEM_FILTERS: ProblemFilter[] = ["open", "waiting", "held", "dismissed", "all"];
+export type ScreenPlace = { tab?: ScreenTab; show?: ProblemFilter; part?: string; session?: string; goal?: string; open?: string; sub?: "new" | "compare"; a?: string; b?: string; fix?: string; intent?: string; mark?: string; v?: string; full?: boolean };
 
 export function parseRoute(hash: string): Route {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
@@ -102,9 +106,13 @@ export function parseRoute(hash: string): Route {
     const place: ScreenPlace = screenParams(params);
     if (part === "i") { place.tab = "intents"; if (one) place.open = one; }
     else {
-      // The old Score tab is part of Problems now: /score and its old parameters open Problems.
-      place.tab = part === "score" ? "problems" : part as ScreenTab;
-      if (part === "problems") { const fix = params.get("fix"); if (fix && fix.length <= ITEM_ID_LIMIT) place.fix = fix; }
+      // /score is the score part of Home. Its old parameters (part, session, goal) are dropped.
+      place.tab = part as ScreenTab;
+      if (part === "problems") {
+        const fix = params.get("fix"), show = params.get("show");
+        if (fix && fix.length <= ITEM_ID_LIMIT) place.fix = fix;
+        if (show && (PROBLEM_FILTERS as string[]).includes(show)) place.show = show as ProblemFilter;
+      }
       if (part === "versions" && one === "new") { place.sub = "new"; const fix = params.get("fix"); if (fix && fix.length <= ITEM_ID_LIMIT) place.fix = fix; }
       else if (part === "versions" && one === "compare") {
         place.sub = "compare";
@@ -156,7 +164,7 @@ const screenParams = (params: URLSearchParams): ScreenPlace => { const v = param
 function screenPath(route: ScreenPlace, scope: URLSearchParams): string {
   const part = (value: string) => `/${encodeURIComponent(value)}`;
   let path = "";
-  // Problems is the home of a project: no tab. Intents is /i, and an intent without a tab (an older link) opens there too.
+  // Home is the first page of a project: no tab. Intents is /i, and an intent without a tab (an older link) opens there too.
   if (!route.tab || route.tab === "intents") path = route.open ? `/i${part(route.open)}` : route.tab === "intents" ? "/i" : "";
   else if (route.tab === "versions" && route.sub === "new") { path = "/versions/new"; if (route.fix) scope.set("fix", route.fix); }
   else if (route.tab === "tests" && route.full && route.open) path = `/test${part(route.open)}`;
@@ -167,10 +175,8 @@ function screenPath(route: ScreenPlace, scope: URLSearchParams): string {
   else {
     const opens = route.tab === "problems" || route.tab === "tests" || route.tab === "versions";
     path = `/${route.tab}${opens && route.open ? part(route.open) : ""}`;
-    if (route.tab === "score") {
-      for (const key of ["part", "session", "goal"] as const) if (route[key]) scope.set(key, route[key]);
-    }
     if (route.tab === "problems" && route.fix) scope.set("fix", route.fix);
+    if (route.tab === "problems" && route.show) scope.set("show", route.show);
     if (route.tab === "lanes" && route.intent) scope.set("intent", route.intent);
     if (route.tab === "lanes" && route.mark) scope.set("file", route.mark);
   }

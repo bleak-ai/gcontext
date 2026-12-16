@@ -5,7 +5,7 @@ The viewer is the local web app of gcontext. `gcontext viewer` starts it on your
 In this folder:
 
 - [home.md](home.md): the first page, Start a handbook, and the shell of a project (the sidebar and the path bar)
-- [dashboard.md](dashboard.md): the project screen: the version chip, Relearning (the intents), Problems, and which click writes or makes a model call
+- [dashboard.md](dashboard.md): the project screen: Home, Problems, the version chip, Relearning (the intents), and which click writes or makes a model call
 - [context-map.md](context-map.md): the Context map of a project: what loads at the start, how far the rest is, and what to fix
 - [history.md](history.md): the History of a project: the score over time, the saved versions, the benchmarks, and the sessions by week
 - [session.md](session.md): the page of one session: what the agent read for each message, with the tokens

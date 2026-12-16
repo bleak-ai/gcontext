@@ -269,7 +269,7 @@ function SuggestTests({ onKept }: { onKept: (message: string) => void }) {
   const [error, setError] = useState<string | null>(null);
   const { ready, reason, next, draft } = data.tests.suggest;
   const job = data.job?.kind === "suggest" ? data.job : null;
-  const nextLink = next === "check" ? <a href={href({ tab: "problems", v: undefined })}>View check status</a>
+  const nextLink = next === "check" ? <a href={href({ tab: undefined, v: undefined })}>View check status</a>
     : next === "map" ? <a href={href({ tab: "lanes", v: undefined })}>Open Map</a> : null;
   const toReview = draft && draft.open > 0 && !draft.stale ? draft.open : 0;
   const busy = data.job?.state === "running";

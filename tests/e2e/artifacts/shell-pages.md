@@ -1,6 +1,6 @@
 # Proof of the shell of the pages of a project
 
-No model call, no server. Static renders of the top bar, the list of projects, Review of a local handbook, and reads of the source.
+No model call, no server. Static renders of the shell (the sidebar and the path bar), the list of projects, Review of a local handbook, and reads of the source.
 
 - ok: The empty package handbook leads from a finished package to Sessions
 - ok: The first project session instruction follows capture setup and activity
@@ -16,14 +16,20 @@ No model call, no server. Static renders of the top bar, the list of projects, R
 - ok: The changes of the first screen of a handbook use it
 - ok: The line of a handbook on the list of a local viewer has the comma of every page, and gcontext serve keeps its own words (2 to do. Last change today, 21:03, automatic. | 2 to do. Last change today 21:03, automatic.)
 - ok: A row of the list of projects says the sessions to review and the time in that form
-- ok: A handbook name without a project key opens its home while Project keeps its lookup
+- ok: A handbook name without a project key opens its home while Home and Problems keep its lookup
 - ok: Review opens the handbook by name while its change details are unavailable
-- ok: Every bar of a project with a handbook has Projects before the name, as a link to the list of projects
-- ok: Projects is not one of the tabs: the tabs stay Project, Handbook, Rules, Review, Agents (dashboard,handbook,rules,review,agents)
-- ok: With nothing to review the bar keeps Review and Agents in their place, with no count (dashboard,handbook,rules,review,agents)
-- ok: While a project loads the bar has Projects, the name of the folder (never the raw key), and its five tabs (dashboard,handbook,rules,review,agents)
-- ok: A project with no handbook has the five tabs, in the same order (dashboard,handbook,rules,review,agents)
-- ok: Its tabs of the handbook lead to the pages of the project that say there is no handbook (#/project/faithmap-0a1b2c/handbook #/project/faithmap-0a1b2c/rules #/project/faithmap-0a1b2c/review #/project/faithmap-0a1b2c/agents)
+- ok: Every page of a project has the brand gcontext at the top of the sidebar as the way to the list of projects, and the path bar project / page
+- ok: The sidebar has Home under Overview, Review, Problems, Relearning, Tests under Work, then Files, Versions, Rules, Agents under Handbook, in this order (home,review,dashboard,relearning,tests,handbook,versions,rules,agents)
+- ok: Review has the To do count of the home row
+- ok: With nothing to review the sidebar keeps Review and Agents in their place, with no count; with no project key it has no Relearning, Tests or Versions (home,review,dashboard,handbook,rules,agents)
+- ok: While a project loads the shell has the brand, the name of the folder (never the raw key), all its items, and Home marked (home,review,dashboard,relearning,tests,handbook,versions,rules,agents)
+- ok: While the Problems page loads, Problems is marked and the path bar says Problems (home,review,dashboard,relearning,tests,handbook,versions,rules,agents)
+- ok: With nothing known the sidebar has no count and no switch (home=- review=- dashboard=- relearning=- tests=- handbook=- versions=- rules=- agents=-)
+- ok: The cheap list of projects gives the Problems count and fills the project switcher, with All projects last (home=- review=- dashboard=4 relearning=- tests=- handbook=- versions=- rules=- agents=-)
+- ok: The counts a page loaded win, and the switch shows Automatic checks: On or Off (home=- review=- dashboard=7 relearning=2 tests=3 handbook=20 versions=2 rules=- agents=-)
+- ok: The shell never calls the slow screen action: it reads screen-projects, and the switch calls screen-auto; the project screen tells it its counts
+- ok: A project with no handbook has all the items, in the same order (home,review,dashboard,relearning,tests,handbook,versions,rules,agents)
+- ok: Its items of the handbook lead to the pages of the project that say there is no handbook (#/project/faithmap-0a1b2c/handbook #/project/faithmap-0a1b2c/rules #/project/faithmap-0a1b2c/review #/project/faithmap-0a1b2c/agents)
 - ok: The addresses of those pages come back from routeHash, and mark their tab
 - ok: Opening Agents while Rules loads reaches the connection page of local-tides-0123456789ab
 - ok: Opening Agents while Rules loads reaches the connection page of local-harbor-fedcba987654
@@ -40,17 +46,17 @@ No model call, no server. Static renders of the top bar, the list of projects, R
 - ok: Before the first capture the starting rules link reaches the same Agents tab
 - ok: Reopening the start link after the first capture shows the current rules
 - ok: A refused Rules Undo shows the conflict and Reload after the editor closes
-- ok: On the Rules page of a project with no handbook the bar has the five tabs and marks Rules (dashboard,handbook,rules,review,agents)
-- ok: A project with a handbook has the same five tabs, and they lead to the handbook pages (#/home/local-tides-0123456789ab/rules #/instance?instance=local-tides-0123456789ab&amp;mode=connection)
-- ok: While the Rules page of a project loads, the bar already has the five tabs and the page waits (dashboard,handbook,rules,review,agents)
-- ok: The page of a handbook that looks for its project has the five tabs too, not the brand only (dashboard,handbook,rules,review,agents)
+- ok: On the Rules page of a project with no handbook the shell has all the items and marks Rules (home,review,dashboard,relearning,tests,handbook,versions,rules,agents)
+- ok: A project with a handbook has the same items, and they lead to the handbook pages (#/home/local-tides-0123456789ab/rules #/instance?instance=local-tides-0123456789ab&amp;mode=connection)
+- ok: While the Rules page of a project loads, the shell already has all the items and the page waits (home,review,dashboard,relearning,tests,handbook,versions,rules,agents)
+- ok: The page of a handbook that looks for its project has the items of the handbook and Home marked, not the brand only (home,review,dashboard,handbook,rules,agents)
 - ok: Each tab of a project with no handbook opens one plain page: it says so, and gives the sentence of the README to set one up (Set up gcontext in this repo using https://gcontext.ai/setup)
-- ok: No text of the bar or of that page has an en dash or an em dash
+- ok: No text of the shell or of that page has an en dash or an em dash
 - ok: The focused transcript and saved map routes reopen from the gcontext address
 - ok: The older registered dashboard address remains a valid bookmark
-- ok: The bar of a project with no handbook is the same bar: Projects before its name, and the fade of its tabs
-- ok: On a phone the tabs fade at each side that has more tabs, from the first view on: the page marks the sides, so no browser needs a scroll timeline
-- ok: At 400 wide the name of the project can shorten, and Projects keeps its place
+- ok: Every page of a local project sits in the one shell: the project screen, the handbook pages, the changes of a session and Review
+- ok: At 1024 px and wider the sidebar is fixed at 216 px; under 1024 px it is a drawer behind the menu button of the path bar
+- ok: The group labels are the one named exception of upper case, and the shell takes its colors from the tokens
 - ok: A dot-prefixed project opens from its list row
 - ok: The health-projects action also lists the dot-prefixed project
 - ok: Standalone handbook with 0 pending sessions opens handbook

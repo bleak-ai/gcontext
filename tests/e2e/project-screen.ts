@@ -218,21 +218,22 @@ try {
   const emptyScore = { ...viaRoute.body, problems: { ...viaRoute.body.problems, score: null } };
   const starting = { ...viaRoute.body.check, running: { traceRunId: null } };
   let startingText = "";
-  try { startingText = text(draw({ ...emptyScore, check: starting }, { tab: "problems" })); } catch (error) { startingText = String(error); }
+  // The check status is on Home (#/project/<key>), the first page of a project.
+  try { startingText = text(draw({ ...emptyScore, check: starting })); } catch (error) { startingText = String(error); }
   check("Review 1: a run before its first session renders a startup status", startingText.includes("Starting the check."), startingText.includes("TypeError") ? startingText : "");
-  const emptyText = text(draw(emptyScore, { tab: "problems" }));
+  const emptyText = text(draw(emptyScore));
   check("Review 9: the empty score explains the automatic check", emptyText.includes("No score yet.") && !emptyText.includes("Check again"));
-  const queuedText = text(draw({ ...emptyScore, check: { ...starting, running: null, pending: 2 } }, { tab: "problems" }));
+  const queuedText = text(draw({ ...emptyScore, check: { ...starting, running: null, pending: 2 } }));
   check("Review 3: finished sessions waiting for a check have their own count", queuedText.includes("2 finished sessions are waiting for a check."));
   const retryText = text(draw({ ...emptyScore, check: { ...viaRoute.body.check,
-    failed: { title: "Test", sentence: "The check stopped.", tries: 3, count: 2 } } }, { tab: "problems" }));
+    failed: { title: "Test", sentence: "The check stopped.", tries: 3, count: 2 } } }));
   check("Review 4: Retry names the calls for both failed sessions", retryText.includes("About 6 model calls"));
   for (const state of checkStates) {
     const report = state.name === "never" || state.name === "off" ? emptyScore : viaRoute.body;
-    const html = draw({ ...report, check: state.check }, { tab: "problems" });
+    const html = draw({ ...report, check: state.check });
     rendered.push({ name: `check status, ${state.name}`, html });
     const shown = text(html);
-    check(`The Problems view draws the check status ${state.name}`, state.words.every((word) => shown.includes(word)), state.words.filter((word) => !shown.includes(word)).join(", "));
+    check(`Home draws the check status ${state.name}`, state.words.every((word) => shown.includes(word)), `${state.words.filter((word) => !shown.includes(word)).join(", ")} in: ${shown.slice(shown.indexOf("Checks"), shown.indexOf("Checks") + 200)}`);
     check(`The check status ${state.name} has no price or old check prompt`, !shown.includes("$") && !/Check \d+ sessions/.test(shown) && !shown.includes("Check again"));
   }
 
@@ -269,11 +270,13 @@ try {
   check("The problem moves to \"Fixed, waiting to see\"", !s1.body?.oldProblems?.open?.some((item: { id: string }) => item.id === RULE) && s1.body?.oldProblems?.fixed?.some((item: { id: string }) => item.id === RULE));
   const problemsPage = draw(s1.body, { tab: "problems", open: RULE });
   rendered.push({ name: "problems after the fix", html: problemsPage });
-  // The new Problems view (slice 4) shows the rule written by the old fix as waiting: its line moved to the new text.
+  // The Problems page shows the rule written by the old fix as waiting: its line moved to the new text. The address of
+  // the row opens the table on its filter, Fixed, waiting, and its side panel.
   const waitingRow = s1.body?.problems?.list?.find((item: { id: string }) => item.id === RULE);
-  const group = problemsPage.split('data-group="waiting"')[1] ?? "";
-  check("The Problems view draws the group \"Fixed, waiting to see\" with the fixed rule, and the address of the fixed problem opens it", waitingRow?.status === "waiting"
-    && problemsPage.includes("Fixed, waiting to see") && group.includes(`data-problem="${RULE}"`) && problemsPage.includes(`data-ev="${RULE}"`), waitingRow ? `${waitingRow.title}, ${waitingRow.status}` : "no row");
+  const waitingTr = problemsPage.match(new RegExp(`<tr[^>]*data-problem="${RULE.replace(/[.:]/g, "\\$&")}"[\\s\\S]*?</tr>`))?.[0] ?? "";
+  check("The Problems page draws the fixed rule as Fixed, waiting, on that filter, and the address of the fixed problem opens its panel", waitingRow?.status === "waiting"
+    && problemsPage.includes('data-filter="waiting"') && waitingTr.includes('data-status="waiting"') && text(waitingTr).endsWith("Fixed, waiting")
+    && problemsPage.includes(`data-problem-panel="${RULE}"`) && problemsPage.includes(`data-ev="${RULE}"`), waitingRow ? `${waitingRow.title}, ${waitingRow.status}, ${text(waitingTr)}` : "no row");
 
   // ---------- 4. compare two versions ----------
   section("4. Compare two versions");

@@ -17,8 +17,8 @@ import { shortName, useHandbookTodo } from "./page-kit.tsx";
 import type { ProjectRow } from "./simple.tsx";
 import { workspace } from "./workspace.tsx";
 
-// The items of the sidebar, in their groups. Home comes in a later phase of the redesign.
-export type NavItem = "review" | "problems" | "relearning" | "tests" | "files" | "versions" | "rules" | "agents";
+// The items of the sidebar, in their groups: Overview (Home), Work, Handbook.
+export type NavItem = "home" | "review" | "problems" | "relearning" | "tests" | "files" | "versions" | "rules" | "agents";
 
 // ---------- what the shell knows of a project ----------
 
@@ -186,10 +186,12 @@ function SideNav({ name, project, traces, dashboard, projectName, current, todo,
     </div>
     <ProjectSwitch rows={rows} project={project} name={name} projectName={projectName} />
     <nav aria-label="Main navigation" className="side-groups">
+      <h2 className="side-label">Overview</h2>
+      {item("home", "Home", routeHash(project ? { screen: "project", key: project } : { screen: "home", name: name ?? "", tab: "dashboard" }))}
       <h2 className="side-label">Work</h2>
       {item("review", "Review", inspection ? routeHash({ screen: "instance", instance: inspection }) : by("review"),
         todo ? <span className="side-count" data-todo-count=""><span className="visually-hidden">, </span>{todo}<span className="visually-hidden"> to do</span></span> : null)}
-      {item("problems", "Problems", routeHash(project ? { screen: "project", key: project } : { screen: "home", name: name ?? "", tab: "dashboard" }), number(problems, problems === 1 ? "problem" : "problems"), "dashboard")}
+      {item("problems", "Problems", routeHash(project ? { screen: "project", key: project, tab: "problems" } : { screen: "home", name: name ?? "", tab: "dashboard" }), number(problems, problems === 1 ? "problem" : "problems"), "dashboard")}
       {project && item("relearning", "Relearning", routeHash({ screen: "project", key: project, tab: "intents" }), number(known.relearning, known.relearning === 1 ? "thing" : "things"))}
       {project && item("tests", "Tests", routeHash({ screen: "project", key: project, tab: "tests" }), number(known.tests, known.tests === 1 ? "test" : "tests"))}
       <h2 className="side-label">Handbook</h2>

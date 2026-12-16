@@ -1,0 +1,81 @@
+/* Problems (problems/): the table of the Problems page, the side panel of one problem, and the change. The approved
+   prototype Main.dc.html. The colors are the tokens of tokens.css; the table frame, the badge and the side panel are the
+   kit-* pieces of app-shell.css. Every rule is under .ps (the project screen). */
+.ps .pb :where(h2, h3, h4, p, blockquote, dl, dd), .ps .pb-panel :where(h2, h3, h4, p, blockquote, dl, dd) { margin: 0; }
+.ps .pb q, .ps .pb-panel q { quotes: "\201C" "\201D"; }
+.ps .pb a, .ps .pb-panel a { color: var(--gc-blue); text-decoration: none; }
+.ps .pb a:hover, .ps .pb-panel a:hover { color: var(--gc-blue-hover); text-decoration: underline; }
+
+/* the page */
+.ps .pb { margin-top: 16px; }
+.ps .pb-checkline { color: var(--gc-muted); }
+.ps .pb-bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.ps .pb-bar-row .kit-segmented { flex-wrap: wrap; }
+.ps .pb-count { color: var(--gc-faint); font-variant-numeric: tabular-nums; }
+.ps .pb-frame { margin-top: 12px; }
+.ps .pb-table { min-width: 720px; }
+.ps .pb-table .pb-title a { color: var(--gc-text); font-weight: 500; }
+.ps .pb-table .pb-kind { color: var(--gc-text-2); white-space: nowrap; }
+.ps .pb-table .pb-file { color: var(--gc-muted); font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
+.ps .pb-table tr[aria-selected=true] td { background: var(--gc-blue-soft); }
+.ps .pb-table tr:focus-visible { outline: 2px solid var(--gc-blue); outline-offset: -2px; }
+.ps .pb-foot { margin: 0; padding: 10px 16px; border-top: 1px solid var(--gc-soft-line); background: var(--gc-side); color: var(--gc-faint); font-size: 12px; }
+.ps .pb-empty { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--gc-border); border-radius: 8px; color: var(--gc-muted); }
+.ps .pb-none { color: var(--gc-faint); font-family: var(--sans); }
+.ps .pb-older { margin-top: 18px; color: var(--gc-muted); }
+
+/* the panel */
+.ps .pb-panel { font-size: 13px; }
+.ps .pb-pkind { display: flex; align-items: center; gap: 8px; color: var(--gc-muted); font-size: 12px; }
+.ps .pb-tag { padding: 0 6px; border: 1px solid var(--gc-border); border-radius: 4px; color: var(--gc-muted); font-size: 11.5px; white-space: nowrap; }
+.ps .pb-facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; margin-top: 14px; }
+.ps .pb-facts dt { color: var(--gc-muted); }
+.ps .pb-facts dd { min-width: 0; overflow-wrap: anywhere; }
+.ps .pb-file { font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
+.ps .pb-file i { color: var(--gc-faint); font-style: normal; white-space: nowrap; }
+.ps .pb-part { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--gc-border); }
+.ps .pb-part > h3 { font-size: 13px; font-weight: 600; }
+.ps .pb-why { margin-top: 6px !important; color: var(--gc-text-2); }
+.ps .pb-ev { display: grid; gap: 14px; margin-top: 12px; }
+.ps .pb-col h4 { margin-bottom: 6px; color: var(--gc-muted); font-size: 12px; font-weight: 500; }
+.ps .pb-hd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; }
+.ps .pb-happen + .pb-happen .pb-hd { margin-top: 12px; }
+.ps .pb-sn { font-weight: 500; overflow-wrap: anywhere; }
+.ps .pb-mo { margin-top: 4px; }
+.ps .pb-when, .ps .pb-note, .ps .pb-hint { color: var(--gc-faint); font-size: 12px; }
+.ps .pb-note { margin-top: 6px !important; }
+.ps .pb-what { margin-top: 4px !important; color: var(--gc-text-2); overflow-wrap: anywhere; }
+.ps .pb-you, .ps .pb-qt { margin-top: 6px !important; padding: 6px 10px; border-left: 2px solid var(--gc-control); background: var(--gc-side); color: var(--gc-text-2); overflow-wrap: anywhere; }
+.ps .pb-you b { margin-right: 4px; color: var(--gc-text); font-weight: 600; }
+.ps .pb-excerpt { margin-top: 6px; color: var(--gc-muted); }
+.ps .pb-excerpt code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ps .pb-lnk { padding: 0; border: 0; background: none; color: var(--gc-blue); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.ps .pb-lnk:hover { color: var(--gc-blue-hover); text-decoration: underline; }
+
+/* the change, and the actions */
+.ps .pb-chg { margin-top: 8px; overflow: hidden; border: 1px solid var(--gc-border); border-radius: 6px; font: 12px/1.5 var(--mono); }
+.ps .pb-cf { padding: 6px 10px; border-bottom: 1px solid var(--gc-border); background: var(--gc-side); color: var(--gc-muted); overflow-wrap: anywhere; }
+.ps .pb-cl { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; padding: 6px 10px; overflow-wrap: anywhere; }
+.ps .pb-cl.del { background: var(--gc-bad-soft); color: var(--gc-bad); }
+.ps .pb-cl.add { background: var(--gc-ok-soft); color: var(--gc-ok); }
+.ps .pb-ed, .ps .pb-own { display: block; width: 100%; padding: 6px 8px; border: 1px solid var(--gc-control); border-radius: 6px; background: var(--gc-page); color: var(--gc-text); font: 13px/1.45 var(--sans); resize: vertical; field-sizing: content; }
+.ps .pb-ed:focus-visible, .ps .pb-own:focus-visible { outline-offset: 0; border-color: var(--gc-blue); }
+.ps .pb-own { min-height: 64px; margin-top: 6px; }
+.ps .pb-own::placeholder { color: var(--gc-faint); opacity: 1; }
+.ps .pb-fw { color: var(--gc-muted); }
+.ps .pb-ql { display: block; font-weight: 500; }
+.ps .pb-askai { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--gc-border); }
+.ps .pb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; }
+.ps .pb-acts .ps-btn { padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.ps .pb-acts + .pb-hint { margin-top: 8px !important; }
+.ps .pb-strip { margin-top: 12px !important; color: var(--gc-text-2); }
+.ps .pb-strip b { font-weight: 600; }
+.ps .pb-strip.back b { color: var(--gc-bad); }
+.ps .pb-actions .ps-error, .ps .pb-fix .ps-error { margin-top: 10px; }
+
+/* A phone: the table scrolls sideways inside its frame, the panel is a full page (kit-side-pane). */
+@media (max-width: 560px) {
+  .ps .pb-facts { grid-template-columns: 1fr; gap: 2px; }
+  .ps .pb-facts dd + dt { margin-top: 8px; }
+  .ps .pb-acts .ps-btn { flex: 1 1 auto; text-align: center; }
+}

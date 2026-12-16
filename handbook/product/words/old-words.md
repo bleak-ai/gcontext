@@ -10,5 +10,8 @@ Old page names of the viewer (2026-12-16, [plain-shell.md](../../viewer/design/c
 
 - "Intents" as a page name. The page is **Relearning**. One item on it may still be called an intent.
 - "Handbook" as the name of the page of the handbook files of a local project. The page is **Files**. `gcontext serve` keeps its Handbook page.
-- "Project" as the tab of the project screen. The page is **Problems** (Home comes later).
+- "Project" as the tab of the project screen. The first page is **Home**, and the table of the problems is **Problems**.
+- "Findings" for the problems of a session. Say **Problems**.
+- "Impact -9" for what a problem costs. Say "Costs 9 points".
+- "Fixed, waiting to see" and "Fixed and confirmed" as the groups of the old Problems view. The statuses are **Open**, **Fixed, waiting**, **Confirmed**, **Dismissed** (2026-12-16).
 - "top bar" and "tabs" for the shell of a local project. Say the sidebar and its items, and the path bar.

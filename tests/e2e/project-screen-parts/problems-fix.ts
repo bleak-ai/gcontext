@@ -9,8 +9,9 @@
 //   4. Apply writes when the line of Now changed since the check, or takes an empty line or a line with a line break.
 //   5. Undo does not give back the file as it was, or the row does not come back to open.
 //   6. Undo writes over a later change of the same line, instead of refusing.
-//   7. The fix panel misses the file and its line, Now, the editable New line, the hint, "Ask the AI to rewrite it" with
-//      its cost, or "Review the change"; the waiting row misses its strip with Undo, its pending points or its status.
+//   7. The panel misses the change with Apply change, Edit and Not a problem; Edit misses the file and its line, the line
+//      it replaces, the editable new line, the hint, "Ask the AI to rewrite it" with its cost, Apply, Send as a proposal
+//      or Cancel; the waiting row misses its status, its result line with Undo, or the points it gives back.
 //   8. A model call is made.
 //   9. A hand-written addition is written a second time or offered as a draft.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -35,15 +36,20 @@ export default async function (ctx: Ctx): Promise<void> {
 
   const s0 = await screen();
   const versionsBefore = s0.versions.list.length;
-  // 7. the fix panel, as the address /problems?fix=<id> opens it
+  // 7. the panel of the row, then Edit, as the address /problems?fix=<id> opens it
+  const sideOf = (html: string) => html.match(/<aside class="kit-side-pane"[\s\S]*?<\/aside>/)?.[0] ?? "";
+  const read = ctx.text(sideOf(ctx.draw(s0, { tab: "problems", open: RULE })));
+  ctx.check("The panel: the change, read only, with Apply change, Edit, Not a problem, and what Apply does", read.includes("Proposed change CLAUDE.md · line 3 - - Run Python with uv run. + - Run every Python command with uv run, never python.")
+    && read.includes("Apply change Edit Not a problem Apply writes this line and saves a version. You can undo it. No model call."), read.slice(read.indexOf("Proposed change"), read.indexOf("Proposed change") + 300));
   const panel = ctx.draw(s0, { tab: "problems", fix: RULE });
-  const fixHtml = panel.match(/<div class="pb-fix"[\s\S]*?<\/div><\/div><\/div><\/article>/)?.[0] ?? panel.split('class="pb-fix"')[1] ?? "";
+  const fixHtml = panel.match(/<div class="pb-fix"[\s\S]*?<\/aside>/)?.[0] ?? "";
   const fixText = ctx.text(fixHtml);
-  ctx.check("The fix panel: the file and line, Now, the editable New line, the hint, Ask the AI with its cost, Review the change", panel.includes(`data-fix="${RULE}" data-step="edit"`)
-    && fixText.includes("The change Step 1 of 2") && fixText.includes("CLAUDE.md · line 3") && fixText.includes("Now - Run Python with uv run.")
+  ctx.check("Edit: the file and line, the line it replaces, the editable new line, the hint, Ask the AI with its cost, Apply, Send as a proposal, Cancel", panel.includes(`data-fix="${RULE}" data-step="edit"`)
+    && fixText.includes("CLAUDE.md · line 3 - - Run Python with uv run.")
     && /<textarea class="pb-ed"[^>]*>- Run every Python command with uv run, never python\.<\/textarea>/.test(panel)
     && fixText.includes("Type in the green line to change it. What you see is exactly what gets written.")
-    && fixText.includes("Ask the AI to rewrite it 1 model call (Sonnet)") && fixText.includes("Review the change Nothing is saved yet."), fixText.slice(0, 400));
+    && fixText.includes("Ask the AI to rewrite it 1 model call (Sonnet)") && fixText.includes("Apply Send as a proposal Cancel Apply saves a new version now, and you can undo it.")
+    && !panel.includes("data-edit="), fixText.slice(0, 400));
   ctx.rendered.push({ name: "problems-fix, the fix open", html: panel });
 
   // 1 to 3. Apply the rule fix with a line that the user edited
@@ -67,10 +73,15 @@ export default async function (ctx: Ctx): Promise<void> {
     `${waiting?.status}, ${waiting?.pending}, score ${s1.problems.score.value}`);
   const waitPage = ctx.draw(s1, { tab: "problems", open: RULE });
   ctx.rendered.push({ name: "problems-fix, a fix waits", html: waitPage });
-  const group = ctx.text(waitPage.split('data-group="waiting"')[0]!.split('<div class="pb-grp">').at(-1) ?? "") + " " + ctx.text(waitPage.split('data-group="waiting"')[1] ?? "");
-  ctx.check("The page: the group Fixed, waiting to see, the row with +17.3 pending, Fix applied, and its strip with Undo", group.includes("Fixed, waiting to see A later session will show if the fix worked.")
-    && group.includes("+17.3 pending Fix applied") && /Applied on \d+ \w+\. CLAUDE\.md · line 3 changed, and saved as a new version\. Undo/.test(group)
-    && waitPage.includes(`data-undo="${RULE}"`) && ctx.text(waitPage).includes("1 fix waiting: +17.3 points when a later session confirms it."), group.slice(0, 300));
+  const group = ctx.text(sideOf(waitPage));
+  const waitRow = ctx.text(waitPage.match(/<tr [^>]*data-status="waiting"[\s\S]*?<\/tr>/)?.[0] ?? "");
+  const homeWait = ctx.text(ctx.draw(s1, { tab: "score" }));
+  ctx.check("The page: the row Fixed, waiting on its filter, its panel with the typed line, the result line with Undo and the points it gives back, and Home with the fix that waits",
+    waitPage.includes('data-filter="waiting"') && waitRow === "Ran python instead of uv run, 4 times Ignored CLAUDE.md 3 17.3 points Fixed, waiting"
+    && group.includes(`+ ${typed}`) && /Applied on \d+ \w+\. CLAUDE\.md · line 3 changed, and saved as a new version\. Undo/.test(group)
+    && group.includes("It gives back 17.3 points when a later session uses the file without the same problem.") && waitPage.includes(`data-undo="${RULE}"`)
+    && homeWait.includes("Fixes waiting 1 for a later session") && homeWait.includes("1 fix waiting: +17.3 points when a later session confirms it.")
+    && homeWait.includes("Fix applied: Ran python instead of uv run, 4 times, CLAUDE.md line 3"), `${waitRow} | ${group.slice(0, 300)}`);
 
   // 5. Undo gives the file back
   const undone = await ctx.post("screen-problem-undo", { project: p.key, id: RULE });

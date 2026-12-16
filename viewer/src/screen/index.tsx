@@ -1,4 +1,4 @@
-// The project screen: the first page of a project (#/project/<key>), in the shell of app-shell.tsx (the sidebar and the
+// The project screen: Home (#/project/<key>) and the pages of a project that use its data, in the shell of app-shell.tsx (the sidebar and the
 // path bar, handbook/viewer/design/choices/approved/plain-shell.md). It loads the data of `context-health screen` (the
 // action `screen`, viewer/server/screen.ts), draws the title and the line of the tab, puts the version chip in the path
 // bar on Tests, Versions and Map, tells the sidebar its counts, and gives each view its data and its place through
@@ -13,7 +13,8 @@ import { workspace } from "../workspace.tsx";
 import { Icon, day, placeName, plural } from "./kit.tsx";
 import { PathTools, rememberFacts, type ProjectFacts } from "../app-shell.tsx";
 import { IntentsView } from "./intents.tsx";
-import { ProblemsView } from "./problems.tsx";
+import { ProblemsView } from "../problems/table.tsx";
+import { ProjectHome } from "../project-home.tsx";
 import { TestsView } from "./tests.tsx";
 import { TestPage } from "./test-page.tsx";
 import { VersionsView } from "./versions.tsx";
@@ -30,7 +31,7 @@ export type ScreenApi = {
   data: ScreenData;
   // The key of the project (its report folder), for the actions and the addresses.
   project: string;
-  // Where the person is: the tab (none = Problems, the home), the opened row, and the version. See ScreenPlace in common.tsx.
+  // Where the person is: the tab (none = Home), the opened row, and the version. See ScreenPlace in common.tsx.
   place: Place;
   // The id of the version the person looks at: place.v, else the version in the handbook. null: the files in the
   // handbook are not a saved version (versions.changed).
@@ -64,12 +65,13 @@ export function useScreen(): ScreenApi {
 
 type ProjectRoute = Extract<Route, { screen: "project" }>;
 
-const VIEW_NAMES: Record<ScreenTab, string> = { intents: "Relearning", problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Problems" };
+const VIEW_NAMES: Record<ScreenTab, string> = { intents: "Relearning", problems: "Problems", tests: "Tests", versions: "Versions", lanes: "Map", sessions: "Sessions", score: "Home" };
 
 // The line under the title of each tab.
 function lede(tab: ScreenTab | null, data: ScreenData): string | null {
   if (tab === "intents") return data.intents.status === "ok" && data.intents.list.length ? `${plural(data.intents.list.length, "thing")} the agent had to learn again and again.` : null;
-  if (tab === "problems" || tab === "score") {
+  if (tab === null || tab === "score") return "What needs you in this project, and what happened lately.";
+  if (tab === "problems") {
     const { score, list } = data.problems;
     const open = list.filter((row) => row.status === "open").length;
     if (!score?.sessions) return "What went wrong in your sessions. No session is checked yet.";
@@ -85,7 +87,7 @@ function lede(tab: ScreenTab | null, data: ScreenData): string | null {
     return `${plural(you + agents, "session")} read${at}${agents ? `: ${you} yours, ${agents} started by agents` : ""}.`
       + (waiting ? ` ${plural(waiting, "newer session")} ${waiting === 1 ? "waits" : "wait"}.` : "");
   }
-  return `How well the agent finds what it needs in the ${placeName(data)}.`;
+  return null;
 }
 
 // What the screen tells the sidebar (app-shell.tsx): the open problems, the things relearned, the tests, the versions,
@@ -219,8 +221,8 @@ export function ProjectScreenView({ project, route, initial }: { project: string
   }, [project]);
 
   const place: Place = useMemo(() => {
-    const { tab, open, sub, a, b, fix, intent, mark, v, full, part, session, goal } = route;
-    return Object.fromEntries(Object.entries({ tab, open, sub, a, b, fix, intent, mark, v, full, part, session, goal }).filter(([, value]) => value !== undefined)) as Place;
+    const { tab, show, open, sub, a, b, fix, intent, mark, v, full, part, session, goal } = route;
+    return Object.fromEntries(Object.entries({ tab, show, open, sub, a, b, fix, intent, mark, v, full, part, session, goal }).filter(([, value]) => value !== undefined)) as Place;
   }, [route]);
 
   const api = useMemo<ScreenApi | null>(() => {
@@ -272,32 +274,30 @@ export function ProjectScreenView({ project, route, initial }: { project: string
 
 function Shell() {
   const { data, place } = useScreen();
-  // Problems, with the score, is the home of a project: an address with no tab shows it.
-  const tab: ScreenTab = place.tab ?? "problems";
-  const title = VIEW_NAMES[tab];
+  // Home is the first page of a project: an address with no tab shows it, and /score shows it with the score open. An
+  // opened row with no tab is an intent (an older link, as routeHash writes /i/<id>).
+  const tab: ScreenTab | null = place.tab ?? (place.open ? "intents" : null);
+  const title = tab ? VIEW_NAMES[tab] : "Home";
   const line = place.full ? null : lede(tab, data);
   // The version chip sits in the path bar on the pages that show one version: Tests, Versions, and the Map.
   const versioned = tab === "tests" || tab === "versions" || tab === "lanes";
-  return <main className="ps" data-project-screen={tab}>
+  return <main className="ps" data-project-screen={tab ?? "home"}>
     {versioned && <PathTools><VersionChip /></PathTools>}
     <h1 className="ps-title">{title}</h1>
     {line && <p className="ps-lede">{line}</p>}
-    {tab === "problems" && data.latestQuiet && data.handbook && <p className="ps-latest-change">Latest session <a href={routeHash({ screen: "home", name: data.handbook, receipt: data.latestQuiet.id })}>{data.latestQuiet.title}</a> · Nothing added to the handbook.</p>}
-    {tab === "problems" && data.latestChange && data.handbook && <p className="ps-latest-change">Latest handbook change <a href={routeHash({ screen: "home", name: data.handbook, change: data.latestChange.id })}>{data.latestChange.title}</a></p>}
     <View tab={tab} place={place} />
   </main>;
 }
 
-function View({ tab, place }: { tab: ScreenTab; place: Place }): ReactNode {
+function View({ tab, place }: { tab: ScreenTab | null; place: Place }): ReactNode {
+  if (!tab || tab === "score") return <ProjectHome />;
   if (tab === "intents") return <IntentsView />;
   if (tab === "problems") return <ProblemsView />;
   // A key for each test: the page of another test starts fresh (no "test removed" of the test before).
   if (tab === "tests") return place.full && place.open ? <TestPage key={place.open} id={place.open} /> : <TestsView />;
   if (tab === "versions") return <VersionsView />;
   if (tab === "lanes") return <LaneMapView />;
-  if (tab === "sessions") return <SessionsView />;
-  // The old Score tab is drawn no more: its address shows Problems, with the score on top.
-  return <ProblemsView />;
+  return <SessionsView />;
 }
 
 // True under 640 px, and it follows the window.
