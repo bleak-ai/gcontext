@@ -78,6 +78,18 @@ await proof("flow", (scope) => {
   check("After yes the handbook holds only index.md, rules.md and references/. The brief lists the folders of the preset",
     readdirSync(join(project, "handbook")).sort().join() === "index.md,references,rules.md" &&
     yes.includes("The folders of the code repo preset:\n  - product/: ") && yes.includes("  - plans/: future plans."));
+  // Handbook setup delivers the check as basic setup does: the status line in settings.json, owned by the receipt so
+  // uninstall removes only its own, a first report with no model call, and the check after each session on.
+  const claudeSettings = JSON.parse(read(join(env.CLAUDE_CONFIG_DIR!, "settings.json")));
+  const receipt = JSON.parse(read(join(env.GCONTEXT_DATA_DIR!, ".local", "install.json")));
+  const settingsEntry = receipt.files?.find((f: { path: string }) => f.path === join(env.CLAUDE_CONFIG_DIR!, "settings.json"));
+  const healthHome = env.CONTEXT_HEALTH_HOME!;
+  const reportsMade = existsSync(healthHome) ? readdirSync(healthHome).filter((name) => name.startsWith("marketing-agent-")) : [];
+  const autoSaved = existsSync(join(healthHome, ".auto.json")) ? JSON.parse(read(join(healthHome, ".auto.json"))) : {};
+  check("Handbook setup adds the status line of the check, owned by the receipt, makes the first report and turns the check on",
+    typeof claudeSettings.statusLine?.command === "string" && claudeSettings.statusLine.command.endsWith("line.mjs'") &&
+      settingsEntry?.statusLine === claudeSettings.statusLine.command && reportsMade.length === 1 &&
+      existsSync(join(healthHome, reportsMade[0]!, "settings.json")) && autoSaved[reportsMade[0]!]?.on === true);
   check("Allowing setup between Start and yes passes. Only code hints at documents in a document-only folder",
     yes.includes("Step 3 of 5") && !/docs\/guide\.md +mentioned|src\/index\.md +mentioned/.test(yes));
   check("The memory folder appears once above the list", yes.split(join(records, "memory")).length === 2 &&
@@ -266,7 +278,7 @@ await proof("flow", (scope) => {
   check(
     "A foreign handbook stops setup. An existing gcontext handbook connects without changing its bytes",
     foreign.includes("Rename that folder.") && third.run("setup").includes("This repo already has") &&
-      third.run("setup yes").includes("This Mac is connected") && JSON.stringify(bytes) === JSON.stringify(tree(existing)),
+      third.run("setup yes").includes("This computer is connected") && JSON.stringify(bytes) === JSON.stringify(tree(existing)),
   );
   const many = fixture();
   agents(many);

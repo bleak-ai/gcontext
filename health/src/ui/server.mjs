@@ -8,7 +8,7 @@ import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { traceHandler } from '@bernatsampera/agent-trace';
+import { traceHandler } from '../../vendor/agent-trace/index.js';
 import { moveOldFolders, projectKey, readJson } from '../data-folder.mjs';
 import { buildFixes, selectFindings } from '../fixes.mjs';
 import { EXPLORER_MARKER, LOOK, LOOK_META, render } from '../render.mjs';
@@ -35,7 +35,7 @@ const PAGE = new URL('./page/', import.meta.url);
 const ASSETS = { '/app.js': 'text/javascript', '/app.css': 'text/css', '/workspace.css': 'text/css',
   '/map-versions.js': 'text/javascript', '/project-evidence.js': 'text/javascript' };
 // The <agent-trace> element that shows a recorded run. The page loads it without the token, as any other script.
-const TRACE_VIEWER = fileURLToPath(import.meta.resolve('@bernatsampera/agent-trace/viewer'));
+const TRACE_VIEWER = fileURLToPath(new URL('../../vendor/agent-trace/viewer.js', import.meta.url));
 const DEFAULT_PORT = 4747;
 // In the dashboard, the report has no header and no terminal commands: the bar above it has the buttons.
 const EMBED = '<style id="embed">#copy-md-btn, .wrap > header, .fixcmd, .cmdbox, .standalone-only { display: none !important; } ' +

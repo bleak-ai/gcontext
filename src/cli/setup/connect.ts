@@ -7,6 +7,8 @@ import { Fault, messages } from "../../local/messages.js";
 import { withLock } from "../../gateway/state/lock.js";
 import { json, local, type Project, record, registration } from "../../local/registry.js";
 import { requestTest } from "../../local/test.js";
+import { agentSpawn } from "../../local/command-line.js";
+import { startChecks } from "../../local/health-tool.js";
 export const say = messages(new URL("./texts.md", import.meta.url));
 export const host = (): Host => process.env.CODEX_THREAD_ID ? "codex" : "claude";
 export const logPath = () => join(local(), "setup-error.txt");
@@ -31,10 +33,16 @@ export async function connect(p: Project) {
       failures.set(h, fault);
     }));
   verify(inst, hosts.filter((h) => !failures.has(h)));
+  // The check after each session, as basic setup turns it on: a first report with no model call, and the check on. The
+  // status line that shows its score is in settings.json since install.
+  await startChecks(p.project);
   if (p.phase === "connecting") {
     const script = fileURLToPath(new URL("../../gateway/facts/embed.py", import.meta.url));
-    const warm = spawn(binary("uv")!, ["run", "--quiet", "--script", script], {
+    const start = agentSpawn(binary("uv")!, ["run", "--quiet", "--script", script]);
+    const warm = spawn(start.command, start.args, {
+      shell: start.shell,
       detached: true,
+      windowsHide: true,
       stdio: ["pipe", "ignore", "ignore"],
     });
     warm.stdin.on("error", () => {});

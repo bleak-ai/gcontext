@@ -2,21 +2,22 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { embed } from "../gateway/facts/embeddings.js";
 import { diagnostics } from "./events.js";
-import { agentName, authStatus, binary, gui, hosts, type Install, label, launch, receipt, verify } from "./install.js";
+import { agentName, authStatus, binary, hosts, type Install, receipt, verify } from "./install.js";
+import { runningWorker } from "./worker-start.js";
 import { json, local, type Project, registration } from "./registry.js";
 import { messages } from "./messages.js";
 const say = messages(new URL("./messages.md", import.meta.url));
 export async function localDoctor(p: Project) {
   const inst = json<Install>(receipt());
   verify(inst);
-  launch("print", gui() + "/" + label);
   const { respondingDoor, address } = await import("./door-address.js");
   const port = await respondingDoor(), first = Number(process.env.GCONTEXT_DOOR_PORT || 47800);
+  const worker = runningWorker();
   const rows = [
     port ? say("door-address", { url: address(port) }) : say("door-unavailable", { first, last: first + 9 }),
     "Project: " + p.project,
     "Setup: " + p.phase,
-    "Login job: " + label,
+    worker ? say("worker-running", { pid: worker.pid }) : say("worker-idle"),
     "Worker log: " + join(local(), "worker.log"),
   ];
   if (!existsSync(inst.node)) throw Error(say("setup-program-moved", { file: inst.node }));

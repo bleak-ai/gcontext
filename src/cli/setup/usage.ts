@@ -1,7 +1,7 @@
 import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { configRoot, type Host } from "../../local/install.js";
-import { type Project, projectRoot, safe, walk } from "../../local/registry.js";
+import { inside, keyOf, type Project, projectRoot, safe, walk } from "../../local/registry.js";
 import { messages } from "../../local/messages.js";
 import { CaptureProblem } from "../../local/problem.js";
 const say = messages(new URL("../../local/messages.md", import.meta.url));
@@ -17,9 +17,9 @@ const sameProject = (cwd: unknown, project: string) => {
   if (typeof cwd !== "string") return false;
   try {
     const path = realpathSync(cwd);
-    return path === project || path.startsWith(project + "/") || projectRoot(cwd) === project;
+    return inside(project, path) || projectRoot(cwd) === project;
   } catch {
-    return cwd === project || cwd.startsWith(project + "/");
+    return inside(project, cwd);
   }
 };
 // Session metadata can include lengthy host instructions. Read just the first line.
@@ -55,8 +55,8 @@ export function transcript(host: Host, project: string, id: string, hint?: strin
       k.endsWith(".jsonl") && (!id || host === "codex" || k.includes(id))
     ).map((k) => join(root, k));
   for (const file of paths) {
-    if (!file.startsWith(root + "/") || !file.endsWith(".jsonl")) continue;
-    const path = safe(root, file.slice(root.length + 1));
+    if (!inside(root, file) || file === root || !file.endsWith(".jsonl")) continue;
+    const path = safe(root, keyOf(root, file));
     if (!existsSync(path) || !lstatSync(path).isFile() || lstatSync(path).nlink !== 1) continue;
     if (host === "codex" && !hint && rolloutHeader(path, project)?.id !== id) continue;
     const lines = readFileSync(path, "utf8").split("\n").filter((s) => s.trim());

@@ -3,6 +3,9 @@ import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 
+// Windows: the long form of a path (no RUNNER~1), the same form that git prints, and no ps.
+const windows = process.platform === "win32";
+const real = path => windows ? realpathSync.native(path) : realpathSync(path);
 const runs = [];
 const cleanup = [];
 let failed = false;
@@ -31,6 +34,7 @@ function childPids() {
       if (Number.isSafeInteger(pid) && pid > 1 && pid !== process.pid) pids.add(pid);
     }
   }
+  if (windows) return [...pids];
   const ps = spawnSync("/bin/ps", ["-ax", "-o", "pid=,ppid="], { encoding: "utf8" });
   if (ps.status !== 0) throw new Error(`/bin/ps failed: ${ps.error?.message || ps.stderr || ps.status}`);
   const children = new Map();
@@ -50,6 +54,14 @@ function childPids() {
 function* stopping(pids) {
   if (pids.some(pid => !Number.isSafeInteger(pid) || pid <= 1 || pid === process.pid)) {
     throw new Error("Invalid child PID");
+  }
+  if (windows) {
+    for (const pid of pids) spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    let live = [...pids];
+    const until = Date.now() + 2000;
+    while (live.length && Date.now() < until) { yield; live = live.filter(pid => signalTarget(pid, 0)); }
+    if (live.length) throw new Error(`child processes still present: ${live.join(", ")}`);
+    return;
   }
   // A detached leader has a process group with its PID. Ordinary children
   // have no such group, so also signal and check their individual PIDs.
@@ -84,7 +96,7 @@ function finishFolders(code) {
         continue;
       }
       if (!existsSync(run.path)) continue;
-      const actual = realpathSync(run.path);
+      const actual = real(run.path);
       if (actual !== run.path || !inside(actual, run.tmp) || !basename(actual).startsWith(run.prefix)) {
         throw new Error("unsafe E2E temp folder");
       }
@@ -133,13 +145,13 @@ export function makeTempRun(prefix, { keep = false } = {}) {
   if (!prefix.startsWith("gcontext-") || !prefix.endsWith("-") || basename(prefix) !== prefix) {
     throw new Error(`Invalid E2E temp prefix: ${prefix}`);
   }
-  const tmp = realpathSync(tmpdir());
+  const tmp = real(tmpdir());
   const owner = process.env.GCONTEXT_E2E_PARENT_DIR;
-  const base = owner ? realpathSync(owner) : tmp;
+  const base = owner ? real(owner) : tmp;
   if (owner && (!inside(base, tmp) || !basename(base).startsWith("gcontext-"))) {
     throw new Error(`Unsafe E2E parent folder: ${base}`);
   }
-  const path = realpathSync(mkdtempSync(join(base, prefix)));
+  const path = real(mkdtempSync(join(base, prefix)));
   if (!inside(path, tmp) || !basename(path).startsWith(prefix)) {
     throw new Error(`Unsafe E2E temp folder: ${path}`);
   }

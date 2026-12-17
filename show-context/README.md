@@ -127,7 +127,7 @@ cat ~/.cache/show-context/line/$session_id.txt 2>/dev/null
 - Subagent reads are not shown yet.
 - Asking requires a Claude Code CLI that supports `--safe-mode`. This keeps project instructions and plugins loaded after the selected answer out of the request.
 
-The plugin is tested on macOS in the terminal. It is not tested on real Linux or Windows, or in VS Code. On Linux and Windows the command uses the system browser command, tested with simulated commands only. If no browser opens, it prints the URL.
+The plugin is tested on macOS in the terminal. The npm package proof of gcontext runs `gcontext show` on macOS, Linux and Windows in CI. The plugin itself is not tested on real Linux or Windows, or in VS Code. On Linux and Windows the command uses the system browser command, tested with simulated commands only. If no browser opens, it prints the URL.
 
 ## Support
 

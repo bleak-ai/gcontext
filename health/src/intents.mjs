@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { AgentError, runAgent } from '@bernatsampera/agent-trace';
+import { AgentError, runAgent } from '../vendor/agent-trace/index.js';
 import { MODEL_REQUEST_LOCATION } from './request-inspection.mjs';
 
 export const PROMPT_VERSION = 'intents-v2';

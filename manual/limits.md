@@ -1,6 +1,6 @@
 # Limits
 
-- gcontext supports macOS only for now. Linux is planned.
+- gcontext supports macOS, Linux and Windows. The proofs run on all three in CI. On Windows, the Codex hooks are not tested yet, and the folder where Claude Code keeps the sessions of a Windows project is not checked on a real machine.
 - Each Git worktree or clone needs its own setup.
 - Start sessions in the registered project root. A session started in a subfolder is not captured.
 - An abrupt exit can leave a session pending. Run `gcontext doctor` to inspect it.

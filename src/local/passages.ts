@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { configRoot } from "./install.js";
-import { plain, safe } from "./registry.js";
+import { inside, plain, safe } from "./registry.js";
 export type Passage = { structural?: boolean; id: string; start: number; end: number; text: string; heading: string };
 export const memory = (project: string) =>
   plain(join(configRoot("claude"), "projects", project.replace(/[^a-zA-Z0-9]/g, "-"), "memory"));
@@ -15,7 +15,7 @@ export function memoryVerified(project: string) {
       try {
         const cwd = JSON.parse(line).cwd;
         if (!cwd) continue;
-        if (cwd !== project && !cwd.startsWith(project + "/")) return false;
+        if (!inside(project, cwd)) return false;
         match = true;
       } catch {}
     }

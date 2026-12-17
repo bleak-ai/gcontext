@@ -1,16 +1,18 @@
-import { BUILD } from "../built.js";
 import { createInterface } from "node:readline";
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync } from "node:fs";
-import { homedir, userInfo } from "node:os";
-import { dirname, join } from "node:path";
+import { homedir, tmpdir, userInfo } from "node:os";
+import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
+import { agentSpawn, commandEnd, commandLine, slash, windows } from "./command-line.js";
 
 import { Fault } from "./messages.js";
 export const agentName = (host: string) => host === "codex" ? "Codex" : "Claude Code";
 import { randomUUID } from "node:crypto";
-import { json, local, outside, plain, record, save, sha } from "./registry.js";
+import { inside, json, local, outside, plain, record, save, sha } from "./registry.js";
 import { dataDirectory } from "../gateway/state/paths.js";
 import { DisplayError, messages } from "./messages.js";
+import { statusLineCommand } from "./health-tool.js";
+import { ensureWorker, stopWorker } from "./worker-start.js";
 const say = messages(new URL("./messages.md", import.meta.url));
 export const hosts = ["claude", "codex"] as const;
 export type Host = typeof hosts[number];
@@ -18,18 +20,28 @@ export const configRoot = (host: Host) =>
   host === "claude"
     ? process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")
     : process.env.CODEX_HOME || join(homedir(), ".codex");
+// The folders of PATH, split by the delimiter of the system (":" or ";").
+export const pathFolders = (value = process.env.PATH ?? "") => value.split(delimiter).filter((p) => isAbsolute(p));
+// The names of a program: on Windows also with each extension of PATHEXT (claude.cmd, uv.exe).
+const programNames = (name: string) => windows
+  ? [...(process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean).map((ext) => name + ext.toLowerCase()), name]
+  : [name];
 export function candidates(name: string) {
   const scope = process.env.GCONTEXT_PROOF_BIN_ROOT;
-  const dirs = (process.env.PATH ?? "").split(":").filter((p) => p.startsWith("/"));
+  const dirs = pathFolders();
   if (!scope) {
-    dirs.push(join(homedir(), ".local/bin"), dirname(process.execPath), "/opt/homebrew/bin", "/usr/local/bin");
+    dirs.push(join(homedir(), ".local", "bin"), dirname(process.execPath));
+    if (windows) { if (process.env.APPDATA) dirs.push(join(process.env.APPDATA, "npm")); }
+    else dirs.push("/opt/homebrew/bin", "/usr/local/bin");
   }
-  return [...new Set(dirs)].filter((d) => !scope || d.startsWith(scope + "/")).map((d) => join(d, name));
+  return [...new Set(dirs)].filter((d) => !scope || inside(scope, d) && d !== scope)
+    .flatMap((d) => programNames(name).map((n) => join(d, n)));
 }
 function stable(path: string) {
-  if (/\/(?:cmux-cli-shims|\.cmuxterm|\.npm\/_npx|fnm_multishells)\//.test(path)) return false;
+  if (/[\\/](?:cmux-cli-shims|\.cmuxterm|\.npm[\\/]_npx|fnm_multishells)[\\/]/.test(path)) return false;
   const root = process.env.GCONTEXT_PROOF_BIN_ROOT;
-  if (root) return path.startsWith(root + "/");
+  if (root) return inside(root, path) && path !== root;
+  if (windows) return !inside(tmpdir(), path);
   return !/^\/(?:private\/)?(?:tmp\/|var\/folders\/)/.test(path);
 }
 export function binary(name: string) {
@@ -50,26 +62,34 @@ export function loginEnvironment(entries: string[], base: NodeJS.ProcessEnv = pr
     LOGNAME: username,
     HOME: base.HOME || homedir(),
     GCONTEXT_BACKGROUND: "1",
+    // The uv that setup checked comes first: the helper runs "uv" by name, and another folder can hold another uv.
     PATH: [
       ...new Set([
+        ...([binary("uv")].filter(Boolean) as string[]).map(dirname),
         ...entries.map(dirname),
         dirname(process.execPath),
-        ...([binary("uv")].filter(Boolean) as string[]).map(dirname),
-        "/usr/bin",
-        "/bin",
+        ...(windows ? systemFolders(base) : ["/usr/bin", "/bin"]),
       ]),
-    ].join(":"),
+    ].join(delimiter),
   };
-  for (const key of ["SHELL", "TMPDIR", "LANG", "LC_ALL", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME"]) {
+  // Windows: the folders of the user and of the system that a program needs to start.
+  const windowsKeys = ["USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "TEMP", "TMP", "HOMEDRIVE", "HOMEPATH"];
+  for (const key of ["SHELL", "TMPDIR", "LANG", "LC_ALL", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", ...(windows ? windowsKeys : [])]) {
     if (base[key]) env[key] = base[key];
   }
   env.GCONTEXT_DATA_DIR = dataDirectory();
-  if (process.env.GCONTEXT_HELPER_LABEL) env.GCONTEXT_HELPER_LABEL = process.env.GCONTEXT_HELPER_LABEL;
+  for (const key of ["GCONTEXT_CAPTURE_LIMIT", "GCONTEXT_DOOR_PORT"]) if (process.env[key]) env[key] = process.env[key];
   if (process.env.GCONTEXT_PROOF_BIN_ROOT) {
     env.GCONTEXT_PROOF_BIN_ROOT = process.env.GCONTEXT_PROOF_BIN_ROOT;
     if (process.env.GCONTEXT_TEST_TIMEOUT_MS) env.GCONTEXT_TEST_TIMEOUT_MS = process.env.GCONTEXT_TEST_TIMEOUT_MS;
   }
   return env;
+}
+// Windows: the system folder, and the folder of git, which the helper needs.
+function systemFolders(base: NodeJS.ProcessEnv) {
+  const root = base.SystemRoot ?? process.env.SystemRoot ?? "C:\\Windows";
+  const git = pathFolders(base.PATH ?? "").find((d) => existsSync(join(d, "git.exe")));
+  return [join(root, "System32"), root, ...(git ? [git] : [])];
 }
 export function neutralCwd() {
   const cwd = join(local(), "runner");
@@ -81,7 +101,10 @@ export function authStatus(host: Host, inst: Install, ordinary = false) {
   return loginStatus(host, entry, ordinary ? process.env : loginEnvironment([entry], inst.environment), ordinary ? process.cwd() : neutralCwd());
 }
 export function loginStatus(host: Host, entry: string, env: NodeJS.ProcessEnv, cwd: string) {
-  const r = spawnSync(entry, host === "claude" ? ["auth", "status"] : ["login", "status"], {
+  const start = agentSpawn(entry, host === "claude" ? ["auth", "status"] : ["login", "status"]);
+  const r = spawnSync(start.command, start.args, {
+    shell: start.shell,
+    windowsHide: true,
     env,
     cwd,
     timeout: 8000,
@@ -108,40 +131,54 @@ export type Owned = {
   after: string;
   hash?: string;
   commands?: Record<string, string>;
+  // The status line that gcontext wrote in settings.json (the score of the check), so uninstall removes only its own.
+  statusLine?: string;
 };
 export type Install = {
-  version: 1;
+  // 2: the worker starts on demand. 1: the worker of 0.3.0, a launchd job (plist), which the next start takes off.
+  version: 1 | 2;
   environment?: NodeJS.ProcessEnv;
   node: string;
   cli: string;
   files: Owned[];
-  plist: string;
+  plist?: string;
   agents: Partial<Record<Host, string>>;
 };
-const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
-const xml = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-export const label = process.env.GCONTEXT_HELPER_LABEL || "ai.gcontext.capture";
-export function launch(...args: string[]) {
-  const result = spawnSync("launchctl", args, { encoding: "utf8" });
-  if (result.status !== 0) {
-    throw new Fault("HELPER_START");
-  }
-}
-export const gui = () => "gui/" + process.getuid!();
-const loaded = () => spawnSync("launchctl", ["print", gui() + "/" + label], { encoding: "utf8" }).status === 0;
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-// launchd removes a job after bootout returns, so wait until it is gone. A bootstrap right after a bootout fails.
-export function stopJob() {
-  if (!loaded()) return;
-  spawnSync("launchctl", ["bootout", gui() + "/" + label], { encoding: "utf8" });
+// The launchd job of 0.3.0 and its plist in ~/Library/LaunchAgents. Only an install of 0.3.0 on macOS has one.
+export const legacyPlist = (inst: Pick<Install, "plist">) =>
+  inst.plist ?? join(homedir(), "Library/LaunchAgents", "ai.gcontext.capture.plist");
+// Stop the launchd job of this plist. launchd removes a job after bootout returns, so wait until it is gone.
+export function stopLaunchdJob(plist: string) {
+  if (process.platform !== "darwin") return;
+  const target = "gui/" + process.getuid!() + "/" + basename(plist, ".plist");
+  const loaded = () => spawnSync("launchctl", ["print", target], { stdio: "ignore" }).status === 0;
+  spawnSync("launchctl", ["bootout", target], { stdio: "ignore" });
   for (let i = 0; i < 50 && loaded(); i++) pause(200);
 }
-export function startJob(plist: string) {
-  for (let i = 0; i < 10 && !loaded(); i++) {
-    if (spawnSync("launchctl", ["bootstrap", gui(), plist], { encoding: "utf8" }).status === 0) break;
-    pause(500);
+// Take the launchd job of 0.3.0 off: stop it, move its plist to originals/ (never delete it), and drop it from the
+// receipt. Safe to run twice. It runs launchctl only when the receipt names a plist or one of gcontext is there.
+export function removeLaunchdJob(inst: Install): Install {
+  const { plist: _plist, ...rest } = inst;
+  const path = legacyPlist(inst);
+  const result: Install = { ...rest, version: 2, files: inst.files.filter((f) => f.path !== path) };
+  if (process.platform !== "darwin") return result;
+  const label = basename(path, ".plist");
+  let text: string | null = null;
+  try { text = readFileSync(path, "utf8"); } catch { /* No plist. */ }
+  const owned = inst.files.find((f) => f.path === path);
+  const ours = text !== null && (text === owned?.after ||
+    text.includes("<string>" + label + "</string>") && text.includes("<string>local-worker</string>"));
+  if (!inst.plist && !ours) return result;
+  stopLaunchdJob(path);
+  if (ours) {
+    try {
+      const aside = join(local(), "originals", label + "-" + randomUUID() + ".plist");
+      mkdirSync(dirname(aside), { recursive: true, mode: 0o700 });
+      try { renameSync(path, aside); } catch { renameSync(path, path + "." + randomUUID() + ".aside"); }
+    } catch { /* Another start moved it first. */ }
   }
-  launch("print", gui() + "/" + label);
+  return result;
 }
 function settingsJson(text: string, path: string) {
   try {
@@ -179,20 +216,20 @@ function installation(cli = realpathSync(process.argv[1]!)): Install {
   const agents: Install["agents"] = Object.fromEntries(entries);
   const prior = existsSync(receipt()) ? json<Install>(receipt()) : undefined;
   return {
-    version: 1,
+    version: 2,
     node: process.execPath,
     cli,
     agents,
     files: prior?.files ?? [],
     environment: loginEnvironment(Object.values(agents)),
-    plist: join(homedir(), "Library/LaunchAgents", label + ".plist"),
+    ...(prior?.plist && { plist: prior.plist }),
   };
 }
 function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) {
   const { node, cli } = inst;
   const files: { change: Owned; restore: string | null }[] = [];
   const commands = Object.fromEntries(
-    ["SessionStart", "SessionEnd"].map((e) => [e, [node, cli, "local-event", host, e].map(quote).join(" ")]),
+    ["SessionStart", "SessionEnd"].map((e) => [e, commandLine(node, cli, "local-event", host, e)]),
   );
   const path = join(configRoot(host), host === "claude" ? "settings.json" : "hooks.json");
   outside(project, path);
@@ -210,7 +247,7 @@ function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) 
     for (const [event, command] of Object.entries(commands)) {
       cfg.hooks[event] ??= [];
       const old = owned.find((f) => f.path === path)?.commands?.[event];
-      const suffix = ["local-event", host, event].map(quote).join(" ");
+      const suffix = commandEnd("local-event", host, event);
       let found = false;
       for (const [i, group] of cfg.hooks[event].entries()) {
         const hooks = group.hooks ?? [];
@@ -236,8 +273,17 @@ function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) 
       if (!Object.keys(baseline.hooks).length) delete baseline.hooks;
       restore = JSON.stringify(baseline, null, 2) + "\n";
     }
+    // The status line of the check, the same one that basic setup writes. Only when there is none yet, or when it is
+    // the one gcontext wrote before: a status line of the person stays.
+    let statusLine: string | undefined;
+    const line = host === "claude" ? statusLineCommand(node) : null;
+    const ownLine = owned.find((f) => f.path === path)?.statusLine;
+    if (line && (!cfg.statusLine || ownLine && cfg.statusLine.command === ownLine)) {
+      cfg.statusLine = { type: "command", command: line };
+      statusLine = line;
+    }
     const after = JSON.stringify(cfg, null, 2) + "\n";
-    files.push({ change: { path, before, after, hash: sha(after), commands }, restore });
+    files.push({ change: { path, before, after, hash: sha(after), commands, ...(statusLine && { statusLine }) }, restore });
   }
   // The shortcuts: /gcontext (and $gcontext in Codex) opens the captures, /gcontext-show opens show-context for the
   // session. A file that gcontext did not write and that does not have the form of its template stays as it is.
@@ -250,8 +296,8 @@ function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) 
     const [prefix, suffix] = readFileSync(url, "utf8").split("{{command}}") as [string, string];
     if (original === null || owned.some((f) => f.path === shortcut) ||
         original.length >= prefix.length + suffix.length && original.startsWith(prefix) && original.endsWith(suffix)) {
-      const word = shortcut.endsWith("/gcontext-show.md") ? "show" : "captures";
-      const after = prefix + [node, cli, word].map(quote).join(" ") + suffix;
+      const word = slash(shortcut).endsWith("/gcontext-show.md") ? "show" : "captures";
+      const after = prefix + commandLine(node, cli, word) + suffix;
       files.push({ change: { path: shortcut, before: original, after, hash: sha(after) }, restore: null });
     }
   }
@@ -260,7 +306,8 @@ function agentFiles(project: string, host: Host, inst: Install, owned: Owned[]) 
 // The Claude Code commands that setup writes in <config>/commands/, each from its template in ./commands/.
 const claudeCommands = ["gcontext.md", "gcontext-show.md"];
 function entryHost(f: Owned): Host {
-  return f.path.endsWith("/settings.json") || claudeCommands.some((name) => f.path.endsWith("/commands/" + name)) ? "claude" : "codex";
+  const path = slash(f.path);
+  return path.endsWith("/settings.json") || claudeCommands.some((name) => path.endsWith("/commands/" + name)) ? "claude" : "codex";
 }
 export function installAgentEntries(project: string, inst: Install, made: Owned[], onFault: (host: Host, fault: Fault) => void) {
   const files = [...inst.files];
@@ -276,7 +323,7 @@ export function installAgentEntries(project: string, inst: Install, made: Owned[
         const index = files.findIndex((f) => f.path === next.path);
         const prior = files[index];
         if (
-          prior && (prior.after === next.after || next.commands && JSON.stringify(next.commands) === JSON.stringify(prior.commands))
+          prior && (prior.after === next.after || next.commands && JSON.stringify(next.commands) === JSON.stringify(prior.commands) && next.statusLine === prior.statusLine)
         ) {
           continue;
         }
@@ -306,47 +353,21 @@ export function install(project: string, onFault: (host: Host, fault: Fault) => 
   }
 }
 
+// Record the receipt and start the worker. A worker of an earlier receipt (another node, program, or environment)
+// stops first, so the next one runs with the new values.
 export function installHelper(project: string, inst = installation(), cli = inst.cli): Install {
-  if (process.platform !== "darwin") throw new Fault("NOT_MAC");
   outside(project, local());
-  const { plist, node, environment: env = {} } = inst;
-  const jobText =
-    `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><!-- gcontext ${BUILD ?? "checkout"} --><dict><key>Label</key><string>${label}</string><key>ProgramArguments</key><array>${
-      [node, cli, "local-worker"].map((s) => "<string>" + xml(s) + "</string>").join("")
-    }</array><key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict><key>EnvironmentVariables</key><dict>${
-      Object.entries(env).map(([k, v]) => "<key>" + k + "</key><string>" + xml(v!) + "</string>").join("")
-    }</dict><key>StandardErrorPath</key><string>${xml(join(local(), "worker.log"))}</string></dict></plist>\n`;
-  const oldJob = inst.files.find((f) => f.path === plist);
-  const before = existsSync(plist) ? readFileSync(plain(plist), "utf8") : null;
-  const adopt = !oldJob && before?.includes("<string>" + label + "</string>") && before.includes("<string>local-worker</string>");
-  if (!adopt && before !== (oldJob?.after ?? null)) throw new DisplayError(say("file-changed", { path: plist }));
-  const job = { path: plist, before, after: jobText, hash: sha(jobText) };
-  const made: Owned[] = [];
-  let started = false, stopped = false;
-  try {
-    if (before !== jobText || adopt) {
-      if (adopt || oldJob) {
-        stopJob();
-        stopped = true;
-      }
-      applyFiles([job], made);
-      startJob(plist);
-      started = true;
-    }
-    launch("print", gui() + "/" + label);
-    const files = [...inst.files.filter((f) => f.path !== plist), { ...job, before: oldJob?.before ?? null }];
-    const result = { ...inst, cli, files };
-    record(receipt(), result);
-    return result;
-  } catch (error) {
-    try {
-      if (started) stopJob();
-    } finally {
-      rollBack(made);
-      if (stopped) startJob(plist);
-    }
-    throw error;
+  const prior = existsSync(receipt()) ? json<Install>(receipt()) : undefined;
+  const result: Install = { ...removeLaunchdJob(inst), cli };
+  record(receipt(), result);
+  if (
+    !prior || prior.node !== result.node || prior.cli !== result.cli ||
+    JSON.stringify(prior.environment) !== JSON.stringify(result.environment)
+  ) {
+    stopWorker();
   }
+  ensureWorker();
+  return result;
 }
 export function projectEvents(project: string) {
   for (const name of [".claude/settings.json", ".claude/settings.local.json"]) {
@@ -374,10 +395,13 @@ export function legacyConnection(path: string, text: string): boolean {
 export async function codexEvents(inst: Install, project: string) {
   const exe = inst.agents.codex;
   if (!exe) return;
-  const file = inst.files.find((f) => f.commands && f.path.endsWith("/hooks.json"));
+  const file = inst.files.find((f) => f.commands && slash(f.path).endsWith("/hooks.json"));
   const approval = () => new Fault("HOOK-APPROVAL", {}, "codex");
   if (!file?.commands || binary("codex") !== exe) throw approval();
-  const child = spawn(exe, ["app-server"], {
+  const start = agentSpawn(exe, ["app-server"]);
+  const child = spawn(start.command, start.args, {
+    shell: start.shell,
+    windowsHide: true,
     cwd: project,
     env: loginEnvironment([exe], inst.environment),
     stdio: ["pipe", "pipe", "ignore"],
@@ -458,9 +482,5 @@ function verifyHost(host: Host, files: Owned[]) {
 export function verify(inst: Install, healthy: readonly Host[] = hosts) {
   for (const host of healthy) {
     if (inst.agents[host]) verifyHost(host, inst.files.filter((f) => f.path !== inst.plist && entryHost(f) === host));
-  }
-  const job = inst.files.find((f) => f.path === inst.plist);
-  if (!job || readFileSync(plain(inst.plist), "utf8") !== job.after) {
-    throw new DisplayError(say("installed-file-changed", { path: inst.plist }));
   }
 }

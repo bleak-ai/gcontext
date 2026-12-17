@@ -9,7 +9,7 @@ import { QUIET_MS } from "../readers/claude-code/cuts.js";
 import { configRoot, type Host } from "./install.js";
 import { autoOf, healthData, healthKey, healthToolRoot, requestCheck } from "./health-tool.js";
 import { endSession } from "./events.js";
-import { json, local, plain, projects, record, registered, registration, safe, sha, type Project } from "./registry.js";
+import { inside, json, keyOf, local, plain, projects, record, registered, registration, safe, sha, type Project } from "./registry.js";
 
 export type Start = {
   id: string; session: string; start: string; ended: boolean; endedAt?: string; background?: boolean; found?: boolean;
@@ -119,8 +119,8 @@ function removeOlder(folder: string, session: string) {
 function sessionFile(input: Finished): string | undefined {
   if (input.file) {
     const root = hostStore(input.host, input.root);
-    if (!input.file.startsWith(root + "/") || !input.file.endsWith(".jsonl")) return;
-    try { return safe(root, input.file.slice(root.length + 1)); } catch { return; }
+    if (!inside(root, input.file) || input.file === root || !input.file.endsWith(".jsonl")) return;
+    try { return safe(root, keyOf(root, input.file)); } catch { return; }
   }
   try { return transcript(input.host, input.root, input.session, input.file)?.file; } catch { return undefined; }
 }

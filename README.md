@@ -7,11 +7,11 @@ It comes in two editions ([editions](handbook/product/editions.md)):
 - **Basic** plugs into the context you already have. It changes nothing on its own.
 - **Handbook** does the same, and also keeps what each session learns in a `handbook/` folder of your repo.
 
-macOS only for now.
+Runs on macOS, Linux and Windows. On Windows the handbook edition is proven with Claude Code; Codex there is not tested yet.
 
 ## Requirements
 
-- macOS, Node 22 or later, and [uv](https://docs.astral.sh/uv/).
+- macOS, Linux or Windows, Node 22.13 or later, and [uv](https://docs.astral.sh/uv/).
 - A signed-in [Claude Code](https://claude.com/claude-code). The handbook edition also works with a signed-in [Codex CLI](https://github.com/openai/codex).
 
 ## Set up
@@ -67,7 +67,7 @@ The check after each session makes model calls. You can turn it off on **Home** 
 gcontext uninstall
 ```
 
-This removes what the handbook setup installed: the hooks, the `/gcontext` command and the Mac helper. Your context files and the `handbook/` folder stay in your repo.
+This removes what the handbook setup installed: the hooks, the `/gcontext` command and the helper. Your context files and the `handbook/` folder stay in your repo.
 
 Basic setup adds three things, which you remove by hand: the two `gcontext.js 'local-event'` hooks and the `line.mjs` status line in `~/.claude/settings.json`, and `~/.claude/commands/gcontext.md`.
 

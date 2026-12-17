@@ -2,9 +2,9 @@
 
 Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup-capture`.
 
-Temporary home, fake login service and agent executables, model runner set to stub.
+Temporary home, fake agent executables, the real helper started on demand, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-s7rlyh/TMPDIR/gcontext-proof-f9igpU
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-xbP0jg
 
 - Passed. A daily decision that resembles the setup check stays in daily history
 - Passed. Both signed-in runner formats produced a traceable change
@@ -14,11 +14,11 @@ Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof
 - Passed. Capture detail points to a comparison of the saved handbook files
 - Passed. The claude log entry opens its saved line, source and reason
 
-## gcontext log local-marketing-agent-2f24c1212644 --capture c67a659e-5697-4237-bb72-fb1097b8c53f
+## gcontext log local-marketing-agent-ccf2b5cdb6f2 --capture 29f3abaa-fd9d-42c8-8eb3-94006a4b38fe
 
 ~~~~text
 Campaign releases require approval from a second reviewer.
-11 Dec, 18:31
+14 Dec, 14:02
 Added
 
 product/decisions.md
@@ -26,9 +26,9 @@ Campaign releases require approval from a second reviewer.
 From the session: "Campaign releases require approval from a second reviewer."
 Saved because: A decision about the product or the system, with its reason.
 
-Compare the saved lines with gcontext log local-marketing-agent-2f24c1212644 --capture c67a659e-5697-4237-bb72-fb1097b8c53f --diff
+Compare the saved lines with gcontext log local-marketing-agent-ccf2b5cdb6f2 --capture 29f3abaa-fd9d-42c8-8eb3-94006a4b38fe --diff
 
-Take it back: gcontext undo local-marketing-agent-2f24c1212644 --change 2026-12-11T18-31-25-444-01
+Take it back: gcontext undo local-marketing-agent-ccf2b5cdb6f2 --change 2026-12-14T14-02-31-667-01
 ~~~~
 - Passed. The codex log entry opens its saved line, source and reason
 - Passed. The log and capture detail give the command to take back the older change
@@ -73,4 +73,3 @@ Edited product/decisions-second.md
 - Passed. A comparison needs a capture ID
 
 Result: passed.
-Fixture workers stopped: 31226, 31230.

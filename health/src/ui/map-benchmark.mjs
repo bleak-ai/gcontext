@@ -3,7 +3,7 @@
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { AgentError, runAgent } from '@bernatsampera/agent-trace';
+import { AgentError, runAgent } from '../../vendor/agent-trace/index.js';
 import { MODEL_REQUEST_LOCATION } from '../request-inspection.mjs';
 import { judgeAnswer, previewJudge } from './map-judge.mjs';
 

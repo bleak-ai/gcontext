@@ -5,7 +5,10 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { canonical, commandLine } from "./command-line.js";
+import { commandOf, hasPs, killTree } from "./process-info.js";
+import { processGone } from "../gateway/state/lock.js";
 import { fileURLToPath } from "node:url";
 import { withLock } from "../gateway/state/lock.js";
 
@@ -17,7 +20,7 @@ export function healthToolRoot(): string | null {
   const own = fileURLToPath(new URL("../../health", import.meta.url));
   if (existsSync(command(own))) return own;
   // A relative folder of PATH would resolve against the folder where the viewer started: it does not count.
-  for (const dir of (process.env.PATH ?? "").split(":")) {
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
     if (!dir || !isAbsolute(dir)) continue;
     try { const root = dirname(dirname(realpathSync(join(dir, "context-health")))); if (existsSync(command(root))) return root; } catch { /* not in this folder */ }
   }
@@ -111,11 +114,12 @@ export function liveRun(mark: string, root: string, psMs = 2000, prune = true): 
     return undefined;
   }
   const pid = typeof saved.pid === "number" && Number.isSafeInteger(saved.pid) && saved.pid > 1 ? saved.pid : 0;
-  let command = "";
-  if (pid) { try { command = execFileSync("/bin/ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: psMs, env: { ...process.env, LC_ALL: "en_US.UTF-8" } }); } catch { /* the process is gone */ } }
+  const command = pid ? commandOf(pid, psMs) ?? "" : "";
   // The folder of the project is the argument before the flag of the run, so a project whose path starts with the path
-  // of this one does not count.
-  const ours = command.includes("context-health.mjs") && [" --yes", " --no-calls"].some((flag) => command.includes(` ${root}${flag}`));
+  // of this one does not count. Windows has no ps: a live process number counts.
+  const ours = hasPs()
+    ? command.includes("context-health.mjs") && [" --yes", " --no-calls"].some((flag) => command.includes(` ${root}${flag}`))
+    : !!pid && !processGone(pid);
   if (!ours) { try { if (prune) unlinkSync(mark); } catch { /* gone */ } return undefined; }
   return { pid, calls: saved.calls === true, ...(typeof saved.sessions === "number" && { sessions: saved.sessions }) };
 }
@@ -171,6 +175,7 @@ export const startOnce = <T>(mark: string, start: () => T, waitMs = 15000): Prom
 // nothing when ps does not answer in time.
 const AUTO_SLACK_MS = 500, PS_MS = 300;
 function psAnswers(): Promise<boolean> {
+  if (!hasPs()) return Promise.resolve(true);
   return new Promise((done) => {
     try { execFile("ps", ["-o", "lstart=", "-p", String(process.pid)], { timeout: PS_MS }, (error) => done(!error)); } catch { done(false); }
   });
@@ -186,13 +191,13 @@ async function startAuto(cwd: string, waitMs: number): Promise<void> {
   const data = healthData(), command = healthCommand();
   if (!data || !command) return;
   const all = autoAll(data);
-  let root = resolve(cwd);
+  let root = canonical(cwd);
   // The nearest folder that has a choice or a report counts: a folder that is off is not passed for a folder above it.
   // The check is on by default: a project with a report and no choice is checked.
   const known = (dir: string) => typeof all[healthKey(dir)]?.on === "boolean" || existsSync(join(data, healthKey(dir), "settings.json"));
   // It does not go above the git root of the session: a report of a parent folder does not check every repo below it.
   let top = "";
-  try { top = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, encoding: "utf8", timeout: 1000 }).trim(); } catch { /* not a git folder */ }
+  try { top = canonical(execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, encoding: "utf8", timeout: 1000 }).trim()); } catch { /* not a git folder */ }
   while (!known(root)) { const up = dirname(root); if (up === root || root === top) return; root = up; }
   if (all[healthKey(root)]?.on === false) return;
   if (!(await psAnswers())) return;
@@ -207,7 +212,7 @@ async function startAuto(cwd: string, waitMs: number): Promise<void> {
       if (liveRun(mark, root, PS_MS)) return false;
       writeFileSync(mark, "");
       // check: the report and the rule check of the new sessions (health/src/screen.mjs).
-      child = spawn(process.execPath, [command, "check", root, "--yes", "--auto"], { detached: true, stdio: "ignore", env: { ...process.env, GCONTEXT_BACKGROUND: "1" } });
+      child = spawn(process.execPath, [command, "check", root, "--yes", "--auto"], { detached: true, windowsHide: true, stdio: "ignore", env: { ...process.env, GCONTEXT_BACKGROUND: "1" } });
       const made = child;
       made.on("error", () => { try { unlinkSync(mark); } catch { /* gone */ } });
       made.unref();
@@ -216,8 +221,27 @@ async function startAuto(cwd: string, waitMs: number): Promise<void> {
       return true;
     }, waitMs);
   } catch {
-    if (child && !named) { try { process.kill(-child.pid!, "SIGTERM"); } catch { try { child.kill(); } catch { /* gone */ } } try { unlinkSync(mark); } catch { /* gone */ } }
+    if (child && !named) { killTree(child.pid!); try { unlinkSync(mark); } catch { /* gone */ } }
     if (!named) return;
   }
   if (named) await setAuto(key, { last: new Date().toISOString() }, false, Math.max(100, until - Date.now()));
+}
+
+// The two last steps of a setup, for basic setup (src/cli/basic-setup.ts) and for handbook setup (src/local/install.ts
+// and src/cli/setup/connect.ts), so both deliver the same check.
+// The status line of the check: health/bin/line.mjs, run by this Node. It prints the score, the problems to fix and a
+// link to view and fix them. null when the tool is missing.
+export function statusLineCommand(node = process.execPath): string | null {
+  const health = healthCommand();
+  return health ? commandLine(node, join(dirname(health), "line.mjs")) : null;
+}
+// The first report of the project, with no model call, and the check after each session on. false when the tool is
+// missing. A project with a report keeps it.
+export async function startChecks(root: string, node = process.execPath): Promise<boolean> {
+  const health = healthCommand(), data = healthData();
+  if (!health || !data) return false;
+  if (!existsSync(join(data, healthKey(root), "settings.json")))
+    execFileSync(node, [health, root, "--no-calls", "--no-open"], { stdio: "ignore", timeout: 180000 });
+  await setAuto(healthKey(root), { on: true });
+  return true;
 }

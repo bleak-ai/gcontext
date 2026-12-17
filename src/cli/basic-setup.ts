@@ -9,11 +9,11 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { configRoot } from "../local/install.js";
+import { canonical, commandLine, posixQuote } from "../local/command-line.js";
 import { dirname, join, resolve } from "node:path";
 import { ownCliPath } from "./on-path.js";
-import { healthCommand, healthData, healthKey, setAuto } from "../local/health-tool.js";
+import { healthCommand, healthData, startChecks, statusLineCommand } from "../local/health-tool.js";
 
-const q = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
 
 type Settings = { hooks?: Record<string, Array<{ matcher?: string; hooks?: Array<{ type: string; command?: string }> }>>; statusLine?: { type: string; command?: string } } & Record<string, unknown>;
 
@@ -21,7 +21,7 @@ export async function basicSetup(cwd: string): Promise<string> {
   const health = healthCommand();
   const data = healthData();
   if (!health || !data) {
-    throw new Error("Basic setup needs context-health. Set GCONTEXT_HEALTH_TOOL to the folder containing bin/context-health.mjs and run setup --basic again.");
+    throw new Error("Basic setup needs the check tool that comes with gcontext, and this install does not have it. Install gcontext again with npm install -g @bleak-ai/gcontext, then run setup --basic again.");
   }
   const root = gitRoot(cwd);
   const said: string[] = [];
@@ -38,15 +38,15 @@ export async function basicSetup(cwd: string): Promise<string> {
   for (const event of ["SessionStart", "SessionEnd"]) {
     const list = settings.hooks[event] ??= [];
     const args = ["local-event", "claude", event];
-    const command = [node, cli, ...args].map(q).join(" ");
-    const legacy = [oldCli, ...args].map(q).join(" ");
+    const command = commandLine(node, cli, ...args);
+    const legacy = [oldCli, ...args].map(posixQuote).join(" ");
     let installed = false;
     for (const group of list) {
       for (const hook of group.hooks ?? []) {
         if (hook.type !== "command") continue;
         // Match one shell-quoted executable followed by the exact old arguments.
         const tail = hook.command?.match(/^'(?:[^']|'\\'')*\/node' (.*)$/s)?.[1];
-        if (tail === legacy || tail === [cli, ...args].map(q).join(" ") && hook.command !== command) {
+        if (tail === legacy || tail === [cli, ...args].map(posixQuote).join(" ") && hook.command !== command) {
           hook.command = command;
           changed = true;
         }
@@ -60,7 +60,7 @@ export async function basicSetup(cwd: string): Promise<string> {
   said.push(changed ? "The check after each session is installed." : "The check after each session was already installed.");
 
   // 3. the status line
-  const line = [node, join(dirname(health), "line.mjs")].map(q).join(" ");
+  const line = statusLineCommand(node)!;
   if (!settings.statusLine) {
     settings.statusLine = { type: "command", command: line };
     changed = true;
@@ -76,7 +76,7 @@ export async function basicSetup(cwd: string): Promise<string> {
   // 2. /gcontext
   const command = join(config, "commands", "gcontext.md");
   const template = readFileSync(new URL("../local/commands/gcontext.md", import.meta.url), "utf8");
-  const captures = [node, cli, "captures"].map(q).join(" ");
+  const captures = commandLine(node, cli, "captures");
   const text = template.replace("{{command}}", () => captures);
   const before = existsSync(command) ? readFileSync(command, "utf8") : null;
   if (before === null || before !== text && generatedShortcut(before, template)) {
@@ -87,9 +87,7 @@ export async function basicSetup(cwd: string): Promise<string> {
   else said.push("Type /gcontext in Claude Code to open the health of this project.");
 
   // 4. the first report, and the check on
-  if (!existsSync(join(data, healthKey(root), "settings.json")))
-    execFileSync(node, [health, root, "--no-calls", "--no-open"], { stdio: "ignore", timeout: 180000 });
-  await setAuto(healthKey(root), { on: true });
+  await startChecks(root, node);
   said.push(`The project ${root} is checked after each session from now on. The first score comes after the next session ends.`);
   return said.join("\n");
 }
@@ -104,5 +102,5 @@ function generatedShortcut(before: string, template: string): boolean {
 }
 
 function gitRoot(cwd: string): string {
-  try { return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" }).trim(); } catch { return resolve(cwd); }
+  try { return canonical(execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" }).trim()); } catch { return canonical(cwd); }
 }

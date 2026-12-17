@@ -26,7 +26,7 @@ Run `gcontext undo` to take back the latest capture. You can also choose Undo in
 
 ## The two tools around the parts
 
-The helper waits for finished sessions and runs captures in the background. The viewer shows the project screen, and the handbook, sessions, changes, and Undo. Open it with `/gcontext` in Claude Code or `$gcontext` in Codex.
+The helper starts with a session, runs captures in the background, and stops when it has nothing to do. The viewer shows the project screen, and the handbook, sessions, changes, and Undo. Open it with `/gcontext` in Claude Code or `$gcontext` in Codex.
 
 ## The project screen
 

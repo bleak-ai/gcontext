@@ -10,19 +10,26 @@ import {
   renameSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { dataDirectory } from "../gateway/state/paths.js";
+import { canonical } from "./command-line.js";
 import { DisplayError, messages } from "./messages.js";
 const say = messages(new URL("./messages.md", import.meta.url));
 export const sha = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
 export const local = () => join(dataDirectory(), ".local");
-export const inside = (base: string, file: string) => file === base || file.startsWith(base + "/");
+// True when file is base or inside it. path.relative, so it holds for "/" and "\\" alike.
+export const inside = (base: string, file: string) => {
+  const path = relative(base, file);
+  return path === "" || !isAbsolute(path) && path.split(sep)[0] !== "..";
+};
+// The key of a file inside base, with "/" on every system: the form of safe() and of the saved records.
+export const keyOf = (base: string, file: string) => relative(base, file).split(sep).join("/");
 export const info = (p: string) => lstatSync(p, { throwIfNoEntry: false });
 export function plain(path: string) {
   const file = resolve(path), parent = dirname(file);
   if (parent !== file) plain(parent);
   const stat = info(file);
-  if (stat?.isSymbolicLink() && !["/tmp", "/var", "/etc"].includes(file)) {
+  if (stat?.isSymbolicLink() && !["/tmp", "/var", "/etc", "/home"].includes(file)) {
     throw new DisplayError(say("move-the-link-aside-first", { file }));
   }
   if (stat?.isFile() && stat.nlink !== 1) throw new DisplayError(say("file-has-another-link", { file }));
@@ -68,7 +75,7 @@ export function json<T>(p: string): T {
 }
 export const record = (p: string, v: unknown) => save(p, JSON.stringify(v, null, 2) + "\n");
 export function projectRoot(cwd = process.cwd()) {
-  let path = realpathSync(cwd);
+  let path = canonical(realpathSync(cwd));
   while (!info(join(path, ".git")) && dirname(path) !== path) path = dirname(path);
   if (!info(join(path, ".git"))) throw new DisplayError(say("open-a-git-project-first"));
   return path;
@@ -111,7 +118,7 @@ export function walk(root: string, skip: (key: string) => boolean = () => false)
   const paths: string[] = [];
   function visit(dir: string) {
     for (const name of readdirSync(dir).sort()) {
-      const path = join(dir, name), key = relative(root, path);
+      const path = join(dir, name), key = keyOf(root, path);
       if (skip(key)) continue;
       paths.push(key);
       if (lstatSync(path).isDirectory()) visit(path);

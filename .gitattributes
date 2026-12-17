@@ -1,2 +1,10 @@
+# Every text file keeps LF line endings, also in a Windows checkout: the templates split on {{command}} and the
+# fingerprints of generated files (a sha of the text) need the same bytes on every system.
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.webp binary
+*.woff2 binary
+*.sqlite binary
 # The quickstart proof: the artifact keeps exact command output and diff context spaces.
 tests/e2e/artifacts/** -whitespace

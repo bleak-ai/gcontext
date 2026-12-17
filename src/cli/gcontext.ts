@@ -296,7 +296,8 @@ async function main(): Promise<number> {
       } catch {
         // The git root of the folder: a report of a parent folder would check every project below it.
         const top = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: process.cwd(), encoding: "utf8" });
-        root = top.status === 0 && top.stdout.trim() ? top.stdout.trim() : resolve(process.cwd());
+        const { canonical } = await import("../local/command-line.js");
+        root = canonical(top.status === 0 && top.stdout.trim() ? top.stdout.trim() : process.cwd());
         const data = healthData();
         for (let dir = root; data; dir = dirname(dir)) {
           if (existsSync(join(data, healthKey(dir), "settings.json"))) { root = dir; break; }
@@ -348,7 +349,7 @@ async function main(): Promise<number> {
     const { worker } = await import("../local/events.js");
     const { captureEnd } = await import("../local/capture.js");
     await worker(process.argv.includes("--once"), async (p, e, parts) => {
-      await captureEnd(p, e, parts, process.env.GCONTEXT_HELPER_LABEL === "ai.gcontext.capture.check" ? 2 : Infinity);
+      await captureEnd(p, e, parts, Number(process.env.GCONTEXT_CAPTURE_LIMIT) || Infinity);
     });
     return 0;
   }

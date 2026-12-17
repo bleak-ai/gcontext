@@ -4,7 +4,7 @@ Go into a project and see in a moment how its agent context is placed and how it
 
 ## Install
 
-You need Node.js 24 or later and the [Claude Code](https://claude.com/claude-code) CLI (`claude`). The tool reads the Claude Code sessions of a project in `~/.claude/projects/`. The intent analysis uses `claude -p`, so it uses your Claude account. The library agent-trace (`@bernatsampera/agent-trace`) starts these calls and records them.
+You need Node.js 22.13 or later and the [Claude Code](https://claude.com/claude-code) CLI (`claude`). The tool reads the Claude Code sessions of a project in `~/.claude/projects/`. The intent analysis uses `claude -p`, so it uses your Claude account. The library agent-trace, vendored in `vendor/agent-trace/`, starts these calls and records them.
 
 ```
 npm install -g context-health

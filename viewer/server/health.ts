@@ -15,6 +15,7 @@ import { Worker } from "node:worker_threads";
 import { z } from "zod";
 import { autoOf, healthCommand, healthData, healthToolRoot, setAuto } from "../../src/local/health-tool.js";
 import { configRoot } from "../../src/local/install.js";
+import { showContext } from "../../src/local/show-tool.js";
 import { projects } from "../../src/local/registry.js";
 import { analysisMark, type AnalysisMark } from "./contract.js";
 import type { DashboardErrorGroup, DashboardEvidence, DashboardHealthView, ScoreMath } from "./dashboard-data.js";
@@ -967,28 +968,7 @@ export function healthRoot(body: unknown): { key: string; root: string; command:
 // The companion tools that are not on this machine, in this order. Both are looked for again at each call, so a tool
 // that the agent installs later counts on the next read of a page.
 export const companionsMissing = (): Companion[] => [...(healthToolRoot() ? [] : ["context-health" as const]), ...(showContext() ? [] : ["show-context" as const])];
-// The show-context command, by the folders of PATH. null: it is not on this machine. A folder counts only when the
-// command leads to a checkout of the tool, which holds bin/show-context.mjs, so another file of the same name is never
-// taken for it (the same guard as healthToolRoot of src/local/health-tool.ts).
-export function showContext(): string | null {
-  const selected = process.env.GCONTEXT_SHOW_CONTEXT_TOOL;
-  if (selected) {
-    const file = resolve(selected, "bin", "show-context.mjs");
-    return existsSync(file) ? file : null;
-  }
-  // The show-context/ folder of this repo comes first, when gcontext runs from its checkout.
-  const own = fileURLToPath(new URL("../../show-context/bin/show-context.mjs", import.meta.url));
-  if (existsSync(own)) return own;
-  for (const dir of (process.env.PATH ?? "").split(":")) {
-    // A relative folder of PATH would resolve against the folder where the viewer started: it does not count.
-    if (!dir || !isAbsolute(dir)) continue;
-    try {
-      const file = join(dirname(dirname(realpathSync(join(dir, "show-context")))), "bin", "show-context.mjs");
-      if (existsSync(file)) return file;
-    } catch { /* not in this folder */ }
-  }
-  return null;
-}
+export { showContext };
 
 function sessionReadFile(root: string, id: string, oldPaths: string[], listed: ReportSession | undefined, exact: boolean, claudeSettingsHome: string): string | null {
   const projectFile = [root, ...oldPaths].map((path) => inProjectFolder(path, id, exact, claudeSettingsHome)).find(Boolean) ?? null;

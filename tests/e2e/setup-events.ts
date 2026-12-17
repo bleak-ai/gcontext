@@ -7,7 +7,7 @@ import { strict as assert } from "node:assert";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
-import { proof, repo } from "./setup-fixture.js";
+import { allowWorker, blockWorker, proof, repo } from "./setup-fixture.js";
 import { dailyProject } from "./setup-fixture.js";
 await proof("events", async (scope) => {
   const { dir } = dailyProject(scope), { env, project, put, run, check } = scope;
@@ -76,6 +76,7 @@ await proof("events", async (scope) => {
   run("on");
   put(join(env.HOME!, "sentence"), one);
   await new Promise(resolve => setTimeout(resolve, 2100));
+  allowWorker(env);
   env.GCONTEXT_DOOR_PORT = String(await freeRange());
   const helper = spawn(process.execPath, [env.GCONTEXT_PROOF_CLI || join(repo, "bin/gcontext.js"), "local-worker"], {
     cwd: project,
@@ -99,6 +100,7 @@ await proof("events", async (scope) => {
       assert(!alive(helper.pid!));
     }
   }
+  blockWorker(env);
   const completed = JSON.parse(readFileSync(join(queue, job.id + ".json"), "utf8"));
   check(
     "A restarted helper reads the exact header ID and only user text",
