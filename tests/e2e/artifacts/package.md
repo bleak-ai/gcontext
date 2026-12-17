@@ -1,11 +1,11 @@
-# npm package proof: @bleak-ai/gcontext 0.3.0
+# npm package proof: @bleak-ai/gcontext 0.5.0
 
-Run: 2026-12-14T14:36:30.642Z. Nodes: v24.18.0. No model call: the fake claude answered.
+Run: 2026-12-17T23:25:16.852Z. Nodes: v24.18.0. No model call: the fake claude answered.
 
 - ok: The tarball carries the check tool, its vendored agent-trace and show-context
 - ok: The tarball has no path of the maintainer's Mac
 - ok: The tarball has no test fixtures of the tools
-- ok: Node v24.18.0: gcontext --version is 0.3.0
+- ok: Node v24.18.0: gcontext --version is 0.5.0
 - ok: Node v24.18.0: setup --basic ends with 0 and says the check, the status line and /gcontext
 - ok: Node v24.18.0: settings.json has the two session hooks
 - ok: Node v24.18.0: the status line runs line.mjs of the installed package

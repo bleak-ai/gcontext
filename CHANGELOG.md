@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- A new, plain look for the project page: one light theme and a sidebar with Home, Review, Problems, Relearning, Tests, Files, Versions, Rules and Agents.
+- Home shows the score, what needs you, the check of your sessions, the problems that cost the most, and what happened lately.
+- Problems is one table with a search box. Files opens on the map of the handbook, and a switch shows each file with its problems and its history.
+- Many small fixes for phones, touch screens and the keyboard.
+- Two versions saved in the same minute (the files before and after a fix) no longer get the same name: the later one ends in (2).
+- The README says in a few lines what gcontext does.
+
 ## 0.4.0
 
 - The helper starts on demand: a session, the setup test, `gcontext on`, or `/gcontext` starts it, and it stops when it has nothing to do. No launchd job any more. The first session after the upgrade takes the job of 0.3.0 off and keeps its plist in `~/.gcontext/.local/originals/`.

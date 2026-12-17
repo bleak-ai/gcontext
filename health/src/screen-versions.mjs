@@ -84,12 +84,23 @@ const dayKey = at => { const d = new Date(at); return `${d.getFullYear()}-${two(
 const dayLabel = at => { const d = new Date(at); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 const timeLabel = at => { const d = new Date(at); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
 
+// Two versions of the same minute (a fix saves the files before and after it) would get the same name: the later
+// ones get (2), (3), in the order they were saved.
 function labels(versions) {
   const perDay = new Map();
   for (const version of versions) perDay.set(dayKey(version.createdAt), (perDay.get(dayKey(version.createdAt)) ?? 0) + 1);
-  return new Map(versions.map(version => [version.id, isAutoName(version.name)
+  const base = new Map(versions.map(version => [version.id, isAutoName(version.name)
     ? `Version of ${dayLabel(version.createdAt)}${perDay.get(dayKey(version.createdAt)) > 1 ? `, ${timeLabel(version.createdAt)}` : ''}`
     : version.name]));
+  const seen = new Map(), out = new Map();
+  const order = versions.map((version, index) => ({ version, index }))
+    .sort((a, b) => String(a.version.createdAt).localeCompare(String(b.version.createdAt)) || a.index - b.index);
+  for (const { version } of order) {
+    const name = base.get(version.id), count = (seen.get(name) ?? 0) + 1;
+    seen.set(name, count);
+    out.set(version.id, count > 1 ? `${name} (${count})` : name);
+  }
+  return out;
 }
 
 // Every saved version for the screen, newest first. inHandbook: the saved version closest to the files now. changed:
