@@ -1,13 +1,15 @@
 import { useLive } from "./lib/live.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { HomeChange, HomeFile, HomeView, WorkspaceInstance } from "../server/contract.js";
+import type { HomeChange, HomeFile, HomeText, HomeView, WorkspaceInstance } from "../server/contract.js";
 import type { FilesAbout } from "../server/files-about.ts";
 import { go, plural, routeHash } from "./common.tsx";
 import { branches } from "./displays/branches.tsx";
 import { tree } from "./displays/tree.tsx";
 import { SETUP, useHealthRows } from "./project-health.tsx";
 import { emptyHandbook } from "./handbook-mode.tsx";
-import { FilesPage, FirstSession, type Opened } from "./files-page.tsx";
+import { FilesPage, FirstSession, type FilesMode, type Opened } from "./files-page.tsx";
+import { FileView } from "./handbook-mode.tsx";
+import { SidePanel } from "./shell.tsx";
 import { CopyLine, Empty, PageError, PageLoading, agentLine, distinctResultLabels, message, reportTime, shortName, useHandbookTodo } from "./page-kit.tsx";
 import { RulesPage } from "./rules-page.tsx";
 import { BrandBar, ProjectShell, rememberFacts } from "./app-shell.tsx";
@@ -141,7 +143,7 @@ function HandbookOverview({ view, now, busy, problem, onOpen, onUndo, onOlder }:
   const narrow = useNarrow(NARROW_MAP);
   const Tree = narrow ? tree.Component : branches.Component;
   return <div className="fp-overview" data-files-overview="">
-    <div className="fp-overview-head"><h2>Handbook</h2><p>Pick a file to read it, with its problems and its history.</p></div>
+    <div className="fp-overview-head"><h2>Handbook</h2><p>Click a file to read it. Switch to Files to see each file with its problems and its history.</p></div>
     <div className="home-two">
       <div className="home-map"><Tree files={view.files} all={view.files} filter="" clearFilter={() => undefined} shown={null} openFile={(path) => go({ screen: "home", name: view.name, opened: { path } })} name={view.name} marks={view.marks} calm /></div>
       <ChangeList view={view} now={now} busy={busy} problem={problem} onOpen={onOpen} onUndo={onUndo} onOlder={onOlder} />
@@ -171,10 +173,31 @@ function useAbout(name: string, stamp: string | undefined) {
   return about;
 }
 
+// A file of the map, or one file of a change with the lines that it added, in the side window of before. It reads again
+// when the screen does, and the text stays until the next one is there.
+function FileWindow({ name, traces, opened, stamp, onOpen, onClose }: { name: string; traces: string; opened: Opened; stamp: string; onOpen: (path: string) => void; onClose: () => void }) {
+  const [data, setData] = useState<HomeText | null>(null), [error, setError] = useState<string | null>(null), [raw, setRaw] = useState(false);
+  useEffect(() => {
+    let live = true;
+    workspace<HomeText>("home-file", { instance: name, id: opened.change, path: opened.path }).then((next) => { if (live) { setData((before) => kept(before ?? undefined, next)); setError(null); } }, (failure: unknown) => { if (live) { setData(null); setError(message(failure)); } });
+    return () => { live = false; };
+  }, [name, opened.path, opened.change, stamp]);
+  return <FileView path={opened.path} text={data?.text ?? null} error={error} raw={raw} onRaw={setRaw} traces={traces} pending={[]} fileHref={(path) => routeHash({ screen: "home", name, opened: { path } })} onOpen={onOpen} added={data?.added} word={data?.word} onClose={onClose} />;
+}
+
+// Map or Files: the choice of the switch, kept in this browser. Map is the first view.
+const MODE_KEY = "gcontext.files.mode";
+function useFilesMode(): [FilesMode, (mode: FilesMode) => void] {
+  const [mode, setMode] = useState<FilesMode>(() => { try { return localStorage.getItem(MODE_KEY) === "files" ? "files" : "map"; } catch { return "map"; } });
+  return [mode, (next) => { setMode(next); try { localStorage.setItem(MODE_KEY, next); } catch { /* a browser with no storage keeps the choice for this page only */ } }];
+}
+
 const PAGE_NAME = { rules: "Rules", map: "Map", changes: "Changes" } as const;
 export function HomeScreen({ name, tab, opened }: { name: string; tab?: "rules" | "map" | "changes"; opened?: Opened }) {
   const { view, error, lost, load, older } = useHome(name);
   const about = useAbout(name, view?.stamp);
+  const [mode, setMode] = useFilesMode();
+  const close = useCallback(() => go({ screen: "home", name }), [name]);
   const [busy, setBusy] = useState<string | null>(null), [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   const undo = async (change: HomeChange) => {
     setBusy(change.id); setProblem(null);
@@ -197,13 +220,17 @@ export function HomeScreen({ name, tab, opened }: { name: string; tab?: "rules" 
       : tab === "rules" ? <main className="inspect-secondary"><RulesPage instance={instance} version={0} capturing={view.running} shared={false} reader={view.reader} home={view.home} handbook={routeHash({ screen: "home", name })} /></main>
       : tab === "map" ? <MapPage view={view} opened={opened} />
       : tab === "changes" ? <ChangesPage view={view} busy={busy} problem={problem} onOpen={(change, path) => go({ screen: "home", name, opened: { path, change: change.id } })} onUndo={(change) => void undo(change)} onOlder={older} />
-      : <FilesPage view={view} about={about} opened={opened} busy={busy} problem={problem} onUndo={(change) => void undo(change)} onOlder={older}
+      : <FilesPage view={view} about={about} opened={opened} busy={busy} problem={problem} onUndo={(change) => void undo(change)} onOlder={older} mode={mode} onMode={setMode}
         overview={<HandbookOverview view={view} busy={busy} problem={problem} onOpen={(change, path) => go({ screen: "home", name, opened: { path, change: change.id } })} onUndo={(change) => void undo(change)} onOlder={older} />} />}
   </>;
   return <div className="inspection-app home-app">
     {/* A handbook that did not open has no name and no items to show: the bar has the brand only, as while a project loads. */}
     {!view && error ? <><BrandBar />{body}</> : <ProjectShell noProjectFolder={registry.received && !mine} pageTitle={tab ? PAGE_NAME[tab] : "Files"} name={name} title={mine?.project} project={mine?.key} traces={view?.traces}
       current={tab === "rules" ? "rules" : "files"} page={title} running={!!view?.running && !lost} dashboard={!!view?.dashboard} stamp={view?.stamp}>{body}</ProjectShell>}
+    {/* In Map a file opens in the side window over the map, as before the redesign (the owner on 2026-12-17). */}
+    <SidePanel open={!tab && mode === "map" && !!opened && !!view} title={opened?.path ?? ""} onClose={close} width={760} bare>
+      {!tab && mode === "map" && opened && view && <FileWindow key={`${opened.change ?? ""} ${opened.path}`} name={name} traces={view.traces} opened={opened} stamp={view.stamp} onOpen={(path) => go({ screen: "home", name, opened: { path } })} onClose={close} />}
+    </SidePanel>
   </div>;
 }
 // The words when the server of the page does not answer, and the sentence that the agent gets to open it again.

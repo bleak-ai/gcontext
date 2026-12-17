@@ -1,6 +1,6 @@
 // The Files page of a handbook (#/home/<name>): the approved board E-Handbook.dc.html of the plain redesign, phase 4
-// (handbook/viewer/pages/handbook.md). With no file picked it shows the overview that home.tsx gives (the map and the
-// changes). With a file, three columns:
+// (handbook/viewer/pages/handbook.md). A switch Map | Files in the path bar: Map shows the overview that home.tsx
+// gives (the map and the changes, a file in a side window over it). Files has three columns:
 //
 //   FileTree   the outline of before: the files at the top, then each folder with its count, opening and closing, with
 //              no purpose line and no tags. Find in the handbook filters by name and title.
@@ -11,7 +11,7 @@
 //   FileAbout  the Problems that point here, the History of the file (the changes of the list that touched it, with Undo
 //              where the server takes it back), and Read by the agent (the links from the start file of the last report).
 //
-// The path bar has the folder of the handbook, in your git, Copy path, Map (the Branches display as its own page) and
+// The path bar has the folder of the handbook, in your git, Copy path, the switch Map | Files, and
 // Ask for a change (AskBox). Under 1280 px the right column goes under the file. Under 700 px the tree is the first view
 // and a file opens as its own view with a way back. Opening the page makes no model call; Ask for a change makes one
 // after its click, as on the Handbook page.
@@ -24,7 +24,7 @@ import { AskBox, FileView } from "./handbook-mode.tsx";
 import { matchFiles } from "./displays/index.ts";
 import { EditPromptForm, useDirectChanges } from "./direct-changes.tsx";
 import type { MarkNote } from "./markdown.tsx";
-import { plural, reportDay, reportTime } from "./page-kit.tsx";
+import { Segmented, plural, reportDay, reportTime } from "./page-kit.tsx";
 import { PathTools } from "./app-shell.tsx";
 import { costText, kindName, StatusBadge } from "./problems/parts.tsx";
 import { useSetupCopy } from "./client-steps.tsx";
@@ -70,12 +70,17 @@ const problemHref = (project: string, id: string) => routeHash({ screen: "projec
 
 // ---------- the page ----------
 
-export function FilesPage({ view, about, opened, now = new Date(), busy = null, problem = null, marks: given, onUndo, onOlder, overview = null }: {
+export type FilesMode = "map" | "files";
+
+export function FilesPage({ view, about, opened, now = new Date(), busy = null, problem = null, marks: given, onUndo, onOlder, overview = null, mode = "files", onMode = () => undefined }: {
   view: HomeView; about: FilesAbout | null; opened?: Opened; now?: Date; busy?: string | null; problem?: { id: string; text: string } | null;
   // marks: the text and marks of the shown file, for a proof that renders the page with no server.
   marks?: HomeMarks | null; onUndo: (change: HomeChange) => void; onOlder: () => void;
   // overview: the start of Files with no file picked (the map of the handbook and its changes, from home.tsx).
   overview?: ReactNode;
+  // mode: Map (the map and the changes, a file opens in a window over it) or Files (the tree, the file, about it), the
+  // switch at the top. home.tsx keeps the choice of the person.
+  mode?: FilesMode; onMode?: (mode: FilesMode) => void;
 }) {
   const shown = opened?.path ?? startFile(view.files);
   const [asking, setAsking] = useState(false);
@@ -85,14 +90,14 @@ export function FilesPage({ view, about, opened, now = new Date(), busy = null, 
     <h1 className="visually-hidden" tabIndex={-1}>Files</h1>
     <PathTools>
       <span className="fp-where"><ShortPath path={view.path} home={view.home} /><span className="fp-git" data-home-git="">{view.git ? "in your git" : "not in git"}</span><CopyPath path={view.handbook} /></span>
-      {!(overview && !opened) && <a className="fp-tool" href={routeHash({ screen: "home", name: view.name, tab: "map", ...(opened && { opened: { path: opened.path } }) })} data-files-map="">Map</a>}
+      <span data-files-switch=""><Segmented label="Show the handbook as" value={mode} options={[{ value: "map", label: "Map" }, { value: "files", label: "Files" }]} onChange={onMode} /></span>
       <button type="button" className="fp-tool" onClick={() => setAsking(true)} data-ask-open="">Ask for a change</button>
     </PathTools>
     {asking && <AskBox instance={view.name} asked={asked} onClose={() => setAsking(false)} />}
     <Notice view={view} />
     {view.problem ? <p role="alert" className="page-problem fp-alone">{view.problem}</p>
       : !view.files.length || !shown ? <p className="fp-alone fp-muted" data-empty="">No handbook pages to show. Add a file such as <code>guide.md</code> to this folder. Files excluded from the handbook stay hidden.</p>
-      : overview && !opened ? overview
+      : overview && mode === "map" ? overview
       : <div className="fp-body">
         <FileTree view={view} about={about} shown={shown} now={now} />
         <div className="fp-main">
