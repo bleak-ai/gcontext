@@ -1,8 +1,9 @@
 // The Files page of a handbook (#/home/<name>): the approved board E-Handbook.dc.html of the plain redesign, phase 4
-// (handbook/viewer/pages/handbook.md). Three columns:
+// (handbook/viewer/pages/handbook.md). With no file picked it shows the overview that home.tsx gives (the map and the
+// changes). With a file, three columns:
 //
-//   FileTree   the folders with their purpose (the lead of their index.md) and their files, with the small tags guide,
-//              changed today, and the count of open problems. Find in the handbook filters by name and title.
+//   FileTree   the outline of before: the files at the top, then each folder with its count, opening and closing, with
+//              no purpose line and no tags. Find in the handbook filters by name and title.
 //   FilePane   the file in the page (FileView of handbook-mode.tsx) with Read, Raw and Edit. In Read the paragraphs that
 //              a change of today added are marked with a link to their session, and the paragraph that an open problem
 //              points to is marked with a link to its fix. The marks have a colored left edge: a named exception of
@@ -23,11 +24,12 @@ import { AskBox, FileView } from "./handbook-mode.tsx";
 import { matchFiles } from "./displays/index.ts";
 import { EditPromptForm, useDirectChanges } from "./direct-changes.tsx";
 import type { MarkNote } from "./markdown.tsx";
-import { Badge, plural, reportDay, reportTime } from "./page-kit.tsx";
+import { plural, reportDay, reportTime } from "./page-kit.tsx";
 import { PathTools } from "./app-shell.tsx";
 import { costText, kindName, StatusBadge } from "./problems/parts.tsx";
 import { useSetupCopy } from "./client-steps.tsx";
 import { workspace } from "./workspace.tsx";
+import { FileText as PageIcon, Folder, FolderOpen } from "lucide-react";
 import "./files-page.css";
 
 export type Opened = { path: string; change?: string };
@@ -45,8 +47,6 @@ const shownName = (path: string) => baseOf(path).replace(/\.md$/, "");
 const isGuide = (path: string) => baseOf(path) === "index.md";
 // The file that the page shows with no file in the address: the guide at the top, else the first file.
 export const startFile = (files: HandbookFile[]) => files.find((file) => file.path === "index.md")?.path ?? files[0]?.path ?? null;
-// The purpose of a folder: the lead of its guide. The top of the handbook has the lead of index.md.
-const purposeOf = (files: HandbookFile[], folder: string) => files.find((file) => file.path === (folder ? `${folder}/index.md` : "index.md"))?.lead.trim() || "";
 
 // The page of a change of the list: its capture details, its saved change, or its saved result.
 export function changeHref(view: Pick<HomeView, "name" | "traces">, change: HomeChange): string | undefined {
@@ -67,18 +67,6 @@ export function ShortPath({ path, home }: { path: string; home?: string }) {
 }
 const problemHref = (project: string, id: string) => routeHash({ screen: "project", key: project, tab: "problems", open: id });
 
-// The open problems of each file.
-function problemCounts(about: FilesAbout | null): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const row of about?.problems ?? []) if (row.status === "open") for (const path of row.paths) counts.set(path, (counts.get(path) ?? 0) + 1);
-  return counts;
-}
-// The files that a change of today touched, and that change is not undone.
-function changedToday(view: HomeView, now: Date): Set<string> {
-  const paths = new Set<string>();
-  for (const change of view.changes) if (change.kind !== "failed" && !change.undone && isToday(change.time, now)) for (const file of change.files) paths.add(file.to ?? file.path);
-  return paths;
-}
 
 // ---------- the page ----------
 
@@ -143,12 +131,18 @@ export function CopyPath({ path }: { path: string }) {
 
 // ---------- the tree ----------
 
-function FileTree({ view, about, shown, now }: { view: HomeView; about: FilesAbout | null; shown: string; now: Date }) {
+// The tree of the file view: the outline of before (the Tree display), with no purpose line and no tags (the owner on
+// 2026-12-17: the tags and the purposes made it loud). The files at the top come first, then each folder with its icon,
+// its name and its count of files. A folder opens and closes; the folders of the open file start open, and a search
+// opens all. The problems and the history of a file are in the right column.
+function FileTree({ view, shown }: { view: HomeView; about?: FilesAbout | null; shown: string; now?: Date }) {
   const [filter, setFilter] = useState("");
+  const [toggled, setToggled] = useState<Map<string, boolean>>(new Map());
   const files = useMemo(() => matchFiles(view.files, filter), [view.files, filter]);
-  const counts = problemCounts(about), today = changedToday(view, now);
-  // The folders in the order of their path, then the files at the top of the handbook (the board).
-  const folders = [...new Set(files.map((file) => folderOf(file.path)))].sort((a, b) => a === "" ? 1 : b === "" ? -1 : a.localeCompare(b));
+  const filtering = !!filter.trim();
+  const folders = [...new Set(files.map((file) => folderOf(file.path)))].sort((a, b) => a === "" ? -1 : b === "" ? 1 : a.localeCompare(b));
+  const isOpen = (folder: string) => filtering || (toggled.get(folder) ?? shown.startsWith(folder + "/"));
+  const toggle = (folder: string) => setToggled((now) => new Map(now).set(folder, !isOpen(folder)));
   return <section className="fp-tree" aria-label="Files">
     <div className="fp-find">
       <label htmlFor="fp-find" className="visually-hidden">Find in the handbook</label>
@@ -158,19 +152,16 @@ function FileTree({ view, about, shown, now }: { view: HomeView; about: FilesAbo
     <div className="fp-tree-list">
       {!files.length && <p className="fp-muted fp-tree-none">No file name or title has these words.</p>}
       {folders.map((folder) => {
-        const depth = folder ? folder.split("/").length - 1 : 0, purpose = folder ? purposeOf(view.files, folder) : "";
+        const depth = folder ? folder.split("/").length : 0, open = !folder || isOpen(folder);
+        const inside = files.filter((file) => folderOf(file.path) === folder).sort((a, b) => Number(isGuide(b.path)) - Number(isGuide(a.path)) || a.path.localeCompare(b.path));
         return <div key={folder || "/"} className="fp-folder" data-tree-folder={folder} style={{ ["--depth" as string]: depth }}>
-          {folder && <div className="fp-folder-head"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z" /></svg><span>{folder.split("/").join(" / ")}</span></div>}
-          {purpose && <div className="fp-purpose" title={purpose}>{purpose}</div>}
-          <ul>{files.filter((file) => folderOf(file.path) === folder).sort((a, b) => Number(isGuide(b.path)) - Number(isGuide(a.path)) || a.path.localeCompare(b.path)).map((file) => {
-            const count = counts.get(file.path) ?? 0;
-            return <li key={file.path}><a className="fp-file-link" href={routeHash(fileRoute(view.name, file.path))} aria-current={file.path === shown ? "page" : undefined} data-tree-file={file.path} title={file.title || file.path}>
-              <span className="fp-file-name">{shownName(file.path)}</span>
-              {isGuide(file.path) && <span className="fp-guide" data-tag="guide">guide</span>}
-              {count > 0 && <Badge tone="warn" data-tag="problems">{plural(count, "problem", "problems")}</Badge>}
-              {today.has(file.path) && <Badge tone="ok" title="Changed today" data-tag="changed">changed today</Badge>}
-            </a></li>;
-          })}</ul>
+          {folder && <button type="button" className="fp-folder-head" aria-expanded={open} onClick={() => toggle(folder)} title={folder}>
+            {open ? <FolderOpen size={15} aria-hidden="true" /> : <Folder size={15} aria-hidden="true" />}
+            <span className="fp-folder-name">{folder.split("/").join(" / ")}</span><span className="fp-folder-count" aria-label={plural(inside.length, "file", "files")}>{inside.length}</span>
+          </button>}
+          {open && <ul>{inside.map((file) => <li key={file.path}><a className="fp-file-link" href={routeHash(fileRoute(view.name, file.path))} aria-current={file.path === shown ? "page" : undefined} data-tree-file={file.path} title={file.title || file.path}>
+            <PageIcon size={15} aria-hidden="true" /><span className="fp-file-name">{shownName(file.path)}</span>
+          </a></li>)}</ul>}
         </div>;
       })}
     </div>
@@ -214,15 +205,12 @@ function FilePane({ view, about, path, from, now, given }: { view: HomeView; abo
     const title = href ? <a href={href} data-note-change={change.id}>{change.title}</a> : <span data-note-change={change.id}>{change.title}</span>;
     notes.push({ key: `change ${change.id}`, kind: "added", lines: mark.added, label: change.kind === "session" ? <>Added {when} by {title}</> : <>Added {when}: {title}</> });
   }
-  // The purpose of the folder of the file, from the lead of its guide. The top of the handbook has no such line.
-  const folder = folderOf(path), purpose = folder ? purposeOf(view.files, folder) : "";
   const pending = view.files.find((file) => file.path === path)?.pending ?? [];
   return <section className="fp-file" aria-label="File">
     <a className="fp-back" href={routeHash({ screen: "home", name: view.name })} data-files-back="">All files</a>
     <FileView path={path} text={data?.text ?? null} error={error} raw={raw} onRaw={setRaw} traces={view.traces} pending={pending}
       fileHref={(file) => routeHash(fileRoute(view.name, file))} added={[...new Set((data?.marks ?? []).flatMap((mark) => mark.added))]} notes={notes} showLineCount={false} hint={false}
-      tools={<button type="button" className="fp-edit" onClick={() => setEditing(true)} data-file-edit="">Edit</button>}
-      lead={purpose ? <p className="fp-lead" data-file-purpose="">{folder} · {purpose}</p> : null} />
+      tools={<button type="button" className="fp-edit" onClick={() => setEditing(true)} data-file-edit="">Edit</button>} />
     {editing && <EditDialog name={view.name} onClose={() => setEditing(false)} />}
   </section>;
 }
