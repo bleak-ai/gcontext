@@ -1,6 +1,6 @@
 # Start a local handbook
 
-On macOS, Linux or Windows with Node 22.13 or later, uv, and a signed-in Claude Code or Codex CLI, open the project in your agent. Follow the [README installation steps](../../../README.md#set-up), then paste the handbook setup request:
+On macOS, Linux or Windows with Node 22.13 or later, uv, and a signed-in Claude Code or Codex CLI, open the project in your agent. Follow the [README installation steps](../../../README.md#start), then paste the handbook setup request:
 
 ```text
 Set up gcontext in this repo using https://gcontext.ai/setup

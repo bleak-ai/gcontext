@@ -1,6 +1,6 @@
 # Set up the server, step by step
 
-1. Install gcontext as the [README](../../../../README.md#install-and-set-up) says. The server needs Node, uv, and Claude Code with a login, because the captures run there.
+1. Install gcontext as the [README](../../../../README.md#start) says. The server needs Node, uv, and Claude Code with a login, because the captures run there.
 2. Start it one time by hand to check it:
 
    ```text
