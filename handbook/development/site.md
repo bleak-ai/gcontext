@@ -6,8 +6,8 @@ The public site of gcontext. It is not in this repo.
 
 - The repo is `gcontext-site`, next to the product repo.
 - It is an Astro site with a landing page and a how-it-works page.
-- Coolify deploys the site only from `main`: a push of `site-redesign` changes nothing public. The merge into `main` waits for the npm release that carries the dashboard the site shows ([release.md](release.md)). The published package is older and does not carry the check tool yet, so a deploy now would show screens that a new user cannot open.
-- The setup steps of the site install the latest npm release, so an older release lacks what the page shows. Check with `npm view @bleak-ai/gcontext version`, then merge `site-redesign` into `main` of the site repo and push.
+- Coolify deploys the site only from `main`: a push of another branch changes nothing public. Site work that shows a new dashboard waits on a branch until the npm release that carries it ([release.md](release.md)), so the site never shows screens that a new user cannot open.
+- The setup steps of the site install the latest npm release, so an older release lacks what the page shows. Check with `npm view @bleak-ai/gcontext version`, then merge the branch into `main` of the site repo and push.
 
 ## Goal
 
@@ -34,7 +34,7 @@ The public site of gcontext. It is not in this repo.
 - The page says once, in small text, that the demo sessions are made up and the app is real.
 - The demo is plain JS without React, labelled as a simulation with no model calls, and works with the keyboard and without JS.
 - The demo writes check results with the product's own functions and turns off later automatic runs: the automatic check run failed with no error, and the cause was not found without editing product code. It may be a real product bug.
-- The demo lets a visitor play with the loop: the left side shows the repo note files with line numbers, the right side is a simplified dashboard. Suggest a fix, apply it with Undo, run the next session, and the fix is confirmed.
+- The demo lets a visitor play with the loop: the left side shows the repo note files with line numbers, the right side is a small copy of the light Problems page of 0.5.0: the score row, the table with status chips, and the panel of the picked problem with its proposed change. Apply change edits the line with Undo, run the next session, and the fix is confirmed. Since 0.5.0 the whole Try it section sits on paper, not on a dark band.
 
 ## The look
 
