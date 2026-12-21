@@ -1,10 +1,16 @@
 // The helper and comparison programs in this project are fixtures.
 import { strict as assert } from "node:assert";
-import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { agents, fixture, proof, repo, rootGuide } from "./setup-fixture.js";
 import { tree } from "../../src/local/registry.js";
 const read = (p: string) => readFileSync(p, "utf8");
+// Failure cases of shared instruction setup:
+// - A direct link between the two root instruction files is refused.
+// - The block is written twice, loses the original text, or lacks the Claude Code @ import.
+// - The instruction link is replaced, or a temporary or aside file stays in the project.
+// - Reset refuses the shared file, replaces the link, or leaves the setup block behind.
+// - A link to any file outside the project is accepted.
 await proof("flow", (scope) => {
   const { check, project, env, put } = scope;
   agents(scope);
@@ -280,6 +286,47 @@ await proof("flow", (scope) => {
     foreign.includes("Rename that folder.") && third.run("setup").includes("This repo already has") &&
       third.run("setup yes").includes("This computer is connected") && JSON.stringify(bytes) === JSON.stringify(tree(existing)),
   );
+  const shared = fixture();
+  agents(shared);
+  const agentsFile = join(shared.project, "AGENTS.md"), claudeFile = join(shared.project, "CLAUDE.md");
+  const originalInstruction = "Keep the release checklist current.\n";
+  shared.put(agentsFile, originalInstruction);
+  symlinkSync("AGENTS.md", claudeFile);
+  const linkedStart = shared.run("setup");
+  const linkedYes = shared.run("setup yes");
+  const linkedBook = join(shared.project, "handbook");
+  shared.put(
+    join(linkedBook, "references/setup-report.md"),
+    read(join(linkedBook, "references/setup-report.md"))
+      .replace("| README.md | | | |", "| README.md | current | product/overview.md | Project overview. |")
+      .replace("| AGENTS.md | | | |", "| AGENTS.md | stays | | Agent instructions. |") + "None.\n",
+  );
+  shared.put(join(linkedBook, "index.md"), rootGuide(linkedBook, "Release checklist"));
+  shared.put(join(linkedBook, "product/index.md"), "[Overview](overview.md): Project overview.\n");
+  shared.put(join(linkedBook, "product/overview.md"), read(join(shared.project, "README.md")));
+  const linkedReady = shared.run("setup check");
+  const instruction = read(agentsFile);
+  const projectFiles = Object.keys(tree(shared.project, (key) => key === ".git"));
+  check(
+    "A shared instruction file reaches Ready with one Claude Code block, keeps its text and link, and leaves no temporary file",
+    !linkedStart.includes("Move the link aside first") && linkedYes.includes("Step 3 of 5") &&
+      linkedReady.includes("Your handbook is ready") && instruction.startsWith(originalInstruction) &&
+      instruction.split("<!-- gcontext:begin -->").length === 2 &&
+      instruction.includes("This project has a handbook: @handbook/index.md") &&
+      lstatSync(claudeFile).isSymbolicLink() && readlinkSync(claudeFile) === "AGENTS.md" &&
+      !projectFiles.some((path) => /\.(?:next|aside)$/.test(path)),
+  );
+  shared.run(["reset", "--project", shared.project]);
+  check("Reset removes the shared setup block and keeps CLAUDE.md as the same link",
+    read(agentsFile) === originalInstruction && lstatSync(claudeFile).isSymbolicLink() && readlinkSync(claudeFile) === "AGENTS.md");
+  const outsideLink = fixture();
+  agents(outsideLink);
+  const outsideFile = join(outsideLink.root, "outside-instructions.md");
+  outsideLink.put(outsideFile, "Outside instructions.\n");
+  symlinkSync(outsideFile, join(outsideLink.project, "CLAUDE.md"));
+  const outsideStop = outsideLink.run("setup", { fail: true });
+  check("A CLAUDE.md link outside the project still gives the move-the-link-aside refusal",
+    outsideStop.includes("Move the link aside first: " + join(outsideLink.project, "CLAUDE.md")));
   const many = fixture();
   agents(many);
   for (let i = 0; i < 100; i++) many.put(join(many.project, "campaign".repeat(26) + i + ".md"), "Review this campaign.");
