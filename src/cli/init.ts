@@ -26,6 +26,7 @@ import { handbookIsNew } from "../gateway/load/files.js";
 import type { LoadModeId } from "../gateway/load/contract.js";
 import { installLoad, loadModes, oldBlockNote } from "./load.js";
 import { firstOnPath, hookProblem } from "./on-path.js";
+import { sharedProjectInstruction } from "../local/registry.js";
 
 export type InitOptions = {
   name?: string; project?: string; handbook?: string; reader?: string; rules?: string; since?: string; load: boolean; statusLine?: boolean;
@@ -93,6 +94,11 @@ function writeBlock(file: string, block: string, create: boolean): "made" | "add
   if (next === text) return "unchanged";
   write(file, next);
   return "replaced";
+}
+
+export function writeSharedSetupBlock(project: string) {
+  const file = sharedProjectInstruction(project);
+  if (file) writeBlock(file, loadBlock("handbook", true), false);
 }
 
 // The gcontext blocks that name this handbook go out of AGENTS.md and CLAUDE.md of the project (gcontext remove). A block

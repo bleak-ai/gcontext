@@ -15,6 +15,7 @@ import {
   plain,
   type Project,
   projectLock,
+  projectInstruction,
   projectRoot,
   record,
   registered,
@@ -28,6 +29,7 @@ import { counts, fileList, type Files, number, scan, startBook } from "./files.j
 import { pick, preset } from "./preset.js";
 import { measure } from "./usage.js";
 import { address, doorPort, firstPort } from "../../local/door-address.js";
+import { writeSharedSetupBlock } from "../init.js";
 
 const brief = promptFile(new URL("./brief.md", import.meta.url));
 const viewer = () => host() === "codex" ? "$gcontext" : "/gcontext";
@@ -56,7 +58,8 @@ function guard(root: string) {
   for (const path of ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".claude/settings.local.json", ".mcp.json"]) {
     const file = join(root, path);
     if (!existsSync(file)) continue;
-    const text = readFileSync(plain(file), "utf8");
+    const checked = path === "AGENTS.md" || path === "CLAUDE.md" ? projectInstruction(root, path) : plain(file);
+    const text = readFileSync(checked, "utf8");
     if (legacyConnection(path, text)) {
       throw new Fault("OLD_SETUP", { path });
     }
@@ -156,6 +159,7 @@ async function resume(p: Project, sub: string) {
     }
     record(join(dir, "log.json"), log);
     if (p.mode === "connect") {
+      writeSharedSetupBlock(p.project);
       active(p);
       return output(say("ready-connect", { tests: log.tests, otherAgent: log.otherAgent, viewer: viewer(), page: page(), time: time(p) }));
     }
@@ -176,6 +180,7 @@ async function resume(p: Project, sub: string) {
   const tokens = usage
     ? say("tokens", { input: number(usage.input + log.input), output: number(usage.output + log.output) })
     : say("unmeasured");
+  writeSharedSetupBlock(p.project);
   active(p);
   return output(
     say("ready", {

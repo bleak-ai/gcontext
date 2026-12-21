@@ -74,6 +74,7 @@ function resetOwned(project: string | undefined, args: string[]) {
     }
     add(registration(p));
     add(join(dataDirectory(), reg.name));
+    for (const row of legacyInstructions(p, join(p, "handbook"))) add(row.path, row.after);
     if (args.includes("--with-handbook") && reg.mode === "full") add(join(p, "handbook"));
     if (args.includes("--with-handbook") && !reg.mode) {
       const before = json<Record<string, unknown>>(join(registration(p), "before.json"));

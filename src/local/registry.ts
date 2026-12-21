@@ -35,6 +35,21 @@ export function plain(path: string) {
   if (stat?.isFile() && stat.nlink !== 1) throw new DisplayError(say("file-has-another-link", { file }));
   return file;
 }
+export function projectInstruction(project: string, name: "AGENTS.md" | "CLAUDE.md") {
+  const file = resolve(project, name), stat = info(file);
+  if (!stat?.isSymbolicLink()) return plain(file);
+  const other = resolve(project, name === "AGENTS.md" ? "CLAUDE.md" : "AGENTS.md");
+  if (resolve(dirname(file), readlinkSync(file)) !== other) return plain(file);
+  plain(other);
+  return other;
+}
+export function sharedProjectInstruction(project: string) {
+  const agents = join(project, "AGENTS.md"), claude = join(project, "CLAUDE.md");
+  if (!existsSync(agents) || !existsSync(claude)) return;
+  const agentsFile = projectInstruction(project, "AGENTS.md");
+  const claudeFile = projectInstruction(project, "CLAUDE.md");
+  return agentsFile === claudeFile ? agentsFile : undefined;
+}
 export function outside(project: string, file: string) {
   plain(file);
   let parent = resolve(file);
