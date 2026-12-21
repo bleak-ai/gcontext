@@ -64,7 +64,7 @@ await proof("flow", (scope) => {
   check("Start names the install only when the agent just made it",
     !start.includes(installed) && scope.run("setup", { env: { GCONTEXT_JUST_INSTALLED: "1" } }).includes(installed));
   check("Start says where it writes, where gcontext keeps its data, and how to remove it",
-    ["I write only in `handbook/`.", "`~/.gcontext`", "`gcontext uninstall`"].every((text) => start.includes(text)));
+    ["I write in `handbook/`.", "`~/.gcontext`", "`gcontext uninstall`"].every((text) => start.includes(text)));
   check("Start names the preset and its four folders",
     start.includes("The handbook starts with the folders of the code repo preset: product, architecture, connections, plans."));
   const setupGuide = read(join(repo, "src/cli/setup/guide.md"));

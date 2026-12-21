@@ -11,7 +11,7 @@ Scope: **g** is gcontext (each handbook), **c** one client. A `.md` file here is
 | `src/readers/claude-code/load/context-local.md`, with `context-local-auto.md` or `context-local-review.md`, and `src/cli/load-setup-local.md` | g. The start text and the setup line of a handbook with the key `rules` or `review` in settings.json: the path of its rules, who accepts a change, and that a save ask is said back in the chat for the capture (no write, no `gcontext remember`) | The next session of these handbooks only. The handbooks of the maintainer do not change |
 | `README.md`, `manual/` | g. What a new user reads. `npm run e2e:public` runs each command of the README | The readers only. No handbook reads it |
 | `src/readers/claude-code/load/guard.md`, `focus.md` | g. The reason in the permission prompt, the heading of the read status | The next guard prompt or status |
-| `src/cli/load-block.md` | g. The block in `AGENTS.md` | The next `init` only |
+| `src/cli/load-block.md` | g. The block in `AGENTS.md`, or in the one file shared by `AGENTS.md` and `CLAUDE.md` | The next `init`, or the end of `setup` when one root instruction file links directly to the other |
 | `clients/claude-code/prompts/index-at-start.md`, `kickoff-at-start.md` | c. The start text of a server agent, and the text while the handbook is new | The next session of each connected Claude Code agent |
 | `clients/claude-code/prompts/copy-at-start.md`, `start.md` | c. The text of the handbook copy, and the prompt of Start a handbook | The next session, the next start |
 | `clients/chat-copy/prompts/*.md` | c. The handbook copy text and the report prompt | The next copy of a chat-copy agent |

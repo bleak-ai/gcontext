@@ -310,7 +310,7 @@ Check that you can create a file in `{{path}}`. If the project is on an external
 You are continuing a setup that was interrupted. Do not start again. First read handbook/references/setup-report.md: a row with a kind is done. Read only the files whose rows are empty, write their pages, fill their rows. If every row is filled, go to step 5.
 
 ## writes
-- **In this repo:** I write only in `handbook/`. Your other files don't change.
+- **In this repo:** I write in `handbook/`. If `CLAUDE.md` and `AGENTS.md` are the same file through a link, I also add one handbook load note to that file. Your other files don't change.
 - **On this computer:** a small helper that runs after each session, settings in Claude Code and Codex that start it, and a status line in Claude Code with the score of your notes. gcontext keeps its data in `~/.gcontext`. `gcontext uninstall` removes all of it.
 - **Cost:** one short test call now. Then a few model calls after each finished session, on your own Claude Code or Codex.
 ## just-installed
