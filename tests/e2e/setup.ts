@@ -7,9 +7,8 @@ import { tree } from "../../src/local/registry.js";
 const read = (p: string) => readFileSync(p, "utf8");
 // Failure cases of shared instruction setup:
 // - A direct link between the two root instruction files is refused.
-// - The block is written twice, loses the original text, or lacks the Claude Code @ import.
+// - Setup changes the bytes of the shared instruction file.
 // - The instruction link is replaced, or a temporary or aside file stays in the project.
-// - Reset refuses the shared file, replaces the link, or leaves the setup block behind.
 // - A link to any file outside the project is accepted.
 await proof("flow", (scope) => {
   const { check, project, env, put } = scope;
@@ -64,7 +63,7 @@ await proof("flow", (scope) => {
   check("Start names the install only when the agent just made it",
     !start.includes(installed) && scope.run("setup", { env: { GCONTEXT_JUST_INSTALLED: "1" } }).includes(installed));
   check("Start says where it writes, where gcontext keeps its data, and how to remove it",
-    ["I write in `handbook/`.", "`~/.gcontext`", "`gcontext uninstall`"].every((text) => start.includes(text)));
+    ["I write only in `handbook/`.", "`~/.gcontext`", "`gcontext uninstall`"].every((text) => start.includes(text)));
   check("Start names the preset and its four folders",
     start.includes("The handbook starts with the folders of the code repo preset: product, architecture, connections, plans."));
   const setupGuide = read(join(repo, "src/cli/setup/guide.md"));
@@ -280,17 +279,23 @@ await proof("flow", (scope) => {
   const foreign = third.run("setup");
   scope.output("Foreign handbook stop", foreign);
   third.put(join(existing, "rules.md"), originalRules);
+  const connectClaude = join(third.project, "CLAUDE.md"), connectAgents = join(third.project, "AGENTS.md");
+  third.put(connectClaude, "Keep the release checklist current.\r\n");
+  const connectBytes = readFileSync(connectClaude);
+  symlinkSync("CLAUDE.md", connectAgents);
   const bytes = tree(existing);
   check(
     "A foreign handbook stops setup. An existing gcontext handbook connects without changing its bytes",
     foreign.includes("Rename that folder.") && third.run("setup").includes("This repo already has") &&
       third.run("setup yes").includes("This computer is connected") && JSON.stringify(bytes) === JSON.stringify(tree(existing)),
   );
+  check("Connect mode preserves AGENTS.md as a link to CLAUDE.md and keeps the original bytes",
+    readlinkSync(connectAgents) === "CLAUDE.md" && readFileSync(connectClaude).equals(connectBytes));
   const shared = fixture();
   agents(shared);
   const agentsFile = join(shared.project, "AGENTS.md"), claudeFile = join(shared.project, "CLAUDE.md");
-  const originalInstruction = "Keep the release checklist current.\n";
-  shared.put(agentsFile, originalInstruction);
+  shared.put(agentsFile, "Keep the release checklist current.\r\n");
+  const originalBytes = readFileSync(agentsFile);
   symlinkSync("AGENTS.md", claudeFile);
   const linkedStart = shared.run("setup");
   const linkedYes = shared.run("setup yes");
@@ -305,20 +310,14 @@ await proof("flow", (scope) => {
   shared.put(join(linkedBook, "product/index.md"), "[Overview](overview.md): Project overview.\n");
   shared.put(join(linkedBook, "product/overview.md"), read(join(shared.project, "README.md")));
   const linkedReady = shared.run("setup check");
-  const instruction = read(agentsFile);
   const projectFiles = Object.keys(tree(shared.project, (key) => key === ".git"));
   check(
-    "A shared instruction file reaches Ready with one Claude Code block, keeps its text and link, and leaves no temporary file",
-    !linkedStart.includes("Move the link aside first") && linkedYes.includes("Step 3 of 5") &&
-      linkedReady.includes("Your handbook is ready") && instruction.startsWith(originalInstruction) &&
-      instruction.split("<!-- gcontext:begin -->").length === 2 &&
-      instruction.includes("This project has a handbook: @handbook/index.md") &&
+    "Setup reaches Ready, keeps CLAUDE.md linked to AGENTS.md, preserves the original bytes and leaves no temporary file",
+    linkedStart.includes("Reply **yes**") && linkedYes.includes("Step 3 of 5") &&
+      linkedReady.includes("Your handbook is ready") && readFileSync(agentsFile).equals(originalBytes) &&
       lstatSync(claudeFile).isSymbolicLink() && readlinkSync(claudeFile) === "AGENTS.md" &&
       !projectFiles.some((path) => /\.(?:next|aside)$/.test(path)),
   );
-  shared.run(["reset", "--project", shared.project]);
-  check("Reset removes the shared setup block and keeps CLAUDE.md as the same link",
-    read(agentsFile) === originalInstruction && lstatSync(claudeFile).isSymbolicLink() && readlinkSync(claudeFile) === "AGENTS.md");
   const outsideLink = fixture();
   agents(outsideLink);
   const outsideFile = join(outsideLink.root, "outside-instructions.md");

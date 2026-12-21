@@ -8,7 +8,7 @@ Set up gcontext in this repo using https://gcontext.ai/setup
 
 The agent runs `gcontext setup` in the project and shows what it will read and write. Reply **yes** to connect the helper. Setup tests the connection with a short model call. The agent uses your existing docs to build `handbook/` and checks the result. If the repo already has a gcontext handbook, setup connects this computer to it and keeps its pages.
 
-Setup writes only in `handbook/` unless the root `CLAUDE.md` and `AGENTS.md` are the same file through a direct link between them. In that case it keeps the link and writes one load block into the real file. The block uses the `@handbook/index.md` import that Claude Code reads. A link to any other file, an indirect link, a linked parent folder, and a hard link are refused. `gcontext reset` removes the block and keeps the link.
+At the project root, `CLAUDE.md` can link directly to `AGENTS.md`, or `AGENTS.md` can link directly to `CLAUDE.md`. Setup reads the instructions without writing either file. It refuses other links and hard links for these files.
 
 A new handbook starts from a preset: a named set of folders, each with one line on what goes there. The only preset now is code repo: product, architecture, connections, plans. Its file is [templates/presets/code-repo/index.md](../../../templates/presets/code-repo/index.md). Setup writes the root `index.md` from it and names the preset in step 1. A folder is made only with its first page. Until then its line in the root `index.md` has no link and the mark `(no pages yet)`. After setup, the capture makes the folder, its `index.md`, and the link the same way. A person cannot choose another preset yet.
 

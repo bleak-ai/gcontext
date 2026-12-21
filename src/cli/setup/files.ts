@@ -4,13 +4,16 @@ import { closeSync, existsSync, openSync, readFileSync, readlinkSync, readSync }
 import { basename, dirname, join } from "node:path";
 import { messages } from "../../local/messages.js";
 import { memory, memoryVerified } from "../../local/passages.js";
-import { info, plain, save, sha, walk } from "../../local/registry.js";
+import { info, plain, projectInstruction, save, sha, walk } from "../../local/registry.js";
 import { fallback, preset } from "./preset.js";
 
 export type Document = { path: string; hash: string; words: number; note?: boolean; hint?: string };
 export type Files = { docs: Document[]; hashes: Record<string, string>; large: string[] };
 export const label = (d: Document) => d.note ? "memory: " + d.path : d.path;
-export const source = (root: string, d: Document) => plain(join(d.note ? memory(root) : root, d.path));
+export function source(root: string, d: Document) {
+  if (!d.note && (d.path === "AGENTS.md" || d.path === "CLAUDE.md")) return projectInstruction(root, d.path);
+  return plain(join(d.note ? memory(root) : root, d.path));
+}
 export const words = (s: string) => s.match(/\S+/g)?.length ?? 0;
 export const number = (n: number) => n.toLocaleString("en-US");
 const doc = (p: string) => /\.(md|mdx|mdc|markdown|txt|rst|html?)$/i.test(p) || /^readme/i.test(basename(p));

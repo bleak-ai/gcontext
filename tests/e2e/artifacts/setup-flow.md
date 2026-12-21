@@ -4,7 +4,7 @@ Repeat with `node tests/e2e/setup-sandbox.mjs run e2e:setup`.
 
 Temporary home, fake agent executables, the real helper started on demand, model runner set to stub.
 
-Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-WIhxPc
+Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-G7WIex
 
 - Passed. An unreadable document at Start gives INTERNAL_START and writes no log
 
@@ -16,7 +16,7 @@ Fixture: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof
 
 gcontext hit an error that it does not know. Nothing was installed and nothing changed.
 
-**What to do:** Reply **retry** and I try again. If it stops here again, save this error in a file: `EACCES: permission denied, open '/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-WIhxPc/HOME/Documents/marketing-agent/README.md'` Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
+**What to do:** Reply **retry** and I try again. If it stops here again, save this error in a file: `EACCES: permission denied, open '/private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-G7WIex/HOME/Documents/marketing-agent/README.md'` Open an issue at https://github.com/bleak-ai/gcontext/issues and attach this file.
 --- end ---
 --- for you ---
 Show the text. End your turn. When the person replies, run "gcontext setup".
@@ -37,7 +37,7 @@ I'll make a `handbook/` folder in this repo from your docs (16 documents, about 
 
 The handbook starts with the folders of the code repo preset: product, architecture, connections, plans. A folder is made only when it gets its first page. Your docs can add other folders.
 
-- **In this repo:** I write in `handbook/`. If `CLAUDE.md` and `AGENTS.md` are the same file through a link, I also add one handbook load note to that file. Your other files don't change.
+- **In this repo:** I write only in `handbook/`. Your other files don't change.
 - **On this computer:** a small helper that runs after each session, settings in Claude Code and Codex that start it, and a status line in Claude Code with the score of your notes. gcontext keeps its data in `~/.gcontext`. `gcontext uninstall` removes all of it.
 - **Cost:** one short test call now. Then a few model calls after each finished session, on your own Claude Code or Codex.
 
@@ -78,7 +78,7 @@ gcontext made the start of the handbook in handbook/: index.md, rules.md, and re
 
 ## The files
 
-Memory notes are in: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-WIhxPc/CLAUDE_CONFIG_DIR/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-proof-WIhxPc-HOME-Documents-marketing-agent/memory
+Memory notes are in: /private/var/folders/72/vmspb0xd0412b4p5f8q03m400000gn/T/gcontext-proof-G7WIex/CLAUDE_CONFIG_DIR/projects/-private-var-folders-72-vmspb0xd0412b4p5f8q03m400000gn-T-gcontext-proof-G7WIex-HOME-Documents-marketing-agent/memory
     8  AGENTS.md
    10  README.md
     6  docs/guide.md
@@ -209,7 +209,7 @@ What happened:
 - **Check**: 7 documents are now written into the handbook pages. 2 are kept as old or raw material in `handbook/references/`. 7 files stay where they are, because the app reads them or they are not project knowledge.
 - 0 passages have no clear match: look at them in `handbook/references/setup-report.md`.
 
-None of your existing files changed. Setup took 7s. It used 10,120 input and 131 output tokens.
+None of your existing files changed. Setup took 1s. It used 10,120 input and 131 output tokens.
 
 **What to do now:** include `handbook/` in your next commit. Nothing else.
 
@@ -217,7 +217,7 @@ None of your existing files changed. Setup took 7s. It used 10,120 input and 131
 
 **Your score:** after each finished session, gcontext also checks where your notes failed the agent. The status line of Claude Code shows the score. Click view and fix, or type `/gcontext`.
 
-**See your sessions:** type `/gcontext` in any session. It opens the page with every session of this repo and what each one added to the handbook. You can undo an addition there. The page is also at http://127.0.0.1:47800.
+**See your sessions:** type `/gcontext` in any session. It opens the page with every session of this repo and what each one added to the handbook. You can undo an addition there. The page is also at http://127.0.0.1:47801.
 
 **Your old docs** are still where they were. When you want to tidy up, give your agent one of these two messages.
 
@@ -275,11 +275,11 @@ Show the text. End your turn. When the person replies, run "gcontext setup".
 Then: end your turn.
 ~~~~
 - Passed. A foreign handbook stops setup. An existing gcontext handbook connects without changing its bytes
-- Passed. A shared instruction file reaches Ready with one Claude Code block, keeps its text and link, and leaves no temporary file
-- Passed. Reset removes the shared setup block and keeps CLAUDE.md as the same link
+- Passed. Connect mode preserves AGENTS.md as a link to CLAUDE.md and keeps the original bytes
+- Passed. Setup reaches Ready, keeps CLAUDE.md linked to AGENTS.md, preserves the original bytes and leaves no temporary file
 - Passed. A CLAUDE.md link outside the project still gives the move-the-link-aside refusal
 - Passed. Long lists use the report table, and the check shows 40 findings and the count left
 - Passed. Fixed texts use the approved words. Person messages ask for no file choices
 
 Result: passed.
-Fixture helpers stopped: 73124, 73812, 74319, 74711, 75026.
+Fixture helpers stopped: 96726, 97020, 97194, 97385, 97521.
