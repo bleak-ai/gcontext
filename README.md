@@ -1,5 +1,7 @@
 # gcontext
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-bleak-ai-gcontext-0b786f1f/badge.svg)](https://www.tensorblock.co/mcp/servers/github-bleak-ai-gcontext-0b786f1f)
+
 **Stop telling your coding agent the same thing twice.**
 
 gcontext checks each session of Claude Code or Codex in your repo. It finds where the agent ignored your notes (CLAUDE.md, AGENTS.md, docs), and where you had to explain something again. Each problem comes with a fix you apply in one click.
